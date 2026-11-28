@@ -186,7 +186,8 @@ are never in one list. Saved and Settings are on Home.
   names a saved shot by its place (one request per save, only with a network).
 - `Trip.java` the **Saved** screen, two tabs, both grouped under city headings (3.29, `Trip.byCity`): **Shots** (saved
   shots: a line, a moment or "any time", a name, the bell; press and hold to rename) and **Trip** (by city, then date) (the days away and every moment on the saved shots' lines, each line
-  once however many shots are on it, 3.6). A shot opens Your shot at its moment. `Shoots.java` keeps what a reminder needs (lens, place) by its key.
+  once however many shots are on it, 3.6; over the moments the **trip's map**, `TripMap.java`, 4.3: every place you stand,
+numbered in the list's order, joined by a dashed line, each moment row with its place's number). A shot opens Your shot at its moment. `Shoots.java` keeps what a reminder needs (lens, place) by its key.
 - `Reminders.java` the bell: a notification 30 minutes before a planned shoot; alarms set again after a restart.
 - `Tutorial.java` the **guides** (3.21; split in 3.24.2, owner: "break the tutorial into multiple ones and avoid
   repetition; the first a very brief overview, no jargon, short sentences; then a help to choose a mode"). Swipeable
@@ -258,7 +259,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
-| Saved | open a shot, the bell, Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30) | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save |
+| Saved | open a shot, the bell, Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -735,6 +736,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.3.0 (2026-11-28)
+Owner: "In the trip view show map showing all locations and numbering them in sequence". Claude's calls (not yet confirmed):
+- **A location is a place you stand** (not the subject): the trip is where you go. Moments at the same spot (within 25 m:
+  two shots on one line, or one line on many days) are one place.
+- **The sequence is the list's order** (by city, then date, then time), so place 1 is the first row and every moment row
+  carries its place's number in a disc of the body's colour (replacing the drawn sun or moon there; the colour code of 3.10
+  stays). Folded cities keep their numbers.
+- **The map** (`TripMap`, osmdroid like the viewfinder's small maps, styled as the main map, 240 dp, over the moments): the
+  numbered places (amber sun, violet moon, the accent for both), a dashed line from each place to the next, and each place's
+  subject as a small blue dot with the shot's line. It fits them all; a finger moves and zooms it (the page waits); a tap
+  on a number opens that place's first moment in the viewfinder.
+- Not done: the order as a route to walk or drive (it is the list's order, not the shortest), numbers in the Shots tab.
 
 ## Decisions for 4.2.0 (2026-11-28)
 Owner: "an interactive AI support feature, prompt like: you tell it the city and time of your visit and it creates a plan of

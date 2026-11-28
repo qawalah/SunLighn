@@ -1010,6 +1010,36 @@ public class ScreensTest {
         }
     }
 
+    /**
+     * 4.3 (owner: "in the trip view show a map showing all locations and numbering them in sequence"): the Trip tab has a
+     * map of every place you stand, numbered in the list's order, and each moment row carries its place's number.
+     */
+    @Test public void tripMapNumbersThePlaces() throws Exception {
+        fresh(null, null, null);
+        java.util.List<Trip.Line> two = new java.util.ArrayList<>();
+        double[] s1 = Astro.destination(51.5033, -0.1196, 232, 500);       // a sunset line on the South Bank
+        Trip.Line a = new Trip.Line("a", "South Bank", 51.5033, -0.1196, s1[0], s1[1], 0);
+        a.city = "London";
+        double[] s2 = Astro.destination(51.5055, -0.0754, 128, 600);       // a sunrise line by Tower Bridge
+        Trip.Line b = new Trip.Line("b", "Tower Bridge", 51.5055, -0.0754, s2[0], s2[1], 0);
+        b.city = "London";
+        two.add(a);
+        two.add(b);
+        Trip.saveLines(act, two);
+        prefs().edit().putInt("trip_days", 14).putInt("saved_tab3", 1).apply();
+        goHome();
+        click(byDescription("Saved"));
+        waitForDescribed("Map of the trip");
+        View map = walk(root(), "Map of the trip: 2 places, numbered in order", false, true);
+        assertNotNull("two places on the map", map);
+        assertNotNull("rows carry place 1", walk(root(), "Place 1", false, true));
+        assertNotNull("rows carry place 2", walk(root(), "Place 2", false, true));
+        shot("51-trip-map");
+        act.onBackPressed();
+        idle();
+        assertNotNull(byDescription("Build the shot"));
+    }
+
     /** People needs a network and says so; with no account it says how to make one; Back goes Home. */
     @Test public void peopleScreenOffline() throws Exception {
         offline();

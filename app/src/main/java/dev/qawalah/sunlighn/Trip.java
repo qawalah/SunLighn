@@ -106,6 +106,8 @@ final class Trip extends FrameLayout {
         void sendShots(List<Line> shots);
         /** Trip, Share as a picture (3.35): these shots as one card, with the trip's dates in words. */
         void shareTrip(List<Line> shots, String dates);
+        /** The map's look and colours, as on the main map (4.3: the trip's map). */
+        void styleMap(org.osmdroid.views.MapView m);
     }
 
     private final Ui.Palette p;
@@ -436,6 +438,8 @@ final class Trip extends FrameLayout {
 
     private void render() {
         Context c = getContext();
+        if (tripMap != null) tripMap.release();      // 4.3: a new map is made for the Trip tab each time
+        tripMap = null;
         body.removeAllViews();
 
         LinearLayout head = new LinearLayout(c);
@@ -585,15 +589,23 @@ final class Trip extends FrameLayout {
                 if (g == null) byCityMoments.put(cityOf(m.line), g = new ArrayList<>());
                 g.add(m);
             }
+            for (List<Moment> byDay : byCityMoments.values()) byDay.sort((x, y) -> {
+                int k = Integer.compare(keys.get(x), keys.get(y));
+                return k != 0 ? k : Long.compare(x.hit.timeMs, y.hit.timeMs);
+            });
+            // 4.3 (owner: "a map showing all locations and numbering them in sequence"): every place you stand, numbered
+            // in the order the list visits it (folded cities too, so a number never changes when a city folds)
+            List<Moment> order = new ArrayList<>();
+            for (List<Moment> byDay : byCityMoments.values()) order.addAll(byDay);
+            List<TripMap.Stop> stops = stops(order);
+            java.util.Map<Moment, TripMap.Stop> stopOf = new java.util.HashMap<>();
+            for (Moment m : order) stopOf.put(m, stopFor(stops, m.line));
+            showMap(stops);
             for (java.util.Map.Entry<String, List<Moment>> e : byCityMoments.entrySet()) {
                 List<Moment> byDay = e.getValue();
                 if (byDay.isEmpty()) continue;
                 cityHeading(e.getKey(), byDay.size() == 1 ? "1 moment" : byDay.size() + " moments", byDay.get(0).line);
                 if (folded(e.getKey())) continue;
-                byDay.sort((x, y) -> {
-                    int k = Integer.compare(keys.get(x), keys.get(y));
-                    return k != 0 ? k : Long.compare(x.hit.timeMs, y.hit.timeMs);
-                });
                 int day = -1;
                 for (Moment m : byDay) {
                     int d = keys.get(m);
@@ -604,7 +616,7 @@ final class Trip extends FrameLayout {
                         dl.topMargin = Ui.dp(c, 10);
                         body.addView(dh, dl);
                     }
-                    body.addView(momentRow(m), rowParams());
+                    body.addView(momentRow(m, stopOf.get(m)), rowParams());
                 }
             }
             note("Times are each place's own time. Tap a moment to see it in the viewfinder. The bell plans it as a shoot and reminds you 30 minutes before.");
@@ -717,10 +729,11 @@ final class Trip extends FrameLayout {
                 .show();
     }
 
-    private View momentRow(Moment m) {
+    private View momentRow(Moment m, TripMap.Stop stop) {
         Context c = getContext();
         LinearLayout row = row();
-        bodyMark(row, m.moon);
+        if (stop == null) bodyMark(row, m.moon);
+        else numberMark(row, stop.number, m.moon);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         String what = (m.moon ? "Moon " : "Sun ") + m.line.where();
@@ -745,6 +758,68 @@ final class Trip extends FrameLayout {
                 detail(m)), m.line, this::render));
         row.addView(bell);
         return row;
+    }
+
+    // ---- the trip's map (4.3) ----
+
+    private TripMap tripMap;
+
+    /** The places to stand, one per spot (within {@link TripMap#SAME_PLACE_M}), numbered in the order given. */
+    static List<TripMap.Stop> stops(List<Moment> order) {
+        List<TripMap.Stop> out = new ArrayList<>();
+        for (Moment m : order) {
+            TripMap.Stop s = stopFor(out, m.line);
+            if (s == null) {
+                s = new TripMap.Stop(out.size() + 1, m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
+                out.add(s);
+            }
+            if (m.moon) s.moon = true; else s.sun = true;
+        }
+        return out;
+    }
+
+    private static TripMap.Stop stopFor(List<TripMap.Stop> stops, Line l) {
+        for (TripMap.Stop s : stops)
+            if (Astro.distance(s.lat, s.lon, l.youLat, l.youLon) < TripMap.SAME_PLACE_M) return s;
+        return null;
+    }
+
+    /** The map over the moments: every place, numbered; a tap on a number opens that place's first moment. */
+    private void showMap(List<TripMap.Stop> stops) {
+        if (tripMap != null) tripMap.release();
+        tripMap = null;
+        if (stops.isEmpty()) return;
+        for (TripMap.Stop s : stops) {
+            Moment first = null;
+            for (Moment m : moments) if (first == null && stopFor(stops, m.line) == s) first = m;
+            final Moment go = first;
+            if (go != null) s.open = () -> host.showMoment(go.line, go.hit.timeMs, go.moon);
+        }
+        Context c = getContext();
+        tripMap = new TripMap(c, p, stops, host::styleMap);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 240));
+        l.topMargin = Ui.dp(c, 10);
+        body.addView(tripMap, l);
+        note(stops.size() == 1 ? "Where you stand, numbered as in the list. Tap the number for its first moment."
+                : "The " + stops.size() + " places you stand, numbered in the order of the list. Tap a number for its first moment.");
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (tripMap != null) tripMap.release();
+        tripMap = null;
+        super.onDetachedFromWindow();
+    }
+
+    /** A moment's place number in a disc of the body's colour (the colour code of 3.10 stays), as on the trip's map. */
+    private void numberMark(LinearLayout row, int number, boolean moon) {
+        Context c = getContext();
+        TextView n = Ui.text(c, String.valueOf(number), number > 99 ? 10 : 12.5f, 700, 0xFFFFFFFF);
+        n.setGravity(Gravity.CENTER);
+        n.setBackground(Ui.shape(c, moon ? p.violet : p.amber, 0, 99, false));
+        n.setContentDescription("Place " + number);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26));
+        gl.setMarginEnd(Ui.dp(c, 12));
+        row.addView(n, gl);
     }
 
     private String detail(Moment m) {
