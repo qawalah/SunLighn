@@ -1,4 +1,4 @@
-# Plan a trip with Claude (proposed, 2026-11-28)
+# AI planner (proposed, 2026-11-28; owner's answers the same day)
 
 Owner: "an interactive AI support feature, prompt-like: you tell it the city and the time of your visit and it creates a
 plan of shots, the camera you have, how you want the shots and so on." A future feature: nothing here is built. This is
@@ -89,3 +89,15 @@ booking anything, photos of the places, sharing the conversation. A plan for man
    and changes afterwards?
 6. **Sun and moon in one plan?** Elsewhere they are never in one list; a trip may want both (two groups, as the "grouped
    by type" rule).
+
+## Owner's answers (2026-11-28)
+
+1. **Home.** A card on Home (with the modes).
+2. **Name: AI planner.** Used everywhere (the card, the screen, the guide). "Plan with Claude" in this file reads as AI planner.
+3. **The owner's key in the app for now** (the City covers key), the server later (phase 2).
+4. **Cameras are kept in the user profile**: on the phone now, and in the account's profile on the server once
+   signed in (People, 0.2), so they follow the person. More than one camera can be saved; the planner asks which one.
+5. **A short form plus edits**: the form (city, days, camera, sun / moon, on foot / drone, a line of words), one press
+   makes the plan, then changes by hand or by asking. Claude asks back **only when it must** (a city it cannot place,
+   a wish it cannot read); otherwise no chat.
+6. **Sun and moon in one plan, as two groups** (Sun shots, then Moon shots, each under its name).

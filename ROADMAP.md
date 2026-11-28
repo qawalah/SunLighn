@@ -5,13 +5,14 @@ What is planned or proposed, newest thinking first. Done work moves to the decis
 Done in 3.6.0 (see its decisions): two tools instead of three (Where to stand folded into Build the shot); When on
 one line; the trip lists a line once; a sun behind the subject's ground is left out; the Terrain map at night.
 
-## Proposed: Plan a trip with Claude (owner, 2026-11-28)
+## Proposed: AI planner (owner, 2026-11-28; answers given)
 
 - Tell it the city, the days, your camera and how you want the shots; it asks what it still needs and gives back a trip
   of real shots in Saved. Claude picks the landmarks and builds the days; every sun and moon fact comes from the app's
   own maths through tools (`Spots.find`, `Street`, `Astro`, `Places`, `Buildings`). First a **Your camera** setting
   (phone zooms or sensor and lenses). Phase 1 the owner's key on the phone (as City covers), phase 2 through the server.
-  Design and six questions for the owner: `docs/superpowers/specs/2026-11-28-plan-a-trip-design.md`.
+  Owner: a card on Home, named AI planner, the key in the app for now, cameras in the user profile, a short form plus
+  edits (asks back only when it must), sun and moon as two groups. Design: `docs/superpowers/specs/2026-11-28-plan-a-trip-design.md`.
 
 ## Waiting for the owner (3.24)
 
