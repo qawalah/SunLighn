@@ -9,7 +9,7 @@ final class Flow {
     // taken, so a saved route from before opens Build the shot (decode). 3.24 (owner, 2026-11-22): three tools and Now.
     // Find the spot (4) is a new number, so an old saved route never lands in it.
     static final int HOME = 0, LINE = 1, BUILD = 3, FIND = 4, NOW = 5;
-    /** 4.1: the AI planner, a card on Home with no steps of its own (a screen like Saved, never a saved route). */
+    /** 4.2: the AI planner, a card on Home with no steps of its own (a screen like Saved, never a saved route). */
     static final int PLAN = 6;
     private static final int OLD_STAND = 2;
     static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9;
@@ -21,7 +21,7 @@ final class Flow {
             {SUBJECT, COMPOSE, SHOT},
             {SUBJECT, SUN, SPOTS, SHOT},     // 3.24: every spot and date, on the map; 3.24.1: how you want the sun first
             {HERE},                          // 3.24: Now, one screen
-            {},                              // 4.1: the AI planner, its own screen
+            {},                              // 4.2: the AI planner, its own screen
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it"};

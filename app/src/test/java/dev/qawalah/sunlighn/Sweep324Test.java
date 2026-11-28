@@ -298,7 +298,7 @@ public class Sweep324Test {
     /** Now with no location yet, then a tap; Look through the camera; restart and process death; Back. */
     @Test public void nowWithoutLocationThenTap() throws Exception {
         launch(null, null, null);
-        click(byDescription("Now"));
+        click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
         assertStep("Step Now");
         shot("now-no-location");
         assertTrue("Now with no place says what to do", walk(root(), "location", true, false) != null
@@ -328,7 +328,7 @@ public class Sweep324Test {
     private void nowIn(String where, double lat, double lon) throws Exception {
         for (int moon = 0; moon <= 1; moon++) {
             launch(clean().putBoolean("moon", moon == 1).putString("here_lat", "" + lat).putString("here_lon", "" + lon), null, null, null);
-            click(byDescription("Now"));
+            click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
             assertStep("Step Now");
             DayChart dc = (DayChart) ofType(root(), DayChart.class);
             assertNotNull(where + ": the day chart", dc);
@@ -355,7 +355,7 @@ public class Sweep324Test {
     /** Now never touches a tool: after Now, Continue opens the tool as it was. */
     @Test public void nowKeepsTheToolsPoints() throws Exception {
         launch(YOU, SUB, "4,0,2+");
-        click(byDescription("Now"));
+        click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
         act.tapMap(new GeoPoint(51.52, -0.10));
         idle();
         act.onBackPressed();
@@ -420,7 +420,7 @@ public class Sweep324Test {
         assertTrue("Home after the first guides: " + seen, onHome());
         recreate();
         assertNull("a restart does not show the first guides again", ofType(root(), Tutorial.class));
-        for (String mode : new String[]{"Line up a street", "Find the spot", "Build the shot", "Now"}) {
+        for (String mode : new String[]{"Line up a street", "Find the spot", "Build the shot", "Now, the light where you are"}) {
             click(byDescription(mode));
             for (int i = 0; i < 4; i++) {
                 idle();

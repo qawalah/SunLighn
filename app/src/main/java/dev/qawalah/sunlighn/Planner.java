@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * The AI planner (4.1, owner 2026-11-28: "you tell it the city and time of your visit and it creates a plan of shots,
+ * The AI planner (4.2, owner 2026-11-28: "you tell it the city and time of your visit and it creates a plan of shots,
  * the camera you have, how you want the shots"). Two halves:
  * <ol>
  *   <li><b>Claude</b> ({@link #ask}): reads the form and the wishes, knows the city, and names the subjects worth shooting

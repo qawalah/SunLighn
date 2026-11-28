@@ -71,7 +71,7 @@ final class Places {
         }).start();
     }
 
-    /** The same search on this thread (4.1, the AI planner); null when it could not be made. Never on the main thread. */
+    /** The same search on this thread (4.2, the AI planner); null when it could not be made. Never on the main thread. */
     static List<Place> searchNow(String query, double[] near) {
         Place typed = coordinates(query);
         if (typed != null) {

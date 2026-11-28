@@ -217,7 +217,7 @@ final class Social {
         try {
             if (!signedIn(c)) return false;
             try {
-                syncCameras(c);                                     // 4.1: the cameras ride along, offline first too
+                syncCameras(c);                                     // 4.2: the cameras ride along, offline first too
             } catch (IOException offline) {
                 return moved;
             }
@@ -394,7 +394,7 @@ final class Social {
         return null;
     }
 
-    // ------------------------------------------------------------------ cameras (4.1, server 0.3)
+    // ------------------------------------------------------------------ cameras (4.2, server 0.3)
 
     /**
      * The cameras changed on this phone: send them when there is a network (the outbox's own pass). Owner, 2026-11-28:

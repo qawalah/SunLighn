@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * The AI planner's screen (4.1, owner 2026-11-28): a short form (where, when, the camera, sun or moon, on foot or a
+ * The AI planner's screen (4.2, owner 2026-11-28): a short form (where, when, the camera, sun or moon, on foot or a
  * drone, a line of your own words), Make the plan, then the plan to change by hand (another day, remove) or by asking.
  * A question comes back only when Claude cannot plan without it. Save the trip puts the shots in Saved under the city,
  * sets the trip's days and opens Saved. Sun and moon shots are two groups (owner).

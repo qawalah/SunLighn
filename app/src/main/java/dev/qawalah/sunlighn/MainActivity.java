@@ -77,12 +77,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private SettingsSheet settings;
     private Trip trip;
     private PeopleScreen people;
-    private PlannerScreen planner;     // 4.1: the AI planner
+    private PlannerScreen planner;     // 4.2: the AI planner
     private FrameScreen frame;
     private SearchScreen search;
     private ComposeScreen compose;
     private int insetTop, insetBottom;
     private HomeScreen home;
+    private TabBar tabs;                         // 4.1: Plan, Now, Saved, People, Settings at the foot
+    private boolean tabsShown;
+    private int sheetBottom = -1;
     private Flow flow = new Flow();              // where the user is: Home, or a tool and its step
     private LinearLayout stepRow, searchRow;
     private TextView stepText, bodyText;
@@ -421,14 +424,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         // 3.9: the credit and the scale sit at the foot of the map, above the sheet (they crowded the top, "messy").
         map.setScaleOffset(Ui.dp(this, 16), Ui.dp(this, 52));
-        if (home != null) home.setInsets(insetTop, insetBottom);
         map.redraw();
-        sheet.setInsets(insetTop, insetBottom);
+        sheetBottom = -1;
+        if (tabs != null) tabs.setInsetBottom(insetBottom);
+        applyBottoms();                            // Home, Settings, Saved, People and the sheet: above the tabs too
         if (tutorial != null) tutorial.setInsets(insetTop, insetBottom);
-        if (settings != null) settings.setInsets(insetBottom);
-        if (trip != null) trip.setInsets(insetTop, insetBottom);
-        if (people != null) people.setInsets(insetTop, insetBottom);
-        if (planner != null) planner.setInsets(insetTop, insetBottom);
+        if (planner != null) planner.setInsets(insetTop, insetBottom);   // 4.2: the tabs step aside over it
         if (frame != null) frame.setInsets(insetTop, insetBottom);
         if (search != null) search.setInsets(insetTop, insetBottom);
         if (compose != null) compose.setInsets(insetTop, insetBottom);
@@ -941,6 +942,74 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         FrameLayout.LayoutParams sn = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         sn.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         root.addView(snack, sn);
+
+        // 4.1 (owner: "5 tabs in the main screen"): the tab bar stands on top of the top-level screens. Whatever is
+        // added to or taken from the screen, it works out again whether it shows and which tab is lit.
+        tabs = new TabBar(this, p, this::onTab);
+        tabs.setVisibility(View.GONE);
+        root.addView(tabs, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        root.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { if (child != tabs) root.post(MainActivity.this::updateTabs); }
+            @Override public void onChildViewRemoved(View parent, View child) { if (child != tabs) root.post(MainActivity.this::updateTabs); }
+        });
+    }
+
+    // ---- the tabs (4.1) ----
+
+    /** Shown on Home, Now, Saved, People and Settings; hidden inside a tool, the viewfinder, search and the guides. */
+    private void updateTabs() {
+        if (tabs == null) return;
+        boolean top = home != null || trip != null || people != null || settings != null
+                || (flow.tool == Flow.NOW && home == null);
+        boolean show = top && tutorial == null && frame == null && compose == null && search == null && mapLook == null
+                && planner == null;            // 4.2: the AI planner is a screen of its own, with Back
+        int sel = settings != null ? TabBar.SETTINGS : people != null ? TabBar.PEOPLE : trip != null ? TabBar.SAVED
+                : home != null ? TabBar.PLAN : TabBar.NOW;
+        tabs.setVisibility(show ? View.VISIBLE : View.GONE);
+        tabs.setInsetBottom(insetBottom);
+        if (show) {
+            if (sel != tabs.selected()) tabs.select(sel);
+            if (root.getChildAt(root.getChildCount() - 1) != tabs) tabs.bringToFront();
+        }
+        tabsShown = show;
+        applyBottoms();
+    }
+
+    /** The room at the foot of a screen: the navigation bar, and the tabs when they show. */
+    private int navBottom() {
+        return insetBottom + (tabsShown ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);
+    }
+
+    private void applyBottoms() {
+        int b = navBottom();
+        if (home != null) home.setInsets(insetTop, b);
+        if (settings != null) settings.setInsets(b);
+        if (trip != null) trip.setInsets(insetTop, b);
+        if (people != null) people.setInsets(insetTop, b);
+        if (b != sheetBottom) {
+            sheetBottom = b;
+            sheet.setInsets(insetTop, b);
+        }
+    }
+
+    /** A tab pressed: the screens over Home close, then the one asked for opens (Saved, People, Settings over Home). */
+    private void onTab(int t) {
+        if (t == tabs.selected() && tabsShown) return;
+        closeSettings();
+        closePeople();
+        closeTrip();
+        if (t == TabBar.NOW) {
+            if (flow.tool != Flow.NOW || home != null) startTool(Flow.NOW);
+            return;
+        }
+        if (home == null) {                        // from Now: Home first, so Back from Saved comes back to it
+            flow.tool = Flow.HOME;
+            enterStep();
+        }
+        if (t == TabBar.SAVED) showTrip();
+        else if (t == TabBar.PEOPLE) showPeople();
+        else if (t == TabBar.SETTINGS) showSettings();
+        updateTabs();
     }
 
     // ---- saying what happened, with a way back ----
@@ -990,7 +1059,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
-        int want = (overMap ? sheet.getHeight() : insetBottom) + Ui.dp(this, 12);
+        int want = (overMap ? Math.max(sheet.getHeight(), navBottom()) : navBottom()) + Ui.dp(this, 12);
         if (l.bottomMargin != want) {
             l.bottomMargin = want;
             snack.setLayoutParams(l);
@@ -3095,7 +3164,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             startNow();
             return;
         }
-        if (tool == Flow.PLAN) {                   // 4.1: the AI planner, a screen of its own over Home
+        if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
             showPlanner();
             return;
         }
@@ -3147,6 +3216,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             flow.moon = moon;
             prefs.edit().putBoolean("moon", moon).apply();
             p.setMoon(moon);
+            if (tabs != null) tabs.select(tabs.selected());   // the lit tab takes the new accent
             if (home != null) home.refresh(moon, continueText());
             else if (flow.current() == Flow.SHOT) {
                 flow.back();                       // Your shot was the other body's moment: choose again for this one
@@ -3173,7 +3243,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         root.addView(people, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    // ---- the AI planner (4.1) ----
+    // ---- the AI planner (4.2) ----
 
     private void showPlanner() {
         if (planner != null) return;

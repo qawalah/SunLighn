@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Your cameras (4.1, owner 2026-11-28: "cameras can be saved in user profile"). A phone with its zooms, or a camera with
+ * Your cameras (4.2, owner 2026-11-28: "cameras can be saved in user profile"). A phone with its zooms, or a camera with
  * its sensor and lenses. Kept on this phone, and in the account's profile on the server once signed in
  * ({@link Social#putCameras}), so they follow the person. The AI planner plans for the one chosen. Every length here is
  * a full-frame one (what the rest of the app speaks): a phone's 1x is about 24 mm, an APS-C lens of 50 mm about 75 mm.

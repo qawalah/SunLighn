@@ -5,7 +5,7 @@ What is planned or proposed, newest thinking first. Done work moves to the decis
 Done in 3.6.0 (see its decisions): two tools instead of three (Where to stand folded into Build the shot); When on
 one line; the trip lists a line once; a sun behind the subject's ground is left out; the Terrain map at night.
 
-Done in 4.1.0 (see its decisions): the AI planner on Home, cameras in the profile. Left for later: the planner through
+Done in 4.2.0 (see its decisions): the AI planner on Home, cameras in the profile. Left for later: the planner through
 the server (no key on the phone), Remind me for all, the planner counting hills and buildings per spot.
 
 ## Waiting for the owner (3.24)

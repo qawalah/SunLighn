@@ -47,7 +47,7 @@ final class Zones {
     }
 
     /**
-     * The place's zone on this thread (4.1, the AI planner works on one): the one known, else asked; null without a
+     * The place's zone on this thread (4.2, the AI planner works on one): the one known, else asked; null without a
      * network (the phone's zone then, as before). Never on the main thread.
      */
     static TimeZone fetchNow(Context c, double lat, double lon) {
