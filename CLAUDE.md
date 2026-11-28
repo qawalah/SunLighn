@@ -42,8 +42,9 @@ sun path to read, which is the point: PhotoPills does the latter. Rebuilt as 2.0
 read it before changing screens); two tools since 3.6.0 (Where to stand folded into Build the shot); three tools and
 Now since 3.24.0 (owner, 2026-11-22: each tool starts from something else).
 
-**The route (3.0; three tools and Now since 3.24).** The app opens on **Home** (`HomeScreen.java`): Sun / Moon (each with its
-icon), four modes, simplest first, each a row card with its name and one line of words on the left and its icon on the
+**The route (3.0; three tools and Now since 3.24).** The app opens on **Home** (`HomeScreen.java`, the **Plan** tab since 4.1;
+the tabs Plan, Now, Saved, People, Settings at the foot, `TabBar`): Sun / Moon (each with its
+icon), three tools (Now a tab since 4.1), simplest first, each a row card with its name and one line of words on the left and its icon on the
 right (Now a mode card like the rest since 3.24.2, owner), then a Continue card for the tool left unfinished, then How it
 works and **Which mode?**, all on one screen (3.3, owner's sketch; was
 icon in the middle, 3.1). Each tool is a few steps (`Flow.java`: tool, body, step; Back walks back). Every tool ends on
@@ -232,7 +233,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home | a mode (four cards), Continue, How it works, Which mode?; the dock at the foot: Saved, People, Settings (4.0) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | a tool (three cards), Continue, How it works, Which mode?; the tabs at the foot: Plan, Now, Saved, People, Settings (4.1) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -266,7 +267,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Slider, pinch, ruler | A value | Distance (Build the shot's Settings); lens; time |
 | Filled accent button | The one main action of the step | Next; See it in the viewfinder (When); Stand here; Open the viewfinder |
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
-| A dock key: an icon with its name under it, at the foot (4.0) | Opens a screen of its own | Home: Saved, People, Settings |
+| A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Plan (Home), Now, Saved, People, Settings; hidden inside a tool, the viewfinder, search and the guides |
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
@@ -299,6 +300,7 @@ other end.
 | A tool, step 1 | Home |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
+| A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home; Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
 and back on Home the old one returns. Build it is kept as it was left while Your shot shows. A screen restart
@@ -308,6 +310,7 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
+Added in 4.1: **Plan** = the tab that shows Home; **tabs** = the bar of five at the foot (Plan, Now, Saved, People, Settings).
 Added in 3.24.1: **How you want it** = Find the spot's step 2 (the step bar; its sheet asks "How do you want the sun?");
 **Auto / Fixed** = whether the distances come from the lens range or are set by the user (3.24.3; 3.24.1: from the
 sun's height). **Pie** (in code) = the shaded area of every spot on Find the spot's map. **1x, 3x, 5x** = a phone's zoom,
@@ -700,6 +703,19 @@ is confusing; the collapsed ones are also critical". Claude's calls (not yet con
 - Sun height is one value (0° to 40°), not a range: 3.24.0's range was used by its middle only, which read as an odd
   "11.1° up" on the answer. An old 3.24.0 "height" choice reads as On top.
 - A route saved in 3.24.0 keeps its place (Find the spot's routes are written with a "+" since this step came, `Flow`).
+
+## Decisions for 4.1.0 (2026-11-28)
+Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or Me for the fifth, "Settings". Claude's calls
+(not yet confirmed):
+- **Five tabs** (`TabBar`): **Plan** (Home with its three tools and Continue; the icon is the store icon's three points on
+  one line, `ic_plan`), **Now**, **Saved**, **People**, **Settings**. Icon over name; the one shown has a short accent line
+  over its icon (Home's Sun / Moon underline) and its name in bold; the rest muted. It replaces 4.0's three-key dock.
+- **Now left Home's cards** for its tab (Home has the three tools again). Its tab is described "Now, the light where you
+  are": the Now screen has its own "Now" key (back to the time now).
+- The bar shows on Home, Now, Saved, People and Settings, and steps aside inside a tool's steps, the viewfinder, search,
+  the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
+  (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
+  (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
 ## Decisions for 4.0.0 (2026-11-27)
 Owner, with two phone screenshots: Your shot's area under the picture is "messy" ("I dont just want a clean up, I am open

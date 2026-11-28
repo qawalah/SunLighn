@@ -30,8 +30,6 @@ final class HomeScreen extends FrameLayout {
     private final LinearLayout content;
     private final CoverDisc disc;
     private int insetTop, insetBottom;
-    private static final int DOCK = 64;          // the dock's height above the navigation bar, dp
-    private LinearLayout dock;
     private boolean moon;
     private String continueText;
 
@@ -69,14 +67,13 @@ final class HomeScreen extends FrameLayout {
         Context c = getContext();
         content.removeAllViews();
         int pad = Ui.dp(c, p.design == Ui.POCKET ? 20 : 16);
-        content.setPadding(pad, insetTop + Ui.dp(c, 12), pad, insetBottom + Ui.dp(c, DOCK + 16));
+        content.setPadding(pad, insetTop + Ui.dp(c, 12), pad, insetBottom + Ui.dp(c, 24));
         disc.invalidate();
 
-        // 4.0 (owner, 2026-11-27: not happy where the keys were, crowded over the cover's disc): Saved, People and
-        // Settings leave the head for a dock at the foot, in reach of the thumb; the head is the name alone.
+        // 4.0: Saved, People and Settings left the head (crowded over the cover's disc); 4.1: they are tabs, with Plan
+        // and Now, in the bar MainActivity puts at the foot. The head is the name alone.
         boolean pocket = p.design == Ui.POCKET;
         content.addView(Ui.text(c, "SunWhere", pocket ? 20 : 26, 700, p.text), new LinearLayout.LayoutParams(-1, -2));
-        buildDock();
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
         if (pocket) {
@@ -112,8 +109,7 @@ final class HomeScreen extends FrameLayout {
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 10 : 16);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
         addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
-        // 3.24.2 (owner: "make the live view a main mode like the rest"): Now is a tool card too
-        addTool(Flow.NOW, Ui.Icon.NOW, "The " + b + " where you are, now.", g);
+        // 4.1: Now is a tab of its own (3.24.2 made it a fourth card here)
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
         if (continueText != null && p.readoutLike()) {
@@ -154,52 +150,6 @@ final class HomeScreen extends FrameLayout {
     }
 
     private String body() { return moon ? "moon" : "sun"; }
-
-    /**
-     * The dock (4.0): Saved, People and Settings, each a drawn icon with its name under it, standing on the foot of
-     * the screen over a hairline, so they never sit on the cover's disc and the thumb reaches them.
-     */
-    private void buildDock() {
-        Context c = getContext();
-        if (dock != null) removeView(dock);
-        dock = new LinearLayout(c);
-        dock.setOrientation(LinearLayout.VERTICAL);
-        dock.setClickable(true);                     // taps between the keys do not fall through to the list
-        int bg = p.design == Ui.APPLIANCE ? p.panel : p.bg;
-        dock.setBackgroundColor(bg);
-        View rule = new View(c);
-        rule.setBackgroundColor(p.line);
-        dock.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
-        LinearLayout row = new LinearLayout(c);
-        row.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
-        row.addView(dockKey(Ui.Icon.SAVED, "Saved", v -> host.showSaved()), new LinearLayout.LayoutParams(0, -1, 1f));
-        row.addView(dockKey(Ui.Icon.PEOPLE, "People", v -> host.showPeople()), new LinearLayout.LayoutParams(0, -1, 1f));
-        row.addView(dockKey(Ui.Icon.SETTINGS, "Settings", v -> host.showSettings()), new LinearLayout.LayoutParams(0, -1, 1f));
-        dock.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(c, DOCK - 1)));
-        dock.setPadding(0, 0, 0, insetBottom);
-        addView(dock, new LayoutParams(-1, -2, Gravity.BOTTOM));
-    }
-
-    private View dockKey(Ui.Icon icon, String name, OnClickListener click) {
-        Context c = getContext();
-        LinearLayout k = new LinearLayout(c);
-        k.setOrientation(LinearLayout.VERTICAL);
-        k.setGravity(Gravity.CENTER);
-        android.widget.ImageView i = new android.widget.ImageView(c);
-        i.setImageDrawable(Ui.icon(c, icon, p.text));
-        k.addView(i, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
-        TextView t = Ui.text(c, name, 12.5f, 600, p.text);
-        t.setSingleLine(true);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-        tl.topMargin = Ui.dp(c, 4);
-        k.addView(t, tl);
-        k.setContentDescription(name);
-        k.setClickable(true);
-        Ui.pressable(k);
-        k.setOnClickListener(click);
-        return k;
-    }
-
 
     /** "Get the sun exactly where / you want it in your photo.", the two words that matter large, bold, coloured. */
     private CharSequence coverWords(Context c) {

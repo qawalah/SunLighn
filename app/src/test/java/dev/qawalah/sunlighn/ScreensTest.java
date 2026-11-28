@@ -881,6 +881,40 @@ public class ScreensTest {
         shot("17-your-shot-publish-waiting");
     }
 
+    /** 4.1: five tabs at the foot of the top-level screens; each opens its screen, Plan and Back come Home. */
+    @Test public void fiveTabs() throws Exception {
+        goHome();
+        idle();
+        assertNotNull(byDescription("Plan"));
+        shot("50a-tabs-plan");
+        click(byDescription("Saved"));
+        idle();
+        shot("50b-tabs-saved");
+        click(byDescription("People"));
+        idle();
+        shot("50c-tabs-people");
+        click(byDescription("Settings"));
+        idle();
+        shot("50d-tabs-settings");
+        click(byDescription("Now, the light where you are"));
+        idle();
+        assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("the tabs show on Now", byDescription("Plan"));
+        shot("50e-tabs-now");
+        click(byDescription("Plan"));
+        idle();
+        assertNotNull("Plan is Home", byDescription("Line up a street"));
+        click(byDescription("Saved"));
+        idle();
+        act.onBackPressed();                                   // Back from a tab over Home: Home
+        idle();
+        assertNotNull(byDescription("Line up a street"));
+        click(byDescription("Line up a street"));               // inside a tool the tabs step aside
+        idle();
+        View plan = walk(root(), "Plan", false, true);
+        assertTrue("no tabs inside a tool", plan == null || !plan.isShown());
+    }
+
     // ---- People (3.37) ----
 
     private void signedInAs(String name, String base) {

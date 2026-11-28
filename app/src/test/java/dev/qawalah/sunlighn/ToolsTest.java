@@ -68,7 +68,7 @@ public class ToolsTest {
         idle();
     }
 
-    /** Home: the four modes, simplest first (Now a card like the rest, 3.24.2), and Continue, on one screen in every design. */
+    /** Home: the three tools, simplest first, and Continue, above the tabs (4.1: Now is a tab), in every design. */
     @Test public void homeHasThreeToolsAndNow() throws Exception {
         String[] names = {"classic", "pocket", "readout", "appliance"};
         for (int d = 0; d < names.length; d++) {
@@ -79,14 +79,17 @@ public class ToolsTest {
             View now = describedFrom("Continue");
             int[] at = new int[2];
             int last = 0;
-            for (View v : new View[]{line, find, build, byDescription("Now"), now}) {
+            View bar = describedFrom("Plan").getParent() instanceof View ? (View) describedFrom("Plan").getParent() : null;
+            for (View v : new View[]{line, find, build, now}) {
                 assertTrue("a size", v.getHeight() > 0);
                 v.getLocationOnScreen(at);
                 assertTrue(names[d] + ": in order, simplest first", at[1] > last);
                 last = at[1];
             }
             shot("40-home-" + names[d]);
-            assertTrue(names[d] + ": Continue, under Now, fits on the screen", last + now.getHeight() <= root().getHeight());
+            // 4.1: Continue clears the tab bar (Plan, Now, Saved, People, Settings)
+            bar.getLocationOnScreen(at);
+            assertTrue(names[d] + ": Continue fits above the tabs", last + now.getHeight() <= at[1]);
             ctl.pause().stop().destroy();
         }
     }
@@ -302,7 +305,7 @@ public class ToolsTest {
     @Test public void nowShowsTheLightWhereYouAre() throws Exception {
         open(prefs().putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,2"));
-        click(byDescription("Now"));          // 3.24.2: a mode card like the others
+        click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
         assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Look through the camera"));
         assertNotNull(ofType(root(), DayChart.class));

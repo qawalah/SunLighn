@@ -677,7 +677,7 @@ final class Ui {
         TOOL_BUILD(R.drawable.ic_tool_build), TOOL_FIND(R.drawable.ic_tool_find), NOW(R.drawable.ic_now), DIRECTIONS(R.drawable.ic_directions), VIEWFINDER(R.drawable.ic_viewfinder),
         LIST(R.drawable.ic_list), CHART(R.drawable.ic_chart), CUBE(R.drawable.ic_cube),
         WARNING(R.drawable.ic_warning), INFO(R.drawable.ic_info), CLOCK(R.drawable.ic_clock), HILL(R.drawable.ic_hill), CHECK(R.drawable.ic_check), NORTH(R.drawable.ic_north), PEOPLE(R.drawable.ic_people), HEART(R.drawable.ic_heart),
-        PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe);
+        PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan);
         final int res;
         Icon(int res) { this.res = res; }
     }
