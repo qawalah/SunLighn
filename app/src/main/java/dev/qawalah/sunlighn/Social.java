@@ -216,6 +216,11 @@ final class Social {
         boolean moved = false;
         try {
             if (!signedIn(c)) return false;
+            try {
+                syncCameras(c);                                     // 4.1: the cameras ride along, offline first too
+            } catch (IOException offline) {
+                return moved;
+            }
             JSONArray out;
             synchronized (LOCK) { out = outbox(c); }
             for (int i = 0; i < out.length(); i++) {
@@ -387,6 +392,47 @@ final class Social {
     private static JSONObject find(JSONArray a, String id) {
         for (int i = 0; i < a.length(); i++) if (id.equals(a.optJSONObject(i).optString("id"))) return a.optJSONObject(i);
         return null;
+    }
+
+    // ------------------------------------------------------------------ cameras (4.1, server 0.3)
+
+    /**
+     * The cameras changed on this phone: send them when there is a network (the outbox's own pass). Owner, 2026-11-28:
+     * "cameras can be saved in user profile".
+     */
+    static void putCameras(Context c) {
+        if (signedIn(c)) sync(c, null);
+    }
+
+    /** Cameras changed on this phone go up (the outbox's pass). Throws when there is no network: tried again next pass. */
+    static void syncCameras(Context c) throws IOException {
+        android.content.SharedPreferences sp = prefs(c);
+        if (!sp.getBoolean("cameras_dirty", false)) return;
+        Reply r = call(c, "PUT", "/api/me/cameras", token(c), sp.getString("cameras", "[]").getBytes(StandardCharsets.UTF_8),
+                "application/json");
+        if (r.status >= 200 && r.status < 300) sp.edit().putBoolean("cameras_dirty", false).apply();
+    }
+
+    /**
+     * None on this phone: the profile's cameras come down (a new phone, the same account), once. Asked when the AI planner
+     * opens; {@code got} runs on the main thread when some came.
+     */
+    static void pullCameras(Context c, Runnable got) {
+        Context app = c.getApplicationContext();
+        android.content.SharedPreferences sp = prefs(app);
+        if (!signedIn(app) || sp.getBoolean("cameras_pulled", false) || !Cameras.fromJson(sp.getString("cameras", "[]")).isEmpty()) return;
+        async(() -> {
+            try {
+                Reply r = call(app, "GET", "/api/me/cameras", token(app), null, null);
+                if (r.status != 200) return;
+                sp.edit().putBoolean("cameras_pulled", true).apply();
+                if (Cameras.fromJson(r.text()).isEmpty() || !Cameras.fromJson(sp.getString("cameras", "[]")).isEmpty()) return;
+                sp.edit().putString("cameras", r.text()).apply();
+                toMain(got);
+            } catch (IOException offline) {
+                // asked again the next time the planner opens
+            }
+        });
     }
 
     // ------------------------------------------------------------------ people, likes, feed (server 0.2)

@@ -87,6 +87,15 @@ it and the body at the time on the **day chart** (drag the chart or the body on 
 the shadows of the buildings on the 3D map at that time, and **Look through the camera**: the viewfinder with no subject
 (`FrameScreen.Line.free`, `FrameView.setFree`: no line, nothing lined up, no Remind me, Share, Save, Height or Move),
 Compass and AR as usual.
+
+**AI planner** (4.1, `Flow.PLAN`, no steps: a screen of its own, `PlannerScreen.java`, like Saved): the fifth card on Home.
+A short form (where, the first day and how many days, **Your camera**, Sun / Moon / Both, On foot / Drone, a line of your own
+words), **Make the plan**; Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
+The plan: **Sun shots** and **Moon shots**, each a card (when, the subject, the side and height, Distance, the lens in mm and
+x, why), with **Another day** (every day it works) and Remove; **Left out** (with why); **Change it by asking**; **Save the
+trip** puts the shots in Saved under the city (Find the spot's shots: they reopen there), sets the trip's days and opens
+Saved's Trip. Claude (`Planner.ask`, the owner's key, as City covers) only names the subjects and how to shoot each; every
+time and spot comes from `Spots.find` (`Planner.assemble`, tested), no two shots within 90 minutes.
 The step bar on top of the map says `3 of 4 · When` (Now: just `Now`), has Back and a Sun / Moon dropdown. Sun and moon
 are never in one list. Saved and Settings are on Home.
 
@@ -152,6 +161,10 @@ are never in one list. Saved and Settings are on Home.
   `.sunwhere` file (plain text: each shot's name and its `sunwhere://shot?d=` link), sent through the share menu and opened
   from a chat, a file manager or Saved, Open a file (tested); `RangeBar.java` the two-thumb slider; `UserBuildings.java` the
   buildings the owner added.
+- `Planner.java` (4.1) the AI planner: Claude's half (`prompt`, a hand-written `schema`, `parse`, `ask`; `fake` for the
+  tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
+  `Cameras.java` your cameras (a phone's zooms, or a sensor and lenses, all said in full-frame mm), kept on the phone and in
+  the account's profile (`Social.syncCameras`, server `GET/PUT /api/me/cameras`).
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
@@ -232,13 +245,14 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home | a mode (four cards), Continue, How it works, Which mode?; the dock at the foot: Saved, People, Settings (4.0) | Sun / Moon | the colours change (Reveal) |
+| Home | a mode (four cards) or the AI planner (a fifth), Continue, How it works, Which mode?; the dock at the foot: Saved, People, Settings (4.0) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
+| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words; on the plan Another day, Remove; a question's answer | the plan's cards in two groups, each with its time, spot and lens; what Claude is doing, step by step; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
@@ -271,7 +285,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
-| A row card: name and words on the left, icon on the right | Starts a mode | Home (Line up a street, Find the spot, Build the shot, Now) |
+| A row card: name and words on the left, icon on the right | Starts a mode | Home (Line up a street, Find the spot, Build the shot, Now, AI planner) |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20) | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
@@ -292,6 +306,7 @@ other end.
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
 | Find the spot, How you want it / Where to stand | One step back (Your subject / How you want it); the choices stay |
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
+| AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
 | Saved | Back to Home (where it is opened). Saved as you go |
 | Sheet pulled to full | Goes back to half |
@@ -308,6 +323,10 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
+Added in 4.1.0: **AI planner** = the card on Home and its screen (never "assistant" or "AI support"); **Your camera** = the
+camera the plan is made for (a phone or a camera, in the profile); **Make the plan**, **Save the trip**, **Change the plan**
+= its keys; **Left out** = the ideas the app found do not work on the days, with why; **Sun shots** / **Moon shots** = its two
+groups.
 Added in 3.24.1: **How you want it** = Find the spot's step 2 (the step bar; its sheet asks "How do you want the sun?");
 **Auto / Fixed** = whether the distances come from the lens range or are set by the user (3.24.3; 3.24.1: from the
 sun's height). **Pie** (in code) = the shaded area of every spot on Find the spot's map. **1x, 3x, 5x** = a phone's zoom,
@@ -700,6 +719,32 @@ is confusing; the collapsed ones are also critical". Claude's calls (not yet con
 - Sun height is one value (0° to 40°), not a range: 3.24.0's range was used by its middle only, which read as an odd
   "11.1° up" on the answer. An old 3.24.0 "height" choice reads as On top.
 - A route saved in 3.24.0 keeps its place (Find the spot's routes are written with a "+" since this step came, `Flow`).
+
+## Decisions for 4.1.0 (2026-11-28)
+Owner: "an interactive AI support feature, prompt like: you tell it the city and time of your visit and it creates a plan of
+shots, the camera you have, how you want the shots"; then: on Home, named **AI planner**, the owner's key in the app for now
+(the server later), cameras saved in the user profile, "short form plus edits, or back and forth if only required", sun and
+moon as two groups; "Build". Spec: `docs/superpowers/specs/2026-11-28-plan-a-trip-design.md`. Claude's calls (not yet
+confirmed):
+- **Two halves, not a tool loop.** One request to Claude (structured output, the schema by hand as in 3.31, `claude-opus-5-5`
+  with the server-side fallback, effort medium) returns up to 12 ideas: a landmark, its coordinates, kind and height, the
+  body, where it sits, the side, sunset / sunrise / any, the height range and the lens range. Each landmark is then looked up
+  on Nominatim (one a second) and moved to the map's point when it is within 3 km; then `Spots.find` over the days. The spec's
+  tool calls (Claude asking the app question by question) were dropped: slower, dearer, and the same answer.
+- **Sharing out the days**: ideas in Claude's order; each takes its first day that is 90 minutes clear of the shots already
+  taken; one that cannot is Left out ("every time it works another shot is planned"). A moon idea needs the moon half lit.
+- **Your camera**: a phone (its zooms; 1x = 24 mm) or a camera (Full frame, APS-C 1.5, Micro Four Thirds 2, 1-inch 2.7; its
+  lenses as "24-70, 70-200, 50"); the plan's lenses stay within it. With none saved the form shows "My phone, 0.5x 1x 3x" as a
+  guess and saves nothing until Edit (so a profile's cameras are not overwritten by a guess before they come down).
+- **The profile** (server 0.3): `GET/PUT /api/me/cameras`, a JSON list of at most 12, 8 KB, private (never on a page). The
+  phone sends a change with the outbox's pass (offline first); with none on the phone, the profile's come down once.
+- **Save the trip**: the shots go to Saved under the city as typed (cleaned), as Find the spot's shots at their moments; the
+  Trip's days become the visit's; Saved opens on the Trip tab. Nothing is saved before that.
+- **Privacy**: sent to Anthropic the city, the days, the camera, the words and the answers; never your location.
+- **Found on the way**: `Trip.addShot` never copied `tool` or `city`, so every saved shot reopened in Line up a street
+  (3.25's B-14 never worked). Fixed; LESSONS.md.
+- Not done: the planner through the server (no key on the phone), Remind me for all, the ground, hills and buildings per
+  spot (level ground, said on screen, as Find the spot), a restart keeping the screen, more than one city a plan.
 
 ## Decisions for 4.0.0 (2026-11-27)
 Owner, with two phone screenshots: Your shot's area under the picture is "messy" ("I dont just want a clean up, I am open

@@ -196,7 +196,13 @@ final class Covers {
      * Asks for the Anthropic API key (Settings, and Saved's Add city covers). Saved, it turns covers on and runs
      * {@code then}.
      */
-    static void askKey(Context c, Ui.Palette p, Runnable then) {
+    static void askKey(Context c, Ui.Palette p, Runnable then) { askKey(c, p, then, true); }
+
+    /**
+     * The same key for the AI planner (4.1, {@code covers} false): its own words, and covers are left as they are (asking
+     * for a plan must not start spending on covers).
+     */
+    static void askKey(Context c, Ui.Palette p, Runnable then, boolean covers) {
         android.widget.EditText field = new android.widget.EditText(c);
         field.setSingleLine(true);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -208,8 +214,10 @@ final class Covers {
         new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                 : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Your Anthropic API key")
-                .setMessage("Claude draws a cover for each city in Saved. The key is kept only on this phone and sent only "
-                        + "to Anthropic. Each new city spends about 2 US cents of the key's credit (not a chat plan).")
+                .setMessage(covers ? "Claude draws a cover for each city in Saved. The key is kept only on this phone and sent only "
+                        + "to Anthropic. Each new city spends about 2 US cents of the key's credit (not a chat plan)."
+                        : "The AI planner asks Claude for the places. The key is kept only on this phone and sent only to "
+                        + "Anthropic. Each plan spends a little of the key's credit (not a chat plan).")
                 .setView(wrap)
                 .setPositiveButton("Save", (d, w) -> {
                     String k = field.getText().toString().trim();
@@ -228,7 +236,7 @@ final class Covers {
                         return;
                     }
                     setKey(c, CLAUDE, k);
-                    setSource(c, CLAUDE);
+                    if (covers) setSource(c, CLAUDE);
                     if (then != null) then.run();
                 })
                 .setNegativeButton("Cancel", null)

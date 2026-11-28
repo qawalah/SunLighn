@@ -108,12 +108,15 @@ final class HomeScreen extends FrameLayout {
         // 3.25 (phase 3 B-20): with Continue showing, the gaps close up, so How it works and Which mode? stay clear of
         // the navigation bar in Pocket map and Appliance too
         boolean tight = continueText != null;
+        compact = tight;                    // 4.1: five cards (the AI planner) and Continue still fit one screen
         int g = tight ? 6 : 12;
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 10 : 16);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
         addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
         // 3.24.2 (owner: "make the live view a main mode like the rest"): Now is a tool card too
         addTool(Flow.NOW, Ui.Icon.NOW, "The " + b + " where you are, now.", g);
+        // 4.1 (owner, 2026-11-28): the AI planner, on Home with the modes
+        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", g);
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
         if (continueText != null && p.readoutLike()) {
@@ -284,6 +287,9 @@ final class HomeScreen extends FrameLayout {
      * A tool as a row: its name and what it does on the left, its drawn icon on the right, so the tools fit one
      * screen with Continue (owner's sketch, 2026-11-15; was the icon in the middle with the words beneath, 3.1).
      */
+    /** 4.1: with Continue showing, each card is 6 dp shorter, so the four modes, the AI planner and Continue fit. */
+    private boolean compact;
+
     private void addTool(int tool, Ui.Icon icon, String words, int gap) {
         if (p.design == Ui.APPLIANCE) {
             addDeviceTool(tool, icon, words, gap);
@@ -297,7 +303,7 @@ final class HomeScreen extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 11), Ui.dp(c, 14), Ui.dp(c, 11));
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, compact ? 8 : 11), Ui.dp(c, 14), Ui.dp(c, compact ? 8 : 11));
         card.setBackground(Ui.shape(c, p.panel, p.line, 16, false));
         card.setClickable(true);
         Ui.pressable(card);
@@ -333,7 +339,7 @@ final class HomeScreen extends FrameLayout {
         LinearLayout dev = new LinearLayout(c);
         dev.setOrientation(LinearLayout.VERTICAL);
         dev.setBackground(Ui.face(c, p, 26, true));
-        dev.setPadding(Ui.dp(c, 21), Ui.dp(c, 13), Ui.dp(c, 18), Ui.dp(c, 11));
+        dev.setPadding(Ui.dp(c, 21), Ui.dp(c, compact ? 10 : 13), Ui.dp(c, 18), Ui.dp(c, compact ? 8 : 11));
         dev.setClickable(true);
         Ui.pressable(dev);
 
@@ -343,7 +349,7 @@ final class HomeScreen extends FrameLayout {
         text.setOrientation(LinearLayout.VERTICAL);
         LinearLayout lcd = Ui.readout(c, p);        // a screen across the face, not a label round the words
         lcd.setBackground(new Ui.LcdDrawable(c, p, 8));
-        lcd.setPadding(Ui.dp(c, 12), Ui.dp(c, 9), Ui.dp(c, 12), Ui.dp(c, 9));
+        lcd.setPadding(Ui.dp(c, 12), Ui.dp(c, compact ? 6 : 9), Ui.dp(c, 12), Ui.dp(c, compact ? 6 : 9));
         TextView name = Ui.text(c, Flow.toolName(tool), 16, 600, p.readoutText);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -353,7 +359,7 @@ final class HomeScreen extends FrameLayout {
         body.setSingleLine(true);                   // 3.24.2: four devices and Continue on one screen
         body.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, 6);
+        bl.topMargin = Ui.dp(c, compact ? 4 : 6);
         text.addView(body, bl);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
         tl.setMarginEnd(Ui.dp(c, 14));
@@ -390,7 +396,7 @@ final class HomeScreen extends FrameLayout {
         firstRule = false;
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(c, 9), 0, Ui.dp(c, 9));        // 3.24: four modes and Continue on one screen
+        row.setPadding(0, Ui.dp(c, compact ? 6 : 9), 0, Ui.dp(c, compact ? 6 : 9));        // 3.24: four modes and Continue on one screen
         row.setClickable(true);
         Ui.pressable(row);
         LinearLayout text = new LinearLayout(c);

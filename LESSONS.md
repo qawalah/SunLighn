@@ -225,3 +225,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Work out a bearing from where the person is, not from where the plan is.** The compass was set from a landmark's
   bearing from the shot's spot, but people calibrate wherever they stand, often far from it; the owner asked for "my
   actual location". 3.26 uses the phone's location when it may be read. (SunLighn, 2026-11-23) → DevStore
+- **A copy function copies every field, and a test reads one back.** `Trip.addShot` built the saved shot field by field
+  and never copied `tool` (3.25) or `city` (3.29), so "a saved shot reopens in the tool it was made in" never worked:
+  every shot reopened in Line up a street. Found while the AI planner saved Find the spot shots (2026-11-28). The
+  planner's screen test now reads `tool` and `city` back from Saved. (SunLighn, 2026-11-28) → DevStore (sent 2026-11-28)
+- **Let the model choose, and let the app's own maths answer.** The AI planner asks Claude only for what it knows (the
+  city's landmarks, what the words mean, how to share out the days) and runs every sun and moon fact through the
+  tested sums of Find the spot; an idea that does not work is left out with its reason, never shown as Claude said it.
+  (SunLighn, 2026-11-28) → DevStore (sent 2026-11-28)

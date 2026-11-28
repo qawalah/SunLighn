@@ -101,3 +101,11 @@ booking anything, photos of the places, sharing the conversation. A plan for man
    makes the plan, then changes by hand or by asking. Claude asks back **only when it must** (a city it cannot place,
    a wish it cannot read); otherwise no chat.
 6. **Sun and moon in one plan, as two groups** (Sun shots, then Moon shots, each under its name).
+
+## As built in 4.1.0 (2026-11-28)
+
+One change from the design above: **no tool loop**. Claude answers once with the ideas (structured output), the app looks
+each landmark up on the map and runs Find the spot's sums over the days, then shares the days out (90 minutes apart, the
+first ideas first). Same rule ("Claude never says when or where the sun is"), one request instead of tens, and the answer is
+the same. A change asked of the plan sends the plan's ideas back with the words and gets a whole new list. See CLAUDE.md,
+Decisions for 4.1.0.

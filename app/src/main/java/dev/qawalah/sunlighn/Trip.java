@@ -280,6 +280,8 @@ final class Trip extends FrameLayout {
         l.subjectName = from.subjectName;
         l.panDeg = from.panDeg;      // the framing goes with the shot (3.3)
         l.pitch = from.pitch;
+        l.tool = from.tool;          // 4.1: it was set and dropped here, so every shot reopened in Line up a street
+        l.city = from.city;
         all.add(l);
         saveLines(c, all);
         return l;

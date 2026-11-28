@@ -144,6 +144,7 @@ final class Store {
             if (!have.contains("bio")) s.execute("ALTER TABLE account ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
             if (!have.contains("handle_changed")) s.execute("ALTER TABLE account ADD COLUMN handle_changed INTEGER NOT NULL DEFAULT 0");
             if (!have.contains("banned")) s.execute("ALTER TABLE account ADD COLUMN banned INTEGER NOT NULL DEFAULT 0");
+            if (!have.contains("cameras")) s.execute("ALTER TABLE account ADD COLUMN cameras TEXT NOT NULL DEFAULT '[]'");
         }
         List<String[]> todo = new ArrayList<>();
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id,name FROM account WHERE handle IS NULL ORDER BY created,id")) {
@@ -188,6 +189,26 @@ final class Store {
                     if (!r.next()) return h;
                 }
             }
+        }
+    }
+
+    /** The account's own cameras (0.3, the AI planner): a JSON list the phone writes, private to the account. */
+    String cameras(Account me) {
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT COALESCE(cameras,'[]') FROM account WHERE id=?")) {
+            p.setString(1, me.id);
+            try (ResultSet r = p.executeQuery()) { return r.next() ? r.getString(1) : "[]"; }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    void setCameras(Account me, String json) {
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement("UPDATE account SET cameras=? WHERE id=?")) {
+            p.setString(1, json);
+            p.setString(2, me.id);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
         }
     }
 

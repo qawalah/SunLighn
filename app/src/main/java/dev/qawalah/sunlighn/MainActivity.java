@@ -50,7 +50,7 @@ import java.util.TimeZone;
  * The map is home. A sheet rises from the bottom with the answer; the Frame shows it as the camera will see it.
  * Everything is saved as you go.
  */
-public class MainActivity extends Activity implements Trip.Host, FrameScreen.Host, SearchScreen.Host, ComposeScreen.Host,
+public class MainActivity extends Activity implements Trip.Host, PlannerScreen.Host, FrameScreen.Host, SearchScreen.Host, ComposeScreen.Host,
         HomeScreen.Host, PeopleScreen.Host {
     private static final int REQ_LOCATION = 1;
     private static final int REQ_NOTIFY = 2;
@@ -77,6 +77,7 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
     private SettingsSheet settings;
     private Trip trip;
     private PeopleScreen people;
+    private PlannerScreen planner;     // 4.1: the AI planner
     private FrameScreen frame;
     private SearchScreen search;
     private ComposeScreen compose;
@@ -427,6 +428,7 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
         if (settings != null) settings.setInsets(insetBottom);
         if (trip != null) trip.setInsets(insetTop, insetBottom);
         if (people != null) people.setInsets(insetTop, insetBottom);
+        if (planner != null) planner.setInsets(insetTop, insetBottom);
         if (frame != null) frame.setInsets(insetTop, insetBottom);
         if (search != null) search.setInsets(insetTop, insetBottom);
         if (compose != null) compose.setInsets(insetTop, insetBottom);
@@ -687,7 +689,7 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
     }
 
     private boolean covered() {
-        return tutorial != null || settings != null || trip != null || people != null || frame != null || search != null || compose != null;
+        return tutorial != null || settings != null || trip != null || people != null || planner != null || frame != null || search != null || compose != null;
     }
 
     private boolean tooClose(GeoPoint a, GeoPoint b) {
@@ -977,8 +979,8 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
         }
         snack.setVisibility(View.VISIBLE);
         snack.bringToFront();
-        for (View over : new View[]{trip, people, settings, search, compose, frame, tutorial}) if (over != null) over.bringToFront();
-        if (frame != null || trip != null || people != null || search != null || compose != null) snack.bringToFront();   // said from those screens
+        for (View over : new View[]{trip, people, planner, settings, search, compose, frame, tutorial}) if (over != null) over.bringToFront();
+        if (frame != null || trip != null || people != null || planner != null || search != null || compose != null) snack.bringToFront();   // said from those screens
         placeSnack();
         snack.removeCallbacks(hideSnack);
         snack.postDelayed(hideSnack, names[0] == null ? 4000 : 7000);
@@ -3034,6 +3036,7 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
         else if (compose != null && compose.closeDialog()) { /* the dialog closed */ }
         else if (search != null) closeSearch();
         else if (people != null) closePeople();
+        else if (planner != null) { if (!planner.back()) closePlanner(); }
         else if (trip != null) closeTrip();
         else if (home != null) super.onBackPressed();
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable()) sheet.setStop(Sheet.HALF, true);
@@ -3090,6 +3093,10 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
         // offering the last points went in 3.8 (owner: "so annoying"); Continue keeps everything as it was.
         if (tool == Flow.NOW) {                    // 3.24: Now touches no tool's points
             startNow();
+            return;
+        }
+        if (tool == Flow.PLAN) {                   // 4.1: the AI planner, a screen of its own over Home
+            showPlanner();
             return;
         }
         if (tool == Flow.LINE) {
@@ -3164,6 +3171,28 @@ public class MainActivity extends Activity implements Trip.Host, FrameScreen.Hos
         people = new PeopleScreen(this, p, this);
         people.setInsets(insetTop, insetBottom);
         root.addView(people, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ---- the AI planner (4.1) ----
+
+    private void showPlanner() {
+        if (planner != null) return;
+        planner = new PlannerScreen(this, p, this);
+        planner.setInsets(insetTop, insetBottom);
+        root.addView(planner, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    @Override public void closePlanner() {
+        if (planner == null) return;
+        root.removeView(planner);
+        planner = null;
+    }
+
+    @Override public void plannerSaved(int shots) {
+        closePlanner();
+        if (trip != null) closeTrip();
+        showTrip();
+        say(shots == 1 ? "The shot is in Saved, under its city." : "The " + shots + " shots are in Saved, under their city.");
     }
 
     @Override public void openShot(String code) {

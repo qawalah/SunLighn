@@ -1,0 +1,634 @@
+package dev.qawalah.sunlighn;
+
+import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/**
+ * The AI planner's screen (4.1, owner 2026-11-28): a short form (where, when, the camera, sun or moon, on foot or a
+ * drone, a line of your own words), Make the plan, then the plan to change by hand (another day, remove) or by asking.
+ * A question comes back only when Claude cannot plan without it. Save the trip puts the shots in Saved under the city,
+ * sets the trip's days and opens Saved. Sun and moon shots are two groups (owner).
+ */
+final class PlannerScreen extends FrameLayout {
+    interface Host {
+        void closePlanner();
+        void say(String words);
+        /** The plan was saved: open Saved on the Trip. */
+        void plannerSaved(int shots);
+    }
+
+    private static final int FORM = 0, WORKING = 1, QUESTION = 2, PLAN = 3;
+
+    private final Ui.Palette p;
+    private final Host host;
+    private final SharedPreferences prefs;
+    private final ScrollView scroll;
+    private final LinearLayout body;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private int insetTop, insetBottom;
+    private int stage = FORM;
+    private int generation;
+    private String progress = "", error;
+
+    // the form, kept as you go
+    private String city, wishes;
+    private long firstDay;
+    private int days, bodies;
+    private boolean drone;
+    private Planner.Request request;
+    private Planner.Answer question;
+    private Planner.Plan plan;
+
+    PlannerScreen(Context c, Ui.Palette p, Host host) {
+        super(c);
+        this.p = p;
+        this.host = host;
+        prefs = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+        setBackgroundColor(p.bg);
+        setClickable(true);                         // the screen underneath must not get taps
+        city = prefs.getString("plan_city", "");
+        wishes = prefs.getString("plan_wishes", "");
+        long today = Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault());
+        firstDay = Math.max(today, prefs.getLong("plan_first", today));
+        days = Math.max(1, Math.min(14, prefs.getInt("plan_days", 3)));
+        bodies = Math.max(0, Math.min(2, prefs.getInt("plan_bodies", 2)));
+        drone = prefs.getBoolean("plan_drone", false);
+        scroll = new ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false);
+        body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(body);
+        addView(scroll, new LayoutParams(-1, -1));
+        applyPadding();
+        render();
+        Social.pullCameras(c, () -> { if (stage == FORM) render(); });   // a new phone, the same account
+    }
+
+    void setInsets(int top, int bottom) {
+        insetTop = top;
+        insetBottom = bottom;
+        applyPadding();
+    }
+
+    private void applyPadding() {
+        int s = Ui.dp(getContext(), 16);
+        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), 24));
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        generation++;                               // a plan still being worked out is dropped
+        super.onDetachedFromWindow();
+    }
+
+    /** Back: from the plan or a question, the form (kept); from the form, out. True when it stepped back here. */
+    boolean back() {
+        if (stage == FORM) return false;
+        generation++;
+        stage = FORM;
+        render();
+        return true;
+    }
+
+    private void saveForm() {
+        prefs.edit().putString("plan_city", city).putString("plan_wishes", wishes).putLong("plan_first", firstDay)
+                .putInt("plan_days", days).putInt("plan_bodies", bodies).putBoolean("plan_drone", drone).apply();
+    }
+
+    // ---- drawing ----
+
+    private void render() {
+        Context c = getContext();
+        body.removeAllViews();
+        LinearLayout head = new LinearLayout(c);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back");
+        back.setOnClickListener(v -> { if (!back()) host.closePlanner(); });
+        head.addView(back);
+        TextView title = Ui.text(c, Flow.toolName(Flow.PLAN), 24, true, p.text);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.setMarginStart(Ui.dp(c, 12));
+        head.addView(title, tl);
+        body.addView(head);
+        if (stage == FORM) renderForm();
+        else if (stage == WORKING) renderWorking();
+        else if (stage == QUESTION) renderQuestion();
+        else renderPlan();
+    }
+
+    private void add(View v, int topDp) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(getContext(), topDp);
+        body.addView(v, l);
+    }
+
+    private void label(String words, int topDp) { add(Ui.text(getContext(), words, 14, 600, p.text), topDp); }
+
+    private EditText field(String hint, String value, boolean lines) {
+        Context c = getContext();
+        EditText f = new EditText(c);
+        f.setHint(hint);
+        f.setText(value);
+        f.setTextColor(p.text);
+        f.setHintTextColor(p.muted);
+        f.setTypeface(Ui.font(c, 400));
+        f.setTextSize(15);
+        if (lines) {
+            f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            f.setMinLines(2);
+            f.setMaxLines(5);
+            f.setGravity(Gravity.TOP | Gravity.START);
+        } else {
+            f.setSingleLine(true);
+            f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        }
+        return f;
+    }
+
+    private void renderForm() {
+        Context c = getContext();
+        add(Ui.text(c, "Tell it where and when. It picks the places, and the app works out where to stand and when.",
+                14, false, p.muted), 6);
+
+        label("Where are you going?", 18);
+        EditText where = field("A city, like Lisbon", city, false);
+        where.addTextChangedListener(new Watch(s -> { city = s; saveForm(); }));
+        add(where, 4);
+
+        label("When", 14);
+        LinearLayout when = new LinearLayout(c);
+        when.setGravity(Gravity.CENTER_VERTICAL);
+        TextView date = Ui.button(c, p, Fmt.day(c, firstDay, TimeZone.getDefault()), false);
+        date.setContentDescription("First day");
+        date.setOnClickListener(v -> pickDate());
+        when.addView(date, new LinearLayout.LayoutParams(0, -2, 1.3f));
+        String[] counts = new String[14];
+        for (int i = 0; i < 14; i++) counts[i] = (i + 1) + (i == 0 ? " day" : " days");
+        LinearLayout n = Ui.dropdown(c, p, null, counts, days - 1, i -> {
+            days = i + 1;
+            saveForm();
+            render();
+        });
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+        nl.setMarginStart(Ui.dp(c, 10));
+        when.addView(n, nl);
+        add(when, 4);
+
+        label("Your camera", 14);
+        List<Cameras.Camera> saved = Cameras.load(c);
+        // none saved yet: the phone most people have, said as a guess, until Edit says which (never saved unasked, so
+        // a profile's cameras are not overwritten before they come down)
+        boolean guess = saved.isEmpty();
+        List<Cameras.Camera> cams = guess ? java.util.Collections.singletonList(Cameras.usualPhone()) : saved;
+        int chosen = guess ? 0 : Cameras.chosen(c, cams.size());
+        String[] names = new String[cams.size() + 1];
+        for (int i = 0; i < cams.size(); i++) names[i] = cams.get(i).name;
+        names[cams.size()] = "Add a camera…";
+        add(Ui.dropdown(c, p, null, names, chosen, i -> {
+            if (i == cams.size()) editCamera(-1);
+            else if (!guess) {
+                Cameras.choose(c, i);
+                render();
+            }
+        }), 4);
+        Cameras.Camera cam = cams.get(chosen);
+        double[] r = cam.range();
+        String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
+                : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
+        add(Ui.note(c, p, Ui.Icon.VIEWFINDER, cam.describe() + " (" + range + " full frame)."
+                + (guess ? " A guess: Edit to say yours." : "")), 6);
+        LinearLayout keys = new LinearLayout(c);
+        TextView edit = Ui.smallButton(c, p, "Edit");
+        edit.setOnClickListener(v -> editCamera(guess ? -1 : chosen));
+        keys.addView(edit);
+        if (!guess) {
+            TextView remove = Ui.smallButton(c, p, "Remove");
+            remove.setOnClickListener(v -> {
+                List<Cameras.Camera> all = Cameras.load(c);
+                all.remove(chosen);
+                Cameras.save(c, all);
+                Cameras.choose(c, 0);
+                render();
+            });
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+            rl.setMarginStart(Ui.dp(c, 8));
+            keys.addView(remove, rl);
+        }
+        add(keys, 6);
+        if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too, for your other phones."), 4);
+
+        label("Light", 14);
+        add(Ui.segmented(c, p, new String[]{"Sun", "Moon", "Both"}, bodies, i -> {
+            bodies = i;
+            saveForm();
+        }), 4);
+        add(Ui.segmented(c, p, new String[]{"On foot", "Drone"}, drone ? 1 : 0, i -> {
+            drone = i == 1;
+            saveForm();
+        }), 10);
+
+        label("How do you want the shots?", 14);
+        EditText words = field("Silhouettes at sunset, a big moon over the old town, nothing before 7 am…", wishes, true);
+        words.addTextChangedListener(new Watch(s -> { wishes = s; saveForm(); }));
+        add(words, 4);
+
+        if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, error), 12);
+        TextView go = Ui.button(c, p, "Make the plan", true);
+        go.setOnClickListener(v -> start(null));
+        add(go, 16);
+        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera and your words. Never where you are."), 12);
+        add(Ui.note(c, p, Ui.Icon.CHECK, "Claude picks the places. Every time and spot is worked out by the app, as in Find the spot."), 4);
+    }
+
+    private void renderWorking() {
+        Context c = getContext();
+        add(Ui.text(c, progress, 16, 600, p.text), 24);
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "Takes about a minute. You can leave this screen: nothing is saved until Save the trip."), 10);
+        TextView stop = Ui.button(c, p, "Stop", false);
+        stop.setOnClickListener(v -> back());
+        add(stop, 18);
+    }
+
+    private void renderQuestion() {
+        Context c = getContext();
+        add(Ui.text(c, question.question, 18, 600, p.text), 20);
+        final String[] pick = {question.options.isEmpty() ? "" : question.options.get(0)};
+        if (!question.options.isEmpty()) {
+            add(Ui.dropdown(c, p, "Your answer", question.options.toArray(new String[0]), 0, i -> pick[0] = question.options.get(i)), 12);
+        }
+        EditText own = field(question.options.isEmpty() ? "Your answer" : "Or say it in your words", "", false);
+        add(own, 10);
+        TextView go = Ui.button(c, p, "Go on", true);
+        go.setOnClickListener(v -> {
+            String a = own.getText().toString().trim();
+            if (a.isEmpty()) a = pick[0];
+            if (a.isEmpty()) {
+                host.say("Choose or write an answer first.");
+                return;
+            }
+            request.answers.add(new String[]{question.question, a});
+            run(request);
+        });
+        add(go, 16);
+    }
+
+    private void renderPlan() {
+        Context c = getContext();
+        String summary = city + " · " + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
+                + (days > 1 ? " to " + Fmt.dayShort(c, firstDay + (days - 1) * Spots.DAY, TimeZone.getDefault()) : "")
+                + " · " + (request.camera == null ? "phone" : request.camera.name);
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView s = Ui.text(c, summary, 14, false, p.muted);
+        row.addView(s, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView change = Ui.smallButton(c, p, "Change");
+        change.setContentDescription("Change the form");
+        change.setOnClickListener(v -> back());
+        row.addView(change);
+        add(row, 6);
+        if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);
+        if (plan.shots.isEmpty()) add(Ui.note(c, p, Ui.Icon.WARNING, "No shot works on these days. Try more days, or other words."), 14);
+        boolean both = !plan.group(false).isEmpty() && !plan.group(true).isEmpty();
+        for (int m = 0; m < 2; m++) {
+            List<Planner.Shot> g = plan.group(m == 1);
+            if (g.isEmpty()) continue;
+            LinearLayout h = new LinearLayout(c);
+            h.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.ImageView icon = new android.widget.ImageView(c);
+            icon.setImageDrawable(Ui.icon(c, m == 1 ? Ui.Icon.MOON : Ui.Icon.SUN, bodyColour(m == 1)));
+            h.addView(icon, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+            TextView ht = Ui.text(c, (m == 1 ? "Moon shots" : "Sun shots") + " · " + g.size(), 17, 700, p.text);
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
+            hl.setMarginStart(Ui.dp(c, 8));
+            h.addView(ht, hl);
+            add(h, both || m == 0 ? 20 : 20);
+            for (Planner.Shot shot : g) addShot(shot);
+        }
+        if (!plan.leftOut.isEmpty()) {
+            add(Ui.text(c, "Left out", 15, 700, p.text), 20);
+            for (String[] lo : plan.leftOut) add(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + "."), 6);
+        }
+
+        add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
+        EditText ask = field("Swap a sunrise for a sunset, add a moon shot, closer to the old town…", "", true);
+        add(ask, 4);
+        TextView redo = Ui.button(c, p, "Change the plan", false);
+        redo.setOnClickListener(v -> {
+            String words = ask.getText().toString().trim();
+            if (words.isEmpty()) {
+                host.say("Say what to change first.");
+                return;
+            }
+            List<Planner.Idea> before = new ArrayList<>();
+            for (Planner.Shot sh : plan.shots) before.add(sh.idea);
+            start(words, before);
+        });
+        add(redo, 8);
+        TextView save = Ui.button(c, p, plan.shots.isEmpty() ? "Save the trip" : "Save the trip · " + plan.shots.size()
+                + (plan.shots.size() == 1 ? " shot" : " shots"), true);
+        save.setAlpha(plan.shots.isEmpty() ? 0.5f : 1f);
+        save.setOnClickListener(v -> saveTrip());
+        add(save, 18);
+        add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like Find the spot. Open a saved shot to count the hills and buildings."), 10);
+    }
+
+    /** One shot: when, the subject, how; Another day and Remove. */
+    private void addShot(Planner.Shot shot) {
+        Context c = getContext();
+        TimeZone tz = request.tz;
+        Spots.Spot sp = shot.spot();
+        Planner.Idea i = shot.idea;
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 10));
+        card.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        LinearLayout top = new LinearLayout(c);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(Ui.text(c, Fmt.whenShort(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon)));
+        words.addView(Ui.text(c, i.name, 17, 700, p.text));
+        top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + i.name);
+        remove.setOnClickListener(v -> {
+            plan.shots.remove(shot);
+            render();
+        });
+        top.addView(remove);
+        card.addView(top);
+        String side = sp.rises ? (i.moon ? "Moonrise" : "Sunrise") : (i.moon ? "Moonset" : "Sunset");
+        if (sp.alt > 6) side = sp.rises ? "Morning, going up" : (i.moon ? "Going down" : "Afternoon, going down");
+        String sits = i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
+                ? "behind its middle" : "just on top";
+        String lens = Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")";
+        String detail = side + " · " + String.format(Locale.US, "%.1f° up", sp.alt) + " · " + sits
+                + (i.moon ? " · " + Math.round(sp.lit * 100) + "% lit" : "") + "\nDistance " + Fmt.distance(sp.dist) + " · " + lens;
+        TextView d = Ui.text(c, detail, 13.5f, false, p.text);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+        dl.topMargin = Ui.dp(c, 4);
+        card.addView(d, dl);
+        if (!i.why.isEmpty()) {
+            TextView why = Ui.text(c, i.why, 13, false, p.muted);
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
+            wl.topMargin = Ui.dp(c, 4);
+            card.addView(why, wl);
+        }
+        if (shot.days.size() > 1) {
+            String[] other = new String[shot.days.size()];
+            for (int k = 0; k < other.length; k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
+            LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
+                Planner.pickDay(shot, k, request.camera == null ? new double[]{24, 24} : request.camera.range());
+                render();
+            });
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+            pl.topMargin = Ui.dp(c, 8);
+            pl.setMarginEnd(Ui.dp(c, 4));
+            card.addView(pick, pl);
+        }
+        card.setContentDescription(i.name + ", " + Fmt.whenShort(c, sp.timeMs, tz));
+        add(card, 10);
+    }
+
+    /** The body's own colour (amber sun, violet moon, as in Saved), in this design and theme. */
+    private int bodyColour(boolean moon) {
+        return Ui.accentColor(Ui.ACCENT_FOLLOW, moon, p.night, p.design);
+    }
+
+    // ---- the form's dialogs ----
+
+    private void pickDate() {
+        Calendar k = Calendar.getInstance();
+        k.setTimeInMillis(firstDay);
+        DatePickerDialog d = new DatePickerDialog(getContext(), (v, y, mo, dd) -> {
+            Calendar n = Calendar.getInstance();
+            n.set(y, mo, dd, 0, 0, 0);
+            n.set(Calendar.MILLISECOND, 0);
+            firstDay = n.getTimeInMillis();
+            saveForm();
+            render();
+        }, k.get(Calendar.YEAR), k.get(Calendar.MONTH), k.get(Calendar.DAY_OF_MONTH));
+        d.getDatePicker().setMinDate(Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault()));
+        d.show();
+    }
+
+    /** A camera, new ({@code index} -1) or saved: a phone's zooms, or a sensor and lenses. */
+    private void editCamera(int index) {
+        Context c = getContext();
+        List<Cameras.Camera> all = Cameras.load(c);
+        Cameras.Camera cam = index >= 0 ? all.get(index) : Cameras.usualPhone();
+        if (index < 0 && !all.isEmpty()) cam.name = "Camera " + (all.size() + 1);
+        LinearLayout form = new LinearLayout(c);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int s = Ui.dp(c, 20);
+        form.setPadding(s, Ui.dp(c, 8), s, 0);
+        EditText name = new EditText(c);
+        name.setSingleLine(true);
+        name.setHint("Name, like My phone");
+        name.setText(cam.name);
+        form.addView(name);
+        final boolean[] phone = {cam.phone};
+        final int[] sensor = {cam.sensor};
+        EditText zooms = new EditText(c);
+        zooms.setSingleLine(true);
+        zooms.setHint("Zooms, like 0.5, 1, 3, 5");
+        StringBuilder zb = new StringBuilder();
+        for (double z : cam.zooms) zb.append(zb.length() > 0 ? ", " : "").append(Cameras.zoom(z).replace("x", ""));
+        zooms.setText(cam.phone ? zb.toString() : "0.5, 1, 3");
+        EditText lenses = new EditText(c);
+        lenses.setSingleLine(true);
+        lenses.setHint("Lenses, like 24-70, 70-200, 50");
+        StringBuilder lb = new StringBuilder();
+        for (double[] l : cam.lenses) lb.append(lb.length() > 0 ? ", " : "").append(Cameras.lens(l).replace(" mm", ""));
+        lenses.setText(lb.toString());
+        LinearLayout sensorRow = Ui.dropdown(c, p, "Sensor", Cameras.SENSORS, cam.sensor, i -> sensor[0] = i);
+        Runnable show = () -> {
+            zooms.setVisibility(phone[0] ? VISIBLE : GONE);
+            sensorRow.setVisibility(phone[0] ? GONE : VISIBLE);
+            lenses.setVisibility(phone[0] ? GONE : VISIBLE);
+        };
+        LinearLayout kind = Ui.segmented(c, p, new String[]{"Phone", "Camera"}, phone[0] ? 0 : 1, i -> {
+            phone[0] = i == 0;
+            show.run();
+        });
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+        kl.topMargin = Ui.dp(c, 10);
+        form.addView(kind, kl);
+        form.addView(zooms, kl);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.topMargin = Ui.dp(c, 10);
+        form.addView(sensorRow, sl);
+        form.addView(lenses);
+        show.run();
+        new AlertDialog.Builder(c, p.night ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle(index < 0 ? "Add a camera" : "Your camera")
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    Cameras.Camera out = new Cameras.Camera();
+                    String n = name.getText().toString().trim();
+                    out.name = n.isEmpty() ? (phone[0] ? "My phone" : "My camera") : n;
+                    out.phone = phone[0];
+                    if (phone[0]) {
+                        double[] z = Cameras.parseZooms(zooms.getText().toString());
+                        out.zooms = z == null ? new double[]{1} : z;
+                    } else {
+                        out.sensor = sensor[0];
+                        out.lenses = Cameras.parseLenses(lenses.getText().toString());
+                        if (out.lenses.isEmpty()) {
+                            host.say("Write the lenses as 24-70, 70-200 or 50.");
+                            return;
+                        }
+                    }
+                    List<Cameras.Camera> now = Cameras.load(c);
+                    if (index >= 0 && index < now.size()) now.set(index, out);
+                    else now.add(out);
+                    Cameras.save(c, now);
+                    Cameras.choose(c, index >= 0 ? index : now.size() - 1);
+                    render();
+                })
+                .setNegativeButton("Cancel", (d, w) -> render())
+                .setOnCancelListener(d -> render())
+                .show();
+    }
+
+    // ---- making the plan ----
+
+    private void start(String change) { start(change, null); }
+
+    private void start(String change, List<Planner.Idea> before) {
+        Context c = getContext();
+        error = null;
+        if (city.trim().isEmpty()) {
+            error = "Write the city first.";
+            stage = FORM;
+            render();
+            return;
+        }
+        if (!Covers.online(c) && Planner.fake == null) {
+            error = "The AI planner needs a network. Saved shots work without one.";
+            stage = FORM;
+            render();
+            return;
+        }
+        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
+            Covers.askKey(c, p, () -> start(change, before), false);
+            return;
+        }
+        List<Cameras.Camera> cams = Cameras.load(c);
+        int chosen = Cameras.chosen(c, cams.size());
+        Planner.Request r = new Planner.Request();
+        r.city = city.trim();
+        r.days = days;
+        r.camera = chosen < 0 ? Cameras.usualPhone() : cams.get(chosen);
+        r.bodies = bodies;
+        r.drone = drone;
+        r.wishes = wishes;
+        r.change = change;
+        r.before = before;
+        if (change != null && request != null) r.answers.addAll(request.answers);
+        request = r;
+        run(r);
+    }
+
+    private void run(Planner.Request r) {
+        Context app = getContext().getApplicationContext();
+        String key = Covers.key(app, Covers.CLAUDE);
+        int gen = ++generation;
+        stage = WORKING;
+        progress = "Finding " + r.city + "…";
+        render();
+        long first = firstDay;
+        new Thread(() -> {
+            Object out;
+            try {
+                if (r.lat == 0 && r.lon == 0) {
+                    List<Places.Place> found = Planner.fake != null ? null : Places.searchNow(r.city, null);
+                    if (found != null && !found.isEmpty()) {
+                        r.lat = found.get(0).lat;
+                        r.lon = found.get(0).lon;
+                    } else if (Planner.fake == null) {
+                        throw new IllegalStateException(found == null ? "The city could not be looked up (no network?)."
+                                : "No place called " + r.city + " was found. Try its name in English.");
+                    }
+                    TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
+                    r.tz = tz == null ? TimeZone.getDefault() : tz;
+                }
+                // the first day as the phone's calendar shows it, from midnight where the city is
+                Calendar phone = Calendar.getInstance();
+                phone.setTimeInMillis(first);
+                Calendar there = Calendar.getInstance(r.tz);
+                there.clear();
+                there.set(phone.get(Calendar.YEAR), phone.get(Calendar.MONTH), phone.get(Calendar.DAY_OF_MONTH), 0, 0, 0);
+                r.firstDay = there.getTimeInMillis();
+                out = Planner.plan(app, key, r, words -> main.post(() -> {
+                    if (gen != generation) return;
+                    progress = words;
+                    if (stage == WORKING) render();
+                }));
+            } catch (Throwable e) {
+                if (!(e instanceof IllegalStateException) && !Covers.expected(e)) CrashLog.caught(app, "planner", e);
+                out = e;
+            }
+            final Object result = out;
+            main.post(() -> {
+                if (gen != generation) return;
+                if (result instanceof Planner.Plan) {
+                    plan = (Planner.Plan) result;
+                    stage = PLAN;
+                } else if (result instanceof Planner.Answer) {
+                    question = (Planner.Answer) result;
+                    if (question.question.isEmpty()) {
+                        error = question.note.isEmpty() ? "Claude gave no ideas. Try other words." : question.note;
+                        stage = FORM;
+                    } else stage = QUESTION;
+                } else {
+                    Throwable e = (Throwable) result;
+                    error = e instanceof IllegalStateException ? e.getMessage() : Planner.reason(e);
+                    stage = FORM;
+                }
+                render();
+                scroll.scrollTo(0, 0);
+            });
+        }, "planner").start();
+    }
+
+    private void saveTrip() {
+        Context c = getContext();
+        if (plan.shots.isEmpty()) {
+            host.say("No shot to save: make the plan again with more days or other words.");
+            return;
+        }
+        String cityName = Places.cleanCity(request.city);
+        List<Planner.Shot> order = new ArrayList<>(plan.group(false));
+        order.addAll(plan.group(true));
+        for (Planner.Shot s : order) Trip.addShot(c, Planner.line(s, cityName));
+        // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
+        prefs.edit().putLong("trip_start", firstDay).putInt("trip_days", Math.min(Trip.MAX_DAYS, days)).putInt("saved_tab3", 1).apply();
+        host.plannerSaved(order.size());
+    }
+
+    /** A text watcher in one line. */
+    private static final class Watch implements android.text.TextWatcher {
+        private final java.util.function.Consumer<String> on;
+        Watch(java.util.function.Consumer<String> on) { this.on = on; }
+        @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
+        @Override public void onTextChanged(CharSequence s, int a, int b, int n) {}
+        @Override public void afterTextChanged(android.text.Editable s) { on.accept(s.toString()); }
+    }
+}

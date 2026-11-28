@@ -900,6 +900,82 @@ public class ScreensTest {
         return null;
     }
 
+    /**
+     * The AI planner (4.1): the card on Home, the form, a question back, the plan in two groups (sun, moon) worked out
+     * by the app, Another day and Remove, Save the trip into Saved under the city; Back steps out.
+     */
+    @Test public void aiPlannerMakesAPlan() throws Exception {
+        fresh(null, null, null);
+        Planner.fake = r -> {
+            if (r.answers.isEmpty()) {
+                Planner.Answer q = new Planner.Answer();
+                q.question = "Evenings only, or mornings too?";
+                q.options.add("Evenings only");
+                q.options.add("Mornings too");
+                return q;
+            }
+            return Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"Three evenings on the river.\",\"ideas\":["
+                    + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,"
+                    + "\"body\":\"sun\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":2,"
+                    + "\"height_high\":8,\"lens_low_mm\":24,\"lens_high_mm\":72,\"why\":\"The sun on the clock tower's spire.\"},"
+                    + "{\"name\":\"London Eye\",\"lat\":51.5033,\"lon\":-0.1196,\"kind\":\"tower\",\"height_m\":135,"
+                    + "\"body\":\"moon\",\"sits\":\"middle\",\"side\":\"behind_subject\",\"light\":\"any\",\"height_low\":2,"
+                    + "\"height_high\":20,\"lens_low_mm\":24,\"lens_high_mm\":72,\"why\":\"The moon in the wheel.\"}]}", r.bodies);
+        };
+        try {
+            prefs().edit().putString("plan_city", "London").putInt("plan_days", 14).apply();
+            goHome();
+            shot("40-home-planner");
+            click(byDescription("AI planner"));
+            waitFor("Make the plan");
+            shot("41-planner-form");
+            click(find("Make the plan"));
+            waitFor("Evenings only, or mornings too?");
+            shot("42-planner-question");
+            click(find("Go on"));
+            waitForPrefix("Sun shots");
+            shot("43-planner-plan");
+            assertNotNull(findOrNull("Three evenings on the river."));
+            View moon = walk(root(), "Moon shots", true, false);
+            View left = walk(root(), "Left out", false, false);
+            assertTrue("the moon idea is planned or said left out", moon != null || left != null);
+            View rm = walk(root(), "Remove London Eye", false, true);
+            if (rm != null) {                                     // Remove takes the shot and its group away
+                click(rm);
+                assertNull(walk(root(), "Moon shots", true, false));
+            }
+            act.onBackPressed();                                  // the plan: back to the form, kept
+            idle();
+            assertNotNull(find("Make the plan"));
+            act.onBackPressed();                                  // the form: out to Home
+            idle();
+            assertNotNull(byDescription("AI planner"));
+            click(byDescription("AI planner"));
+            click(find("Make the plan"));
+            waitFor("Go on");
+            click(find("Go on"));
+            waitForPrefix("Save the trip · ");
+            // the moon idea can be Left out by the app on the test clock's days (it needs the moon half lit): count what shows
+            assertNotNull("Big Ben's sunset is planned", walk(root(), "Big Ben", false, false));
+            TextView save = (TextView) walk(root(), "Save the trip · ", true, false);
+            assertNotNull("the plan has shots", save);
+            int planned = Integer.parseInt(save.getText().toString().replaceAll("\\D+", ""));
+            click(save);
+            java.util.List<Trip.Line> saved = Trip.loadLines(act);
+            assertEquals(planned, saved.size());
+            assertTrue(planned >= 1);
+            for (Trip.Line l : saved) {
+                assertEquals("London", l.city);
+                assertEquals("opens in Find the spot", Flow.FIND, l.tool);
+                assertTrue(l.timeMs > 0);
+            }
+            idle();
+            shot("44-planner-saved");
+        } finally {
+            Planner.fake = null;
+        }
+    }
+
     /** People needs a network and says so; with no account it says how to make one; Back goes Home. */
     @Test public void peopleScreenOffline() throws Exception {
         offline();

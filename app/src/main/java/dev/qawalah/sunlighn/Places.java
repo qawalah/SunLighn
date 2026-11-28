@@ -66,24 +66,35 @@ final class Places {
         }
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            List<Place> out = null;
-            try {
-                String box = near == null ? "" : String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f",
-                        near[1] - 0.6, near[0] + 0.4, near[1] + 0.6, near[0] - 0.4);   // a bias, not a limit
-                URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q="
-                        + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
-                HttpURLConnection h = (HttpURLConnection) u.openConnection();
-                h.setRequestProperty("User-Agent", USER_AGENT);
-                h.setConnectTimeout(8000);
-                h.setReadTimeout(8000);
-                try (InputStream in = h.getInputStream()) {
-                    out = parse(read(in));
-                }
-            } catch (Exception ignored) {
-            }
-            final List<Place> result = out;
+            final List<Place> result = searchNow(query, near);
             main.post(() -> cb.done(result));
         }).start();
+    }
+
+    /** The same search on this thread (4.1, the AI planner); null when it could not be made. Never on the main thread. */
+    static List<Place> searchNow(String query, double[] near) {
+        Place typed = coordinates(query);
+        if (typed != null) {
+            List<Place> one = new ArrayList<>();
+            one.add(typed);
+            return one;
+        }
+        List<Place> out = null;
+        try {
+            String box = near == null ? "" : String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f",
+                    near[1] - 0.6, near[0] + 0.4, near[1] + 0.6, near[0] - 0.4);   // a bias, not a limit
+            URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q="
+                    + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
+            HttpURLConnection h = (HttpURLConnection) u.openConnection();
+            h.setRequestProperty("User-Agent", USER_AGENT);
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(8000);
+            try (InputStream in = h.getInputStream()) {
+                out = parse(read(in));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     static List<Place> parse(String json) throws org.json.JSONException {

@@ -140,6 +140,19 @@ public final class App {
             store.setProfile(a, handle, name, bio);
             ctx.json(me(store.byToken(token(ctx))));
         });
+        // 0.3 (owner, 2026-11-28: "cameras can be saved in user profile"): the cameras the AI planner plans for.
+        // Private: only the account itself reads them; never on a page.
+        web.get("/api/me/cameras", ctx -> ctx.contentType("application/json").result(store.cameras(account(ctx))));
+        web.put("/api/me/cameras", ctx -> {
+            Store.Account a = account(ctx);
+            JsonNode b = body(ctx);
+            JsonNode list = b.isArray() ? b : b.path("cameras");
+            if (!list.isArray() || list.size() > 12) throw ApiError.bad("Cameras are a list of at most 12.");
+            String text = list.toString();
+            if (text.length() > 8000) throw ApiError.bad("The cameras are too long.");
+            store.setCameras(a, text);
+            ctx.contentType("application/json").result(text);
+        });
         web.delete("/api/me", ctx -> {
             Store.Account a = account(ctx);
             for (String gid : store.deleteAccount(a.id)) deleteMedia(gid);

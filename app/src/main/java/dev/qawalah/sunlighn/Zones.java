@@ -41,24 +41,33 @@ final class Zones {
     static void fetch(Context c, double lat, double lon, Runnable done) {
         if (known(c, lat, lon)) return;
         final Context app = c.getApplicationContext();
-        final String k = key(lat, lon);
         new Thread(() -> {
-            try {
-                URL u = new URL(String.format(Locale.US,
-                        "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=is_day&timezone=auto", lat, lon));
-                HttpURLConnection h = (HttpURLConnection) u.openConnection();
-                h.setConnectTimeout(8000);
-                h.setReadTimeout(8000);
-                String id;
-                try (InputStream in = h.getInputStream()) {
-                    id = new JSONObject(Places.read(in)).optString("timezone", "");
-                }
-                if (id.isEmpty() || "GMT".equals(TimeZone.getTimeZone(id).getID()) && !id.equals("GMT")) return;
-                prefs(app).edit().putString(k, id).apply();
-                new Handler(Looper.getMainLooper()).post(done);
-            } catch (Exception ignored) {
-                // No network: the phone's zone stays, and the card says so.
-            }
+            if (fetchNow(app, lat, lon) != null) new Handler(Looper.getMainLooper()).post(done);
         }).start();
+    }
+
+    /**
+     * The place's zone on this thread (4.1, the AI planner works on one): the one known, else asked; null without a
+     * network (the phone's zone then, as before). Never on the main thread.
+     */
+    static TimeZone fetchNow(Context c, double lat, double lon) {
+        String k = key(lat, lon);
+        if (known(c, lat, lon)) return of(c, lat, lon);
+        try {
+            URL u = new URL(String.format(Locale.US,
+                    "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=is_day&timezone=auto", lat, lon));
+            HttpURLConnection h = (HttpURLConnection) u.openConnection();
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(8000);
+            String id;
+            try (InputStream in = h.getInputStream()) {
+                id = new JSONObject(Places.read(in)).optString("timezone", "");
+            }
+            if (id.isEmpty() || "GMT".equals(TimeZone.getTimeZone(id).getID()) && !id.equals("GMT")) return null;
+            prefs(c).edit().putString(k, id).apply();
+            return TimeZone.getTimeZone(id);
+        } catch (Exception ignored) {
+            return null;            // No network: the phone's zone stays, and the card says so.
+        }
     }
 }
