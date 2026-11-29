@@ -148,9 +148,9 @@ final class SettingsSheet extends FrameLayout {
 
         // ---- Look ----
         card("Look");
-        row(Ui.dropdown(c, p, "Design", Ui.DESIGN_NAMES, Ui.design(c), listener::onDesign), "Design",
+        row(Ui.dropdown(c, p, "Design", Ui.DESIGN_CHOICES, Ui.design(c) - 1, i -> listener.onDesign(i + 1)), "Design",
                 "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator. Appliance: small "
-                        + "household devices. Classic: the first look.");
+                        + "household devices.");
         int theme = Ui.theme(c);
         row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
                 "Light or dark. System follows the phone, so the app turns dark when the phone does.");

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SunWhere icon "sun and moon together" (4.10): a small sun at the left and a crescent moon at the right. CrossPaths style (24 unit grid, 1.8 stroke, round caps, no fills). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M5,12a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M8 5.5v1.2M8 17.3v1.2M2.3 12h1.2M3.9 7.9l0.8 0.8M3.9 16.1l0.8 -0.8M12.1 7.9l-0.8 0.8" android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M20.5 15.2A5 5 0 0 1 15.3 8.1a5 5 0 1 0 5.2 7.1z" android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

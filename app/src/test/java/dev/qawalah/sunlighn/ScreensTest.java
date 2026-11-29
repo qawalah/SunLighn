@@ -127,7 +127,7 @@ public class ScreensTest {
     /** 3.7: the designs (Classic, Pocket map, Readout; Appliance since 3.19), day and night: Home, When and Your shot. */
     @Test public void designs() throws Exception {
         String[] names = {"classic", "pocket", "readout", "appliance"};
-        for (int d = 0; d < names.length; d++) {
+        for (int d = 1; d < names.length; d++) {          // 4.10: Classic went
             for (int theme = 1; theme <= 2; theme++) {
                 RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
                         .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putInt("design", d).putInt("theme", theme)
@@ -1018,6 +1018,47 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNotNull(byDescription("Build the shot"));
+    }
+
+    /**
+     * 4.10 (owner): Now shows the sun and the moon together by default; its notes show only when the sheet is pulled all the
+     * way up; the camera's view opens with both; the viewfinder's Both key turns the other body on and off.
+     */
+    @Test public void nowShowsBothAndHidesItsNotes() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
+        goHome();
+        click(byDescription("Now, the light where you are"));
+        waitFor("Look through the camera");
+        assertNotNull(byDescription("Sun, moon or both: Both"));
+        View read = walk(root(), "Sun ", true, false);
+        assertNotNull(read);
+        String words = ((TextView) read).getText().toString();
+        assertTrue("a line for each: " + words, words.contains("Sun ") && words.contains("\nMoon "));
+        sheetTo(Sheet.HALF);
+        View note = find("Tap the map to look from somewhere else.");
+        android.graphics.Rect r = new android.graphics.Rect();
+        View sheet = ofType(root(), Sheet.class);
+        int[] at = new int[2], sat = new int[2];
+        note.getLocationInWindow(at);
+        sheet.getLocationInWindow(sat);
+        Sheet sh = (Sheet) sheet;
+        int[] cat = new int[2];
+        View chartV = ofType(root(), DayChart.class);
+        chartV.getLocationInWindow(cat);
+        assertTrue("half: the whole chart shows above the tabs", cat[1] + chartV.getHeight() <= sat[1] + sheet.getHeight() - act.navBottomForTest());
+        assertTrue("half: the notes are below what shows", at[1] >= sat[1] + sheet.getHeight() - act.navBottomForTest() - Ui.dp(act, 44));
+        shot("56-now-both-half");
+        sheetTo(Sheet.FULL);
+        note.getLocationInWindow(at);
+        sheet.getLocationInWindow(sat);
+        assertTrue("full: the notes show", at[1] + note.getHeight() <= sat[1] + sheet.getHeight());
+        shot("57-now-both-full");
+        click(find("Look through the camera"));
+        View both = byDescription("Both: the sun and the moon show. Press for the sun only");
+        click(both);
+        assertNotNull(byDescription("Both: show the moon too"));
+        shot("58-now-camera");
     }
 
     private static volatile java.util.concurrent.CountDownLatch hold;

@@ -90,6 +90,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private LinearLayout stepRow, searchRow;
     private TextView stepText, bodyText;
     private android.widget.ImageView bodyIcon;
+    /** 4.10 (owner: "for Now default to show both"): Now shows the sun and the moon together until one is picked. */
+    private boolean nowBoth = true;
     private float touchX, touchY;               // where the last touch began: a change of colours opens from there
 
     private GeoPoint you, subject;
@@ -158,6 +160,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         prefs = getSharedPreferences("sunlighn", MODE_PRIVATE);
         UserBuildings.load(this);
         p = new Ui.Palette(this);
+        nowBoth = prefs.getBoolean("now_both", true);
 
         // Tiles are cached in the app's own cache folder, so no storage permission is needed.
         org.osmdroid.config.IConfigurationProvider cfg = org.osmdroid.config.Configuration.getInstance();
@@ -881,8 +884,23 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         bodyKey.addView(chev, cvl);
         bodyKey.setClickable(true);
         Ui.pressable(bodyKey);
-        bodyKey.setOnClickListener(v -> PickSheet.open(this, p, "Sun or moon", new String[]{"Sun", "Moon"}, null,
-                flow.moon ? 1 : 0, i -> setMoon(i == 1)));
+        bodyKey.setOnClickListener(v -> {
+            if (flow.tool == Flow.NOW) {               // 4.10: Now also offers both, its default
+                PickSheet.open(this, p, "Sun, moon or both", new String[]{"Sun", "Moon", "Both"}, null,
+                        nowBoth ? 2 : flow.moon ? 1 : 0, i -> {
+                            nowBoth = i == 2;
+                            prefs.edit().putBoolean("now_both", nowBoth).apply();
+                            if (i < 2 && (i == 1) != flow.moon) setMoon(i == 1);
+                            else {
+                                updateStepBar();
+                                buildSheet();
+                                map.redraw();
+                            }
+                        });
+                return;
+            }
+            PickSheet.open(this, p, "Sun or moon", new String[]{"Sun", "Moon"}, null, flow.moon ? 1 : 0, i -> setMoon(i == 1));
+        });
         LinearLayout.LayoutParams bkl = new LinearLayout.LayoutParams(-2, -2);
         bkl.setMarginEnd(Ui.dp(this, 8));
         stepRow.addView(bodyKey, bkl);
@@ -1005,6 +1023,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** The room at the foot of a screen: the navigation bar, and the tabs when they show. */
+    int navBottomForTest() { return navBottom(); }
+
     private int navBottom() {
         return insetBottom + (tabsShown ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);
     }
@@ -2515,6 +2535,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         dayChart = chart;
         chart.setData(dayStart, dayEnd, sunAlt, moonAlt, sunHits, moonHits, Fmt.timeFormat(this, tz));
         chart.setBody(flow.moon);
+        chart.setBoth(nowBoth);                   // 4.10: both curves on Now's day
         chart.setCursor(cursorMs);
         chart.setListener(ms -> {
             cursorMs = ms;
@@ -3366,9 +3387,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.tool == Flow.HOME) return;
         stepText.setText(flow.bar());
         stepText.setContentDescription("Step " + flow.bar());
-        bodyText.setText(flow.moon ? "Moon" : "Sun");
-        bodyIcon.setImageDrawable(Ui.icon(this, flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, p.accent));
-        ((View) bodyText.getParent()).setContentDescription("Sun or moon: " + (flow.moon ? "Moon" : "Sun"));
+        boolean both = flow.tool == Flow.NOW && nowBoth;
+        bodyText.setText(both ? "Both" : flow.moon ? "Moon" : "Sun");
+        bodyIcon.setImageDrawable(Ui.icon(this, both ? Ui.Icon.BOTH : flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, p.accent));
+        ((View) bodyText.getParent()).setContentDescription((flow.tool == Flow.NOW ? "Sun, moon or both: " : "Sun or moon: ")
+                + (both ? "Both" : flow.moon ? "Moon" : "Sun"));
         int st = flow.current();
         searchRow.setVisibility(st == Flow.YOU || st == Flow.SUBJECT ? View.VISIBLE : View.GONE);
         ((View) searchRow.getParent()).requestLayout();
@@ -4922,7 +4945,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         nowGlyph = new Ui.GlyphView(this, flow.moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN, flow.moon ? p.violet : p.amber, 26);
         if (flow.moon) nowGlyph.setMoon((float) Astro.moonLit(cursorMs), Astro.moonWaxing(cursorMs));
         nowRead = Ui.text(this, "", 13.5f, 400, p.muted);
-        nowRead.setMaxLines(2);
+        nowRead.setMaxLines(nowBoth ? 4 : 2);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(nowGlyph);
@@ -4994,30 +5017,25 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             map.redraw();
         });
         sb.addView(chart, top(6));
-        sb.addView(note(Ui.Icon.MOVE, "Drag along the chart, or the " + bn + " on the map, for another time."), top(10));
-        sb.addView(note(Ui.Icon.CUBE, "Tilt the map (the cube key) to see the shadows of the buildings at that time."), top(6));
-        sb.addView(note(Ui.Icon.LOCATE, "Tap the map to look from somewhere else."), top(6));
-        sb.addView(note(Ui.Icon.CLOCK, zoneNote()), top(6));
+        // 4.10 (owner: "when expanding the timeline remove the text beneath unless pulled further up"): the half height
+        // ends at the chart; the notes show only when the sheet is pulled all the way up
+        LinearLayout notes = new LinearLayout(this);
+        notes.setOrientation(LinearLayout.VERTICAL);
+        notes.addView(note(Ui.Icon.MOVE, "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time."), top(10));
+        notes.addView(note(Ui.Icon.CUBE, "Tilt the map (the cube key) to see the shadows of the buildings at that time."), top(6));
+        notes.addView(note(Ui.Icon.LOCATE, "Tap the map to look from somewhere else."), top(6));
+        notes.addView(note(Ui.Icon.CLOCK, zoneNote()), top(6));
+        sb.addView(notes, new LinearLayout.LayoutParams(-1, -2));
+        sheet.setHalfMark(notes);
     }
 
     /** The time on the chart, and the body then: how high, which way, the light, how long a shadow is. */
     private void updateNowRead() {
         if (nowRead == null || here == null) return;
-        double[] pos = nowBody();
-        String light = flow.moon ? Math.round(Astro.moonLit(cursorMs) * 100) + "% lit" : Light.name(Light.of(pos[1]));
-        String where = pos[1] >= 0.5 ? Math.round(pos[1]) + "° up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
-                : pos[1] >= -1 ? "on the horizon, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0]) : "below the horizon";
-        String shadow = "";
-        if (!flow.moon && pos[1] >= 1) {
-            double len = 10 / Math.tan(Math.toRadians(pos[1]));
-            shadow = " · a 10 m tree casts " + (len >= 400 ? "a shadow over 400 m" : Fmt.distance(len));
-        }
-        if (pos[1] < -1) {                    // 3.25 (B-07): at night, when it comes up
-            long rise = nextRise(cursorMs);
-            if (rise > 0) where += ", up " + (Fmt.midnight(rise, tz) == Fmt.midnight(cursorMs, tz) ? ""
-                    : Fmt.dayShort(this, rise, tz).toLowerCase(Locale.getDefault()) + " ") + "at " + Fmt.time(this, rise, tz);
-        }
-        nowRead.setText((flow.moon ? "Moon " : "Sun ") + where + " · " + light + shadow);
+        // 4.10: with both, a line for each (the one chosen first)
+        String text = readOf(flow.moon);
+        if (nowBoth) text = text + "\n" + readOf(!flow.moon);
+        nowRead.setText(text);
         View zt = sheet.head.findViewWithTag("now_zone");
         if (zt instanceof TextView) ((TextView) zt).setText(Fmt.zoneName(tz) + " time · "
                 + Fmt.time(this, cursorMs, TimeZone.getDefault()) + " on your phone");
@@ -5029,11 +5047,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (nowGlyph != null && flow.moon) nowGlyph.setMoon((float) Astro.moonLit(cursorMs), Astro.moonWaxing(cursorMs));
     }
 
+    /** One body at the time on the chart: how high, which way, the light, how long a shadow is, when it comes up. */
+    private String readOf(boolean moonBody) {
+        double[] pos = moonBody ? Astro.moon(cursorMs, here.getLatitude(), here.getLongitude())
+                : Astro.sun(cursorMs, here.getLatitude(), here.getLongitude());
+        String light = moonBody ? Math.round(Astro.moonLit(cursorMs) * 100) + "% lit" : Light.name(Light.of(pos[1]));
+        String where = pos[1] >= 0.5 ? Math.round(pos[1]) + "° up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
+                : pos[1] >= -1 ? "on the horizon, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0]) : "below the horizon";
+        String shadow = "";
+        if (!moonBody && pos[1] >= 1 && !nowBoth) {
+            double len = 10 / Math.tan(Math.toRadians(pos[1]));
+            shadow = " · a 10 m tree casts " + (len >= 400 ? "a shadow over 400 m" : Fmt.distance(len));
+        }
+        if (pos[1] < -1) {                    // 3.25 (B-07): at night, when it comes up
+            long rise = nextRise(cursorMs, moonBody);
+            if (rise > 0) where += ", up " + (Fmt.midnight(rise, tz) == Fmt.midnight(cursorMs, tz) ? ""
+                    : Fmt.dayShort(this, rise, tz).toLowerCase(Locale.getDefault()) + " ") + "at " + Fmt.time(this, rise, tz);
+        }
+        return (moonBody ? "Moon " : "Sun ") + where + " · " + light + shadow;
+    }
+
     /** When the body next comes over the horizon after ms, within two days; 0 if not (polar night). */
-    private long nextRise(long ms) {
+    private long nextRise(long ms) { return nextRise(ms, flow.moon); }
+
+    private long nextRise(long ms, boolean moonBody) {
         if (here == null) return 0;
         for (long t = ms; t < ms + 48 * 3600000L; t += 5 * 60000L) {
-            double[] q = flow.moon ? Astro.moon(t, here.getLatitude(), here.getLongitude()) : Astro.sun(t, here.getLatitude(), here.getLongitude());
+            double[] q = moonBody ? Astro.moon(t, here.getLatitude(), here.getLongitude()) : Astro.sun(t, here.getLatitude(), here.getLongitude());
             if (q[1] >= -0.5) return t;
         }
         return 0;
@@ -5102,6 +5142,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         l.name = "Now";
         l.tz = tz;
         l.moon = flow.moon;
+        l.both = nowBoth;                          // 4.10: Now's choice goes into the camera's view
         frame = new FrameScreen(this, this, l, cursorMs, focal, portrait);
         frame.setInsets(insetTop, insetBottom);
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
@@ -5858,6 +5899,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (sunHits == null || centre() == null) return;
             float rSun = 104 * k, rMoon = 78 * k;
             double lat = centre().getLatitude(), lon = centre().getLongitude();
+            if (nowBoth && flow.current() == Flow.HERE) {   // 4.10: Now with both, the other one first (inside), under
+                if (flow.moon) {
+                    trailOf(c, a, sunAz, sunAlt, rMoon, p.amber, k);
+                    body(c, a, Astro.sun(ms, lat, lon), rMoon, p.amber, 1f, false, k);
+                } else {
+                    trailOf(c, a, moonAz, moonAlt, rMoon, p.violet, k);
+                    body(c, a, Astro.moon(ms, lat, lon), rMoon, p.violet, (float) Astro.moonLit(ms), true, k);
+                }
+            }
             if (flow.moon) {        // only the body the tool is about
                 trailOf(c, a, moonAz, moonAlt, rSun, p.violet, k);
                 body(c, a, Astro.moon(ms, lat, lon), rSun, p.violet, (float) Astro.moonLit(ms), true, k);

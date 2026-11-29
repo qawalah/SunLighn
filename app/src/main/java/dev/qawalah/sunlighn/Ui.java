@@ -79,8 +79,11 @@ final class Ui {
      */
     static final String[] DESIGN_NAMES = {"Classic", "Pocket map", "Readout", "Appliance"};
     static final int CLASSIC = 0, POCKET = 1, READOUT = 2, APPLIANCE = 3;
+    /** 4.10 (owner: "remove the Classic theme"): the designs offered in Settings, from Pocket map on. */
+    static final String[] DESIGN_CHOICES = {"Pocket map", "Readout", "Appliance"};
     static int design(Context c) {
-        return Math.max(0, Math.min(3, c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("design", POCKET)));
+        int d = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("design", POCKET);
+        return d <= CLASSIC || d > APPLIANCE ? POCKET : d;     // 4.10: a phone left on Classic opens in Pocket map
     }
     /**
      * The viewfinder's layout (3.16, owner: "both, in the settings switchable"): 0 Answer band (the moment in a band of
@@ -739,7 +742,7 @@ final class Ui {
         LIST(R.drawable.ic_list), CHART(R.drawable.ic_chart), CUBE(R.drawable.ic_cube),
         WARNING(R.drawable.ic_warning), INFO(R.drawable.ic_info), CLOCK(R.drawable.ic_clock), HILL(R.drawable.ic_hill), CHECK(R.drawable.ic_check), NORTH(R.drawable.ic_north), PEOPLE(R.drawable.ic_people), HEART(R.drawable.ic_heart),
         PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan), TOOL_PLAN(R.drawable.ic_tool_plan),
-        MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off);
+        MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off), BOTH(R.drawable.ic_both);
         final int res;
         Icon(int res) { this.res = res; }
     }

@@ -351,6 +351,14 @@ final class FrameView extends View {
         invalidate();
     }
 
+    /** 4.10 (owner: "AR should have an option to show both sun and moon"): both bodies, their paths and discs. */
+    void setBoth(boolean on, boolean moon) {
+        only = on ? -1 : moon ? 1 : 0;
+        invalidate();
+    }
+
+    boolean showsBoth() { return only == -1; }
+
     /** AR: the live camera shows behind, so the scene draws only what the camera cannot (the frame fills the view). */
     void setAr(boolean on) {
         ar = on;

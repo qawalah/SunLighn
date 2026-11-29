@@ -35,6 +35,14 @@ final class DayChart extends View {
         this.moon = moon;
         invalidate();
     }
+
+    /** 4.10 (owner: "the timeline should have an option to show both"): both curves, the sun's and the moon's. */
+    private boolean both;
+
+    void setBoth(boolean on) {
+        both = on;
+        invalidate();
+    }
     private List<Astro.Hit> sunHits, moonHits;
     private SimpleDateFormat timeFormat;
     private Listener listener;
@@ -98,6 +106,7 @@ final class DayChart extends View {
 
         double top = 40;
         for (double a : moon ? moonAlt : sunAlt) top = Math.max(top, a + 8);
+        if (both) for (double a : moon ? sunAlt : moonAlt) top = Math.max(top, a + 8);
         yMax = (float) (Math.ceil(top / 10) * 10);
         yMin = -16;
         int n = sunAlt.length;
@@ -136,6 +145,10 @@ final class DayChart extends View {
         paint.setColor(Ui.withAlpha(p.amber, moon ? 22 : 50));
         c.drawPath(path, paint);
 
+        if (both) {                               // the other one first, under
+            if (moon) curve(c, sunAlt, p.amber, 2.6f * k);
+            else curve(c, moonAlt, p.violet, 2.6f * k);
+        }
         if (moon) curve(c, moonAlt, p.violet, 2.6f * k);
         else curve(c, sunAlt, p.amber, 2.6f * k);
 

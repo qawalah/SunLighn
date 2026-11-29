@@ -179,6 +179,15 @@ final class Sheet extends LinearLayout {
     private float halfShare = 0.47f;
 
     /** How much of the screen the half height takes (3.9: more for the Day chart, so the chart and the map both show). */
+    /**
+     * 4.10 (owner, Now: "when expanding the timeline remove the text beneath unless pulled further up"): the half height
+     * ends where this view of the body begins, so what lies under it shows only when the sheet is pulled up all the way.
+     * Ignored when the view is not in the body (a new step was built).
+     */
+    private View halfMark;
+
+    void setHalfMark(View v) { halfMark = v; }
+
     void setHalfShare(float share) {
         if (halfShare == share) return;
         halfShare = share;
@@ -198,6 +207,10 @@ final class Sheet extends LinearLayout {
         int content = Math.round(24 * k) + head.getHeight() + body.getHeight();
         int full = Math.max(peek, screen() - insetTop - Math.round(84 * k));
         if (head.getHeight() > 0 && body.getHeight() > 0) full = Math.max(peek, Math.min(full, content));
+        if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
+            // the tabs and the navigation bar under it (insetBottom), and the "Pull up" line over its foot
+            return Math.max(peek, Math.min(full, Math.round(24 * k) + head.getHeight() + halfMark.getTop() + insetBottom
+                    + Math.round(52 * k)));
         if (s == HALF) return Math.max(peek, Math.min(full, Math.round(screen() * halfShare)));
         return full;
     }

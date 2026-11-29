@@ -82,7 +82,9 @@ Each tool starts from something else (3.24): a line, a subject and a height, a p
    saved shot (3.3). (Where to stand, the 3.0 tool between these two, was folded in here in 3.6.0; a saved route
    in it continues here, `Flow.decode`.)
 
-**Now** (3.24, `Flow.NOW`, one step `Flow.HERE`): the fourth mode card on Home (3.24.2; it was a key under the tools). Where you are (your location, or a tap or a drag of
+**Now** (3.24, `Flow.NOW`, one step `Flow.HERE`; since 4.10 its step bar offers **Sun / Moon / Both**, Both the default: both
+paths on the map, both curves on the day chart, a readout line for each, the camera's view with both; the sheet's half
+stop ends under the chart and the notes show only pulled all the way up, `Sheet.setHalfMark`): the fourth mode card on Home (3.24.2; it was a key under the tools). Where you are (your location, or a tap or a drag of
 its pin on the map; `here`, kept apart from every tool's You and subject, never "continued"), the body's day path round
 it and the body at the time on the **day chart** (drag the chart or the body on the map), Now (back to the time now),
 the shadows of the buildings on the 3D map at that time, and **Look through the camera**: the viewfinder with no subject
@@ -226,7 +228,8 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   `ic_tool_build` (a viewfinder, the sun just on top of the subject). (`ic_tool_stand` went with Where to stand.) The sun and moon
   pictures (`Ui.GlyphView`) and the pin (`Ui.drawPin`) are drawn in the same style. Font: IBM Plex Sans Arabic,
   bundled in `assets/fonts` (SIL OFL, licence beside it); weight carries the hierarchy, never a second typeface.
-- **Design** (3.7, `Ui.design`, Settings): **Classic** (the 3.6 look), **Pocket map** (the default: a printed city
+- **Design** (3.7, `Ui.design`, Settings; **Classic** left the choices in 4.10, owner: a phone on it opens in Pocket map, its
+  code paths stay): **Classic** (the 3.6 look), **Pocket map** (the default: a printed city
   map, paper and map greys, the line in the body's colour, Home a booklet cover with the body as a quarter disc, a
   **map key** under the answer: `Ui.mapKey`/`keyRow`) and **Readout** (a handheld navigator: grey case, a graphite
   **readout** with the answer in large figures and three numbers under it, round keys: `Ui.readout`, `cells`,
@@ -268,10 +271,10 @@ this table and add its row. A "words only" in the last column is a gap.
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in two groups, each with its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
-| Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon | the body and its path on the map; the read-out; the shadows on the tilted map |
+| Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
-| Viewfinder | Back, Help (its guide), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
+| Viewfinder | Back, Help (its guide), Both (4.10: the other body too, in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
@@ -296,7 +299,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Filled accent button | The one main action of the step | Next; See it in the viewfinder (When); Stand here; Open the viewfinder |
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
 | A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Saved, Now, Plan (Home, the middle, 4.8), People, Settings; hidden inside a tool, the viewfinder, search and the guides |
-| A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Height, Move, Share, Save (Take the shot in the Camera layout) |
+| A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Both (4.10), Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
@@ -755,6 +758,22 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.10.0 (2026-11-29)
+Owner, with a screenshot of Now (the notes under its day chart circled): "Remove the Classic theme; for AR and the timeline
+there should be an option to show both sun and moon; for Now default to show both; when expanding the timeline remove the
+text beneath unless pulled further up". Claude's calls (not yet confirmed):
+- **Classic** is no longer offered (Settings, Design: Pocket map, Readout, Appliance); a phone left on it opens in Pocket map.
+  Its code paths stay (they are still the base the others draw on).
+- **Now: Sun / Moon / Both** in the step bar's dropdown, **Both** the default (`now_both`): both day paths round where you
+  are on the map (the other inside), both curves on the day chart (`DayChart.setBoth`), a readout line for each (the tree's
+  shadow length went from the line with both, for room), and the camera's view opens with both. Picking Sun or Moon is kept.
+- **The viewfinder's Both key** (beside Turn, every layout, AR included; `FrameView.setBoth`): the other body's path and disc
+  too; remembered (`vf_both`) for shots; opened from Now it follows Now's choice. This reverses 3.4's "only the shot's body"
+  when the key is lit; off by default for a shot.
+- **The notes under Now's chart** show only when the sheet is pulled all the way up: the half stop ends under the chart
+  (`Sheet.setHalfMark`: the head, the body down to the notes, the tabs and the "Pull up" line).
+- Not done: Both on Line up a street's Day chart (its answer is one body's).
 
 ## Decisions for 4.9.0 (2026-11-29)
 Owner, with a viewfinder ("A building 47 m from you (11 m tall) hides the subject from here") and the Settings sheet: "The app

@@ -70,6 +70,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         long sunNext = -1, moonNext = -1;   // the next time each is on the line, -1 if never
         boolean moon;                       // the shot's body: the viewfinder shows only it (owner, 3.4)
         boolean free;                       // Now (3.24): no subject, no line; the subject point only says where to aim
+        /** 4.10: show the other body too (Now's Both; else the viewfinder's own Both key, remembered) */
+        Boolean both;
         double panDeg = 0;                  // the framing from Build the shot (3.3)
         double pitch = Double.NaN;          // its tilt; NaN: aimed as usual
     }
@@ -134,6 +136,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
         view = new FrameView(c);
         view.setOnly(line.moon);
+        boolean bothNow = line.both != null ? line.both
+                : c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("vf_both", false);
+        view.setBoth(bothNow, line.moon);
         view.setListener(new FrameView.Listener() {
             @Override public void onScrubPx(float dx) { ruler.dragBy(dx); }
             @Override public void onTilt(double pitch) {
@@ -202,6 +207,20 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             manualPitch = Double.NaN;
             host.frameLens(this.focal, this.portrait);
             update();
+        });
+        // 4.10: the other body too (Both), in AR as in the drawn sky; remembered
+        Ui.IconButton bothKey = key(keys, Ui.Icon.BOTH, "Both", "");
+        Runnable sayBoth = () -> {
+            bothKey.setLit(view.showsBoth());
+            bothKey.setContentDescription(view.showsBoth() ? "Both: the sun and the moon show. Press for the "
+                    + (line.moon ? "moon" : "sun") + " only" : "Both: show the " + (line.moon ? "sun" : "moon") + " too");
+        };
+        sayBoth.run();
+        bothKey.setOnClickListener(v -> {
+            boolean on = !view.showsBoth();
+            view.setBoth(on, line.moon);
+            if (line.both == null) getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("vf_both", on).apply();
+            sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
         Ui.IconButton tall = key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
