@@ -45,6 +45,8 @@ public class ToolsTest {
 
     @Before public void setUp() {
         Heights.enabled = false;
+        Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
+        MainActivity.thumbsOnline = false;
         Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         GeoMap.libreAllowed = false;

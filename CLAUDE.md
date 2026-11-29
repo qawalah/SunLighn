@@ -99,7 +99,9 @@ gets no shot)), **Make the plan**; a **microphone** beside each text field (4.5:
 **speaker** key in the head (**Read aloud**: the steps, the question and the plan spoken; speaking turns it on); while it
 works, a scene (`PlannerAnim`: the body on its arc, pins dropping, lines to the body) over the **steps** (done ones ticked,
 the one under way with what it is doing and its seconds); Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
-The plan: **Sun shots** and **Moon shots**, each a card (when, the subject, the side and height, Distance, the lens in mm and
+The plan: the shots **in time order** under a heading per day (4.11, owner; Sun shots and Moon shots were two groups until
+then), each a card with **the landmark's photo** across its top (4.11, `Landmarks.java`: free photos from Wikipedia and
+Commons, cut to 16:9 and graded alike, the credit on it) and (when, the subject, the side and height, Distance, the lens in mm and
 x, why), with **Sunset / Sunrise** (4.4: the other side of the day; "Going down / Going up" above 6°), **Another day** (every
 day it works, then **Any date…**, 4.4), the **height** and where it came from (4.7: the map, published, Claude's
 estimate in red, or yours) with a **Height** key (the shot is worked out again) and Remove (a move into another shot's hour says so); **Left out** (with why); **Change it by asking**; **Save the
@@ -175,6 +177,10 @@ are never in one list. Saved and Settings are on Home.
   tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
   `Cameras.java` your cameras (a phone's zooms, or a sensor and lenses, all said in full-frame mm), kept on the phone and in
   the account's profile (`Social.syncCameras`, server `GET/PUT /api/me/cameras`).
+- `Landmarks.java` (4.11) a real photo of each planned landmark: its Wikipedia article (Claude names it, `Idea.wiki`), else a
+  search kept within 5 km, else a Commons photo within 400 m sharing a word with the name; JPEG photos only; cut to 16:9 a
+  little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
+  (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
@@ -244,7 +250,8 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   and pale day themes, one accent (rewritten in place when the body changes; never captured), flat bordered surfaces, drawn line icons, route green and blue for the line.
 - Map looks: `Map` (OpenStreetMap, tinted navy at night), `Terrain` (OpenTopoMap), `Clear streets` (Humanitarian
   OSM, 3.8) and `Satellite` (MapTiler, 3.27: the owner's free key in `MainActivity.MAPTILER_KEY`, limited in MapTiler's
-  dashboard to the User-Agent `SunWhere`, which `Places.USER_AGENT` sends; never inverted, only dimmed at night), and the map's colours (Soft, Natural, Paper, Grey, Dark), chosen in `MapLookSheet` from the layers key
+  dashboard to the User-Agent `SunWhere`, which `Places.USER_AGENT` sends; never inverted, only dimmed at night), and the map's colours (Soft, Natural, Paper, Grey, Dark), chosen in `MapLookSheet` from the layers key (as thumbnails
+since 4.11: each look a tile of the map where it is, each colour that tile graded its way)
   or in Settings, and remembered. All but Satellite need no key. The credit text on the map is required by their licences: keep it, update it per style.
 - `app/src/test/.../ScreensTest.java` presses through the real screens (Robolectric, at a phone's density) and saves
   pictures in `app/build/screens/`. Extend it when a screen changes, and look at the pictures.
@@ -270,7 +277,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
-| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in two groups, each with its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
+| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
@@ -293,7 +300,8 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
 | Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
-| Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; the map's Style (3.27); Sun / Moon in the step bar |
+| Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
+| A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
 | Slider, pinch, ruler | A value | Distance (Build the shot's Settings); lens; time |
 | Filled accent button | The one main action of the step | Next; See it in the viewfinder (When); Stand here; Open the viewfinder |
@@ -345,6 +353,7 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
+Added in 4.11.0: **Sun shots** / **Moon shots** went (the plan is one list in time order, a heading per day).
 Added in 4.1: **Plan** = the tab that shows Home; **tabs** = the bar of five at the foot (Plan, Now, Saved, People, Settings).
 Added in 4.8.0: **Manual planner** = the heading over the three tools on Home; **Your cameras** = the cameras ticked for a plan.
 Added in 4.5.0: **Read aloud** = the AI planner speaks (the speaker key); **Already planned** = the field for the plans you have;
@@ -758,6 +767,27 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.11.0 (2026-11-29)
+Owner, with screenshots of the plan, Now and Google Maps' map type: "Make the shots to be in time order, not split by moon or
+sun; I want each shot to show the landmark, from a real picture, but I want the pictures to be somewhat consistent; the
+timeline graph doesn't show moon elevation; make the map type show thumbnails like in Google Maps". Claude's calls (not yet
+confirmed):
+- **Time order**: the plan is one list, soonest first, under a heading per day (`Plan.byTime`); each card's time line starts
+  with the body drawn in its colour ("Sun · 17:33"). Saving keeps that order. This replaces 4.2's two groups.
+- **The landmark's photo** (`Landmarks.java`): free photos only (Wikipedia, Wikimedia Commons; no key), the credit (author and
+  licence) written on the photo as the licences ask. Claude names each landmark's English Wikipedia article (a new `wiki` in
+  its answer). "Somewhat consistent": every photo is cut to 16:9 the same way and given the same grade (less colour, a little
+  warm, lifted blacks), so a plan reads as one set without hiding what the place looks like. A card with no photo to be had
+  has none (offline, or none free). Sent to Wikimedia: the landmark's name, the city and the landmark's place; never yours.
+  Wikimedia refused this session's machine (rate limit), so the lookup was tested on sample answers only; look on the phone.
+- **The moon on Now's chart**: 4.10 set Both on Line up a street's Day chart instead of Now's, so Now's chart drew the sun
+  alone. Now's chart draws both; Line up's draws its body as before.
+- **Map look as thumbnails** (Google Maps' map type): Style is a row of four square pictures (Map, Terrain, Clear streets,
+  Satellite), each one tile of that look where the map is, graded with the colours chosen; Colours is a row of five, the
+  same tile in the look chosen, graded each way. The chosen one is ringed in the accent and named in bold. Until a tile has
+  come (or with no network) the old swatches and plain squares stand in. Tiles kept in the cache folder.
+- Not done: photos on Saved's shots (they are on the plan's cards only).
 
 ## Decisions for 4.10.1 (2026-11-29)
 Owner: "After the update before last, when settings was full screen, the app animations became very laggy". Claude's calls

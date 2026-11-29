@@ -18,6 +18,10 @@ final class MapLookSheet extends FrameLayout {
         void onStyle(int style);
         void onColours(int colours);
         void onClose();
+        /** 4.11: the look's map tile where the map is, or null until it has come (then {@link #refresh} is called). */
+        android.graphics.Bitmap tile(int style);
+        /** 4.11: how a look is graded with these colours, as the map would show it. */
+        android.graphics.ColorFilter filter(int style, int colours);
     }
 
     /** A swatch per colour choice, drawn as two halves: the land and the water it gives. */
@@ -73,42 +77,92 @@ final class MapLookSheet extends FrameLayout {
         head.addView(close);
         content.addView(head);
 
-        // 3.27: four looks (Satellite added) are a pick from a list: a dropdown, not a switch of four
-        content.addView(Ui.dropdown(c, p, "Style", styles, style, i -> {
-            style = i;
-            listener.onStyle(i);
-            build();
-        }), top(14));
+        // 4.11 (owner: "make the map type show a thumbnail like in Google Maps"): each look as a picture of the map
+        // here, drawn in it; the colours as the same place in the chosen look, graded each way
+        content.addView(Ui.text(c, "Style", 13, 600, p.muted), top(14));
+        LinearLayout looks = new LinearLayout(c);
+        for (int i = 0; i < styles.length; i++) {
+            final int idx = i;
+            looks.addView(tile(styles[i], i == style, "Map style: ", listener.tile(i), listener.filter(i, colours), null, () -> {
+                style = idx;
+                listener.onStyle(idx);
+                build();
+            }), weight(i));
+        }
+        content.addView(looks, top(6));
 
         content.addView(Ui.text(c, "Colours", 13, 600, p.muted), top(18));
         LinearLayout row = new LinearLayout(c);
+        android.graphics.Bitmap here = listener.tile(style);
         for (int i = 0; i < MainActivity.MAP_COLOURS.length; i++) {
             final int idx = i;
-            boolean on = i == colours;
-            LinearLayout tile = new LinearLayout(c);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER_HORIZONTAL);
-            tile.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
-            GradientDrawable bg = Ui.shape(c, on ? Ui.withAlpha(p.accent, 26) : 0, on ? p.accent : 0, 14, false);
-            if (on) bg.setStroke(Math.max(1, Ui.dp(c, 2)), p.accent);
-            tile.setBackground(bg);
-            tile.addView(new Swatch(c, SWATCH[i], p.night), new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
-            TextView t = Ui.text(c, MainActivity.MAP_COLOURS[i], 12, on ? 700 : 500, on ? p.text : p.muted);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-            tl.topMargin = Ui.dp(c, 6);
-            tile.addView(t, tl);
-            tile.setClickable(true);
-            tile.setContentDescription("Map colours: " + MainActivity.MAP_COLOURS[i] + (on ? ", chosen" : ""));
-            tile.setOnClickListener(v -> {
-                colours = idx;
-                listener.onColours(idx);
-                build();
-            });
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) l.setMarginStart(Ui.dp(c, 6));
-            row.addView(tile, l);
+            row.addView(tile(MainActivity.MAP_COLOURS[i], i == colours, "Map colours: ", here, listener.filter(style, i),
+                    SWATCH[i], () -> {
+                        colours = idx;
+                        listener.onColours(idx);
+                        build();
+                    }), weight(i));
         }
         content.addView(row, top(6));
+    }
+
+    /** The tiles came: the pictures again. */
+    void refresh() { build(); }
+
+    private LinearLayout.LayoutParams weight(int i) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+        if (i > 0) l.setMarginStart(Ui.dp(getContext(), 10));
+        return l;
+    }
+
+    /**
+     * A thumbnail key: a square picture with rounded corners and its name under it; the chosen one ringed in the accent and
+     * named in bold (Google Maps' map type). Until the map's tile has come, the colours' swatch (or a plain square).
+     */
+    private View tile(String name, boolean on, String what, android.graphics.Bitmap bmp, android.graphics.ColorFilter filter,
+                      int[] swatch, Runnable pick) {
+        Context c = getContext();
+        LinearLayout t = new LinearLayout(c);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout frame = new FrameLayout(c) {
+            @Override protected void onMeasure(int w, int h) { super.onMeasure(w, w); }
+        };
+        int ring = Ui.dp(c, 3);
+        GradientDrawable border = Ui.shape(c, 0, 0, 14, false);
+        border.setStroke(on ? ring : Math.max(1, Ui.dp(c, 1)), on ? p.accent : p.line);
+        frame.setForeground(border);
+        frame.setPadding(on ? ring + Ui.dp(c, 2) : Ui.dp(c, 1), on ? ring + Ui.dp(c, 2) : Ui.dp(c, 1),
+                on ? ring + Ui.dp(c, 2) : Ui.dp(c, 1), on ? ring + Ui.dp(c, 2) : Ui.dp(c, 1));
+        View pic;
+        if (bmp != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(c);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(bmp);
+            if (filter != null) iv.setColorFilter(filter);
+            iv.setBackground(Ui.shape(c, p.raised, 0, on ? 10 : 13, false));
+            iv.setClipToOutline(true);
+            pic = iv;
+        } else if (swatch != null) {
+            pic = new Swatch(c, swatch, p.night, true);
+        } else {
+            pic = new View(c);
+            pic.setBackground(Ui.shape(c, p.raised, 0, 13, false));
+        }
+        pic.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        frame.addView(pic, new LayoutParams(-1, -1));
+        t.addView(frame, new LinearLayout.LayoutParams(-1, -2));
+        TextView label = Ui.text(c, name, 12, on ? 700 : 500, on ? p.accent : p.text);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(2);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+        ll.topMargin = Ui.dp(c, 6);
+        t.addView(label, ll);
+        t.setClickable(true);
+        Ui.pressable(t);
+        t.setContentDescription(what + name + (on ? ", chosen" : ""));
+        t.setOnClickListener(v -> pick.run());
+        return t;
     }
 
     private LinearLayout.LayoutParams top(int dp) {
@@ -120,18 +174,22 @@ final class MapLookSheet extends FrameLayout {
     /** A round swatch, its lower right the water colour. */
     private static final class Swatch extends View {
         private final int[] colours;
-        private final boolean night;
+        private final boolean night, square;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        Swatch(Context c, int[] colours, boolean night) {
+        Swatch(Context c, int[] colours, boolean night, boolean square) {
             super(c);
             this.colours = colours;
             this.night = night;
+            this.square = square;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float r = getWidth() / 2f;
             android.graphics.Path clip = new android.graphics.Path();
-            clip.addCircle(r, r, r, android.graphics.Path.Direction.CW);
+            if (square) {
+                float rr = 12 * getResources().getDisplayMetrics().density;
+                clip.addRoundRect(0, 0, getWidth(), getHeight(), rr, rr, android.graphics.Path.Direction.CW);
+            } else clip.addCircle(r, r, r, android.graphics.Path.Direction.CW);
             cv.save();
             cv.clipPath(clip);
             paint.setColor(colours[0]);
@@ -144,6 +202,7 @@ final class MapLookSheet extends FrameLayout {
             water.close();
             cv.drawPath(water, paint);
             cv.restore();
+            if (square) return;                          // the tile draws its own border
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1, getResources().getDisplayMetrics().density));
             paint.setColor(night ? 0x73FFFFFF : 0x33000000);   // the Dark swatch stays seen at night

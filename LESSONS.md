@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Test the very view the owner named, not a neighbour that shows the same idea.** 4.10's "both on Now's timeline" set
+  Both on Line up a street's Day chart (two charts, one helper each); the test read Now's text readout, which did show both,
+  so it passed while Now's chart drew the sun alone. Fixed in 4.11.0, and the test now asks Now's chart itself.
+  (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
 - **An opaque full-screen page does not stop Android drawing what is under it: hide what it covers.** SunWhere's pages
   (Home, Saved, Settings...) lay over the live map, its sheet and Home; every frame of every animation drew them all.
   Settings becoming a page over Home (4.9) made three full screens a frame and the owner found every animation laggy.

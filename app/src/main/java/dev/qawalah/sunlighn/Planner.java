@@ -100,6 +100,8 @@ final class Planner {
         /** 4.7 (owner: "the tower is much shorter than what the AI assumed"): where the height came from: "map" (the
          *  map's own height tag), "claude" (published, Claude sure), "estimate" (Claude's guess) or "you" (typed). */
         String heightFrom = "estimate";
+        /** 4.11 (owner: "each shot to show the landmark, from a real picture"): its English Wikipedia article, or "" */
+        String wiki = "";
     }
 
     /** 4.5: a time their plans already take (a tour, a museum, a dinner), so no shot is put in it. */
@@ -136,6 +138,13 @@ final class Planner {
         /** 4.5: the times their plans take, {from, to} ms, and what each is */
         final List<long[]> busy = new ArrayList<>();
         final List<String> busyWhat = new ArrayList<>();
+
+        /** 4.11 (owner: "make the shots to be in time order, not split by moon or sun"): every shot, soonest first. */
+        List<Shot> byTime() {
+            List<Shot> out = new ArrayList<>(shots);
+            out.sort((a, b) -> Long.compare(a.spot().timeMs, b.spot().timeMs));
+            return out;
+        }
 
         List<Shot> group(boolean moon) {
             List<Shot> out = new ArrayList<>();
@@ -456,7 +465,7 @@ final class Planner {
                         .put("side", i.behindYou ? "behind_you" : "behind_subject").put("light", LIGHT_WORDS[i.light])
                         .put("height_low", i.lo).put("height_high", i.hi).put("lens_low_mm", i.lensLo).put("lens_high_mm", i.lensHi)
                         .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan)
-                        .put("height_sure", !"estimate".equals(i.heightFrom)));
+                        .put("height_sure", !"estimate".equals(i.heightFrom)).put("wiki", i.wiki));
             }
         } catch (JSONException ignored) {
         }
@@ -481,6 +490,7 @@ final class Planner {
         p.put("lens_low_mm", prop("number", "Shortest lens, full-frame mm, within the camera's"));
         p.put("lens_high_mm", prop("number", "Longest lens, full-frame mm, within the camera's"));
         p.put("why", prop("string", "One short sentence: why this shot"));
+        p.put("wiki", prop("string", "The exact title of the landmark's English Wikipedia article; empty if it has none"));
         p.put("day", prop("string", "The date they are at this place by their own plans, YYYY-MM-DD; empty if none"));
         p.put("from_plan", prop("boolean", "true when the place is one of the attractions they have planned"));
         Map<String, Object> idea = new LinkedHashMap<>();
@@ -572,6 +582,7 @@ final class Planner {
             i.lensLo = x.optDouble("lens_low_mm", 24);
             i.lensHi = x.optDouble("lens_high_mm", 200);
             i.why = x.optString("why", "").trim();
+            i.wiki = x.optString("wiki", "").trim();
             String day = x.optString("day", "").trim();
             i.day = day.matches("\\d{4}-\\d{2}-\\d{2}") ? day : "";
             i.fromPlan = x.optBoolean("from_plan", false);

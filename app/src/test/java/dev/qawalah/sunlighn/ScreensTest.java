@@ -53,6 +53,8 @@ public class ScreensTest {
 
     @Before public void setUp() {
         Heights.enabled = false;
+        Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
+        MainActivity.thumbsOnline = false;
         Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots   // level ground unless a test says otherwise: no network in these tests
         Buildings.enabled = false; // no buildings either (3.14)
         GeoMap.libreAllowed = false; // the flat map: MapLibre's engine is native code (3.15)
@@ -166,6 +168,10 @@ public class ScreensTest {
                 shot(tag + "-3c-day-chart");
                 click(tab("All times"));
                 click(byDescription("Map look"));
+                // 4.11: the looks and colours are thumbnails (here without a network: the squares and swatches)
+                assertNotNull(byDescription("Map style: Map, chosen"));
+                assertNotNull(byDescription("Map style: Satellite"));
+                assertNotNull(byDescription("Map colours: Soft, chosen"));
                 shot(tag + "-3d-map-look");
                 act.onBackPressed();
                 idle();
@@ -1035,6 +1041,9 @@ public class ScreensTest {
         assertNotNull(read);
         String words = ((TextView) read).getText().toString();
         assertTrue("a line for each: " + words, words.contains("Sun ") && words.contains("\nMoon "));
+        DayChart dc = (DayChart) ofType(root(), DayChart.class);
+        assertNotNull(dc);
+        assertTrue("4.11: Now's chart draws the moon too", dc.showsBoth());
         sheetTo(Sheet.HALF);
         View note = find("Tap the map to look from somewhere else.");
         android.graphics.Rect r = new android.graphics.Rect();
@@ -1114,16 +1123,19 @@ public class ScreensTest {
             waitFor("Evenings only, or mornings too?");
             shot("42-planner-question");
             click(find("Go on"));
-            waitForPrefix("Sun shots");
+            waitForPrefix("Save the trip");
             shot("43-planner-plan");
             assertNotNull(findOrNull("Three evenings on the river."));
-            View moon = walk(root(), "Moon shots", true, false);
+            // 4.11 (owner): one list in time order under day headings, not split by sun and moon
+            assertNull(walk(root(), "Sun shots", true, false));
+            assertNotNull("a heading per day", describedFrom("Day: "));
+            View moon = walk(root(), "Moon · ", true, false);
             View left = walk(root(), "Left out", false, false);
             assertTrue("the moon idea is planned or said left out", moon != null || left != null);
             View rm = walk(root(), "Remove London Eye", false, true);
-            if (rm != null) {                                     // Remove takes the shot and its group away
+            if (rm != null) {                                     // Remove takes the shot away
                 click(rm);
-                assertNull(walk(root(), "Moon shots", true, false));
+                assertNull(walk(root(), "Remove London Eye", false, true));
             }
             act.onBackPressed();                                  // the plan: back to the form, kept
             idle();

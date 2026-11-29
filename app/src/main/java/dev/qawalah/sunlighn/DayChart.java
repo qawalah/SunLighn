@@ -43,6 +43,8 @@ final class DayChart extends View {
         both = on;
         invalidate();
     }
+
+    boolean showsBoth() { return both; }
     private List<Astro.Hit> sunHits, moonHits;
     private SimpleDateFormat timeFormat;
     private Listener listener;

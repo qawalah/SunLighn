@@ -25,7 +25,7 @@ import java.util.TimeZone;
  * The AI planner's screen (4.2, owner 2026-11-28): a short form (where, when, the camera, sun or moon, on foot or a
  * drone, a line of your own words), Make the plan, then the plan to change by hand (another day, remove) or by asking.
  * A question comes back only when Claude cannot plan without it. Save the trip puts the shots in Saved under the city,
- * sets the trip's days and opens Saved. Sun and moon shots are two groups (owner).
+ * sets the trip's days and opens Saved. The shots are in time order under their days (4.11, owner; two groups before).
  */
 final class PlannerScreen extends FrameLayout {
     interface Host {
@@ -512,21 +512,17 @@ final class PlannerScreen extends FrameLayout {
                     + Fmt.dayShort(c, b[0], request.tz) + " " + Fmt.time(c, b[0], request.tz) + " to " + Fmt.time(c, b[1], request.tz) + "."), 4);
         }
         if (plan.shots.isEmpty()) add(Ui.note(c, p, Ui.Icon.WARNING, "No shot works on these days. Try more days, or other words."), 14);
-        boolean both = !plan.group(false).isEmpty() && !plan.group(true).isEmpty();
-        for (int m = 0; m < 2; m++) {
-            List<Planner.Shot> g = plan.group(m == 1);
-            if (g.isEmpty()) continue;
-            LinearLayout h = new LinearLayout(c);
-            h.setGravity(Gravity.CENTER_VERTICAL);
-            android.widget.ImageView icon = new android.widget.ImageView(c);
-            icon.setImageDrawable(Ui.icon(c, m == 1 ? Ui.Icon.MOON : Ui.Icon.SUN, bodyColour(m == 1)));
-            h.addView(icon, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
-            TextView ht = Ui.text(c, (m == 1 ? "Moon shots" : "Sun shots") + " · " + g.size(), 17, 700, p.text);
-            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
-            hl.setMarginStart(Ui.dp(c, 8));
-            h.addView(ht, hl);
-            add(h, both || m == 0 ? 20 : 20);
-            for (Planner.Shot shot : g) addShot(shot);
+        // 4.11 (owner: "make the shots to be in time order, not split by moon or sun"): one list, a heading per day
+        String lastDay = "";
+        for (Planner.Shot shot : plan.byTime()) {
+            String day = Planner.date(shot.spot().timeMs, request.tz);
+            if (!day.equals(lastDay)) {
+                lastDay = day;
+                TextView dh = Ui.text(c, Fmt.day(c, shot.spot().timeMs, request.tz), 17, 700, p.text);
+                dh.setContentDescription("Day: " + dh.getText());
+                add(dh, 20);
+            }
+            addShot(shot);
         }
         if (!plan.leftOut.isEmpty()) {
             add(Ui.text(c, "Left out", 15, 700, p.text), 20);
@@ -566,11 +562,22 @@ final class PlannerScreen extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 10));
         card.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        addPhoto(card, i);
         LinearLayout top = new LinearLayout(c);
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(Ui.text(c, Fmt.whenShort(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon)));
+        // the time, with the body drawn before it in its colour (the list is no longer split by sun and moon)
+        LinearLayout when = new LinearLayout(c);
+        when.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView bi = new android.widget.ImageView(c);
+        bi.setImageDrawable(Ui.icon(c, i.moon ? Ui.Icon.MOON : Ui.Icon.SUN, bodyColour(i.moon)));
+        when.addView(bi, new LinearLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16)));
+        TextView wt = Ui.text(c, (i.moon ? "Moon · " : "Sun · ") + Fmt.time(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon));
+        LinearLayout.LayoutParams wtl = new LinearLayout.LayoutParams(-2, -2);
+        wtl.setMarginStart(Ui.dp(c, 6));
+        when.addView(wt, wtl);
+        words.addView(when);
         words.addView(Ui.text(c, i.name, 17, 700, p.text));
         top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + i.name);
@@ -659,6 +666,57 @@ final class PlannerScreen extends FrameLayout {
         card.setContentDescription(i.name + ", " + Fmt.whenShort(c, sp.timeMs, tz));
         add(card, 10);
     }
+
+    /**
+     * 4.11 (owner: "each shot to show the landmark, from a real picture, somewhat consistent"): the landmark's photo across
+     * the top of its card, 16:9, every one cut and graded alike ({@link Landmarks}), with its credit on it. While it is
+     * found a quiet panel holds its place; with none to be had (offline, or no free photo) the card has none.
+     */
+    private void addPhoto(LinearLayout card, Planner.Idea i) {
+        Context c = getContext();
+        Landmarks.Photo have = Landmarks.now(c, i);
+        if (have == null && (!Landmarks.enabled || failedPhotos.contains(Landmarks.key(i)))) return;
+        FrameLayout box = new FrameLayout(c) {
+            @Override protected void onMeasure(int w, int h) {
+                int width = MeasureSpec.getSize(w);
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(width * Landmarks.H / Landmarks.W, MeasureSpec.EXACTLY));
+            }
+        };
+        box.setBackground(Ui.shape(c, p.raised, 0, 10, false));
+        box.setClipToOutline(true);
+        android.widget.ImageView img = new android.widget.ImageView(c);
+        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        img.setContentDescription("Photo of " + i.name);
+        box.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        TextView credit = Ui.text(c, "", 10, 500, 0xFFFFFFFF);
+        credit.setShadowLayer(Ui.dp(c, 3), 0, 0, 0xCC000000);
+        credit.setSingleLine(true);
+        credit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        credit.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), Ui.dp(c, 5));
+        box.addView(credit, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+        bl.setMarginEnd(Ui.dp(c, 4));
+        bl.bottomMargin = Ui.dp(c, 10);
+        card.addView(box, bl);
+        if (have != null) {
+            img.setImageBitmap(have.bitmap);
+            credit.setText(have.credit);
+            return;
+        }
+        final String k = Landmarks.key(i);
+        Landmarks.get(c, i, Places.cleanCity(request.city), ph -> {
+            if (ph == null) {
+                failedPhotos.add(k);
+                if (box.getParent() != null) ((android.view.ViewGroup) box.getParent()).removeView(box);
+                return;
+            }
+            img.setImageBitmap(ph.bitmap);
+            credit.setText(ph.credit);
+        });
+    }
+
+    /** Landmarks with no photo this visit, so their cards stop holding a place for one. */
+    private final java.util.Set<String> failedPhotos = new java.util.HashSet<>();
 
     /** A shot moved: the plan again, and a word when it now shares its hour with another (you cannot be at both). */
     private void rescheduled(Planner.Shot shot) {
@@ -1018,8 +1076,7 @@ final class PlannerScreen extends FrameLayout {
             return;
         }
         String cityName = Places.cleanCity(request.city);
-        List<Planner.Shot> order = new ArrayList<>(plan.group(false));
-        order.addAll(plan.group(true));
+        List<Planner.Shot> order = plan.byTime();
         for (Planner.Shot s : order) Trip.addShot(c, Planner.line(s, cityName));
         // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
         prefs.edit().putLong("trip_start", firstDay).putInt("trip_days", Math.min(Trip.MAX_DAYS, days)).putInt("saved_tab3", 1).apply();

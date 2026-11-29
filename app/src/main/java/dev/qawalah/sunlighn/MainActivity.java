@@ -530,16 +530,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     int mapColours() { return Math.max(0, Math.min(MAP_COLOURS.length - 1, prefs.getInt("map_colours", 0))); }
 
-    private ColorMatrixColorFilter mapFilter(int style) {
+    private ColorMatrixColorFilter mapFilter(int style) { return mapFilter(style, mapColours()); }
+
+    /** 4.11: the grading of any look and colours (the map look's thumbnails show each before it is chosen). */
+    ColorMatrixColorFilter mapFilter(int style, int colours) {
         boolean terrain = style == 1;
         ColorMatrix cm = new ColorMatrix();
         if (style == SATELLITE) {                     // a photo: never inverted; dimmed at night, greyed for Grey
-            if (mapColours() == 3) cm.setSaturation(0f);
-            if (p.night || mapColours() == 4) cm.postConcat(new ColorMatrix(new float[]{
+            if (colours == 3) cm.setSaturation(0f);
+            if (p.night || colours == 4) cm.postConcat(new ColorMatrix(new float[]{
                     0.7f, 0, 0, 0, 0, 0, 0.7f, 0, 0, 0, 0, 0, 0.75f, 0, 4, 0, 0, 0, 1, 0}));
             return new ColorMatrixColorFilter(cm);
         }
-        switch (mapColours()) {
+        switch (colours) {
             case 1:                                       // Natural: the tiles as drawn (inverted at night)
                 return p.night ? softFilter(terrain, true) : null;
             case 2:                                       // Paper: sepia, like an old printed map
@@ -664,9 +667,73 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             @Override public void onStyle(int s) { setStyle(s); }
             @Override public void onColours(int k) { setMapColours(k); }
             @Override public void onClose() { closeMapLook(); }
+            @Override public android.graphics.Bitmap tile(int s) { return thumbTile(s); }
+            @Override public android.graphics.ColorFilter filter(int s, int k) { return mapFilter(s, k); }
         });
         mapLook.setInsets(insetBottom);
         root.addView(mapLook, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** 4.11: the map look's thumbnails: one tile of each look where the map is, kept while the app runs. */
+    private final java.util.Map<String, android.graphics.Bitmap> thumbs = new java.util.HashMap<>();
+    private final java.util.Set<String> thumbsAsked = new java.util.HashSet<>();
+    static boolean thumbsOnline = true;          // off in the tests on a computer
+
+    private android.graphics.Bitmap thumbTile(int s) {
+        if (styles == null || s < 0 || s >= styles.length) return null;
+        GeoPoint c = map.center();
+        if (c == null) return null;
+        int z = s == 1 ? 13 : 15;                     // Terrain a little wider, to show the hills' shading
+        int n = 1 << z;
+        double lat = Math.max(-85, Math.min(85, c.getLatitude()));
+        int x = (int) Math.floor((c.getLongitude() + 180) / 360 * n);
+        double r = Math.toRadians(lat);
+        int y = (int) Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+        x = Math.max(0, Math.min(n - 1, x));
+        y = Math.max(0, Math.min(n - 1, y));
+        final String key = s + "/" + z + "/" + x + "/" + y;
+        if (thumbs.containsKey(key)) return thumbs.get(key);
+        if (!thumbsOnline || !thumbsAsked.add(key)) return null;
+        final String url = styles[s].urls[0].replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y);
+        final java.io.File file = new java.io.File(new java.io.File(getCacheDir(), "thumbs"), key.replace('/', '_') + ".img");
+        new Thread(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                if (file.exists()) b = android.graphics.BitmapFactory.decodeFile(file.getPath());
+                if (b == null) {
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    h.setRequestProperty("User-Agent", Places.USER_AGENT);
+                    h.setConnectTimeout(8000);
+                    h.setReadTimeout(12000);
+                    byte[] data;
+                    try (java.io.InputStream in = h.getInputStream()) {
+                        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int k;
+                        while ((k = in.read(buf)) > 0) out.write(buf, 0, k);
+                        data = out.toByteArray();
+                    }
+                    b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
+                    if (b != null) {
+                        //noinspection ResultOfMethodCallIgnored
+                        file.getParentFile().mkdirs();
+                        try (java.io.OutputStream o = new java.io.FileOutputStream(file)) {
+                            o.write(data);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // no network: the swatches stay
+            }
+            final android.graphics.Bitmap got = b;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (got != null) thumbs.put(key, got);
+                else thumbsAsked.remove(key);        // asked again the next time the sheet opens
+                if (got != null && mapLook != null) mapLook.refresh();
+            });
+        }, "map thumb").start();
+        return null;
     }
 
     private void closeMapLook() {
@@ -2579,7 +2646,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         dayChart = chart;
         chart.setData(dayStart, dayEnd, sunAlt, moonAlt, sunHits, moonHits, Fmt.timeFormat(this, tz));
         chart.setBody(flow.moon);
-        chart.setBoth(nowBoth);                   // 4.10: both curves on Now's day
         chart.setCursor(cursorMs);
         chart.setListener(ms -> {
             cursorMs = ms;
@@ -5053,6 +5119,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         dayChart = chart;
         chart.setData(dayStart, dayEnd, sunAlt, moonAlt, new java.util.ArrayList<>(), new java.util.ArrayList<>(), Fmt.timeFormat(this, tz));
         chart.setBody(flow.moon);
+        // 4.11 (owner: "timeline graph doesn't show moon elevation"): 4.10 set Both on Line up a street's chart, not Now's
+        chart.setBoth(nowBoth);
         chart.setCursor(cursorMs);
         chart.setListener(ms -> {
             cursorMs = ms;

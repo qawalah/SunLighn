@@ -100,6 +100,10 @@ public class PlannerTest {
         for (Planner.Shot s : p.group(true)) assertTrue(s.idea.moon);
         for (Planner.Shot s : p.group(false)) assertFalse(s.idea.moon);
         assertEquals(1, p.group(false).size());
+        // 4.11: the plan in time order, sun and moon together
+        java.util.List<Planner.Shot> t = p.byTime();
+        assertEquals(p.shots.size(), t.size());
+        for (int k = 1; k < t.size(); k++) assertTrue(t.get(k - 1).spot().timeMs <= t.get(k).spot().timeMs);
     }
 
     @Test public void theCamerasLengthsWin() {
