@@ -2420,6 +2420,29 @@ public class ScreensTest {
     }
 
     /** Back until Home shows. */
+
+    /**
+     * 4.10.1 (owner: animations laggy since Settings became a page): what lies under a full page is not drawn, and comes
+     * back when the page goes.
+     */
+    @Test public void pagesHideWhatIsUnder() throws Exception {
+        fresh(null, null, null);
+        goHome();
+        View mapView = null;
+        for (View v : allViews(root())) if (v instanceof org.osmdroid.views.MapView) mapView = v;
+        assertNotNull(mapView);
+        assertFalse("the map is not drawn under Home", mapView.isShown());
+        click(byDescription("Settings"));
+        assertTrue("Settings is drawn", find("Look").isShown());
+        assertNull("Home is not drawn under Settings", walk(root(), "Build the shot", false, true));
+        act.onBackPressed();
+        idle();
+        assertTrue("Home again", byDescription("Build the shot").isShown());
+        click(byDescription("Now, the light where you are"));
+        waitFor("Look through the camera");
+        assertTrue("the map on Now", mapView.isShown());
+    }
+
     private void goHome() {
         for (int i = 0; i < 8 && walk(root(), "Build the shot", false, true) == null; i++) {
             act.onBackPressed();

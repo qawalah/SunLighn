@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **An opaque full-screen page does not stop Android drawing what is under it: hide what it covers.** SunWhere's pages
+  (Home, Saved, Settings...) lay over the live map, its sheet and Home; every frame of every animation drew them all.
+  Settings becoming a page over Home (4.9) made three full screens a frame and the owner found every animation laggy.
+  Fixed in 4.10.1: the views under the top page are made invisible while it is there. (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
 - **A Java library that passes its tests on a computer can still miss methods on Android: run its code path on a phone,
   and never let a background job's failure reach the crash handler.** The Anthropic Java SDK's class-based structured
   output (`outputConfig(Design.class)`) derives the schema with `Field.getAnnotatedType`, which Android's runtime does not

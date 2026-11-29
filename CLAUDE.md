@@ -759,6 +759,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.10.1 (2026-11-29)
+Owner: "After the update before last, when settings was full screen, the app animations became very laggy". Claude's calls
+(not yet confirmed):
+- **The cause**: every full page (Home, Saved, People, Settings, the AI planner, a guide, the viewfinder) is opaque, but
+  Android still draws what lies under it on every frame: the map with its graded tiles, the sheet and its keys, and Home
+  under the pages over it. Settings as a page (4.9, over Home, over the map) made it three full screens a frame.
+- **The fix** (`MainActivity.hideUnderPages`, run whenever a screen comes or goes): what lies under the top page is made
+  invisible (its layout kept, so nothing moves or is fitted again) and shown again when the page goes. The map's side keys
+  are left alone (they show or hide by the map's room). `ScreensTest.pagesHideWhatIsUnder`.
+- Not checked here: a phone's frame times (no emulator in the session); look on the phone.
+
 ## Decisions for 4.10.0 (2026-11-29)
 Owner, with a screenshot of Now (the notes under its day chart circled): "Remove the Classic theme; for AR and the timeline
 there should be an option to show both sun and moon; for Now default to show both; when expanding the timeline remove the

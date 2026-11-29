@@ -1020,6 +1020,49 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         tabsShown = show;
         applyBottoms();
+        hideUnderPages();
+    }
+
+    /** What {@link #hideUnderPages} made invisible, to show again when the page above it goes. */
+    private final java.util.Set<View> underPage = new java.util.HashSet<>();
+
+    /**
+     * 4.10.1 (owner: "after the update before last, when settings was full screen, the app animations became very laggy"):
+     * a full page (Home, Saved, People, Settings, the AI planner, a guide, the viewfinder) is opaque, but Android still
+     * draws everything under it on every frame: the map with its graded tiles, the sheet, the keys, and Home under the
+     * pages that open over it. Settings as a page (4.9) made that three full screens a frame. What lies under the top page
+     * is now invisible (its layout kept, so nothing moves), and shown again when the page goes.
+     */
+    private void hideUnderPages() {
+        if (root == null) return;
+        int top = -1;
+        for (int i = root.getChildCount() - 1; i >= 0 && top < 0; i--) {
+            View v = root.getChildAt(i);
+            if (v.getVisibility() == View.VISIBLE && isPage(v)) top = i;
+        }
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View v = root.getChildAt(i);
+            if (i < top) {
+                if (v.getVisibility() == View.VISIBLE && v != sideKeys) {   // the keys show or hide by the map's room
+                    v.setVisibility(View.INVISIBLE);
+                    underPage.add(v);
+                }
+            } else if (underPage.remove(v) && v.getVisibility() == View.INVISIBLE) {
+                v.setVisibility(View.VISIBLE);       // left alone if something else hid it meanwhile
+            }
+        }
+        underPage.retainAll(childrenOfRoot());
+    }
+
+    private java.util.Set<View> childrenOfRoot() {
+        java.util.Set<View> out = new java.util.HashSet<>();
+        for (int i = 0; i < root.getChildCount(); i++) out.add(root.getChildAt(i));
+        return out;
+    }
+
+    private boolean isPage(View v) {
+        return v != null && (v == home || v == trip || v == people || v == settings || v == planner || v == frame
+                || v == tutorial);
     }
 
     /** The room at the foot of a screen: the navigation bar, and the tabs when they show. */
@@ -1100,6 +1143,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (View over : new View[]{trip, people, planner, settings, search, compose, frame, tutorial}) if (over != null) over.bringToFront();
         if (frame != null || trip != null || people != null || planner != null || search != null || compose != null) snack.bringToFront();   // said from those screens
         placeSnack();
+        hideUnderPages();                          // the order changed: what is under the top page now
         snack.removeCallbacks(hideSnack);
         snack.postDelayed(hideSnack, names[0] == null ? 4000 : 7000);
     }
