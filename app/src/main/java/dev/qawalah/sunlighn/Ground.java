@@ -20,6 +20,8 @@ final class Ground {
 
     static final int UNKNOWN = 0, LAND = 1, WATER = 2, BUILDING = 3;
     static final int OVERLAY = 4;   // a line or a name drawn over the ground: says nothing about it
+    /** Off in the computer's screen tests (4.8): with a network the real map's water would refuse their spots. */
+    static volatile boolean enabled = true;
 
     /** What is on the ground at a point (one of the above). Called off the main thread. */
     interface Fn { int at(double lat, double lon); }
@@ -55,6 +57,7 @@ final class Ground {
 
     /** Asks the map. Blocks on the network the first time a square is needed: call it off the main thread. */
     static int at(double lat, double lon, String userAgent) {
+        if (!enabled) return UNKNOWN;
         double n = Math.pow(2, ZOOM);
         double fx = (lon + 180) / 360 * n;
         double r = Math.toRadians(Math.max(-85, Math.min(85, lat)));

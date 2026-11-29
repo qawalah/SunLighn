@@ -58,6 +58,7 @@ public class MonkeyTest {
 
     @Before public void setUp() {
         Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         GeoMap.libreAllowed = false;
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);

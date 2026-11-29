@@ -65,6 +65,7 @@ final class HomeScreen extends FrameLayout {
 
     private void build() {
         Context c = getContext();
+        compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
         content.removeAllViews();
         int pad = Ui.dp(c, p.design == Ui.POCKET ? 20 : 16);
         content.setPadding(pad, insetTop + Ui.dp(c, 12), pad, insetBottom + Ui.dp(c, 24));
@@ -95,7 +96,7 @@ final class HomeScreen extends FrameLayout {
             content.addView(Ui.segmented(c, p, new String[]{"Sun", "Moon"}, new Ui.Icon[]{Ui.Icon.SUN, Ui.Icon.MOON},
                     moon ? 1 : 0, i -> host.setMoon(i == 1)), top(16));
         } else {
-            content.addView(bodyPicker(), top(pocket ? 16 : 12));
+            content.addView(bodyPicker(), top(pocket ? (compact ? 8 : 16) : 12));
         }
 
         String b = body();
@@ -107,12 +108,16 @@ final class HomeScreen extends FrameLayout {
         boolean tight = continueText != null;
         compact = tight;                    // 4.2: four cards (with the AI planner) and Continue still fit one screen
         int g = tight ? 6 : 12;
-        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 10 : 16);
+        // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
+        // three tools under their own heading. (4.1: Now is a tab of its own.)
+        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
+        TextView manual = Ui.text(getContext(), "Manual planner", 13, 700, p.muted);
+        manual.setLetterSpacing(0.04f);
+        manual.setAllCaps(true);
+        content.addView(manual, top(tight ? 6 : 20));
+        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 2 : 4);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
         addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
-        // 4.1: Now is a tab of its own (3.24.2 made it a fourth card here)
-        // 4.2 (owner, 2026-11-28): the AI planner, on Home with the tools
-        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", g);
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
         if (continueText != null && p.readoutLike()) {
@@ -333,7 +338,7 @@ final class HomeScreen extends FrameLayout {
     private boolean firstRule = true;
     private void addRuledTool(int tool, Ui.Icon icon, String words, int gap) {
         Context c = getContext();
-        if (tool == Flow.LINE) firstRule = true;
+        if (tool == Flow.LINE || tool == Flow.PLAN) firstRule = true;   // 4.8: the AI planner, then the manual tools
         if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
             View rule = new View(c);
             boolean firm = p.design == Ui.POCKET;
@@ -400,16 +405,17 @@ final class HomeScreen extends FrameLayout {
             col.setPadding(0, Ui.dp(c, 4), 0, 0);
             BigBody glyph = new BigBody(c, isMoon, on);
             if (isMoon) moonGlyph = glyph; else sunGlyph = glyph;
-            col.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56)));   // room for the glow (3.24.2: four modes to fit)
+            int g = compact ? 42 : 56;            // 4.8: smaller with Continue showing, so the manual planner's heading fits
+            col.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, g), Ui.dp(c, g)));   // room for the glow (3.24.2: four modes to fit)
             TextView name = Ui.text(c, isMoon ? "Moon" : "Sun", 16, on ? 700 : 500, on ? p.text : p.muted);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
-            nl.topMargin = Ui.dp(c, 4);
+            nl.topMargin = Ui.dp(c, compact ? 2 : 4);
             col.addView(name, nl);
             View bar = new View(c);
             bar.setBackground(on ? Ui.shape(c, p.accent, 0, 2, false) : null);
             if (isMoon) moonBar = bar; else sunBar = bar;
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 3));
-            bl.topMargin = Ui.dp(c, 8);
+            bl.topMargin = Ui.dp(c, compact ? 5 : 8);
             col.addView(bar, bl);
             View.OnClickListener pick = v -> { if (!on) switchTo(isMoon); };
             col.setClickable(true);

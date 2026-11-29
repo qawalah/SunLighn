@@ -14,12 +14,13 @@ import android.widget.TextView;
  * viewfinder, search and the guides, so the map, the sheet and Back work as before.
  */
 final class TabBar extends LinearLayout {
-    static final int PLAN = 0, NOW = 1, SAVED = 2, PEOPLE = 3, SETTINGS = 4;
+    // 4.8 (owner: "make Plan the middle tab, the main one"): Saved and Plan trade places
+    static final int SAVED = 0, NOW = 1, PLAN = 2, PEOPLE = 3, SETTINGS = 4;
     static final int HEIGHT_DP = 64;
-    private static final String[] NAMES = {"Plan", "Now", "Saved", "People", "Settings"};
+    private static final String[] NAMES = {"Saved", "Now", "Plan", "People", "Settings"};
     // Now's description is longer than its name: the Now screen has a key of its own called "Now" (back to the time now)
-    private static final String[] SAYS = {"Plan", "Now, the light where you are", "Saved", "People", "Settings"};
-    private static final Ui.Icon[] ICONS = {Ui.Icon.PLAN, Ui.Icon.NOW, Ui.Icon.SAVED, Ui.Icon.PEOPLE, Ui.Icon.SETTINGS};
+    private static final String[] SAYS = {"Saved", "Now, the light where you are", "Plan", "People", "Settings"};
+    private static final Ui.Icon[] ICONS = {Ui.Icon.SAVED, Ui.Icon.NOW, Ui.Icon.PLAN, Ui.Icon.PEOPLE, Ui.Icon.SETTINGS};
 
     interface Listener { void onTab(int tab); }
 

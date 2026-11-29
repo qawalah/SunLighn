@@ -75,6 +75,7 @@ public class Sweep324Test {
 
     @Before public void setUp() {
         Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         forgetBuildings();
         GeoMap.libreAllowed = false;
@@ -83,6 +84,7 @@ public class Sweep324Test {
 
     @After public void tearDown() throws Exception {
         Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         File f = new File(RuntimeEnvironment.getApplication().getFilesDir(), "last-crash.txt");
         if (f.exists()) {
@@ -218,6 +220,7 @@ public class Sweep324Test {
 
     /** At sea, on foot: every spot is water. Stand here is dimmed, says why when tapped, and opens nothing. */
     @Test public void findAtSea() throws Exception {
+        Ground.enabled = true;                   // this test gives the map's water itself
         Double[] sea = {54.5000, 3.0000};
         fillWater(sea[0], sea[1], 6);
         launch(clean().putBoolean("drone", false), null, sea, "4,0,2+");

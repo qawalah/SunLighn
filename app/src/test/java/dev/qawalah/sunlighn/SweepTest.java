@@ -86,6 +86,7 @@ public class SweepTest {
 
     @Before public void setUp() {
         Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         forgetBuildings();
         GeoMap.libreAllowed = false;
@@ -96,6 +97,7 @@ public class SweepTest {
     @After public void tearDown() throws Exception {
         ProxySelector.setDefault(realProxy);
         Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;
         // A failure the app swallowed (CrashLog.caught) or a thread that died (CrashLog's handler) is a bug too.
         File f = new File(RuntimeEnvironment.getApplication().getFilesDir(), "last-crash.txt");
@@ -657,6 +659,7 @@ public class SweepTest {
 
     /** The subject at sea: every spot is on water; Build the shot says so and Stand here is greyed, never a dead end. */
     @Test public void subjectOnWater() throws Exception {
+        Ground.enabled = true;                   // this test gives the map's water itself
         // A water-coloured map round the subject, so the answer does not hang on the network
         Double[] sea = {54.5000, 3.0000};
         fillWater(sea[0], sea[1]);

@@ -245,3 +245,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A number a model gives that the app's sums depend on is shown with its source and can be corrected.** The AI planner
   took Claude's 235 m for a 126 m tower and put the spot twice too far; the owner found it only in the viewfinder. Ask the
   model whether it is sure, say "estimate" on screen, let the owner type the real value. (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **Give every text field the app's own text colours when the app draws its own day and night.** The activity ran on
+  Android's dark theme, so fields left alone wrote white; in a light dialog it was white on white, in several places
+  (owner, 2026-11-29). (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **A list that the app draws in its own screen opens behind a dialog.** Inside a dialog use a system list (an AlertDialog
+  with single-choice items), and make an either/or switch restyle itself at the tap, since nothing rebuilds a dialog
+  (owner: the sensor list "appears beneath", the switch "not clear it switched", 2026-11-29). (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)

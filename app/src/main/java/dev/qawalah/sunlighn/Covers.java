@@ -204,6 +204,7 @@ final class Covers {
      */
     static void askKey(Context c, Ui.Palette p, Runnable then, boolean covers) {
         android.widget.EditText field = new android.widget.EditText(c);
+        Ui.ink(field, p);
         field.setSingleLine(true);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         field.setHint("sk-ant-api03-…");

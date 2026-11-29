@@ -51,6 +51,28 @@ final class Cameras {
             return new double[]{Math.max(14, Math.min(400, lo)), Math.max(14, Math.min(400, hi))};
         }
 
+        /** Does this camera reach the full-frame length {@code mm} (one of its zooms or lenses, a little either way)? */
+        boolean reaches(double mm) {
+            if (phone) {
+                for (double z : zooms) if (Math.abs(z * 24 - mm) <= Math.max(4, z * 24 * 0.25)) return true;
+                return false;
+            }
+            double crop = CROPS[Math.max(0, Math.min(CROPS.length - 1, sensor))];
+            for (double[] l : lenses) if (mm >= l[0] * crop - 1 && mm <= l[1] * crop + 1) return true;
+            return false;
+        }
+
+        /**
+         * 4.8: a full-frame length as you set it on this camera: "2.4x on My phone", "38 mm on GH4 (76 mm full frame)",
+         * "57 mm on A7C".
+         */
+        String say(double mm) {
+            if (phone) return Spots.phoneZoom(mm) + " on " + name;
+            double crop = CROPS[Math.max(0, Math.min(CROPS.length - 1, sensor))];
+            long own = Math.round(mm / crop);
+            return own + " mm on " + name + (crop == 1 ? "" : " (" + Math.round(mm) + " mm full frame)");
+        }
+
         /** "Phone, 0.5x 1x 3x" or "APS-C, 18-55 mm, 70-300 mm": what Claude and the screen are told. */
         String describe() {
             StringBuilder b = new StringBuilder();
@@ -172,6 +194,65 @@ final class Cameras {
         String json = toJson(cams).toString();
         prefs(c).edit().putString("cameras", json).putBoolean("cameras_dirty", true).apply();
         Social.putCameras(c);
+    }
+
+    /** 4.8: the lengths of several cameras together, {shortest, longest} mm full frame. */
+    static double[] range(List<Camera> cams) {
+        if (cams == null || cams.isEmpty()) return new double[]{24, 24};
+        double lo = Double.MAX_VALUE, hi = 0;
+        for (Camera c : cams) {
+            double[] r = c.range();
+            lo = Math.min(lo, r[0]);
+            hi = Math.max(hi, r[1]);
+        }
+        return new double[]{lo, hi};
+    }
+
+    /** 4.8: the camera to take for a length: the first that reaches it, else the one whose range comes nearest. */
+    static Camera forLens(List<Camera> cams, double mm) {
+        if (cams == null || cams.isEmpty()) return null;
+        for (Camera c : cams) if (c.reaches(mm)) return c;
+        Camera best = cams.get(0);
+        double gap = Double.MAX_VALUE;
+        for (Camera c : cams) {
+            double[] r = c.range();
+            double g = mm < r[0] ? r[0] - mm : mm > r[1] ? mm - r[1] : 0;
+            if (g < gap) { gap = g; best = c; }
+        }
+        return best;
+    }
+
+    /**
+     * 4.8 (owner: "allow selection of multiple cameras"): the cameras chosen for the planner, by their place in the list;
+     * the first when none was chosen yet (or the 4.2 single choice).
+     */
+    static List<Integer> chosenSet(Context c, int count) {
+        List<Integer> out = new ArrayList<>();
+        if (count == 0) return out;
+        String s = prefs(c).getString("camera_picks", null);
+        if (s != null) for (String part : s.split(",")) {
+            try {
+                int i = Integer.parseInt(part.trim());
+                if (i >= 0 && i < count && !out.contains(i)) out.add(i);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (out.isEmpty()) out.add(chosen(c, count));
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    static void chooseSet(Context c, List<Integer> set) {
+        StringBuilder b = new StringBuilder();
+        for (int i : set) b.append(b.length() > 0 ? "," : "").append(i);
+        prefs(c).edit().putString("camera_picks", b.toString()).apply();
+    }
+
+    /** A camera left the list: the chosen places after it move up one. */
+    static void removed(Context c, int index, int countBefore) {
+        List<Integer> was = chosenSet(c, countBefore), now = new ArrayList<>();
+        for (int i : was) if (i != index) now.add(i > index ? i - 1 : i);
+        chooseSet(c, now);
     }
 
     /** The camera chosen for the planner, into the list; -1 when there are none. */

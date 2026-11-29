@@ -720,6 +720,7 @@ final class Trip extends FrameLayout {
     private void askRename(Line l) {
         Context c = getContext();
         EditText name = new EditText(c);
+        Ui.ink(name, p);
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         name.setSingleLine(true);
         name.setText(l.name);
@@ -918,6 +919,7 @@ final class Trip extends FrameLayout {
     private void askCityName(String city) {
         Context c = getContext();
         android.widget.EditText field = new android.widget.EditText(c);
+        Ui.ink(field, p);
         field.setSingleLine(true);
         field.setText(city);
         field.setSelectAllOnFocus(true);

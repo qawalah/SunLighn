@@ -222,6 +222,7 @@ final class PeopleScreen extends FrameLayout {
 
     private EditText field(Context c, String hint, String value) {
         EditText f = new EditText(c);
+        Ui.ink(f, p);
         f.setSingleLine(true);
         f.setHint(hint);
         f.setText(value);
@@ -295,6 +296,7 @@ final class PeopleScreen extends FrameLayout {
         Context c = getContext();
         LinearLayout search = row();
         EditText f = new EditText(c);
+        Ui.ink(f, p);
         f.setSingleLine(true);
         f.setHint("Search by handle");
         f.setText(query);

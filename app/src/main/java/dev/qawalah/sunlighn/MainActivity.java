@@ -3910,6 +3910,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void askRename(Trip.Line l) {
         android.widget.EditText name = new android.widget.EditText(this);
+        Ui.ink(name, p);
         name.setSingleLine(true);
         name.setText(l.name);
         name.setSelectAllOnFocus(true);

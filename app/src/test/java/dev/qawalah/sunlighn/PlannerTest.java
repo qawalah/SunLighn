@@ -210,6 +210,29 @@ public class PlannerTest {
         assertEquals("about half the height, about half the distance", far * 126 / 235, s.spot().dist, far * 0.15);
     }
 
+    @Test public void severalCamerasAndWhichToTake() {
+        Cameras.Camera gh4 = new Cameras.Camera();
+        gh4.name = "GH4";
+        gh4.sensor = 2;                                        // Micro Four Thirds: 2x
+        gh4.lenses = Cameras.parseLenses("12-35");
+        Cameras.Camera a7c = new Cameras.Camera();
+        a7c.name = "A7C";
+        a7c.lenses = Cameras.parseLenses("100-400");
+        java.util.List<Cameras.Camera> both = Arrays.asList(gh4, a7c);
+        assertArrayEquals(new double[]{24, 400}, Cameras.range(both), 0.01);
+        assertSame(gh4, Cameras.forLens(both, 50));
+        assertEquals("25 mm on GH4 (50 mm full frame)", gh4.say(50));
+        assertSame(a7c, Cameras.forLens(both, 200));
+        assertEquals("200 mm on A7C", a7c.say(200));
+        assertSame("the gap: the nearest", a7c, Cameras.forLens(both, 90));
+        assertEquals("2.4x on My phone", Cameras.usualPhone().say(57.6));
+        Planner.Request r = new Planner.Request();
+        r.cameras = both;
+        r.camera = gh4;
+        assertArrayEquals(new double[]{24, 400}, r.range(), 0.01);
+        assertTrue(r.cameraWords().contains("GH4 (Micro Four Thirds, 12-35 mm); A7C"));
+    }
+
     @Test public void camerasReadAndKeep() {
         assertArrayEquals(new double[]{0.5, 1, 3, 5}, Cameras.parseZooms("1, 0.5x, 3x, 5"), 0.001);
         assertNull(Cameras.parseZooms("none"));

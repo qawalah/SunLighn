@@ -52,7 +52,8 @@ public class ScreensTest {
     private MainActivity act;
 
     @Before public void setUp() {
-        Heights.enabled = false;   // level ground unless a test says otherwise: no network in these tests
+        Heights.enabled = false;
+        Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots   // level ground unless a test says otherwise: no network in these tests
         Buildings.enabled = false; // no buildings either (3.14)
         GeoMap.libreAllowed = false; // the flat map: MapLibre's engine is native code (3.15)
         Application app = RuntimeEnvironment.getApplication();
@@ -938,6 +939,61 @@ public class ScreensTest {
      * The AI planner (4.1): the card on Home, the form, a question back, the plan in two groups (sun, moon) worked out
      * by the app, Another day and Remove, Save the trip into Saved under the city; Back steps out.
      */
+    /**
+     * 4.8 (owner, phone screenshots): the camera dialog's fields were white on white, the Phone / Camera switch did not show
+     * the change, the sensor list opened beneath the dialog; and several cameras can be taken at once.
+     */
+    @Test public void plannerCamerasDialogAndSeveral() throws Exception {
+        fresh(null, null, null);
+        goHome();
+        click(byDescription("AI planner"));
+        waitFor("Make the plan");
+        click(find("Add a camera"));
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        View form = d.getWindow().getDecorView();
+        java.util.List<android.widget.EditText> fields = new java.util.ArrayList<>();
+        for (View v : allViews(form)) if (v instanceof android.widget.EditText) fields.add((android.widget.EditText) v);
+        assertFalse(fields.isEmpty());
+        for (android.widget.EditText f : fields)
+            assertEquals("a field writes in the app's ink, never white on a light dialog", act.palette().text, f.getCurrentTextColor());
+        View phone = walk(form, "Phone", false, false), camera = walk(form, "Camera", false, false);
+        assertTrue(phone.isSelected());
+        camera.performClick();
+        idle();
+        assertTrue("the switch shows the change at once", camera.isSelected());
+        assertFalse(phone.isSelected());
+        View sensor = walk(form, "Sensor: Full frame", false, false);
+        assertNotNull("the sensor is a key in the dialog", sensor);
+        sensor.performClick();
+        idle();
+        android.app.Dialog list = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue("the sensor list opens as its own dialog, on top", d != list);
+        list.dismiss();
+        d.dismiss();
+        idle();
+
+        // two cameras, both taken: the plan uses both, and a shot says which camera to take
+        Cameras.Camera a7c = new Cameras.Camera();
+        a7c.name = "A7C";
+        a7c.lenses = Cameras.parseLenses("24-200");
+        Cameras.Camera ph = Cameras.usualPhone();
+        Cameras.save(act, java.util.Arrays.asList(ph, a7c));
+        Cameras.chooseSet(act, java.util.Arrays.asList(0));
+        act.onBackPressed();
+        idle();
+        click(byDescription("AI planner"));
+        waitFor("Make the plan");
+        click(byDescription("A7C, left out. Press to take it"));
+        assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
+        assertNotNull(findOrNull("Together: 14 to 200 mm full frame. Each shot says which camera to take."));
+        shot("41c-planner-cameras");
+        click(byDescription("My phone, taken. Press to leave it out"));
+        click(byDescription("A7C, taken. Press to leave it out"));
+        waitForPrefix("Take at least one camera");
+        assertEquals(java.util.Arrays.asList(1), Cameras.chosenSet(act, 2));
+    }
+
     private static volatile java.util.concurrent.CountDownLatch hold;
 
     @Test public void aiPlannerMakesAPlan() throws Exception {

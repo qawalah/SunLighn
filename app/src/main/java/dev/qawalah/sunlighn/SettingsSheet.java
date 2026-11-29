@@ -235,6 +235,7 @@ final class SettingsSheet extends FrameLayout {
         srv.setContentDescription("Change the server address");
         srv.setOnClickListener(v -> {
             android.widget.EditText f = new android.widget.EditText(c);
+            Ui.ink(f, p);
             f.setSingleLine(true);
             f.setText(Social.base(c));
             android.widget.FrameLayout w = new android.widget.FrameLayout(c);
@@ -267,10 +268,12 @@ final class SettingsSheet extends FrameLayout {
         w.setOrientation(LinearLayout.VERTICAL);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
         android.widget.EditText name = new android.widget.EditText(c);
+        Ui.ink(name, p);
         name.setSingleLine(true);
         name.setHint("Your name (shown on your guides)");
         w.addView(name);
         android.widget.EditText code = new android.widget.EditText(c);
+        Ui.ink(code, p);
         code.setSingleLine(true);
         code.setHint("Recovery code, like K7QM-2XPD-9TRW");
         if (recover) w.addView(code);

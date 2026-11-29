@@ -54,7 +54,22 @@ final class Planner {
         long firstDay;                   // the first day, local midnight where the city is
         int days = 3;
         TimeZone tz = TimeZone.getDefault();
-        Cameras.Camera camera;
+        Cameras.Camera camera;           // the first of them (4.2's single camera)
+        /** 4.8: every camera taken; the plan uses what they reach together */
+        List<Cameras.Camera> cameras = new ArrayList<>();
+
+        double[] range() {
+            if (!cameras.isEmpty()) return Cameras.range(cameras);
+            return camera == null ? new double[]{24, 24} : camera.range();
+        }
+
+        String cameraWords() {
+            List<Cameras.Camera> all = cameras.isEmpty() && camera != null ? java.util.Collections.singletonList(camera) : cameras;
+            if (all.isEmpty()) return "a phone, 1x only";
+            StringBuilder b = new StringBuilder();
+            for (Cameras.Camera c : all) b.append(b.length() > 0 ? "; " : "").append(c.name).append(" (").append(c.describe()).append(')');
+            return b.toString();
+        }
         int bodies;                      // 0 the sun, 1 the moon, 2 both
         boolean drone;
         String wishes = "";
@@ -364,7 +379,7 @@ final class Planner {
         String first = String.format(Locale.US, "%1$tA %1$te %1$tB %1$tY", c);
         c.add(Calendar.DAY_OF_MONTH, r.days - 1);
         String last = String.format(Locale.US, "%1$tA %1$te %1$tB %1$tY", c);
-        double[] range = r.camera == null ? new double[]{24, 24} : r.camera.range();
+        double[] range = r.range();
         b.append("You plan a photographer's visit for SunWhere, an app that finds where to stand so the sun or the moon "
                 + "sits exactly where they want it on a subject. You choose the subjects and how to shoot them; the app "
                 + "works out every time and every spot from real sun and moon positions. Never give times or say where "
@@ -372,7 +387,7 @@ final class Planner {
         b.append("City: ").append(r.city).append(String.format(Locale.US, " (near %.4f, %.4f)\n", r.lat, r.lon));
         b.append("Visit: ").append(first).append(r.days > 1 ? " to " + last : "").append(" (").append(r.days)
                 .append(r.days == 1 ? " day)\n" : " days)\n");
-        b.append("Camera: ").append(r.camera == null ? "a phone, 1x only" : r.camera.describe())
+        b.append(r.cameras.size() > 1 ? "Cameras (they bring all of them): " : "Camera: ").append(r.cameraWords())
                 .append(String.format(Locale.US, "; in full-frame terms %.0f to %.0f mm (a phone's 1x is about 24 mm)\n", range[0], range[1]));
         b.append("Light: ").append(r.bodies == 0 ? "the sun only" : r.bodies == 1 ? "the moon only" : "the sun and the moon").append('\n');
         b.append(r.drone ? "They fly a drone: a spot may be over water or a roof.\n" : "On foot: spots must be on land.\n");
@@ -651,7 +666,7 @@ final class Planner {
         progress.step("Working out the " + body + " for each day");
         progress.detail("Where to stand and when, for " + r.days + (r.days == 1 ? " day" : " days") + ", from real "
                 + body + " positions");
-        double[] range = r.camera == null ? new double[]{24, 24} : r.camera.range();
+        double[] range = r.range();
         Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy);
         progress.step("Sharing out the days");
         progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"

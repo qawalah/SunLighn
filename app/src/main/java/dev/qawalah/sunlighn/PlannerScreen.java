@@ -242,6 +242,7 @@ final class PlannerScreen extends FrameLayout {
     private EditText field(String hint, String value, boolean lines) {
         Context c = getContext();
         EditText f = new EditText(c);
+        Ui.ink(f, p);
         f.setHint(hint);
         f.setText(value);
         f.setTextColor(p.text);
@@ -289,47 +290,78 @@ final class PlannerScreen extends FrameLayout {
         when.addView(n, nl);
         add(when, 4);
 
-        label("Your camera", 14);
+        // 4.8 (owner: "allow selection of multiple cameras"): every camera a row to tick; the plan uses what the ticked
+        // ones reach together, and each shot says which to take
+        label("Your cameras", 14);
         List<Cameras.Camera> saved = Cameras.load(c);
         // none saved yet: the phone most people have, said as a guess, until Edit says which (never saved unasked, so
         // a profile's cameras are not overwritten before they come down)
         boolean guess = saved.isEmpty();
         List<Cameras.Camera> cams = guess ? java.util.Collections.singletonList(Cameras.usualPhone()) : saved;
-        int chosen = guess ? 0 : Cameras.chosen(c, cams.size());
-        String[] names = new String[cams.size() + 1];
-        for (int i = 0; i < cams.size(); i++) names[i] = cams.get(i).name;
-        names[cams.size()] = "Add a camera…";
-        add(Ui.dropdown(c, p, null, names, chosen, i -> {
-            if (i == cams.size()) editCamera(-1);
-            else if (!guess) {
-                Cameras.choose(c, i);
-                render();
+        List<Integer> chosen = guess ? java.util.Collections.singletonList(0) : Cameras.chosenSet(c, cams.size());
+        for (int i = 0; i < cams.size(); i++) {
+            final int idx = i;
+            Cameras.Camera cam = cams.get(i);
+            boolean on = chosen.contains(i);
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
+            row.setBackground(Ui.shape(c, on ? Ui.withAlpha(p.accent, 26) : p.panel, on ? p.accent : p.line, 14, false));
+            row.setClickable(true);
+            Ui.pressable(row);
+            FrameLayout box = new FrameLayout(c);
+            box.setBackground(Ui.shape(c, on ? p.accent : 0, on ? 0 : p.muted, 6, false));
+            if (on) {
+                android.widget.ImageView tick = new android.widget.ImageView(c);
+                tick.setImageDrawable(Ui.icon(c, Ui.Icon.CHECK, p.ink));
+                box.addView(tick, new FrameLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.CENTER));
             }
-        }), 4);
-        Cameras.Camera cam = cams.get(chosen);
-        double[] r = cam.range();
-        String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
-                : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
-        add(Ui.note(c, p, Ui.Icon.VIEWFINDER, cam.describe() + " (" + range + " full frame)."
-                + (guess ? " A guess: Edit to say yours." : "")), 6);
-        LinearLayout keys = new LinearLayout(c);
-        TextView edit = Ui.smallButton(c, p, "Edit");
-        edit.setOnClickListener(v -> editCamera(guess ? -1 : chosen));
-        keys.addView(edit);
-        if (!guess) {
-            TextView remove = Ui.smallButton(c, p, "Remove");
-            remove.setOnClickListener(v -> {
-                List<Cameras.Camera> all = Cameras.load(c);
-                all.remove(chosen);
-                Cameras.save(c, all);
-                Cameras.choose(c, 0);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
+            bl.setMarginEnd(Ui.dp(c, 12));
+            row.addView(box, bl);
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Ui.text(c, cam.name, 15.5f, 700, p.text));
+            double[] r = cam.range();
+            String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
+                    : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
+            words.addView(Ui.text(c, cam.describe() + " · " + range + " full frame" + (guess ? " · a guess: Edit to say yours" : ""),
+                    12.5f, false, p.muted));
+            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView edit = Ui.smallButton(c, p, "Edit");
+            edit.setContentDescription("Edit " + cam.name);
+            edit.setOnClickListener(v -> editCamera(guess ? -1 : idx));
+            row.addView(edit);
+            row.setContentDescription(cam.name + (on ? ", taken. Press to leave it out" : ", left out. Press to take it"));
+            row.setOnClickListener(v -> {
+                if (guess) {
+                    editCamera(-1);
+                    return;
+                }
+                List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));
+                if (now.contains(idx)) {
+                    if (now.size() == 1) {
+                        host.say("Take at least one camera.");
+                        return;
+                    }
+                    now.remove(Integer.valueOf(idx));
+                } else now.add(idx);
+                java.util.Collections.sort(now);
+                Cameras.chooseSet(c, now);
                 render();
             });
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
-            rl.setMarginStart(Ui.dp(c, 8));
-            keys.addView(remove, rl);
+            add(row, i == 0 ? 4 : 6);
         }
-        add(keys, 6);
+        TextView addCam = Ui.smallButton(c, p, "Add a camera");
+        addCam.setOnClickListener(v -> editCamera(-1));
+        LinearLayout addRow = new LinearLayout(c);
+        addRow.addView(addCam);
+        add(addRow, 8);
+        if (!guess && chosen.size() > 1) {
+            double[] all = Cameras.range(pick(cams, chosen));
+            add(Ui.note(c, p, Ui.Icon.VIEWFINDER, "Together: " + Math.round(all[0]) + " to " + Math.round(all[1])
+                    + " mm full frame. Each shot says which camera to take."), 6);
+        }
         if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too, for your other phones."), 4);
 
         label("Light", 14);
@@ -463,7 +495,7 @@ final class PlannerScreen extends FrameLayout {
         Context c = getContext();
         String summary = city + " · " + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
                 + (days > 1 ? " to " + Fmt.dayShort(c, firstDay + (days - 1) * Spots.DAY, TimeZone.getDefault()) : "")
-                + " · " + (request.camera == null ? "phone" : request.camera.name);
+                + " · " + cameraNames(request);
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView s = Ui.text(c, summary, 14, false, p.muted);
@@ -552,7 +584,9 @@ final class PlannerScreen extends FrameLayout {
         if (sp.alt > 6) side = sp.rises ? "Morning, going up" : (i.moon ? "Going down" : "Afternoon, going down");
         String sits = i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
                 ? "behind its middle" : "just on top";
-        String lens = Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")";
+        // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
+        Cameras.Camera which = Cameras.forLens(request.cameras, shot.lens);
+        String lens = which == null ? Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")" : which.say(shot.lens);
         String detail = side + " · " + String.format(Locale.US, "%.1f° up", sp.alt) + " · " + sits
                 + (i.moon ? " · " + Math.round(sp.lit * 100) + "% lit" : "") + "\nDistance " + Fmt.distance(sp.dist) + " · " + lens;
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
@@ -588,7 +622,7 @@ final class PlannerScreen extends FrameLayout {
             card.addView(why, wl);
         }
         // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date
-        double[] cam = request.camera == null ? new double[]{24, 24} : request.camera.range();
+        double[] cam = request.range();
         // the sides named by the height, as everywhere (3.25, B-11): Sunset and Sunrise when low, else going down / up
         String[] sideNames = sp.alt > 6 ? new String[]{"Going down", "Going up"}
                 : i.moon ? new String[]{"Moonset", "Moonrise"} : new String[]{"Sunset", "Sunrise"};
@@ -638,6 +672,7 @@ final class PlannerScreen extends FrameLayout {
     private void askHeight(Planner.Shot shot) {
         Context c = getContext();
         EditText f = new EditText(c);
+        Ui.ink(f, p);
         f.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         f.setSingleLine(true);
         f.setText(String.valueOf(Math.round(shot.idea.height)));
@@ -661,7 +696,7 @@ final class PlannerScreen extends FrameLayout {
                         host.say("A height is 1 to 9000 metres.");
                         return;
                     }
-                    double[] cam = request.camera == null ? new double[]{24, 24} : request.camera.range();
+                    double[] cam = request.range();
                     double was = shot.spot().dist;
                     if (!Planner.setHeight(shot, m, request.firstDay, request.days, cam)) {
                         host.say("At " + Math.round(m) + " m nothing works on your days for " + shot.idea.name + ". Try Sunset / Sunrise or Any date.");
@@ -693,6 +728,19 @@ final class PlannerScreen extends FrameLayout {
         d.getDatePicker().setMinDate(Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault()));
         d.setOnCancelListener(x -> render());
         d.show();
+    }
+
+    private static String cameraNames(Planner.Request r) {
+        if (r.cameras.isEmpty()) return r.camera == null ? "phone" : r.camera.name;
+        StringBuilder b = new StringBuilder();
+        for (Cameras.Camera c : r.cameras) b.append(b.length() > 0 ? " + " : "").append(c.name);
+        return b.toString();
+    }
+
+    private static List<Cameras.Camera> pick(List<Cameras.Camera> cams, List<Integer> set) {
+        List<Cameras.Camera> out = new ArrayList<>();
+        for (int i : set) if (i >= 0 && i < cams.size()) out.add(cams.get(i));
+        return out;
     }
 
     /** The body's own colour (amber sun, violet moon, as in Saved), in this design and theme. */
@@ -728,6 +776,7 @@ final class PlannerScreen extends FrameLayout {
         int s = Ui.dp(c, 20);
         form.setPadding(s, Ui.dp(c, 8), s, 0);
         EditText name = new EditText(c);
+        Ui.ink(name, p);
         name.setSingleLine(true);
         name.setHint("Name, like My phone");
         name.setText(cam.name);
@@ -735,18 +784,33 @@ final class PlannerScreen extends FrameLayout {
         final boolean[] phone = {cam.phone};
         final int[] sensor = {cam.sensor};
         EditText zooms = new EditText(c);
+        Ui.ink(zooms, p);
         zooms.setSingleLine(true);
         zooms.setHint("Zooms, like 0.5, 1, 3, 5");
         StringBuilder zb = new StringBuilder();
         for (double z : cam.zooms) zb.append(zb.length() > 0 ? ", " : "").append(Cameras.zoom(z).replace("x", ""));
         zooms.setText(cam.phone ? zb.toString() : "0.5, 1, 3");
         EditText lenses = new EditText(c);
+        Ui.ink(lenses, p);
         lenses.setSingleLine(true);
         lenses.setHint("Lenses, like 24-70, 70-200, 50");
         StringBuilder lb = new StringBuilder();
         for (double[] l : cam.lenses) lb.append(lb.length() > 0 ? ", " : "").append(Cameras.lens(l).replace(" mm", ""));
         lenses.setText(lb.toString());
-        LinearLayout sensorRow = Ui.dropdown(c, p, "Sensor", Cameras.SENSORS, cam.sensor, i -> sensor[0] = i);
+        // 4.8 (owner: "the sensor menu appears beneath"): the app's own list draws behind a dialog, so here the sensor is
+        // picked from a small system list that opens on top of it
+        TextView sensorRow = Ui.button(c, p, "Sensor: " + Cameras.SENSORS[cam.sensor], false);
+        sensorRow.setContentDescription("Sensor: " + Cameras.SENSORS[cam.sensor]);
+        sensorRow.setOnClickListener(v -> new AlertDialog.Builder(c, p.night ? AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Sensor")
+                .setSingleChoiceItems(Cameras.SENSORS, sensor[0], (d, w) -> {
+                    sensor[0] = w;
+                    sensorRow.setText("Sensor: " + Cameras.SENSORS[w]);
+                    sensorRow.setContentDescription("Sensor: " + Cameras.SENSORS[w]);
+                    d.dismiss();
+                })
+                .show());
         Runnable show = () -> {
             zooms.setVisibility(phone[0] ? VISIBLE : GONE);
             sensorRow.setVisibility(phone[0] ? GONE : VISIBLE);
@@ -785,10 +849,24 @@ final class PlannerScreen extends FrameLayout {
                         }
                     }
                     List<Cameras.Camera> now = Cameras.load(c);
+                    List<Integer> set = new ArrayList<>(Cameras.chosenSet(c, now.size()));
                     if (index >= 0 && index < now.size()) now.set(index, out);
-                    else now.add(out);
+                    else {
+                        now.add(out);
+                        if (now.size() == 1) set.clear();                 // the first one replaces the guess
+                        set.add(now.size() - 1);                         // a new camera is taken at once
+                    }
                     Cameras.save(c, now);
-                    Cameras.choose(c, index >= 0 ? index : now.size() - 1);
+                    Cameras.chooseSet(c, set);
+                    render();
+                })
+                .setNeutralButton(index >= 0 ? "Remove" : null, index < 0 ? null : (d, w) -> {
+                    List<Cameras.Camera> now = Cameras.load(c);
+                    if (index >= now.size()) return;
+                    int before = now.size();
+                    now.remove(index);
+                    Cameras.save(c, now);
+                    Cameras.removed(c, index, before);
                     render();
                 })
                 .setNegativeButton("Cancel", (d, w) -> render())
@@ -820,11 +898,12 @@ final class PlannerScreen extends FrameLayout {
             return;
         }
         List<Cameras.Camera> cams = Cameras.load(c);
-        int chosen = Cameras.chosen(c, cams.size());
+        List<Integer> chosen = Cameras.chosenSet(c, cams.size());
         Planner.Request r = new Planner.Request();
         r.city = city.trim();
         r.days = days;
-        r.camera = chosen < 0 ? Cameras.usualPhone() : cams.get(chosen);
+        r.cameras = cams.isEmpty() ? new ArrayList<>(java.util.Collections.singletonList(Cameras.usualPhone())) : pick(cams, chosen);
+        r.camera = r.cameras.get(0);
         r.bodies = bodies;
         r.drone = drone;
         r.wishes = wishes;

@@ -43,8 +43,8 @@ read it before changing screens); two tools since 3.6.0 (Where to stand folded i
 Now since 3.24.0 (owner, 2026-11-22: each tool starts from something else).
 
 **The route (3.0; three tools and Now since 3.24).** The app opens on **Home** (`HomeScreen.java`, the **Plan** tab since 4.1;
-the tabs Plan, Now, Saved, People, Settings at the foot, `TabBar`): Sun / Moon (each with its
-icon), three tools (Now a tab since 4.1), simplest first, each a row card with its name and one line of words on the left and its icon on the
+the tabs Saved, Now, **Plan** (the middle one, the main one, since 4.8), People, Settings at the foot, `TabBar`): Sun / Moon (each with its
+icon), the **AI planner** first (4.8), then three tools under **Manual planner** (Now a tab since 4.1), simplest first, each a row card with its name and one line of words on the left and its icon on the
 right (Now a mode card like the rest since 3.24.2, owner), then a Continue card for the tool left unfinished, then How it
 works and **Which mode?**, all on one screen (3.3, owner's sketch; was
 icon in the middle, 3.1). Each tool is a few steps (`Flow.java`: tool, body, step; Back walks back). Every tool ends on
@@ -89,8 +89,9 @@ the shadows of the buildings on the 3D map at that time, and **Look through the 
 (`FrameScreen.Line.free`, `FrameView.setFree`: no line, nothing lined up, no Remind me, Share, Save, Height or Move),
 Compass and AR as usual.
 
-**AI planner** (4.2, `Flow.PLAN`, no steps: a screen of its own, `PlannerScreen.java`, like Saved; the tabs step aside over it): the fourth card on Home.
-A short form (where, the first day and how many days, **Your camera**, Sun / Moon / Both, On foot / Drone, a line of your own
+**AI planner** (4.2, `Flow.PLAN`, no steps: a screen of its own, `PlannerScreen.java`, like Saved; the tabs step aside over it): the first card on Home (4.8; under it, Manual planner and the three tools).
+A short form (where, the first day and how many days, **Your cameras** (4.8: rows to tick, several at once; the plan uses
+what they reach together and each shot says which camera and its own setting, "38 mm on GH4"), Sun / Moon / Both, On foot / Drone, a line of your own
 words, **Already planned?** (4.5: your plans; a planned place that can be photographed joins on its day, a planned time
 gets no shot)), **Make the plan**; a **microphone** beside each text field (4.5: the phone's own voice typing) and a
 **speaker** key in the head (**Read aloud**: the steps, the question and the plan spoken; speaking turns it on); while it
@@ -256,7 +257,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | a tool (three cards) or the AI planner (a fourth, 4.2), Continue, How it works, Which mode?; the tabs at the foot: Plan, Now, Saved, People, Settings (4.1) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -291,12 +292,13 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Slider, pinch, ruler | A value | Distance (Build the shot's Settings); lens; time |
 | Filled accent button | The one main action of the step | Next; See it in the viewfinder (When); Stand here; Open the viewfinder |
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
-| A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Plan (Home), Now, Saved, People, Settings; hidden inside a tool, the viewfinder, search and the guides |
+| A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Saved, Now, Plan (Home, the middle, 4.8), People, Settings; hidden inside a tool, the viewfinder, search and the guides |
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
-| A row card: name and words on the left, icon on the right | Starts a mode | Home (Line up a street, Find the spot, Build the shot, AI planner) |
+| A row card: name and words on the left, icon on the right | Starts a mode | Home (AI planner; then, under Manual planner, Line up a street, Find the spot, Build the shot) |
+| A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
@@ -337,6 +339,7 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
 Added in 4.1: **Plan** = the tab that shows Home; **tabs** = the bar of five at the foot (Plan, Now, Saved, People, Settings).
+Added in 4.8.0: **Manual planner** = the heading over the three tools on Home; **Your cameras** = the cameras ticked for a plan.
 Added in 4.5.0: **Read aloud** = the AI planner speaks (the speaker key); **Already planned** = the field for the plans you have;
 **Kept clear** = a time your plans take, where no shot goes; **From your plans** = a shot of a place you had planned.
 Added in 4.2.0: **AI planner** = the card on Home and its screen (never "assistant" or "AI support"); **Your camera** = the
@@ -748,6 +751,26 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.8.0 (2026-11-29)
+Owner, with four phone screenshots: "The text is white on white background, this is appearing in multiple places; the camera
+button is not clear it switched; the sensor size menu appears beneath the camera menu; allow selection of multiple cameras;
+make Plan the middle tab as the main one; make the AI planner top on the list, the rest as manual planner". Claude's calls (not
+yet confirmed):
+- **White on white**: the screen runs on Android's dark theme, so a text field left alone writes white; in a light dialog, or
+  People's fields by day, it could not be read. Every field the app makes now takes the app's ink (`Ui.ink`: the text and hint
+  colours of the day or night); the dialogs that are always dark (Height, add a building) keep the system's white.
+- **The switch** (`Ui.segmented`) restyles itself at the tap, so it shows the change where nothing rebuilds it (a dialog);
+  a second tap on the first part works again.
+- **The sensor** is a key in the camera dialog that opens a small system list on top (the app's own dropdown list draws in the
+  screen behind a dialog). Remove went into the camera dialog (a neutral key).
+- **Several cameras**: Your cameras are rows with a tick box; at least one stays taken; a new camera is taken at once. The plan
+  uses what they reach together ("Together: 14 to 200 mm full frame"); Claude is told all of them; each shot names the camera
+  that reaches its length (else the nearest) and that camera's own setting: a phone's zoom, or the length on its sensor with the
+  full-frame length beside it (`Cameras.forLens`, `Camera.say`). `camera_picks` holds the set (4.2's `camera_pick` is read once).
+- **Tabs**: Saved and Plan trade places, so Plan is the middle tab (Saved, Now, Plan, People, Settings); the app still opens on Plan.
+- **Home**: the AI planner first, then a **Manual planner** heading over the three tools. With Continue showing, the Sun / Moon
+  picker is a little smaller so all of it still fits above the tabs.
 
 ## Decisions for 4.7.0 (2026-11-29)
 Owner, with the viewfinder (a "Tower" 235 m) and a search page (the NCB tower in Jeddah: 126 m): "The tower is much shorter

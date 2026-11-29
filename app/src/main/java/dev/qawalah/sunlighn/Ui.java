@@ -364,6 +364,16 @@ final class Ui {
     }
 
     /** A smaller ghost button for a quick action inside a row. */
+    /**
+     * 4.8 (owner: "the text is white on white, in multiple places"): a text field takes the app's own ink. The screen runs
+     * on Android's dark theme, so a field left alone writes white, which a light dialog or a day screen cannot show.
+     */
+    static void ink(android.widget.EditText e, Palette p) {
+        e.setTextColor(p.text);
+        e.setHintTextColor(p.muted);
+        e.setTypeface(font(e.getContext(), 400));
+    }
+
     static TextView smallButton(Context c, Palette p, String label) {
         TextView b = text(c, label, 13, 600, p.text);
         b.setGravity(android.view.Gravity.CENTER);
@@ -393,16 +403,39 @@ final class Ui {
         track.setBackground(shape(c, p.raised, ro ? 0 : p.line, ro ? 99 : 12, false));
         int pad = dp(c, 3);
         track.setPadding(pad, pad, pad, pad);
+        final int[] cur = {selected};
+        final int onText = lcd ? p.readoutText : p.text;
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             boolean on = i == selected;
-            int onText = lcd ? p.readoutText : p.text;
             TextView t = text(c, labels[i], 13.5f, on ? 700 : 500, on ? onText : p.muted);
             t.setGravity(android.view.Gravity.CENTER);
             t.setMinHeight(dp(c, 38));
             t.setPadding(dp(c, 12), 0, dp(c, 12), 0);
             if (on) t.setBackground(segOn(c, p));
-            View.OnClickListener click = v -> { if (idx != selected) pick.accept(idx); };
+            // 4.8 (owner: "it is not clear it switched", in a dialog nobody rebuilds): the parts restyle themselves at once
+            View.OnClickListener click = v -> {
+                if (idx == cur[0]) return;
+                cur[0] = idx;
+                for (int j = 0; j < track.getChildCount(); j++) {
+                    View part = track.getChildAt(j);
+                    boolean lit = j == idx;
+                    TextView tv = part instanceof TextView ? (TextView) part
+                            : (TextView) ((android.view.ViewGroup) part).getChildAt(0);
+                    tv.setTypeface(font(c, lit ? 700 : 500));
+                    tv.setTextColor(lit ? onText : p.muted);
+                    part.setSelected(lit);
+                    if (part instanceof TextView) part.setBackground(lit ? segOn(c, p) : null);
+                    else {
+                        part.setBackground(lit ? segOn(c, p) : null);
+                        android.graphics.drawable.Drawable d = icon(c, icons[j], lit ? p.accent : p.muted);
+                        int sz = dp(c, 20);
+                        d.setBounds(0, 0, sz, sz);
+                        tv.setCompoundDrawables(d, null, null, null);
+                    }
+                }
+                pick.accept(idx);
+            };
             t.setOnClickListener(click);
             t.setSelected(on);
             if (icons == null) {
