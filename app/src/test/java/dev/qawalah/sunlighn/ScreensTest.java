@@ -1457,7 +1457,9 @@ public class ScreensTest {
         Trip.Line l = new Trip.Line("x", "Line", YOU_LAT, YOU_LON, SUB_LAT, SUB_LON, 0);
         act.showMoment(l, System.currentTimeMillis() + 86400000L, true);
         idle();
-        assertTrue(byDescription("Sun or moon: Moon") != null);
+        boolean moon = false;            // 4.10.1: the step bar is under the viewfinder, not drawn, still the shot's
+        for (View v : allViews(root())) if (v.getContentDescription() != null && "Sun or moon: Moon".contentEquals(v.getContentDescription())) moon = true;
+        assertTrue(moon);
     }
 
     /** Review 3: once You moves, the shot on screen is not the saved one any more. */
@@ -2427,6 +2429,7 @@ public class ScreensTest {
      */
     @Test public void pagesHideWhatIsUnder() throws Exception {
         fresh(null, null, null);
+        prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
         goHome();
         View mapView = null;
         for (View v : allViews(root())) if (v instanceof org.osmdroid.views.MapView) mapView = v;

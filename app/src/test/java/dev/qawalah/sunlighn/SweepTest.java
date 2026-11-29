@@ -162,8 +162,23 @@ public class SweepTest {
     // ---------------------------------------------------------------- the checks
 
     private String stepBar() {
+        // 4.10.1: under a full page (the viewfinder) the step bar is not drawn, but it is still the step
         View v = describedFrom(root(), "Step ");
+        if (v == null) v = anyDescribed(root(), "Step ");
         return v == null ? "(no step bar)" : v.getContentDescription().toString();
+    }
+
+    private static View anyDescribed(View v, String prefix) {
+        CharSequence d = v.getContentDescription();
+        if (d != null && d.toString().startsWith(prefix)) return v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = anyDescribed(g.getChildAt(i), prefix);
+                if (r != null) return r;
+            }
+        }
+        return null;
     }
 
     private boolean onHome() {
