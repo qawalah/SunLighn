@@ -62,7 +62,7 @@ final class TabBar extends LinearLayout {
 
     private void build() {
         Context c = getContext();
-        setBackgroundColor(p.design == Ui.APPLIANCE ? p.panel : p.bg);
+        setBackgroundColor(p.bg);
         findViewWithTag("rule").setBackgroundColor(p.line);
         row.removeAllViews();
         for (int i = 0; i < NAMES.length; i++) row.addView(key(c, i), new LayoutParams(0, -1, 1f));

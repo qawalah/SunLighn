@@ -235,18 +235,12 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   `ic_tool_build` (a viewfinder, the sun just on top of the subject). (`ic_tool_stand` went with Where to stand.) The sun and moon
   pictures (`Ui.GlyphView`) and the pin (`Ui.drawPin`) are drawn in the same style. Font: IBM Plex Sans Arabic,
   bundled in `assets/fonts` (SIL OFL, licence beside it); weight carries the hierarchy, never a second typeface.
-- **Design** (3.7, `Ui.design`, Settings; **Classic** left the choices in 4.10, owner: a phone on it opens in Pocket map, its
-  code paths stay): **Classic** (the 3.6 look), **Pocket map** (the default: a printed city
+- **Design** (3.7, `Ui.design`, Settings, a two-part switch since 4.13): **Pocket map** (the default: a printed city
   map, paper and map greys, the line in the body's colour, Home a booklet cover with the body as a quarter disc, a
   **map key** under the answer: `Ui.mapKey`/`keyRow`) and **Readout** (a handheld navigator: grey case, a graphite
   **readout** with the answer in large figures and three numbers under it, round keys: `Ui.readout`, `cells`,
-  `roundKey`, `namedKey`). Mock-ups in `docs/design/redesign-2026-11-16.html`. The owner is trying both on the phone.
-  **Appliance** (3.19, the fourth): small household devices after the owner's picture of Braun-style objects. Off-white
-  rounded **faces** standing off the case (`Ui.face`, `FaceDrawable`, with an orange side key on Home's tools), an
-  **LCD** for the readout (`LcdDrawable`: pale with dark figures by day, black by night), orange round keys, dot
-  **grilles** (`Ui.Grille`). It shares Readout's blocks (`Palette.readoutLike()`); Home's tools are devices
-  (`HomeScreen.addDeviceTool`: the name on the LCD, the words, the orange key; the foot with a grille and "tool 1" went in
-  3.24 so three devices, Now and Continue fit one screen).
+  `roundKey`, `namedKey`). Mock-ups in `docs/design/redesign-2026-11-16.html`. **Classic** (3.6) and **Appliance** (3.19)
+  and their code went in 4.13 (owner); a phone left on either opens in Pocket map.
 - `Ui.java` colours and shapes from the DevStore design language (`docs/design/DESIGN.md` in DevStore): navy night
   and pale day themes, one accent (rewritten in place when the body changes; never captured), flat bordered surfaces, drawn line icons, route green and blue for the line.
 - Map looks: `Map` (OpenStreetMap, tinted navy at night), `Terrain` (OpenTopoMap), `Clear streets` (Humanitarian
@@ -300,7 +294,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout, 4.13); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -344,7 +338,7 @@ other end.
 | A tool, step 1 | Home |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
-| A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home; Now's Back is Home as before; pressing Plan closes whatever is over Home |
+| A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
 and back on Home the old one returns. Build it is kept as it was left while Your shot shows. A screen restart
@@ -391,7 +385,7 @@ weekday in full, never "Sun"), "Nov 22" where a line is short, ranges "Nov 18 to
 and **Trip** (the days away). **Moment** = one time the sun or moon sits on a line. **Reminder** = a shot's
 notification. **Where to stand** = no longer a tool (3.6): the words say where to stand, Build the shot finds it;
 its Light names stay: **Sunset, Sunrise** or **Moonset, Moonrise** (for the body chosen). **On foot /
-Drone** = whether spots are kept to land. **Design** (3.7) = the look chosen in Settings (Classic, Pocket map, Readout, Appliance); **map key** and **readout** name their
+Drone** = whether spots are kept to land. **Design** (3.7) = the look chosen in Settings (Pocket map, Readout since 4.13); **map key** and **readout** name their
 signature blocks in code only. **AR** (3.26, was "Compass", before that "Live") = the viewfinder follows the phone (with the
 camera behind it when allowed, 3.5). **3D map** (3.15) = the tilted map with the buildings standing up (the key and the setting). **Landmark** = anything you can see whose place you tap on the map, used
 to **Calibrate the compass**.
@@ -770,6 +764,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.13.0 (2026-11-29)
+Owner: "a complete overview of the app, it's overwhelming to use, double check every layout, check UI consistency, every back
+button; use impeccable critique and the other app skills"; "delete the standard theme and appliance theme" (asked: the
+standard one is Classic); "take decisions once you find issues, and implement". Audit: every screen of the screen tests
+(183 pictures, Pocket map, Readout and Appliance, day and night), the Back table against `onBackPressed`, the impeccable
+critique and the android-ux skill's M3 audit (the other installed skills are for Kotlin and Compose; this app is Java
+Views). Report: `docs/audit-2026-11-29.md`. Claude's calls (not yet confirmed):
+- **Classic and Appliance went** with their code (`FaceDrawable`, `LcdDrawable`, `Grille`, Home's device and card tools,
+  Classic's green-to-blue line). Design is now a two-part switch (Pocket map / Readout), as every either/or setting.
+- **One page head for the tabs**: Saved and People had a Back arrow on the left, Settings a × on the right, for the same
+  thing. A tab's page now has its title alone (`Ui.pageTitle`, marked a heading for TalkBack); the phone's Back and the tabs
+  go Home as before. The AI planner keeps its Back arrow (it is a screen opened from Home, not a tab).
+- **The bar that says what happened never covers the step bar**: on Now the tall sheet pushed "Use my location" over the
+  step bar and its Back key; it now stops under the step bar.
+- **Fewer words before the content**: Saved's three-line paragraph is one line ("Tap a shot to open it. Hold it to rename
+  it.") and only once there are shots; People's two notes are one.
 
 ## Decisions for 4.12.0 (2026-11-29)
 Owner, with the plan for Taif (a card with a grey photo place that never filled): "The app is still suggesting places in the

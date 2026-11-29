@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Pages of the same rank get the same head.** Saved and People had a Back arrow on the left and Settings a × on the
+  right, all three tabs that do the same thing; each was added in a different release copying a different neighbour.
+  When a screen is added beside others of its rank, copy their head (one helper, `Ui.pageTitle`), and a tab's page has
+  no Back key at all. (SunLighn, 2026-11-29) → DevStore
+- **A message bar is placed against everything it can cover, not only the sheet.** On Now the tall sheet pushed the bar
+  over the step bar and its Back. Cap its position under the top bar. (SunLighn, 2026-11-29)
 - **A screen that shares "the trip" shares the trip, not everything.** Send the trip and Share as a picture passed every
   saved shot; the owner's card said 8 shots for a 4-day trip. Name what a key acts on and pass exactly that. (SunLighn,
   2026-11-29) → DevStore (sent 2026-11-29)

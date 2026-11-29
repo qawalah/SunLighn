@@ -562,16 +562,7 @@ final class Trip extends FrameLayout {
         releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
         body.removeAllViews();
 
-        LinearLayout head = new LinearLayout(c);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back");
-        back.setOnClickListener(v -> host.closeTrip());
-        head.addView(back);
-        TextView title = Ui.text(c, "Saved", 24, true, p.text);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginStart(Ui.dp(c, 12));
-        head.addView(title, tl);
-        body.addView(head);
+        body.addView(Ui.pageTitle(c, p, "Saved"));   // 4.13: a tab's page has its title only (Back and the tabs go Home)
 
         body.addView(Ui.tabs(c, p, new String[]{"Shots", "Trip"}, tab, t -> {
             tab = t;
@@ -580,8 +571,8 @@ final class Trip extends FrameLayout {
         }), new LinearLayout.LayoutParams(-2, -2));
 
         if (tab == 0) {
-            caption("Your saved shots: where you stand, the subject and the moment. Tap one to open it; press and "
-                    + "hold to rename it. The bell reminds you 30 minutes before.");
+            // 4.13 (audit: a paragraph before anything else): one short line, and only once there is something to tap
+            if (!lines.isEmpty()) caption("Tap a shot to open it. Hold it to rename it.");
             // The lines in this trip.
             if (removed != null) {
                 int n = removedReminders.size();

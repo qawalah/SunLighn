@@ -81,24 +81,14 @@ final class PeopleScreen extends FrameLayout {
         Context c = getContext();
         generation++;
         body.removeAllViews();
-        LinearLayout head = new LinearLayout(c);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back");
-        back.setOnClickListener(v -> host.closePeople());
-        head.addView(back);
-        TextView title = Ui.text(c, "People", 24, true, p.text);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginStart(Ui.dp(c, 12));
-        head.addView(title, tl);
-        body.addView(head);
+        body.addView(Ui.pageTitle(c, p, "People"));  // 4.13: a tab's page has its title only
         body.addView(Ui.tabs(c, p, new String[]{"Me", "Friends", "Find"}, tab, t -> {
             tab = t;
             prefs.edit().putInt("people_tab", tab).apply();
             render();
         }), new LinearLayout.LayoutParams(-2, -2));
         if (!Social.signedIn(c)) {
-            add(Ui.note(c, p, Ui.Icon.INFO, "Make an account in Settings, Sharing online."), 16);
-            add(Ui.note(c, p, Ui.Icon.INFO, "People needs the server. The rest of the app never does."), 8);
+            add(Ui.note(c, p, Ui.Icon.INFO, "Make an account in Settings, Sharing online, to share shots and add friends."), 16);
             return;
         }
         if (tab == 0) renderMe();

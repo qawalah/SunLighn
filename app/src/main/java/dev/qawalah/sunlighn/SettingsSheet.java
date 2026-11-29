@@ -138,19 +138,13 @@ final class SettingsSheet extends FrameLayout {
         Context c = getContext();
         content.removeAllViews();
 
-        LinearLayout head = new LinearLayout(c);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(c, "Settings", 26, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
-        Ui.IconButton close = new Ui.IconButton(c, p, Ui.Icon.CLOSE, "Close settings");
-        close.setOnClickListener(v -> listener.onClose());
-        head.addView(close);
-        content.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(Ui.pageTitle(c, p, "Settings"));   // 4.13: a tab's page has its title only, as Saved and People
 
         // ---- Look ----
         card("Look");
-        row(Ui.dropdown(c, p, "Design", Ui.DESIGN_CHOICES, Ui.design(c) - 1, i -> listener.onDesign(i + 1)), "Design",
-                "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator. Appliance: small "
-                        + "household devices.");
+        // 4.13: two designs left, so an either/or switch (the Controls table), not a dropdown
+        named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
+                Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.design(c) - 1, i -> listener.onDesign(i + 1)));
         int theme = Ui.theme(c);
         row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
                 "Light or dark. System follows the phone, so the app turns dark when the phone does.");

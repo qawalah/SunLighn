@@ -128,7 +128,7 @@ public class ScreensTest {
 
     /** 3.7: the designs (Classic, Pocket map, Readout; Appliance since 3.19), day and night: Home, When and Your shot. */
     @Test public void designs() throws Exception {
-        String[] names = {"classic", "pocket", "readout", "appliance"};
+        String[] names = {"classic", "pocket", "readout"};   // 4.13: Appliance went too
         for (int d = 1; d < names.length; d++) {          // 4.10: Classic went
             for (int theme = 1; theme <= 2; theme++) {
                 RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
@@ -1274,7 +1274,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("People"));
-        waitFor("Make an account in Settings, Sharing online.");
+        waitFor("Make an account in Settings, Sharing online, to share shots and add friends.");
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();

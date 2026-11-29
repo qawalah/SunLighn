@@ -92,12 +92,7 @@ final class HomeScreen extends FrameLayout {
         } else {
             content.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
         }
-        if (p.design == Ui.CLASSIC) {
-            content.addView(Ui.segmented(c, p, new String[]{"Sun", "Moon"}, new Ui.Icon[]{Ui.Icon.SUN, Ui.Icon.MOON},
-                    moon ? 1 : 0, i -> host.setMoon(i == 1)), top(16));
-        } else {
-            content.addView(bodyPicker(), top(pocket ? (compact ? 8 : 16) : 12));
-        }
+        content.addView(bodyPicker(), top(pocket ? (compact ? 8 : 16) : 12));
 
         String b = body();
         // 3.24 (owner, 2026-11-22): three tools, simplest first, each starting from something else: a line, a subject
@@ -246,89 +241,7 @@ final class HomeScreen extends FrameLayout {
     private boolean compact;
 
     private void addTool(int tool, Ui.Icon icon, String words, int gap) {
-        if (p.design == Ui.APPLIANCE) {
-            addDeviceTool(tool, icon, words, gap);
-            return;
-        }
-        if (p.design != Ui.CLASSIC) {
-            addRuledTool(tool, icon, words, gap);
-            return;
-        }
-        Context c = getContext();
-        LinearLayout card = new LinearLayout(c);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(Ui.dp(c, 16), Ui.dp(c, compact ? 8 : 11), Ui.dp(c, 14), Ui.dp(c, compact ? 8 : 11));
-        card.setBackground(Ui.shape(c, p.panel, p.line, 16, false));
-        card.setClickable(true);
-        Ui.pressable(card);
-        LinearLayout text = new LinearLayout(c);
-        text.setOrientation(LinearLayout.VERTICAL);
-        text.addView(Ui.text(c, Flow.toolName(tool), 18, 700, p.text));
-        TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
-        body.setMaxLines(3);
-        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, 3);
-        text.addView(body, bl);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginEnd(Ui.dp(c, 12));
-        card.addView(text, tl);
-        FrameLayout disc = new FrameLayout(c);
-        disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
-        android.widget.ImageView glyph = new android.widget.ImageView(c);
-        glyph.setImageDrawable(Ui.icon(c, icon, p.accent));
-        disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30), Gravity.CENTER));
-        card.addView(disc, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56)));
-        card.setContentDescription(Flow.toolName(tool));
-        card.setOnClickListener(v -> host.startTool(tool));
-        content.addView(card, top(gap));
-    }
-
-    /**
-     * Appliance (3.19): a tool is a small device. Its name on the LCD, what it does under it, the orange round key with
-     * its icon on the right; a dot grille and the maker's line at the foot, the orange side key on the left edge.
-     */
-    private void addDeviceTool(int tool, Ui.Icon icon, String words, int gap) {
-        Context c = getContext();
-        LinearLayout dev = new LinearLayout(c);
-        dev.setOrientation(LinearLayout.VERTICAL);
-        dev.setBackground(Ui.face(c, p, 26, true));
-        dev.setPadding(Ui.dp(c, 21), Ui.dp(c, compact ? 10 : 13), Ui.dp(c, 18), Ui.dp(c, compact ? 8 : 11));
-        dev.setClickable(true);
-        Ui.pressable(dev);
-
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout text = new LinearLayout(c);
-        text.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout lcd = Ui.readout(c, p);        // a screen across the face, not a label round the words
-        lcd.setBackground(new Ui.LcdDrawable(c, p, 8));
-        lcd.setPadding(Ui.dp(c, 12), Ui.dp(c, compact ? 6 : 9), Ui.dp(c, 12), Ui.dp(c, compact ? 6 : 9));
-        TextView name = Ui.text(c, Flow.toolName(tool), 16, 600, p.readoutText);
-        name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        lcd.addView(name);
-        text.addView(lcd, new LinearLayout.LayoutParams(-1, -2));
-        TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
-        body.setSingleLine(true);                   // 3.24.2: four devices and Continue on one screen
-        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, compact ? 4 : 6);
-        text.addView(body, bl);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginEnd(Ui.dp(c, 14));
-        row.addView(text, tl);
-        FrameLayout key = Ui.roundKey(c, p, icon, Flow.toolName(tool), 52);
-        key.setOnClickListener(v -> host.startTool(tool));
-        key.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 52)));
-        dev.addView(row, new LinearLayout.LayoutParams(-1, -2));
-
-        // 3.24: the foot (the maker's line, a grille, "tool 1") went, so the three devices, Now and Continue fit one screen
-        dev.setContentDescription(Flow.toolName(tool));
-        dev.setOnClickListener(v -> host.startTool(tool));
-        content.addView(dev, top(gap));
+        addRuledTool(tool, icon, words, gap);   // 4.13: Classic's cards and Appliance's devices went
     }
 
     /**

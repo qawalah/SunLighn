@@ -1220,6 +1220,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
         int want = (overMap ? Math.max(sheet.getHeight(), navBottom()) : navBottom()) + Ui.dp(this, 12);
+        // 4.13 (audit: on Now the tall sheet pushed the bar over the step bar and its Back): never above the step bar
+        if (overMap && topBar != null && topBar.getVisibility() == View.VISIBLE && root.getHeight() > 0) {
+            if (snack.getHeight() == 0) snack.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int h = snack.getHeight() > 0 ? snack.getHeight() : snack.getMeasuredHeight();
+            int room = root.getHeight() - topBar.getBottom() - Ui.dp(this, 8) - h;
+            if (room > 0) want = Math.min(want, room);
+        }
         if (l.bottomMargin != want) {
             l.bottomMargin = want;
             snack.setLayoutParams(l);
@@ -1965,7 +1973,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             buildDay(pathMs);
         }
         if (map != null) map.redraw();
-        final boolean compactCard = first != null && p.design != Ui.CLASSIC && !p.readoutLike();
+        final boolean compactCard = first != null && !p.readoutLike();
         if (chart) {
             // 3.9 (owner: "still no map view of the timeline"): with the Day chart the head is one line, so the chart
             // fits under a map that stays in sight; the soonest is still one tap away.
@@ -1985,7 +1993,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             see.setOnClickListener(v -> openMoment(at));
             line.addView(see);
             sheet.head.addView(line);
-        } else if (p.design == Ui.CLASSIC || first == null) {
+        } else if (first == null) {
             sheet.head.addView(headRow(badge, headline, sub, moreKey()));
         } else {
             sheet.head.addView(answerCard(first, firstMoon, b));
@@ -5805,8 +5813,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setStrokeWidth(4 * k);
                 // Pocket map and Readout (3.7): the line in the body's colour, like the route on a folded map.
-                if (p.design == Ui.CLASSIC) paint.setShader(new LinearGradient(a.x, a.y, b.x, b.y, Ui.ROUTE_GREEN, Ui.ROUTE_BLUE, Shader.TileMode.CLAMP));
-                else paint.setColor(p.accent);
+                paint.setColor(p.accent);
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setShader(null);
                 dot(c, b, subjectColor(), k, drag == 2);
@@ -6111,9 +6118,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
 
         /** The subject's mark: blue in Classic, ink (the printed map's pin) in the Braun designs. */
-        private int subjectColor() { return p.design == Ui.CLASSIC ? Ui.ROUTE_BLUE : p.text; }
+        private int subjectColor() { return p.text; }
         /** The halo under You: green in Classic, blue (You) in the Braun designs. */
-        private int youColor() { return p.design == Ui.CLASSIC ? Ui.ROUTE_GREEN : p.you; }
+        private int youColor() { return p.you; }
 
         private void dot(Canvas c, Point pt, int color, float k, boolean grabbed) {
             float s = grabbed ? 1.3f : 1f;
