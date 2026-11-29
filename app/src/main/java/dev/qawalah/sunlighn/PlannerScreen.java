@@ -556,9 +556,24 @@ final class PlannerScreen extends FrameLayout {
         String detail = side + " · " + String.format(Locale.US, "%.1f° up", sp.alt) + " · " + sits
                 + (i.moon ? " · " + Math.round(sp.lit * 100) + "% lit" : "") + "\nDistance " + Fmt.distance(sp.dist) + " · " + lens;
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
+        // 4.7 (owner: "the tower is much shorter than what the AI assumed"): the height, where it came from, and a key
+        LinearLayout hr = new LinearLayout(c);
+        hr.setGravity(Gravity.CENTER_VERTICAL);
+        String from = "map".equals(i.heightFrom) ? "from the map" : "you".equals(i.heightFrom) ? "as you set it"
+                : "claude".equals(i.heightFrom) ? "published, by Claude" : "Claude's estimate";
+        TextView ht = Ui.text(c, "Height " + Math.round(i.height) + " m · " + from, 13, "estimate".equals(i.heightFrom) ? 700 : 400,
+                "estimate".equals(i.heightFrom) ? p.bad : p.muted);
+        hr.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView hk = Ui.smallButton(c, p, "Height");
+        hk.setContentDescription("Set the height of " + i.name);
+        hk.setOnClickListener(v -> askHeight(shot));
+        hr.addView(hk);
+        LinearLayout.LayoutParams hl2 = new LinearLayout.LayoutParams(-1, -2);
+        hl2.topMargin = Ui.dp(c, 2);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
+        card.addView(hr, hl2);
         if (i.fromPlan) {                        // 4.5: one of their own plans
             boolean onDay = !i.day.isEmpty() && i.day.equals(Planner.date(sp.timeMs, tz));
             TextView mine = Ui.text(c, onDay ? "From your plans · the day you are there" : "From your plans", 12.5f, 700, p.accent);
@@ -617,6 +632,47 @@ final class PlannerScreen extends FrameLayout {
         Planner.Shot other = Planner.clash(plan, shot);
         if (other != null) host.say(shot.idea.name + " is now within 90 minutes of " + other.idea.name + ": you cannot be at both.");
         else host.say(shot.idea.name + ": " + Fmt.whenShort(getContext(), shot.spot().timeMs, request.tz) + ".");
+    }
+
+    /** 4.7: type the subject's real height; the shot is worked out again for it. */
+    private void askHeight(Planner.Shot shot) {
+        Context c = getContext();
+        EditText f = new EditText(c);
+        f.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        f.setSingleLine(true);
+        f.setText(String.valueOf(Math.round(shot.idea.height)));
+        f.setSelectAllOnFocus(true);
+        FrameLayout wrap = new FrameLayout(c);
+        int pad = Ui.dp(c, 20);
+        wrap.setPadding(pad, Ui.dp(c, 4), pad, 0);
+        wrap.addView(f);
+        new AlertDialog.Builder(c, p.night ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Height of " + shot.idea.name)
+                .setMessage("In metres, to the roof or the tip. The distance is worked out from it, so a wrong height puts you in the wrong place.")
+                .setView(wrap)
+                .setPositiveButton("Set", (d, w) -> {
+                    double m;
+                    try {
+                        m = Double.parseDouble(f.getText().toString().trim().replace(',', '.'));
+                    } catch (NumberFormatException e) {
+                        return;
+                    }
+                    if (m < 1 || m > 9000) {
+                        host.say("A height is 1 to 9000 metres.");
+                        return;
+                    }
+                    double[] cam = request.camera == null ? new double[]{24, 24} : request.camera.range();
+                    double was = shot.spot().dist;
+                    if (!Planner.setHeight(shot, m, request.firstDay, request.days, cam)) {
+                        host.say("At " + Math.round(m) + " m nothing works on your days for " + shot.idea.name + ". Try Sunset / Sunrise or Any date.");
+                        render();
+                        return;
+                    }
+                    render();
+                    host.say(shot.idea.name + ": " + Math.round(m) + " m. Distance " + Fmt.distance(was) + " → " + Fmt.distance(shot.spot().dist) + ".");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** Any date (4.4), not only the trip's: the shot that day, on its side of the day. */

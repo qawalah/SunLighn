@@ -98,7 +98,8 @@ works, a scene (`PlannerAnim`: the body on its arc, pins dropping, lines to the 
 the one under way with what it is doing and its seconds); Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
 The plan: **Sun shots** and **Moon shots**, each a card (when, the subject, the side and height, Distance, the lens in mm and
 x, why), with **Sunset / Sunrise** (4.4: the other side of the day; "Going down / Going up" above 6°), **Another day** (every
-day it works, then **Any date…**, 4.4) and Remove (a move into another shot's hour says so); **Left out** (with why); **Change it by asking**; **Save the
+day it works, then **Any date…**, 4.4), the **height** and where it came from (4.7: the map, published, Claude's
+estimate in red, or yours) with a **Height** key (the shot is worked out again) and Remove (a move into another shot's hour says so); **Left out** (with why); **Change it by asking**; **Save the
 trip** puts the shots in Saved under the city (Find the spot's shots: they reopen there), sets the trip's days and opens
 Saved's Trip. Claude (`Planner.ask`, the owner's key, as City covers) only names the subjects and how to shoot each; every
 time and spot comes from `Spots.find` (`Planner.assemble`, tested), no two shots within 90 minutes.
@@ -747,6 +748,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.7.0 (2026-11-29)
+Owner, with the viewfinder (a "Tower" 235 m) and a search page (the NCB tower in Jeddah: 126 m): "The tower is much shorter
+than what the AI assumed". Claude's calls (not yet confirmed):
+- A wrong height is worse than a wrong drawing: for Middle and On top the height sets the distance (235 for 126 m put the
+  spot about twice too far). Claude is now asked for the **published** height to the roof or tip and to say when it is
+  only an estimate (`height_sure`), never to round a building up, and to call an office, hotel or bank block a building
+  (tower only for a slim tower, mast or minaret).
+- Each plan card says the height and its source (`Idea.heightFrom`: the map's own tag, which still wins; published, by
+  Claude; Claude's estimate, in red; as you set it) with a **Height** key: the typed height works the shot out again on its
+  side of the day (`Planner.setHeight`) and the bar says the distance before and after.
+- Not done: a shot already saved keeps its spot when its height is changed in the viewfinder (the drawing follows, the
+  spot does not); make the plan again, or Find the spot, for it.
 
 ## Decisions for 4.6.0 (2026-11-29)
 Owner, with phone screenshots of the Trip tab: "I want the map view to be inside each trip, not for all trips at once";

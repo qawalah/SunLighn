@@ -82,6 +82,9 @@ final class Planner {
         String day = "";
         /** 4.5: the place is one of their plans */
         boolean fromPlan;
+        /** 4.7 (owner: "the tower is much shorter than what the AI assumed"): where the height came from: "map" (the
+         *  map's own height tag), "claude" (published, Claude sure), "estimate" (Claude's guess) or "you" (typed). */
+        String heightFrom = "estimate";
     }
 
     /** 4.5: a time their plans already take (a tour, a museum, a dinner), so no shot is put in it. */
@@ -295,6 +298,27 @@ final class Planner {
         return best;
     }
 
+    /**
+     * 4.7: the subject's real height, typed: the shot is worked out again (for Middle and On top the height sets the
+     * distance), on its side of the day over its days, the nearest to the day it was on. False when nothing works then
+     * (the height is kept, the shot's old days stay).
+     */
+    static boolean setHeight(Shot s, double metres, long from, int days, double[] camera) {
+        s.idea.height = metres;
+        s.idea.heightFrom = "you";
+        List<Spots.Spot> found = new ArrayList<>();
+        Spots.Ask a = ask(s.idea, lenses(s.idea, camera));
+        double minLit = s.idea.moon ? 0.5 : 0;
+        boolean rises = s.spot().rises;
+        found.addAll(Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, a, rises, from, days, minLit));
+        if (found.isEmpty()) return false;
+        long was = s.spot().timeMs;
+        s.days.clear();
+        s.days.addAll(found);
+        pickDay(s, nearest(s.days, was), camera);
+        return true;
+    }
+
     /** Another shot of the plan within {@link #APART} of this one (you cannot be at both), or null. */
     static Shot clash(Plan p, Shot s) {
         for (Shot o : p.shots) if (o != s && Math.abs(o.spot().timeMs - s.spot().timeMs) < APART) return o;
@@ -374,6 +398,8 @@ final class Planner {
                 + "on its top) and the side (behind_subject: the body behind it, a silhouette or a glow; behind_you: the "
                 + "body lights it, low warm light on its face); sunset, sunrise or any; the body's height range in degrees "
                 + "(0 to 40; low, 1 to 6, for golden light and big moons); the lens range in full-frame mm within the camera's. "
+                + "Heights matter: the app works out the distance from them, so give the published height and say when "
+                + "you are not sure (height_sure false); never round a building up to a famous tower's height. "
                 + "Spread them over the city and over evenings and mornings. If the city cannot be placed or their words "
                 + "cannot be read, give no ideas and one short question with two to four answers to choose from; otherwise "
                 + "the question is empty. Write 'why' and 'note' in short plain sentences, no jargon");
@@ -394,7 +420,8 @@ final class Planner {
                         .put("height_m", i.height).put("body", i.moon ? "moon" : "sun").put("sits", SITS_WORDS[i.sits])
                         .put("side", i.behindYou ? "behind_you" : "behind_subject").put("light", LIGHT_WORDS[i.light])
                         .put("height_low", i.lo).put("height_high", i.hi).put("lens_low_mm", i.lensLo).put("lens_high_mm", i.lensHi)
-                        .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan));
+                        .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan)
+                        .put("height_sure", !"estimate".equals(i.heightFrom)));
             }
         } catch (JSONException ignored) {
         }
@@ -407,8 +434,9 @@ final class Planner {
         p.put("name", prop("string", "The landmark's name, as a visitor knows it"));
         p.put("lat", prop("number", "Latitude of the landmark itself, 5 decimals"));
         p.put("lon", prop("number", "Longitude of the landmark itself, 5 decimals"));
-        p.put("kind", choice("What it is", KIND_WORDS));
-        p.put("height_m", prop("number", "Its real height in metres"));
+        p.put("kind", choice("What it is: tower only for a slim tower, mast or minaret; an office, hotel or bank block is a building", KIND_WORDS));
+        p.put("height_m", prop("number", "Its real height in metres, to the roof or tip, as published"));
+        p.put("height_sure", prop("boolean", "true only when you know the published height; false when it is your estimate"));
         p.put("body", choice("The sun or the moon", "sun", "moon"));
         p.put("sits", choice("Where the body sits on the subject", SITS_WORDS));
         p.put("side", choice("Body behind the subject, or behind the photographer lighting it", "behind_subject", "behind_you"));
@@ -497,6 +525,7 @@ final class Planner {
             i.kind = Math.max(0, Arrays.asList(KIND_WORDS).indexOf(x.optString("kind", "building")));
             double h = x.optDouble("height_m", 0);
             i.height = h >= 1 && h <= 9000 ? h : FrameMath.KIND_HEIGHTS[i.kind];
+            i.heightFrom = h >= 1 && h <= 9000 && x.optBoolean("height_sure", false) ? "claude" : "estimate";
             i.moon = "moon".equals(x.optString("body"));
             if (bodies == 0) i.moon = false;
             if (bodies == 1) i.moon = true;
@@ -603,7 +632,10 @@ final class Planner {
                 if (Astro.distance(p.lat, p.lon, i.lat, i.lon) < 3000) {     // the map's point for the same thing
                     i.lat = p.lat;
                     i.lon = p.lon;
-                    if (p.height > 0) i.height = p.height;
+                    if (p.height > 0) {                                    // the map's own tag wins (4.7)
+                        i.height = p.height;
+                        i.heightFrom = "map";
+                    }
                     break;
                 }
             }

@@ -242,3 +242,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **When what a record means changes, check every list built from it.** Shots became a moment each (a spot for one day and
   height) in 3.x, but Saved's Trip still listed every time the line lined up, at any height and for both bodies, as when
   shots were lines: six planned shots read as 36 moments (owner, 2026-11-29). (SunLighn, 2026-11-29)
+- **A number a model gives that the app's sums depend on is shown with its source and can be corrected.** The AI planner
+  took Claude's 235 m for a 126 m tower and put the spot twice too far; the owner found it only in the viewfinder. Ask the
+  model whether it is sure, say "estimate" on screen, let the owner type the real value. (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)

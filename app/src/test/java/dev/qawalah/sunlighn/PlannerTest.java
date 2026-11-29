@@ -189,6 +189,27 @@ public class PlannerTest {
         assertFalse(Planner.prompt(r, java.util.Locale.ENGLISH).contains("from_plan"));
     }
 
+    @Test public void aWrongHeightIsSaidAndCanBeSet() throws Exception {
+        Planner.Answer a = Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"busy\":[],\"ideas\":["
+                + "{\"name\":\"NCB Tower\",\"lat\":21.4858,\"lon\":39.1925,\"kind\":\"building\",\"height_m\":235,\"height_sure\":false,"
+                + "\"body\":\"sun\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":3,"
+                + "\"height_high\":6,\"lens_low_mm\":14,\"lens_high_mm\":200,\"why\":\"\",\"day\":\"\",\"from_plan\":false},"
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,\"height_sure\":true,"
+                + "\"body\":\"sun\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":3,"
+                + "\"height_high\":6,\"lens_low_mm\":14,\"lens_high_mm\":200,\"why\":\"\",\"day\":\"\",\"from_plan\":false}]}", 0);
+        assertEquals("estimate", a.ideas.get(0).heightFrom);
+        assertEquals("claude", a.ideas.get(1).heightFrom);
+        TimeZone riyadh = TimeZone.getTimeZone("Asia/Riyadh");
+        long first = Planner.midnight(1811808000000L, riyadh);
+        Planner.Plan p = Planner.assemble(new ArrayList<>(a.ideas.subList(0, 1)), first, 5, new double[]{14, 200}, riyadh, new ArrayList<>());
+        Planner.Shot s = p.shots.get(0);
+        double far = s.spot().dist;
+        assertTrue(Planner.setHeight(s, 126, first, 5, new double[]{14, 200}));
+        assertEquals("you", s.idea.heightFrom);
+        assertEquals(126, s.idea.height, 0.01);
+        assertEquals("about half the height, about half the distance", far * 126 / 235, s.spot().dist, far * 0.15);
+    }
+
     @Test public void camerasReadAndKeep() {
         assertArrayEquals(new double[]{0.5, 1, 3, 5}, Cameras.parseZooms("1, 0.5x, 3x, 5"), 0.001);
         assertNull(Cameras.parseZooms("none"));
