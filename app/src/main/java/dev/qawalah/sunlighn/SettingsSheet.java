@@ -8,8 +8,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Settings as a bottom sheet over the map (CrossPaths style): theme, accent colour, map look, and the tutorial.
- * Tapping outside, the close button or Back closes it.
+ * Settings, a page of its own (4.9, owner: "the settings should be a full page, and need cleanup: group as cards, move most
+ * of the descriptions to a ? info bubble"; was a sheet over the map since 2.0). Cards: Look, Map, Buildings, Claude, Sharing
+ * online, Guides. Each setting is its control and a ? that opens what it does in a bubble. Back or Close: Home.
  */
 final class SettingsSheet extends FrameLayout {
     interface Listener {
@@ -29,8 +30,10 @@ final class SettingsSheet extends FrameLayout {
     private final String[] mapStyles;
     private int mapStyle;
     private final LinearLayout content;
-    private final LinearLayout sheet;
-    private int insetBottom;
+    private final android.widget.ScrollView scroll;
+    private int insetTop, insetBottom;
+    /** The card being filled. */
+    private LinearLayout card;
 
     SettingsSheet(Context c, Ui.Palette p, String[] mapStyles, int mapStyle, Listener listener) {
         super(c);
@@ -38,24 +41,22 @@ final class SettingsSheet extends FrameLayout {
         this.listener = listener;
         this.mapStyles = mapStyles;
         this.mapStyle = mapStyle;
-        setBackgroundColor(0x99000000);
-        setClickable(true);
-        setOnClickListener(v -> listener.onClose());
-
-        sheet = new LinearLayout(c);
-        sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackground(Ui.shape(c, p.panel, p.line, 22, true));
-        sheet.setClickable(true); // taps on the sheet must not close it
-        LayoutParams sp = new LayoutParams(-1, -2, Gravity.BOTTOM);
-        addView(sheet, sp);
-
+        setBackgroundColor(p.bg);
+        setClickable(true);                         // the screen underneath must not get taps
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
-        Ui.CappedScrollView scroll = new Ui.CappedScrollView(c, 0.8f);
+        scroll = new android.widget.ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
-        sheet.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+        addView(scroll, new LayoutParams(-1, -1));
+        insetTop = statusBar(c);
         applyPadding();
         build();
+    }
+
+    private static int statusBar(Context c) {
+        int id = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? c.getResources().getDimensionPixelSize(id) : Ui.dp(c, 24);
     }
 
     void setInsets(int bottom) {
@@ -63,9 +64,15 @@ final class SettingsSheet extends FrameLayout {
         applyPadding();
     }
 
+    void setInsets(int top, int bottom) {
+        insetTop = top;
+        insetBottom = bottom;
+        applyPadding();
+    }
+
     private void applyPadding() {
-        int d = Ui.dp(getContext(), 20);
-        content.setPadding(d, d, d, insetBottom + d);
+        int d = Ui.dp(getContext(), 16);
+        content.setPadding(d, insetTop + Ui.dp(getContext(), 12), d, insetBottom + Ui.dp(getContext(), 24));
     }
 
     void setMapStyle(int style) {
@@ -75,34 +82,78 @@ final class SettingsSheet extends FrameLayout {
 
     void setMapColours(int k) { build(); }
 
+    // ---- the page's parts ----
+
+    /** A card: its title, then its settings. */
+    private void card(String title) {
+        Context c = getContext();
+        card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 16));
+        card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
+        TextView t = Ui.text(c, title, 13, 700, p.muted);
+        t.setAllCaps(true);
+        t.setLetterSpacing(0.05f);
+        card.addView(t);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(c, 14);
+        content.addView(card, l);
+    }
+
+    /** A setting whose control names itself (a dropdown, a key): the control, and its ? beside it. */
+    private void row(android.view.View control, String name, String info) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(control, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (info != null) r.addView(infoKey(name, info));
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(c, 10);
+        card.addView(r, l);
+    }
+
+    /** A setting with a name over its control (a switch): the name and its ?, then the control. */
+    private void named(String name, String info, android.view.View control) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.text(c, name, 15, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (info != null) r.addView(infoKey(name, info));
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(c, 14);
+        card.addView(r, l);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(c, 6);
+        card.addView(control, cl);
+    }
+
+    /** The ? key: what the setting does, in a bubble beside it. */
+    private android.view.View infoKey(String name, String info) {
+        Ui.IconButton q = new Ui.IconButton(getContext(), p, Ui.Icon.HELP, "What " + name + " does").small();
+        q.setOnClickListener(v -> Ui.bubble(v, p, info));
+        return q;
+    }
+
     private void build() {
         Context c = getContext();
         content.removeAllViews();
 
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(c, "Settings", 24, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(c, "Settings", 26, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.IconButton close = new Ui.IconButton(c, p, Ui.Icon.CLOSE, "Close settings");
         close.setOnClickListener(v -> listener.onClose());
         head.addView(close);
         content.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        // Design (3.7): the two redesigns and the 3.6 look, to try each on the phone.
-        content.addView(Ui.dropdown(c, p, "Design", Ui.DESIGN_NAMES, Ui.design(c), listener::onDesign), full(16));
-
-        // The viewfinder (3.16): two layouts, seen the next time it opens.
-        content.addView(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
-            c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("viewfinder", i).apply();
-            build();
-        }), full(12));
-
-        // Three picks, each a dropdown: the field says what is chosen, the list opens from the bottom.
+        // ---- Look ----
+        card("Look");
+        row(Ui.dropdown(c, p, "Design", Ui.DESIGN_NAMES, Ui.design(c), listener::onDesign), "Design",
+                "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator. Appliance: small "
+                        + "household devices. Classic: the first look.");
         int theme = Ui.theme(c);
-        content.addView(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme,
-                listener::onTheme), full(12));
-
-        // Accent: one colour, used for the main action, the selection and what is happening now. "Sun and moon"
-        // (the default) turns it amber for the sun and violet for the moon.
+        row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
+                "Light or dark. System follows the phone, so the app turns dark when the phone does.");
         boolean moon = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("moon", false);
         String[] names = new String[Ui.ACCENT_NAMES.length + 1];
         int[] colours = new int[names.length];
@@ -112,48 +163,47 @@ final class SettingsSheet extends FrameLayout {
             names[i + 1] = Ui.ACCENT_NAMES[i];
             colours[i + 1] = Ui.accentColor(i, p.night);
         }
-        content.addView(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1,
-                i -> listener.onAccent(i - 1)), full(12));
-
-        content.addView(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle), full(12));
-        int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
-        content.addView(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours), full(12));
-
-        // The 3D map (3.15, owner: "tilt to see the map in 3D, as an option"): on by default where the phone can run it;
-        // Off is the flat map of before. The change restarts the screen, like Theme.
-        if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
-            content.addView(Ui.text(c, "3D map", 14, 600, p.text), full(20));
-            content.addView(Ui.segmented(c, p, new String[]{"On", "Off"}, GeoMap.wanted(c) ? 0 : 1, i -> {
-                c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("map3d", i == 0).apply();
-                if (c instanceof android.app.Activity) ((android.app.Activity) c).recreate();
-            }), full(8));
-            content.addView(Ui.note(c, p, Ui.Icon.CUBE, "On: the map tilts with two fingers or the 3D key, turns, and "
-                    + "stands the buildings up."), full(8));
-            content.addView(Ui.note(c, p, Ui.Icon.LAYERS, "Off: the flat map of before."), full(6));
-        }
-
-        // Shadows (3.17, owner): the sun's shadows in the viewfinder and on the 3D map
-        content.addView(Ui.text(c, "Shadows", 14, 600, p.text), full(20));
-        content.addView(Ui.segmented(c, p, new String[]{"On", "Off"}, Shadows.on(c) ? 0 : 1, i -> {
-            Shadows.set(c, i == 0);
+        row(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1)), "Accent",
+                "The one colour for the main key, what is chosen and what is happening. Sun and moon: amber for the sun, "
+                        + "violet for the moon.");
+        row(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
+            c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("viewfinder", i).apply();
             build();
-        }), full(8));
-        content.addView(Ui.note(c, p, Ui.Icon.SUN, "On: the subject and the buildings cast the sun's shadow on the ground "
-                + "in the viewfinder and on the tilted 3D map (the moon's, faintly)."), full(8));
-        content.addView(Ui.note(c, p, Ui.Icon.CUBE, "Shadows follow the buildings counted below."), full(6));
+        }), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
+                + "picture on the whole screen, one Lined up key. Seen the next time the viewfinder opens.");
 
-        // Buildings (3.14, owner: a sunset went behind a block): optional, an either/or setting
-        content.addView(Ui.text(c, "Buildings", 14, 600, p.text), full(20));
-        content.addView(Ui.segmented(c, p, new String[]{"Count them", "Leave out"},
-                c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("buildings", true) ? 0 : 1,
-                i -> {
-                    Buildings.set(c, i == 0);
+        // ---- Map ----
+        card("Map");
+        row(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle), "Map look",
+                "The map's pictures: Map, Terrain, Clear streets or Satellite. The layers key on the map changes it too.");
+        int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
+        row(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours), "Map colours",
+                "How the map's colours are graded: Soft (the design's own), Natural, Paper, Grey or Dark.");
+        if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
+            named("3D map", "On: the map tilts with two fingers or the 3D key, turns, and stands the buildings up. Off: the "
+                    + "flat map. The screen restarts to change it.", Ui.segmented(c, p, new String[]{"On", "Off"},
+                    GeoMap.wanted(c) ? 0 : 1, i -> {
+                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("map3d", i == 0).apply();
+                        if (c instanceof android.app.Activity) ((android.app.Activity) c).recreate();
+                    }));
+        }
+        named("Shadows", "On: the subject and the buildings cast the sun's shadow on the ground in the viewfinder and on "
+                + "the tilted 3D map (the moon's, faintly). They follow the buildings counted.", Ui.segmented(c, p,
+                new String[]{"On", "Off"}, Shadows.on(c) ? 0 : 1, i -> {
+                    Shadows.set(c, i == 0);
                     build();
-                }), full(8));
-        content.addView(Ui.note(c, p, Ui.Icon.CUBE, "Counted: buildings in the way leave out the times the sun or moon is "
-                + "behind them, and the viewfinder draws them."), full(8));
-        content.addView(Ui.note(c, p, Ui.Icon.HEIGHT, "Where a height is not mapped, about three floors is guessed."), full(6));
-        content.addView(Ui.note(c, p, Ui.Icon.INFO, "Buildings from OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors."), full(6));
+                }));
+
+        // ---- Buildings ----
+        card("Buildings");
+        named("Buildings", "Counted: buildings in the way leave out the times the sun or moon is behind them, a spot where "
+                + "a building hides the subject is not suggested, and the viewfinder draws them. Where a height is not "
+                + "mapped, about three floors is guessed. From OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.",
+                Ui.segmented(c, p, new String[]{"Count them", "Leave out"},
+                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("buildings", true) ? 0 : 1, i -> {
+                            Buildings.set(c, i == 0);
+                            build();
+                        }));
 
         addCovers(c);
         addSharing(c);
@@ -166,27 +216,14 @@ final class SettingsSheet extends FrameLayout {
      * of its credit, and a cover is made once and kept.
      */
     private void addCovers(Context c) {
-        content.addView(Ui.text(c, "City covers", 14, 600, p.text), full(20));
-        boolean claude = Covers.source(c) == Covers.CLAUDE;
-        content.addView(Ui.segmented(c, p, Covers.NAMES, claude ? 1 : 0, i -> {
-            if (i == 1 && Covers.key(c, Covers.CLAUDE).isEmpty()) Covers.askKey(c, p, this::build);
-            else {
-                Covers.setSource(c, i == 1 ? Covers.CLAUDE : Covers.OFF);
-                build();
-            }
-        }), full(8));
-        if (!claude) {
-            content.addView(Ui.note(c, p, Ui.Icon.SAVED, "Claude: a cover over each city in Saved, like a pocket map's."), full(8));
-            return;
-        }
-        content.addView(Ui.note(c, p, Ui.Icon.SAVED, "Claude designs each city's skyline and the app draws it as a pocket "
-                + "map's cover."), full(8));
-        content.addView(Ui.note(c, p, Ui.Icon.INFO, "Uses your Anthropic API key: about 2 US cents of its credit for each "
-                + "new city (not a chat plan). Each cover is made once and kept on this phone."), full(6));
+        card("Claude");
         boolean has = !Covers.key(c, Covers.CLAUDE).isEmpty();
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
-        key.setOnClickListener(v -> Covers.askKey(c, p, this::build));
-        content.addView(key, full(10));
+        key.setContentDescription(has ? "Change the Anthropic key" : "Enter the Anthropic key");
+        key.setOnClickListener(v -> Covers.askKey(c, p, this::build, false));
+        row(key, "The Anthropic key", "Your own Anthropic API key, kept only on this phone and sent only to Anthropic. The AI "
+                + "planner and City covers use it, and spend a little of its credit (not a chat plan): a plan, or about "
+                + "2 US cents a city cover.");
         if (has) {
             TextView clear = Ui.button(c, p, "Remove the key", false);
             clear.setOnClickListener(v -> {
@@ -194,10 +231,18 @@ final class SettingsSheet extends FrameLayout {
                 Covers.setSource(c, Covers.OFF);
                 build();
             });
-            content.addView(clear, full(8));
+            row(clear, "Remove the key", null);
         }
-        if (Covers.lastError != null)
-            content.addView(Ui.note(c, p, Ui.Icon.WARNING, Covers.lastError), full(8));
+        boolean claude = Covers.source(c) == Covers.CLAUDE;
+        named("City covers", "A cover over each city in Saved, like a pocket map's: Claude designs the skyline and the app "
+                + "draws it. Each cover is made once and kept on this phone.", Ui.segmented(c, p, Covers.NAMES, claude ? 1 : 0, i -> {
+            if (i == 1 && Covers.key(c, Covers.CLAUDE).isEmpty()) Covers.askKey(c, p, this::build);
+            else {
+                Covers.setSource(c, i == 1 ? Covers.CLAUDE : Covers.OFF);
+                build();
+            }
+        }));
+        if (Covers.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Covers.lastError), full(8));
     }
 
     /**
@@ -205,31 +250,35 @@ final class SettingsSheet extends FrameLayout {
      * without it. An account has a name and nothing else (no email); a recovery code, shown once, brings it back.
      */
     private void addSharing(Context c) {
-        content.addView(Ui.text(c, "Sharing online", 14, 600, p.text), full(24));
-        content.addView(Ui.note(c, p, Ui.Icon.INFO, "Optional. Everything works with no network and no account; "
-                + "a guide you publish waits on this phone and goes up when there is a network."), full(8));
+        card("Sharing online");
+        LinearLayout who = new LinearLayout(c);
+        who.setGravity(Gravity.CENTER_VERTICAL);
+        who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
+                + "publish waits on this phone and goes up when there is a network. An account is a name, no email."));
+        card.addView(who, full(10));
         if (Social.signedIn(c)) {
-            content.addView(Ui.note(c, p, Ui.Icon.SAVED, "Signed in as " + Social.name(c) + "."), full(8));
             TextView out = Ui.button(c, p, "Sign out on this phone", false);
             out.setOnClickListener(v -> {
                 Social.signOut(c);
                 build();
             });
-            content.addView(out, full(8));
+            card.addView(out, full(8));
             TextView del = Ui.button(c, p, "Delete my account and guides", false);
             del.setOnClickListener(v -> confirm(c, "Delete your account?", "Your account and every guide, photo and rating on the "
                     + "server are removed. Your shots on this phone stay. This needs a network.", "Delete", () -> Social.deleteAccount(c, (err, x) -> onMain(() -> {
                 if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                 build();
             }))));
-            content.addView(del, full(8));
+            card.addView(del, full(8));
         } else {
             TextView make = Ui.button(c, p, "Make an account", true);
             make.setOnClickListener(v -> askName(c, false));
-            content.addView(make, full(10));
+            card.addView(make, full(10));
             TextView back = Ui.button(c, p, "I have a recovery code", false);
             back.setOnClickListener(v -> askName(c, true));
-            content.addView(back, full(8));
+            card.addView(back, full(8));
         }
         TextView srv = Ui.button(c, p, "Server: " + Social.base(c).replace("https://", ""), false);
         srv.setContentDescription("Change the server address");
@@ -247,8 +296,8 @@ final class SettingsSheet extends FrameLayout {
                         build();
                     }).setNegativeButton("Cancel", null).show();
         });
-        content.addView(srv, full(8));
-        if (Social.lastError != null) content.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
+        card.addView(srv, full(8));
+        if (Social.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
     }
 
     private android.app.AlertDialog.Builder dialog(Context c) {
@@ -311,7 +360,7 @@ final class SettingsSheet extends FrameLayout {
      * there to see again. How it works heads the list, the way the first start opens with it.
      */
     private void addGuides(Context c) {
-        content.addView(Ui.text(c, "Guides", 14, 600, p.text), full(24));
+        card("Guides");
         LinearLayout guides = new LinearLayout(c);
         guides.setOrientation(LinearLayout.VERTICAL);
         // 3.24.2: one guide per thing, each said once
@@ -341,7 +390,7 @@ final class SettingsSheet extends FrameLayout {
             else row.setOnClickListener(v -> listener.onGuide(kind));
             guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
-        content.addView(guides, full(4));
+        card.addView(guides, full(4));
     }
 
     private LinearLayout.LayoutParams full(int dp) {

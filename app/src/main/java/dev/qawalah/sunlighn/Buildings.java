@@ -172,6 +172,47 @@ final class Buildings {
         return best;
     }
 
+    /**
+     * 4.9 (owner: "the app still suggests locations where the subject is covered by a building"): does this cover hide the
+     * part of the subject the shot is about? On top: its top; Middle: its middle; otherwise most of it.
+     */
+    static boolean blocks(Cover c, double subjectHeight, int sits) {
+        if (c == null) return false;
+        if (subjectHeight <= 0) return c.whole;
+        double part = sits == Spots.ON_TOP ? 0.92 : 0.5;
+        return c.hides >= subjectHeight * part;
+    }
+
+    /**
+     * 4.9: the buildings between a spot and its subject, read now (from memory, the cache folder or the network), on this
+     * thread; null when the buildings are off or cannot be had (nothing is ruled out then). Never on the main thread.
+     */
+    static Area loadNow(Context c, double lat, double lon, double subLat, double subLon) {
+        if (!on(c)) return null;
+        double bearing = Astro.bearing(lat, lon, subLat, subLon);
+        Area a = get(c, lat, lon, bearing);
+        if (a != null) return a;
+        try {
+            List<Raw> raws = new ArrayList<>();
+            List<int[]> want = tiles(lat, lon, bearing);
+            for (int[] t : want) {
+                List<Raw> r = tile(c.getApplicationContext(), t[0], t[1]);
+                if (r == null) return null;
+                raws.addAll(r);
+            }
+            a = select(raws, lat, lon, bearing);
+            keep(a);
+            return UserBuildings.merge(a);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 4.9: the cover from a spot, read now (see {@link #loadNow}); null when nothing is in the way or it cannot be known. */
+    static Cover coverNow(Context c, double lat, double lon, double subLat, double subLon, double subjectHeight) {
+        return cover(loadNow(c, lat, lon, subLat, subLon), lat, lon, subLat, subLon, subjectHeight);
+    }
+
     /** What a cover says, in words, for the sheets and the viewfinder (""  when there is none). */
     static String coverWords(Cover c) {
         if (c == null) return "";

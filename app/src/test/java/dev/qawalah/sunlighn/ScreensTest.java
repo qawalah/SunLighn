@@ -994,6 +994,32 @@ public class ScreensTest {
         assertEquals(java.util.Arrays.asList(1), Cameras.chosenSet(act, 2));
     }
 
+    /** 4.9: Settings is a page of cards; a ? opens what a setting does in a bubble; Back closes the bubble, then Settings. */
+    @Test public void settingsPageOfCards() throws Exception {
+        fresh(null, null, null);
+        goHome();
+        click(byDescription("Settings"));
+        assertNotNull(find("Look"));
+        assertNotNull(find("Map"));
+        assertNotNull(find("Claude"));
+        assertNotNull(find("Guides"));
+        shot("54-settings-top");
+        click(byDescription("What Theme does"));
+        assertNotNull("a bubble opens", Ui.openBubble);
+        assertTrue(Ui.openBubble.isShowing());
+        Ui.openBubble.dismiss();
+        idle();
+        android.widget.ScrollView sv = null;
+        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown() && walk(v, "Guides", false, false) != null) sv = (android.widget.ScrollView) v;
+        assertNotNull(sv);
+        sv.scrollTo(0, 100000);
+        idle();
+        shot("55-settings-bottom");
+        act.onBackPressed();
+        idle();
+        assertNotNull(byDescription("Build the shot"));
+    }
+
     private static volatile java.util.concurrent.CountDownLatch hold;
 
     @Test public void aiPlannerMakesAPlan() throws Exception {

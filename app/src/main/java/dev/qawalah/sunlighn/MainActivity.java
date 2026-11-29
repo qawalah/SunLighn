@@ -1012,7 +1012,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void applyBottoms() {
         int b = navBottom();
         if (home != null) home.setInsets(insetTop, b);
-        if (settings != null) settings.setInsets(b);
+        if (settings != null) settings.setInsets(insetTop, b);
         if (trip != null) trip.setInsets(insetTop, b);
         if (people != null) people.setInsets(insetTop, b);
         if (b != sheetBottom) {
@@ -3029,7 +3029,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             @Override public void onGuide(Tutorial.Kind kind) { showTutorial(kind); }
             @Override public void onClose() { closeSettings(); }
         });
-        settings.setInsets(insetBottom);
+        settings.setInsets(insetTop, navBottom());
         root.addView(settings, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -4106,6 +4106,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private java.util.List<Spots.Run> findRuns;  // null while worked out
     private String findKey = "";                 // what the runs were worked out for
     private int findGen, findGround = Ground.UNKNOWN;
+    /** 4.9: a building between the picked spot and the subject that hides the part the shot is about, or null */
+    private Buildings.Cover findCover;
     private boolean findFit;                     // the map is to fit the spots when they come
 
     private void loadFind() {
@@ -4277,15 +4279,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void checkFindGround() {
         final Spots.Run r = pickedRun();
         findGround = Ground.UNKNOWN;
-        if (r == null || drone || r.first().dist > 3000) return;
+        findCover = null;
+        if (r == null || drone || subject == null) return;
         final int g = findGen;
         final double la = r.first().lat, lo = r.first().lon;
+        final double sla = subject.getLatitude(), slo = subject.getLongitude(), h = heightNow();
+        final int sits = findSitsNow() == Spots.HEIGHT ? Spots.HORIZON : findSitsNow();
+        final boolean near = r.first().dist <= 3000;
         new Thread(() -> {
-            int k = Ground.at(la, lo, getPackageName());
+            int k = near ? Ground.at(la, lo, getPackageName()) : Ground.UNKNOWN;
+            // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
+            Buildings.Cover cv = null;
+            try {
+                cv = Buildings.coverNow(MainActivity.this, la, lo, sla, slo, h);
+            } catch (RuntimeException e) {
+                CrashLog.caught(MainActivity.this, "find cover", e);
+            }
+            final Buildings.Cover cover = Buildings.blocks(cv, h, sits) ? cv : null;
             runOnUiThread(() -> {
                 if (g != findGen || pickedRun() != r || isFinishing()) return;
                 findGround = k;
-                if (flow.current() == Flow.SPOTS && k != Ground.UNKNOWN && k != Ground.LAND) buildSheet();
+                findCover = cover;
+                if (flow.current() == Flow.SPOTS && ((k != Ground.UNKNOWN && k != Ground.LAND) || cover != null)) buildSheet();
             });
         }).start();
     }
@@ -4353,6 +4368,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (!drone && (findGround == Ground.WATER || findGround == Ground.BUILDING)) {
             say("That spot is " + (findGround == Ground.WATER ? "on water" : "inside a building")
                     + ". Pick other days, change the distance, or choose Drone in Settings.");
+            return;
+        }
+        if (!drone && findCover != null) {                 // 4.9: the subject cannot be seen from there
+            say(Buildings.coverWords(findCover) + " Pick other days or change the distance.");
             return;
         }
         Spots.Spot s = nextDay(r);
@@ -4505,7 +4524,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             days.setSingleLine(true);
             days.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sheet.head.addView(days, top(4));
-            boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING);
+            boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING || findCover != null);
             LinearLayout keys = new LinearLayout(this);
             TextView stand = Ui.button(this, p, drone ? "Fly here" : "Stand here", true);
             stand.setContentDescription((drone ? "Fly here" : "Stand here") + ": Your shot at " + Fmt.when(this, s.timeMs, tz));
@@ -4519,7 +4538,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             bl.setMarginStart(Ui.dp(this, 8));
             keys.addView(build, bl);
             sheet.head.addView(keys, top(12));
-            if (bad) sheet.head.addView(note(Ui.Icon.WARNING, "This spot is " + (findGround == Ground.WATER ? "on water" : "inside a building")
+            if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
+                sheet.head.addView(note(Ui.Icon.WARNING, Buildings.coverWords(findCover) + " Pick other days or change the distance.")
+                        .color(p.bad).size(13, 600), top(8));
+            else if (bad) sheet.head.addView(note(Ui.Icon.WARNING, "This spot is " + (findGround == Ground.WATER ? "on water" : "inside a building")
                     + ": pick other days, or change the distance or the height.").color(p.bad).size(13, 600), top(8));
         }
 

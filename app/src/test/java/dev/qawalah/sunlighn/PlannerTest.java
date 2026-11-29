@@ -233,6 +233,26 @@ public class PlannerTest {
         assertTrue(r.cameraWords().contains("GH4 (Micro Four Thirds, 12-35 mm); A7C"));
     }
 
+    @Test public void aSpotABuildingHidesIsNotSuggested() {
+        java.util.List<Planner.Idea> one = new ArrayList<>(Arrays.asList(bigBen(false, Spots.SETS)));
+        Planner.Plan open = Planner.assemble(one, FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>());
+        long first = open.shots.get(0).spot().timeMs;
+        // the first evening's spot has a building in the way: the next evening is chosen
+        Planner.Plan p = Planner.assemble(one, FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>(),
+                (i, sp) -> Math.abs(sp.timeMs - first) > 3600000L);
+        assertTrue(p.shots.get(0).spot().timeMs > first + 12 * 3600000L);
+        // every spot hidden: left out, and why
+        Planner.Plan none = Planner.assemble(one, FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>(), (i, sp) -> false);
+        assertTrue(none.shots.isEmpty());
+        assertTrue(none.leftOut.get(0)[1].contains("a building hides it"));
+        // what counts: the top for On top, the middle for Middle
+        Buildings.Cover low = new Buildings.Cover(40, 11, 60, false, false);
+        assertFalse(Buildings.blocks(low, 96, Spots.ON_TOP));
+        assertTrue(Buildings.blocks(low, 96, Spots.MIDDLE));
+        assertTrue(Buildings.blocks(new Buildings.Cover(40, 11, 99, false, true), 96, Spots.ON_TOP));
+        assertFalse(Buildings.blocks(null, 96, Spots.ON_TOP));
+    }
+
     @Test public void camerasReadAndKeep() {
         assertArrayEquals(new double[]{0.5, 1, 3, 5}, Cameras.parseZooms("1, 0.5x, 3x, 5"), 0.001);
         assertNull(Cameras.parseZooms("none"));

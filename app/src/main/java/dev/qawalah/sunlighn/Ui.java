@@ -374,6 +374,34 @@ final class Ui {
         e.setTypeface(font(e.getContext(), 400));
     }
 
+    /** The bubble open now (one at a time; the tests read it). */
+    static android.widget.PopupWindow openBubble;
+
+    /**
+     * 4.9 (owner: "move most of the descriptions to a ? info bubble"): what a setting does, in a small card beside its ?
+     * key; a tap anywhere closes it.
+     */
+    static android.widget.PopupWindow bubble(View anchor, Palette p, String words) {
+        Context c = anchor.getContext();
+        if (openBubble != null) openBubble.dismiss();
+        TextView t = text(c, words, 14, 400, p.text);
+        t.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+        t.setBackground(shape(c, p.raised, p.line, 14, false));
+        t.setElevation(dp(c, 6));
+        t.setLineSpacing(0, 1.15f);
+        int w = Math.min(dp(c, 300), c.getResources().getDisplayMetrics().widthPixels - dp(c, 32));
+        android.widget.PopupWindow pw = new android.widget.PopupWindow(t, w, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        pw.setOutsideTouchable(true);
+        pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        pw.setElevation(dp(c, 6));
+        pw.setOnDismissListener(() -> { if (openBubble == pw) openBubble = null; });
+        t.setOnClickListener(v -> pw.dismiss());
+        t.setContentDescription(words);
+        openBubble = pw;
+        pw.showAsDropDown(anchor, anchor.getWidth() - w, 0);
+        return pw;
+    }
+
     static TextView smallButton(Context c, Palette p, String label) {
         TextView b = text(c, label, 13, 600, p.text);
         b.setGravity(android.view.Gravity.CENTER);

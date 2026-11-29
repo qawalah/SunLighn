@@ -184,6 +184,16 @@ final class Planner {
      * with a day of their own ("we are at the Louvre on Tuesday") takes that day first when it works then.
      */
     static Plan assemble(List<Idea> ideas, long firstDay, int days, double[] camera, TimeZone tz, List<Busy> busy) {
+        return assemble(ideas, firstDay, days, camera, tz, busy, null);
+    }
+
+    /** 4.9: whether the subject can be seen from a spot (a building in the way says no); null: every spot is clear. */
+    interface Sight { boolean clear(Idea i, Spots.Spot s); }
+
+    /** A spot's view is asked of at most this many days an idea (each can mean reading the buildings there). */
+    static final int VIEW_TRIES = 8;
+
+    static Plan assemble(List<Idea> ideas, long firstDay, int days, double[] camera, TimeZone tz, List<Busy> busy, Sight view) {
         Plan plan = new Plan();
         for (Busy b : busy) {
             long[] t = busyMs(b, tz);
@@ -212,7 +222,9 @@ final class Planner {
                 continue;
             }
             int pick = -1;
-            boolean anyFree = false;
+            boolean anyFree = false, anyOpen = false;
+            int tries = 0;
+            java.util.Set<Integer> looked = new java.util.HashSet<>();
             for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
                 for (int k = 0; k < all.size() && pick < 0; k++) {
                     long t0 = all.get(k).timeMs;
@@ -222,11 +234,19 @@ final class Planner {
                     boolean clear = true;
                     for (long[] b : plan.busy) clear &= t0 < b[0] - BUSY_MARGIN || t0 > b[1] + BUSY_MARGIN;
                     anyFree |= free;
-                    if (free && clear) pick = k;
+                    if (!free || !clear) continue;
+                    anyOpen = true;
+                    // 4.9: a building between the spot and the subject rules the spot out
+                    if (view != null && looked.add(k)) {
+                        if (tries++ >= VIEW_TRIES) break;
+                        if (!view.clear(i, all.get(k))) continue;
+                    }
+                    pick = k;
                 }
             }
             if (pick < 0) {
-                plan.leftOut.add(new String[]{i.name, anyFree ? "every time it works falls in something you have planned"
+                plan.leftOut.add(new String[]{i.name, anyOpen ? "a building hides it from every spot that works on your days"
+                        : anyFree ? "every time it works falls in something you have planned"
                         : "every time it works another shot is planned"});
                 continue;
             }
@@ -667,7 +687,13 @@ final class Planner {
         progress.detail("Where to stand and when, for " + r.days + (r.days == 1 ? " day" : " days") + ", from real "
                 + body + " positions");
         double[] range = r.range();
-        Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy);
+        // 4.9: on foot, a spot is kept only when no building hides the subject's part the shot is about
+        Sight view = fake != null || r.drone || !Buildings.on(c) ? null : (i, s) -> {
+            progress.detail("Checking the view of " + i.name + " from its spot for buildings in the way");
+            Buildings.Cover cover = Buildings.coverNow(c, s.lat, s.lon, i.lat, i.lon, i.height);
+            return !Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits);
+        };
+        Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy, view);
         progress.step("Sharing out the days");
         progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"
                 + (p.busy.isEmpty() ? "" : ", none in your plans") + (p.leftOut.isEmpty() ? "" : "; " + p.leftOut.size() + " left out"));

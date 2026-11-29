@@ -213,7 +213,10 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
 - `Reveal.java` the change of colours (Sun / Moon, Theme, Accent): a picture of the old screen lies on top and a
   circle grows from the finger until the new one fills it (560 ms, CrossPaths ease-out). With animations off it is
   immediate. Sun / Moon changes in place (`Palette.setMoon`); Theme and Accent restart the screen and reveal after.
-- `SettingsSheet.java` the gear (on Home): Design, Viewfinder, Theme, Accent and Map look as dropdowns, the 3D map,
+- `SettingsSheet.java` **Settings**, a full page since 4.9 (the Settings tab) of cards: **Look** (Design, Theme, Accent,
+  Viewfinder), **Map** (Map look, Map colours, 3D map, Shadows), **Buildings**, **Claude** (the Anthropic key, City covers),
+  **Sharing online**, **Guides**; each setting is its control and a **?** that opens what it does in a bubble (`Ui.bubble`);
+  (before 4.9: the gear's sheet: Design, Viewfinder, Theme, Accent and Map look as dropdowns, the 3D map,
   Shadows and Buildings, then **Guides** at the foot (3.26, owner: How it works first, then the eight guides). Accent starts on
   **Sun and moon** (amber for the sun, violet for the moon), then the five fixed accents.
   A theme or accent change restarts the screen (`recreate()`); everything is saved as you go and the sheet reopens.
@@ -302,6 +305,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
+| A ? key beside a setting (4.9) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20) | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
 **No pills** (owner, 2026-11-15): a pick from a list is always a dropdown; `NoPillsTest` keeps `Ui.chip` out.
@@ -314,7 +318,7 @@ other end.
 ## Back (test this on every screen after any change)
 | Where | Back does |
 |---|---|
-| A dropdown list, a guide (How it works, a tool's, the viewfinder's), Settings, a dialog, the share menu, the joystick, the compass calibration | Closes it, nothing changed |
+| A dropdown list, a ? bubble (4.9), a guide (How it works, a tool's, the viewfinder's), Settings, a dialog, the share menu, the joystick, the compass calibration | Closes it, nothing changed |
 | Viewfinder | Back to the step it was opened from (Your shot). Lens, orientation and height are saved as you go |
 | Your shot opened from Saved | Back to Saved (3.2.2) |
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
@@ -751,6 +755,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.9.0 (2026-11-29)
+Owner, with a viewfinder ("A building 47 m from you (11 m tall) hides the subject from here") and the Settings sheet: "The app
+still suggests locations where the subject is covered by a building; the settings should be a full page, and need cleanup,
+group as cards, move most of the descriptions to a ? info bubble". Claude's calls (not yet confirmed):
+- **No spot behind a building**: a spot is ruled out when a building between it and the subject hides the part the shot is
+  about (`Buildings.blocks`: the top for On top, the middle for Middle, most of it otherwise). The AI planner asks it of each
+  spot it would choose (`Planner.Sight`, up to 8 days an idea, buildings read on the worker thread, `Buildings.loadNow`) and
+  takes the next day that is clear, or leaves the idea out ("a building hides it from every spot that works on your days").
+  Find the spot checks the picked spot with the water check: said in red, and Stand here refuses with why. On a drone, or
+  with Buildings left out, nothing is ruled out. Not done: Build the shot and a plan card's Another day still do not ask it.
+- **Settings is a page** (the Settings tab, under the status bar, over the tabs), in six cards: Look, Map, Buildings, Claude,
+  Sharing online, Guides. The words that explained each setting went behind its **?** (a bubble beside it). The Anthropic key
+  has its own row in the Claude card (the AI planner uses it too, not only City covers).
+- Tests: `Ground.enabled` (as Heights and Buildings) keeps the computer's screen tests off the real map's water.
 
 ## Decisions for 4.8.0 (2026-11-29)
 Owner, with four phone screenshots: "The text is white on white background, this is appearing in multiple places; the camera
