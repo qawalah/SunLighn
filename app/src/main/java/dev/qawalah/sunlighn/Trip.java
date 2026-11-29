@@ -108,6 +108,8 @@ final class Trip extends FrameLayout {
         void shareTrip(List<Line> shots, String dates);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
         void styleMap(org.osmdroid.views.MapView m);
+        /** What just happened, in the bar (4.4: a shot rescheduled). */
+        void say(String words);
     }
 
     private final Ui.Palette p;
@@ -694,6 +696,11 @@ final class Trip extends FrameLayout {
                     (l.moon ? "Moon " : "Sun ") + l.whereAt() + " at " + Fmt.time(c, l.timeMs, zone(l)), l.name), l, this::render));
             row.addView(bell);
         }
+        if (l.timeMs > 0) {                      // 4.4: another day, the same picture
+            Ui.IconButton again = new Ui.IconButton(c, p, Ui.Icon.CLOCK, "Reschedule " + l.name).small();
+            again.setOnClickListener(v -> reschedule(l));
+            row.addView(again);
+        }
         Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + l.name).small();
         remove.setOnClickListener(v -> remove(l));
         row.addView(remove);
@@ -1166,6 +1173,74 @@ final class Trip extends FrameLayout {
         compute();
         removed = l;
         render();
+    }
+
+    // ---- reschedule (4.4) ----
+
+    /** Days looked at for another day: from today (or the trip's first day, if later) on. */
+    static final int RESCHEDULE_DAYS = 60;
+
+    /**
+     * Another day for a saved shot, the picture kept ({@link Reschedule}): the days are worked out, then offered in a list
+     * (those on the trip marked); a pick moves the moment, and where you stand when the day asks for it. A reminder moves
+     * with it.
+     */
+    private void reschedule(Line l) {
+        Context c = getContext();
+        final int g = generation;
+        long from = Math.max(System.currentTimeMillis(), Math.min(startDay, l.timeMs - Spots.DAY));
+        from = midnight(Math.max(System.currentTimeMillis(), from)).getTimeInMillis();
+        final long start = from, tripTo = endMs(), tripFrom = startDay;
+        host.say("Finding other days for " + l.name + "…");
+        new Thread(() -> {
+            List<Reschedule.Option> opts;
+            try {
+                opts = Reschedule.options(l, start, RESCHEDULE_DAYS, tripFrom, tripTo);
+            } catch (RuntimeException e) {
+                CrashLog.caught(c, "reschedule", e);
+                opts = new ArrayList<>();
+            }
+            final List<Reschedule.Option> found = opts;
+            post(() -> {
+                if (!isAttachedToWindow()) return;
+                if (found.isEmpty()) {
+                    host.say("No other day in the next " + RESCHEDULE_DAYS + " days gives this picture.");
+                    return;
+                }
+                String[] names = new String[found.size()];
+                TimeZone tz = zone(l);
+                for (int i = 0; i < names.length; i++) {
+                    Reschedule.Option o = found.get(i);
+                    names[i] = Fmt.whenShort(c, o.timeMs, tz) + (l.moon ? " · " + Math.round(o.lit * 100) + "% lit" : "")
+                            + (o.inTrip ? " · on your trip" : "");
+                }
+                android.app.Activity a = Ui.activity(c);
+                if (a == null) return;
+                PickSheet.open(a, p, "Reschedule " + l.name, names, null, -1, i -> moveShot(l, found.get(i)));
+            });
+        }, "reschedule").start();
+    }
+
+    private void moveShot(Line l, Reschedule.Option o) {
+        Context c = getContext();
+        Line m = Reschedule.moved(l, o);
+        String oldKey = Reminders.key(l.id, l.moon, l.timeMs);
+        boolean hadReminder = Reminders.has(c, oldKey);
+        int at = lines.indexOf(l);
+        if (at < 0) return;
+        lines.set(at, m);
+        if (hadReminder) Reminders.remove(c, oldKey);
+        save();
+        compute();
+        render();
+        double walked = Astro.distance(l.youLat, l.youLon, m.youLat, m.youLon);
+        String when = Fmt.when(c, m.timeMs, zone(m));
+        host.say("Moved to " + when + (walked >= 10 ? ". Where you stand moved " + Fmt.distance(walked) + "." : "."));
+        if (hadReminder && m.timeMs > System.currentTimeMillis()) {      // the reminder goes with it
+            String key = Reminders.key(m.id, m.moon, m.timeMs);
+            host.toggleReminder(new Reminders.Item(key, m.timeMs, (m.moon ? "Moon " : "Sun ") + m.whereAt() + " at "
+                    + Fmt.time(c, m.timeMs, zone(m)), m.name), m, this::render);
+        }
     }
 
     private void undoRemove() {

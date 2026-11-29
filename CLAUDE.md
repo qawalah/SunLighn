@@ -93,7 +93,8 @@ Compass and AR as usual.
 A short form (where, the first day and how many days, **Your camera**, Sun / Moon / Both, On foot / Drone, a line of your own
 words), **Make the plan**; Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
 The plan: **Sun shots** and **Moon shots**, each a card (when, the subject, the side and height, Distance, the lens in mm and
-x, why), with **Another day** (every day it works) and Remove; **Left out** (with why); **Change it by asking**; **Save the
+x, why), with **Sunset / Sunrise** (4.4: the other side of the day; "Going down / Going up" above 6°), **Another day** (every
+day it works, then **Any date…**, 4.4) and Remove (a move into another shot's hour says so); **Left out** (with why); **Change it by asking**; **Save the
 trip** puts the shots in Saved under the city (Find the spot's shots: they reopen there), sets the trip's days and opens
 Saved's Trip. Claude (`Planner.ask`, the owner's key, as City covers) only names the subjects and how to shoot each; every
 time and spot comes from `Spots.find` (`Planner.assemble`, tested), no two shots within 90 minutes.
@@ -185,7 +186,9 @@ are never in one list. Saved and Settings are on Home.
   typing, a real User-Agent) or typed coordinates; the result is the point the step asks for. `Places.reverse`
   names a saved shot by its place (one request per save, only with a network).
 - `Trip.java` the **Saved** screen, two tabs, both grouped under city headings (3.29, `Trip.byCity`): **Shots** (saved
-  shots: a line, a moment or "any time", a name, the bell; press and hold to rename) and **Trip** (by city, then date) (the days away and every moment on the saved shots' lines, each line
+  shots: a line, a moment or "any time", a name, the bell, **Reschedule** (4.4, `Reschedule.java`, tested: the next 60 days
+  that give the same picture, the trip's marked; a street keeps You, Find the spot and Build the shot move You round the
+  subject at the same distance and height); press and hold to rename) and **Trip** (by city, then date) (the days away and every moment on the saved shots' lines, each line
   once however many shots are on it, 3.6; over the moments the **trip's map**, `TripMap.java`, 4.3: every place you stand,
 numbered in the list's order, joined by a dashed line, each moment row with its place's number). A shot opens Your shot at its moment. `Shoots.java` keeps what a reminder needs (lens, place) by its key.
 - `Reminders.java` the bell: a notification 30 minutes before a planned shoot; alarms set again after a restart.
@@ -254,12 +257,12 @@ this table and add its row. A "words only" in the last column is a gap.
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
-| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words; on the plan Another day, Remove; a question's answer | the plan's cards in two groups, each with its time, spot and lens; what Claude is doing, step by step; Left out with why |
+| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words; on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in two groups, each with its time, spot and lens; what Claude is doing, step by step; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
-| Saved | open a shot, the bell, Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
+| Saved | open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -736,6 +739,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.4.0 (2026-11-29)
+Owner: "Add possibility to reschedule a shot in the plan"; asked where (the plan already had Another day): "Both" (after
+saving, and more control in the plan). Claude's calls (not yet confirmed):
+- **Saved, Reschedule** (a clock key on each shot with a moment): the next 60 days (from today, or the trip's first day if
+  later) that give **the same picture**, in a list, the trip's days marked "on your trip"; a pick moves the shot (same id, so
+  its photos stay) and says where you stand moved. Line up a street keeps You (the street does not move: its other lined-up
+  times); Find the spot and Build the shot keep the subject, the distance, the body's height and the side of the day, and
+  move You round the subject (`Spots.find`). A reminder moves with it. Not done: a published guide is not updated.
+- **In the plan**: each card has **Sunset / Sunrise** (the other side of the day over the trip's days; said when it never
+  works; "Going down / Going up" above 6°, as 3.25's B-11) and **Any date…** at the foot of Another day (a date picker; that
+  day on the card's side, added to its days). A move into the hour of another shot says "you cannot be at both"
+  (`Planner.clash`); it is not refused.
 
 ## Decisions for 4.3.0 (2026-11-28)
 Owner: "In the trip view show map showing all locations and numbering them in sequence". Claude's calls (not yet confirmed):

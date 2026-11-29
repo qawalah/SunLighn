@@ -349,7 +349,7 @@ public class ScreensTest {
     private java.util.List<View> all(View v) {
         java.util.List<View> out = new java.util.ArrayList<>();
         out.add(v);
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(all(((ViewGroup) v).getChildAt(i)));
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(allViews(((ViewGroup) v).getChildAt(i)));
         return out;
     }
 
@@ -1038,6 +1038,45 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNotNull(byDescription("Build the shot"));
+    }
+
+    /** 4.4: Reschedule on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
+    @Test public void rescheduleASavedShot() throws Exception {
+        fresh(null, null, null);
+        long day = System.currentTimeMillis() + 2 * Spots.DAY;
+        java.util.List<Spots.Spot> one = Spots.find(false, 51.5007, -0.1246, 4, 700, false, false, day, 1, 0);
+        assertFalse(one.isEmpty());
+        Trip.Line l = new Trip.Line("r", "Big Ben", one.get(0).lat, one.get(0).lon, 51.5007, -0.1246, 0);
+        l.timeMs = one.get(0).timeMs;
+        l.tool = Flow.FIND;
+        l.city = "London";
+        Trip.saveLines(act, java.util.Collections.singletonList(l));
+        prefs().edit().putInt("saved_tab3", 0).apply();
+        goHome();
+        click(byDescription("Saved"));
+        waitFor("Big Ben");
+        click(byDescription("Reschedule Big Ben"));
+        waitFor("Reschedule Big Ben");                               // the list's title
+        shot("52-reschedule-list");
+        View sheet = act.getWindow().getDecorView().findViewWithTag("pick-sheet");
+        assertNotNull(sheet);
+        View first = null;
+        for (View v : allViews(sheet)) if (first == null && v.isClickable() && v.getContentDescription() != null) first = v;
+        assertNotNull("a day to pick", first);
+        click(first);
+        Trip.Line moved = Trip.loadLines(act).get(0);
+        assertEquals("the same shot", "r", moved.id);
+        assertTrue("another moment", l.timeMs != moved.timeMs);
+        assertEquals("the same distance", 700, Astro.distance(moved.youLat, moved.youLon, 51.5007, -0.1246), 3);
+        waitForPrefix("Moved to ");
+        shot("53-reschedule-done");
+    }
+
+    private static java.util.List<View> allViews(View v) {
+        java.util.List<View> out = new java.util.ArrayList<>();
+        out.add(v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(allViews(((ViewGroup) v).getChildAt(i)));
+        return out;
     }
 
     /** People needs a network and says so; with no account it says how to make one; Back goes Home. */

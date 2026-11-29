@@ -185,6 +185,56 @@ final class Planner {
         s.lens = Spots.lens(lens[0], lens[1], s.idea.height, s.spot().dist, false);
     }
 
+    /**
+     * 4.4 (owner: "reschedule a shot in the plan"): the shot's days on the other side of the day (Sunset / Sunrise), over
+     * {@code days} days from {@code from}. They replace its days, the nearest to the day it was on picked; false (nothing
+     * changed) when that side never works then.
+     */
+    static boolean switchSide(Shot s, boolean rises, long from, int days, double[] camera) {
+        List<Spots.Spot> found = Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)), rises,
+                from, days, s.idea.moon ? 0.5 : 0);
+        if (found.isEmpty()) return false;
+        long was = s.spot().timeMs;
+        s.days.clear();
+        s.days.addAll(found);
+        s.idea.light = rises ? Spots.RISES : Spots.SETS;
+        pickDay(s, nearest(s.days, was), camera);
+        return true;
+    }
+
+    /**
+     * 4.4: any date, not only the trip's days: the shot on that day (its side of the day kept), added to its days and
+     * picked; false when the body does not stand that way that day.
+     */
+    static boolean onDate(Shot s, long dayStart, double[] camera) {
+        List<Spots.Spot> found = Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)),
+                s.spot().rises, dayStart, 1, s.idea.moon ? 0.5 : 0);
+        if (found.isEmpty()) return false;
+        Spots.Spot day = found.get(0);
+        int at = -1;
+        for (int k = 0; k < s.days.size(); k++) if (Math.abs(s.days.get(k).timeMs - day.timeMs) < 12 * 3600000L) at = k;
+        if (at < 0) {
+            s.days.add(day);
+            s.days.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+            at = s.days.indexOf(day);
+        }
+        pickDay(s, at, camera);
+        return true;
+    }
+
+    private static int nearest(List<Spots.Spot> days, long t) {
+        int best = 0;
+        for (int k = 1; k < days.size(); k++)
+            if (Math.abs(days.get(k).timeMs - t) < Math.abs(days.get(best).timeMs - t)) best = k;
+        return best;
+    }
+
+    /** Another shot of the plan within {@link #APART} of this one (you cannot be at both), or null. */
+    static Shot clash(Plan p, Shot s) {
+        for (Shot o : p.shots) if (o != s && Math.abs(o.spot().timeMs - s.spot().timeMs) < APART) return o;
+        return null;
+    }
+
     /** Local midnight of a day where the city is. */
     static long midnight(long ms, TimeZone tz) {
         Calendar c = Calendar.getInstance(tz);

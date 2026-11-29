@@ -390,20 +390,71 @@ final class PlannerScreen extends FrameLayout {
             wl.topMargin = Ui.dp(c, 4);
             card.addView(why, wl);
         }
-        if (shot.days.size() > 1) {
-            String[] other = new String[shot.days.size()];
-            for (int k = 0; k < other.length; k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
-            LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
-                Planner.pickDay(shot, k, request.camera == null ? new double[]{24, 24} : request.camera.range());
-                render();
-            });
-            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-            pl.topMargin = Ui.dp(c, 8);
-            pl.setMarginEnd(Ui.dp(c, 4));
-            card.addView(pick, pl);
-        }
+        // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date
+        double[] cam = request.camera == null ? new double[]{24, 24} : request.camera.range();
+        // the sides named by the height, as everywhere (3.25, B-11): Sunset and Sunrise when low, else going down / up
+        String[] sideNames = sp.alt > 6 ? new String[]{"Going down", "Going up"}
+                : i.moon ? new String[]{"Moonset", "Moonrise"} : new String[]{"Sunset", "Sunrise"};
+        LinearLayout sides = Ui.segmented(c, p, sideNames,
+                sp.rises ? 1 : 0, k -> {
+                    if ((k == 1) == shot.spot().rises) return;
+                    if (!Planner.switchSide(shot, k == 1, request.firstDay, request.days, cam)) {
+                        host.say("The " + (i.moon ? "moon" : "sun") + (k == 1 ? " going up" : " going down")
+                                + " never gives this shot of " + i.name + " on your days.");
+                        render();
+                        return;
+                    }
+                    rescheduled(shot);
+                });
+        LinearLayout.LayoutParams sl2 = new LinearLayout.LayoutParams(-1, -2);
+        sl2.topMargin = Ui.dp(c, 8);
+        sl2.setMarginEnd(Ui.dp(c, 4));
+        card.addView(sides, sl2);
+        String[] other = new String[shot.days.size() + 1];
+        for (int k = 0; k < shot.days.size(); k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
+        other[shot.days.size()] = "Any date…";
+        LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
+            if (k == shot.days.size()) {
+                pickAnyDate(shot, cam);
+                return;
+            }
+            Planner.pickDay(shot, k, cam);
+            rescheduled(shot);
+        });
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+        pl.topMargin = Ui.dp(c, 8);
+        pl.setMarginEnd(Ui.dp(c, 4));
+        card.addView(pick, pl);
         card.setContentDescription(i.name + ", " + Fmt.whenShort(c, sp.timeMs, tz));
         add(card, 10);
+    }
+
+    /** A shot moved: the plan again, and a word when it now shares its hour with another (you cannot be at both). */
+    private void rescheduled(Planner.Shot shot) {
+        render();
+        Planner.Shot other = Planner.clash(plan, shot);
+        if (other != null) host.say(shot.idea.name + " is now within 90 minutes of " + other.idea.name + ": you cannot be at both.");
+        else host.say(shot.idea.name + ": " + Fmt.whenShort(getContext(), shot.spot().timeMs, request.tz) + ".");
+    }
+
+    /** Any date (4.4), not only the trip's: the shot that day, on its side of the day. */
+    private void pickAnyDate(Planner.Shot shot, double[] cam) {
+        Calendar k = Calendar.getInstance(request.tz);
+        k.setTimeInMillis(shot.spot().timeMs);
+        DatePickerDialog d = new DatePickerDialog(getContext(), (v, y, mo, dd) -> {
+            Calendar day = Calendar.getInstance(request.tz);
+            day.clear();
+            day.set(y, mo, dd, 0, 0, 0);
+            if (!Planner.onDate(shot, day.getTimeInMillis(), cam)) {
+                host.say("That day the " + Planner.body(shot.idea) + " does not stand that way for " + shot.idea.name + ".");
+                render();
+                return;
+            }
+            rescheduled(shot);
+        }, k.get(Calendar.YEAR), k.get(Calendar.MONTH), k.get(Calendar.DAY_OF_MONTH));
+        d.getDatePicker().setMinDate(Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault()));
+        d.setOnCancelListener(x -> render());
+        d.show();
     }
 
     /** The body's own colour (amber sun, violet moon, as in Saved), in this design and theme. */
