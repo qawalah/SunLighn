@@ -413,10 +413,20 @@ final class Trip extends FrameLayout {
     private void compute() {
         final int g = ++generation;
         moments = null;
-        final List<Line> snapshot = distinctLines(lines);   // two shots on one line: its moments once (3.6)
+        // 4.6 (owner: "6 shots saved, but 32 moments in the trip, why?"): a shot with a moment is that one moment (its
+        // spot is right for that day and height only; its other days are Reschedule's); a line saved with no moment
+        // lists every time the sun and moon line up with it, as before (each such line once, 3.6)
+        final List<Line> timed = new ArrayList<>(), open = new ArrayList<>();
+        for (Line l : lines) (l.timeMs > 0 ? timed : open).add(l);
+        final List<Line> snapshot = distinctLines(open);
         final long from = Math.max(startDay, System.currentTimeMillis()), to = endMs();
         new Thread(() -> {
             List<Moment> out = new ArrayList<>();
+            for (Line l : timed) {
+                if (l.timeMs < from || l.timeMs >= to) continue;          // outside the trip's days
+                double[] pos = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
+                out.add(new Moment(l, l.moon, new Astro.Hit(l.timeMs, pos[1], l.moon ? Astro.moonLit(l.timeMs) : 1)));
+            }
             for (Line l : snapshot) {
                 for (int b = 0; b < 2; b++) {
                     boolean moon = b == 1;
@@ -440,8 +450,7 @@ final class Trip extends FrameLayout {
 
     private void render() {
         Context c = getContext();
-        if (tripMap != null) tripMap.release();      // 4.3: a new map is made for the Trip tab each time
-        tripMap = null;
+        releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
         body.removeAllViews();
 
         LinearLayout head = new LinearLayout(c);
@@ -527,7 +536,7 @@ final class Trip extends FrameLayout {
             return;
         }
         // The trip: the days you are away. Every moment on the saved lines in those days is listed below.
-        caption("The days you are away. Every moment on your saved shots' lines in those days is listed below.");
+        caption("The days you are away. Your shots in those days, by city, each city with its map.");
         if (!lines.isEmpty()) {
             body.addView(fileRow(false), rowParams());
             TextView pic = Ui.button(c, p, "Share as a picture", false);
@@ -576,8 +585,7 @@ final class Trip extends FrameLayout {
         } else if (moments == null) {
             note("Working it out…");
         } else if (moments.isEmpty()) {
-            note("The sun and moon do not line up with these lines on these days. "
-                    + "Add days, or open a shot and use Build the shot to turn its line towards the sun.");
+            note("None of your shots falls on these days. Move the first day or add days, or Reschedule a shot (the clock, in Shots).");
         } else {
             // 3.25 (phase 3 B-03): one heading per date. Each moment is on its own place's date, and the days are said
             // against the phone's calendar, so Paris and London on the same date no longer read Today, Tomorrow, Today.
@@ -597,17 +605,18 @@ final class Trip extends FrameLayout {
             });
             // 4.3 (owner: "a map showing all locations and numbering them in sequence"): every place you stand, numbered
             // in the order the list visits it (folded cities too, so a number never changes when a city folds)
-            List<Moment> order = new ArrayList<>();
-            for (List<Moment> byDay : byCityMoments.values()) order.addAll(byDay);
-            List<TripMap.Stop> stops = stops(order);
+            // 4.6 (owner: "the map inside each trip, not for all at once"): each city its own map, numbered from 1
             java.util.Map<Moment, TripMap.Stop> stopOf = new java.util.HashMap<>();
-            for (Moment m : order) stopOf.put(m, stopFor(stops, m.line));
-            showMap(stops);
+            boolean firstMap = true;
             for (java.util.Map.Entry<String, List<Moment>> e : byCityMoments.entrySet()) {
                 List<Moment> byDay = e.getValue();
                 if (byDay.isEmpty()) continue;
                 cityHeading(e.getKey(), byDay.size() == 1 ? "1 moment" : byDay.size() + " moments", byDay.get(0).line);
                 if (folded(e.getKey())) continue;
+                List<TripMap.Stop> stops = stops(byDay);
+                for (Moment m : byDay) stopOf.put(m, stopFor(stops, m.line));
+                showMap(stops, byDay, firstMap);
+                firstMap = false;
                 int day = -1;
                 for (Moment m : byDay) {
                     int d = keys.get(m);
@@ -621,6 +630,7 @@ final class Trip extends FrameLayout {
                     body.addView(momentRow(m, stopOf.get(m)), rowParams());
                 }
             }
+            note("Each saved shot is its own moment; a line saved with no time lists every time it lines up. Reschedule (the clock, in Shots) moves a shot to another day.");
             note("Times are each place's own time. Tap a moment to see it in the viewfinder. The bell plans it as a shoot and reminds you 30 minutes before.");
         }
     }
@@ -769,7 +779,7 @@ final class Trip extends FrameLayout {
 
     // ---- the trip's map (4.3) ----
 
-    private TripMap tripMap;
+    private final List<TripMap> tripMaps = new ArrayList<>();
 
     /** The places to stand, one per spot (within {@link TripMap#SAME_PLACE_M}), numbered in the order given. */
     static List<TripMap.Stop> stops(List<Moment> order) {
@@ -791,10 +801,8 @@ final class Trip extends FrameLayout {
         return null;
     }
 
-    /** The map over the moments: every place, numbered; a tap on a number opens that place's first moment. */
-    private void showMap(List<TripMap.Stop> stops) {
-        if (tripMap != null) tripMap.release();
-        tripMap = null;
+    /** A city's map over its moments: every place, numbered; a tap on a number opens that place's first moment. */
+    private void showMap(List<TripMap.Stop> stops, List<Moment> moments, boolean explain) {
         if (stops.isEmpty()) return;
         for (TripMap.Stop s : stops) {
             Moment first = null;
@@ -803,17 +811,22 @@ final class Trip extends FrameLayout {
             if (go != null) s.open = () -> host.showMoment(go.line, go.hit.timeMs, go.moon);
         }
         Context c = getContext();
-        tripMap = new TripMap(c, p, stops, host::styleMap);
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 240));
+        TripMap map = new TripMap(c, p, stops, host::styleMap);
+        tripMaps.add(map);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 200));
         l.topMargin = Ui.dp(c, 10);
-        body.addView(tripMap, l);
-        note(stops.size() == 1 ? "Where you stand, numbered as in the list. Tap the number for its first moment."
-                : "The " + stops.size() + " places you stand, numbered in the order of the list. Tap a number for its first moment.");
+        body.addView(map, l);
+        if (explain) note(stops.size() == 1 ? "Where you stand, numbered as in the list. Tap the number for its moment."
+                : "The places you stand, numbered in the order of the list. Tap a number for its moment.");
+    }
+
+    private void releaseMaps() {
+        for (TripMap m : tripMaps) m.release();
+        tripMaps.clear();
     }
 
     @Override protected void onDetachedFromWindow() {
-        if (tripMap != null) tripMap.release();
-        tripMap = null;
+        releaseMaps();
         super.onDetachedFromWindow();
     }
 

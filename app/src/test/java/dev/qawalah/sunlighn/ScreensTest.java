@@ -1059,6 +1059,24 @@ public class ScreensTest {
         assertNotNull("rows carry place 1", walk(root(), "Place 1", false, true));
         assertNotNull("rows carry place 2", walk(root(), "Place 2", false, true));
         shot("51-trip-map");
+        // 4.6: a shot with a moment is one moment; each city has its own map, numbered from 1
+        act.onBackPressed();
+        idle();
+        Spots.Spot sp = Spots.find(false, 21.4858, 39.1925, 4, 600, false, false, System.currentTimeMillis() + Spots.DAY, 1, 0).get(0);
+        Trip.Line jeddah = new Trip.Line("j", "Corniche", sp.lat, sp.lon, 21.4858, 39.1925, 0);
+        jeddah.timeMs = sp.timeMs;
+        jeddah.tool = Flow.FIND;
+        jeddah.city = "Jeddah";
+        two.add(jeddah);
+        Trip.saveLines(act, two);
+        goHome();
+        click(byDescription("Saved"));
+        waitForDescribed("Map of the trip: 1 place");
+        waitForPrefix("1 moment");
+        int maps = 0;
+        for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Map of the trip")) maps++;
+        assertEquals("one map in each city", 2, maps);
+        shot("51b-trip-maps-by-city");
         act.onBackPressed();
         idle();
         assertNotNull(byDescription("Build the shot"));

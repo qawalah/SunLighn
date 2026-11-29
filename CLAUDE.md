@@ -193,8 +193,9 @@ are never in one list. Saved and Settings are on Home.
   shots: a line, a moment or "any time", a name, the bell, **Reschedule** (4.4, `Reschedule.java`, tested: the next 60 days
   that give the same picture, the trip's marked; a street keeps You, Find the spot and Build the shot move You round the
   subject at the same distance and height); press and hold to rename) and **Trip** (by city, then date) (the days away and every moment on the saved shots' lines, each line
-  once however many shots are on it, 3.6; over the moments the **trip's map**, `TripMap.java`, 4.3: every place you stand,
-numbered in the list's order, joined by a dashed line, each moment row with its place's number). A shot opens Your shot at its moment. `Shoots.java` keeps what a reminder needs (lens, place) by its key.
+  once however many shots are on it, 3.6; under each city's heading its own **map**, `TripMap.java`, 4.3, per city since 4.6: every place you
+stand there, numbered from 1 in the list's order, joined by a dashed line, each moment row with its place's number; since
+4.6 a shot with a time is its own one moment, and only a line saved with no time lists every time it lines up). A shot opens Your shot at its moment. `Shoots.java` keeps what a reminder needs (lens, place) by its key.
 - `Reminders.java` the bell: a notification 30 minutes before a planned shoot; alarms set again after a restart.
 - `Tutorial.java` the **guides** (3.21; split in 3.24.2, owner: "break the tutorial into multiple ones and avoid
   repetition; the first a very brief overview, no jargon, short sentences; then a help to choose a mode"). Swipeable
@@ -746,6 +747,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.6.0 (2026-11-29)
+Owner, with phone screenshots of the Trip tab: "I want the map view to be inside each trip, not for all trips at once";
+"after the AI was done, there were 6 shots saved, but 32 moments in the trip, why?". Claude's calls (not yet confirmed):
+- **Why**: the Trip listed every time the sun *or* the moon lines up with each saved line on the trip's days, at any
+  height (3.6's design, from when shots were lines). A Find the spot or Build the shot shot (all the planner's) is right
+  for its own day and height only, so the other rows were wrong pictures. Now **a shot with a time is one moment** (when it
+  falls on the trip's days); **a line saved with no time** still lists all its moments. Other days: Reschedule (4.4).
+- **A map per city** ("trip" read as a city's section, which Saved calls each group): under the city's heading, when it is
+  open, numbered from 1 for that city; folded cities show none. The explaining note is under the first map only.
 
 ## Decisions for 4.5.0 (2026-11-29)
 Owner: "Make the AI work with voice input and return voice if possible, and get more information if the user has a plan

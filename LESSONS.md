@@ -239,3 +239,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A test's "contains" search can match a sentence that only mentions the words.** The planner's test waited for "Save the
   trip" and found the note "nothing is saved until Save the trip" while the plan was still being made, so it failed only
   when the machine was slow. Wait for the key's own full label. (SunLighn, 2026-11-28) → DevStore (sent 2026-11-29)
+- **When what a record means changes, check every list built from it.** Shots became a moment each (a spot for one day and
+  height) in 3.x, but Saved's Trip still listed every time the line lined up, at any height and for both bodies, as when
+  shots were lines: six planned shots read as 36 moments (owner, 2026-11-29). (SunLighn, 2026-11-29)
