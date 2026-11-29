@@ -1157,6 +1157,10 @@ public class ScreensTest {
             java.util.List<Trip.Line> saved = Trip.loadLines(act);
             assertEquals(planned, saved.size());
             assertTrue(planned >= 1);
+            // 4.12: Save the trip makes a trip of its own, named by the city and its days, and shows it
+            java.util.List<Trip.TripDef> trips = Trip.loadTrips(act);
+            assertTrue(trips.get(trips.size() - 1).name.startsWith("London, "));
+            assertEquals(trips.get(trips.size() - 1).id, prefs().getString("trip_pick", ""));
             for (Trip.Line l : saved) {
                 assertEquals("London", l.city);
                 assertEquals("opens in Find the spot", Flow.FIND, l.tool);
@@ -1194,6 +1198,15 @@ public class ScreensTest {
         assertNotNull("rows carry place 1", walk(root(), "Place 1", false, true));
         assertNotNull("rows carry place 2", walk(root(), "Place 2", false, true));
         shot("51-trip-map");
+        // 4.12 (owner: "make it possible to name the trip"): the trip by its name, its days in one key, Rename, New trip
+        assertNotNull(describedFrom("The trip's days: "));
+        assertNotNull(describedFrom("Rename "));
+        java.util.List<Trip.TripDef> ts = Trip.loadTrips(act);
+        assertEquals("the old trip became a named one", 1, ts.size());
+        Trip.addTrip(act, "London in winter", System.currentTimeMillis(), 5);
+        assertEquals(2, Trip.loadTrips(act).size());
+        assertEquals("the new trip is shown", "London in winter", Trip.loadTrips(act).get(1).name);
+        assertEquals(5, prefs().getInt("trip_days", 0));
         // 4.6: a shot with a moment is one moment; each city has its own map, numbered from 1
         act.onBackPressed();
         idle();

@@ -11,6 +11,19 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A screen that shares "the trip" shares the trip, not everything.** Send the trip and Share as a picture passed every
+  saved shot; the owner's card said 8 shots for a 4-day trip. Name what a key acts on and pass exactly that. (SunLighn,
+  2026-11-29) → DevStore (sent 2026-11-29)
+- **A picture shared out must mean something to someone who has never seen the app.** The trip card drew each shot as a
+  block, a line and a dot; the owner could not tell what it was. Show real things (the cities' landmarks, photos) and say
+  in words what it is. (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **Every place that suggests a spot runs every check the others run.** Find the spot refused spots on water from 2.1; the
+  AI planner (4.2) reused its sums but not its checks, and suggested spots in the water. When a new screen reuses an
+  answer, list the checks the old screen makes on it and share them in one function (`Planner.problem`). (SunLighn,
+  2026-11-29) → DevStore (sent 2026-11-29)
+- **A result many views wait for tells every one of them.** Two cards asked for one landmark photo; the second call was
+  dropped as "under way" and its placeholder never filled. Keep a list of everyone waiting and tell them all. (SunLighn,
+  2026-11-29)
 - **Test the very view the owner named, not a neighbour that shows the same idea.** 4.10's "both on Now's timeline" set
   Both on Line up a street's Day chart (two charts, one helper each); the test read Now's text readout, which did show both,
   so it passed while Now's chart drew the sun alone. Fixed in 4.11.0, and the test now asks Now's chart itself.

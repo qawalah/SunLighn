@@ -233,7 +233,7 @@ final class Planner {
             int pick = -1;
             boolean anyFree = false, anyOpen = false;
             int tries = 0;
-            java.util.Set<Integer> looked = new java.util.HashSet<>();
+            java.util.Set<Integer> looked = new java.util.HashSet<>(), bad = new java.util.HashSet<>();
             for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
                 for (int k = 0; k < all.size() && pick < 0; k++) {
                     long t0 = all.get(k).timeMs;
@@ -246,26 +246,50 @@ final class Planner {
                     if (!free || !clear) continue;
                     anyOpen = true;
                     // 4.9: a building between the spot and the subject rules the spot out
+                    // 4.11.1: a day ruled out on the first pass stays out on the second (it was picked unchecked)
+                    if (bad.contains(k)) continue;
                     if (view != null && looked.add(k)) {
                         if (tries++ >= VIEW_TRIES) break;
-                        if (!view.clear(i, all.get(k))) continue;
+                        if (!view.clear(i, all.get(k))) {
+                            bad.add(k);
+                            continue;
+                        }
                     }
                     pick = k;
                 }
             }
             if (pick < 0) {
-                plan.leftOut.add(new String[]{i.name, anyOpen ? "a building hides it from every spot that works on your days"
+                plan.leftOut.add(new String[]{i.name, anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
                         : anyFree ? "every time it works falls in something you have planned"
                         : "every time it works another shot is planned"});
                 continue;
             }
-            Shot s = new Shot(i, all);
-            s.pick = pick;
+            // 4.11.1: the days found unfit are not offered again under Another day
+            List<Spots.Spot> fit = new ArrayList<>();
+            for (int k = 0; k < all.size(); k++) if (!bad.contains(k)) fit.add(all.get(k));
+            Shot s = new Shot(i, fit);
+            s.pick = fit.indexOf(all.get(pick));
             s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
             taken.add(s.spot().timeMs);
             plan.shots.add(s);
         }
         return plan;
+    }
+
+    /**
+     * 4.11.1: what is wrong with standing at this spot on foot, in words, or null when nothing is known to be: on water,
+     * inside a building (the map's colours, {@link Ground}), or a building hiding the part of the subject the shot is about
+     * (when Settings counts the buildings). Asks the network: never on the main thread. Unknown (offline) is no problem.
+     */
+    static String problem(android.content.Context c, Idea i, Spots.Spot s) {
+        int g = Ground.at(s.lat, s.lon, c.getPackageName());
+        if (g == Ground.WATER) return "This spot is on water";
+        if (g == Ground.BUILDING) return "This spot is inside a building";
+        Buildings.Area area = Buildings.loadNow(c, s.lat, s.lon, i.lat, i.lon, true);
+        if (Buildings.standsIn(area, s.lat, s.lon, 2)) return "This spot is inside a building";
+        if (!Buildings.on(c)) return null;
+        Buildings.Cover cover = Buildings.cover(area, s.lat, s.lon, i.lat, i.lon, i.height);
+        return Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits) ? Buildings.coverWords(cover) : null;
     }
 
     /** "2027-06-04": a moment's date where the city is. */
@@ -698,11 +722,11 @@ final class Planner {
         progress.detail("Where to stand and when, for " + r.days + (r.days == 1 ? " day" : " days") + ", from real "
                 + body + " positions");
         double[] range = r.range();
-        // 4.9: on foot, a spot is kept only when no building hides the subject's part the shot is about
-        Sight view = fake != null || r.drone || !Buildings.on(c) ? null : (i, s) -> {
-            progress.detail("Checking the view of " + i.name + " from its spot for buildings in the way");
-            Buildings.Cover cover = Buildings.coverNow(c, s.lat, s.lon, i.lat, i.lon, i.height);
-            return !Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits);
+        // 4.9: on foot, a spot is kept only when no building hides the subject's part the shot is about;
+        // 4.11.1 (owner: "still suggesting places in the water"): and only when it is on land, not in a building
+        Sight view = fake != null || r.drone ? null : (i, s) -> {
+            progress.detail("Checking " + i.name + "'s spot: on land, and nothing in the way");
+            return problem(c, i, s) == null;
         };
         Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy, view);
         progress.step("Sharing out the days");

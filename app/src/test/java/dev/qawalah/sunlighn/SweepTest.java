@@ -1409,11 +1409,24 @@ public class SweepTest {
         launch(YOU, SUB, null);
         click(byDescription("Saved"));
         click(tab("Trip"));
-        for (int i = 0; i < 20; i++) { View v = walk(root(), "One day less", false, true); if (v != null && v.isEnabled()) click(v); }
-        assertEquals(1, prefs().getInt("trip_days", 3));
-        for (int i = 0; i < 20; i++) { View v = walk(root(), "One day more", false, true); if (v != null && v.isEnabled()) click(v); }
-        int days = prefs().getInt("trip_days", 3);
-        assertTrue("at most 14 days after the first: " + days, days <= 15);
+        // 4.12: the days are one key: the first day, then the last (never more than 14 days)
+        for (int end = 0; end < 2; end++) {
+            click(describedFrom(root(), "The trip's days: "));
+            android.app.DatePickerDialog first = (android.app.DatePickerDialog) ShadowDialog.getLatestDialog();
+            first.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+            idle();
+            android.app.DatePickerDialog last = (android.app.DatePickerDialog) ShadowDialog.getLatestDialog();
+            assertTrue("a second picker for the last day", last != first);
+            android.widget.DatePicker dp = last.getDatePicker();
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(end == 0 ? dp.getMinDate() : dp.getMaxDate());
+            dp.updateDate(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH));
+            last.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+            idle();
+            int days = prefs().getInt("trip_days", 3);
+            if (end == 0) assertEquals("the last day on the first: one day", 1, days);
+            else assertEquals("the last day allowed: 14 days", Trip.MAX_DAYS, days);
+        }
         assertBackLeaves("trip days");
     }
 

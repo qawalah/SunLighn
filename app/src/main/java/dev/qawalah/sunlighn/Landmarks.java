@@ -77,12 +77,22 @@ final class Landmarks {
 
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Map<String, Photo> MEMORY = new HashMap<>();
-    private static final Set<String> ASKING = new HashSet<>();
+    /** 4.11.1: everyone waiting for a photo under way (two cards of one landmark, or a card rebuilt while it comes). */
+    private static final Map<String, List<Consumer<Photo>>> WAITING = new HashMap<>();
 
-    static String key(Planner.Idea i) {
-        String n = i.name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9\\p{L}]+", "-");
+    static String key(Planner.Idea i) { return key(i.name, i.lat, i.lon); }
+
+    static String key(String name, double lat, double lon) {
+        String n = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9\\p{L}]+", "-");
         if (n.length() > 40) n = n.substring(0, 40);
-        return n + "_" + Math.round(i.lat * 1000) + "_" + Math.round(i.lon * 1000);
+        return n + "_" + Math.round(lat * 1000) + "_" + Math.round(lon * 1000);
+    }
+
+    /** 4.12: the photo kept on the phone for a landmark (a saved shot's subject), or null; reads a file. */
+    static Bitmap kept(Context c, String name, double lat, double lon) {
+        if (name == null || name.isEmpty()) return null;
+        File jpg = new File(new File(c.getFilesDir(), "landmarks"), key(name, lat, lon) + ".jpg");
+        return jpg.isFile() ? BitmapFactory.decodeFile(jpg.getPath()) : null;
     }
 
     /** The photo when it is already here (memory or the phone); null otherwise. Cheap enough for the main thread once read. */
@@ -108,7 +118,14 @@ final class Landmarks {
                 main.post(() -> done.accept(ph));
                 return;
             }
-            if (!ASKING.add(k)) return;               // under way: its card is rebuilt when it comes
+            List<Consumer<Photo>> w = WAITING.get(k);
+            if (w != null) {                          // under way: told with the others when it comes
+                w.add(done);
+                return;
+            }
+            w = new ArrayList<>();
+            w.add(done);
+            WAITING.put(k, w);
         }
         final String name = i.name, wiki = i.wiki;
         final double lat = i.lat, lon = i.lon;
@@ -120,11 +137,12 @@ final class Landmarks {
                 CrashLog.caught(app, "landmark photo", e instanceof Exception ? (Exception) e : new RuntimeException(e));
             }
             final Photo out = ph;
+            final List<Consumer<Photo>> told;
             synchronized (MEMORY) {
-                ASKING.remove(k);
+                told = WAITING.remove(k);
                 if (out != null || !enabled) MEMORY.put(k, out);
             }
-            main.post(() -> done.accept(out));
+            main.post(() -> { if (told != null) for (Consumer<Photo> d : told) d.accept(out); });
         });
     }
 

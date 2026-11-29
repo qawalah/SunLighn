@@ -188,7 +188,13 @@ final class Buildings {
      * thread; null when the buildings are off or cannot be had (nothing is ruled out then). Never on the main thread.
      */
     static Area loadNow(Context c, double lat, double lon, double subLat, double subLon) {
-        if (!on(c)) return null;
+        return loadNow(c, lat, lon, subLat, subLon, false);
+    }
+
+    /** 4.11.1: {@code evenIfOff}: read them for the outlines (where not to stand) even when Settings leaves them out. */
+    static Area loadNow(Context c, double lat, double lon, double subLat, double subLon, boolean evenIfOff) {
+        if (!evenIfOff && !on(c)) return null;
+        if (!enabled) return null;
         double bearing = Astro.bearing(lat, lon, subLat, subLon);
         Area a = get(c, lat, lon, bearing);
         if (a != null) return a;
@@ -244,6 +250,18 @@ final class Buildings {
             if (t > 0 && u >= 0 && u <= 1 && (Double.isNaN(best) || t < best)) best = t;
         }
         return best;
+    }
+
+    /**
+     * 4.11.1 (owner: "you're making spots inside buildings"): does this spot fall inside a mapped building's outline (or
+     * within {@code margin} m of its walls)? The map's colours ({@link Ground}) miss small and pale buildings; the
+     * outlines do not.
+     */
+    static boolean standsIn(Area a, double lat, double lon, double margin) {
+        if (a == null) return false;
+        double pe = a.east(lon), pn = a.north(lat);
+        for (B b : a.list) if (inside(b, pe, pn) || distanceTo(b, pe, pn) < margin) return true;
+        return false;
     }
 
     /** Is the point inside the outline (even-odd)? */

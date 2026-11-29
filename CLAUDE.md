@@ -199,7 +199,8 @@ are never in one list. Saved and Settings are on Home.
 - `Places.java` + `SearchScreen.java` search by name (OpenStreetMap Nominatim: one search per press, never while
   typing, a real User-Agent) or typed coordinates; the result is the point the step asks for. `Places.reverse`
   names a saved shot by its place (one request per save, only with a network).
-- `Trip.java` the **Saved** screen, two tabs, both grouped under city headings (3.29, `Trip.byCity`): **Shots** (saved
+- `Trip.java` the **Saved** screen, two tabs, both grouped under city headings (3.29, `Trip.byCity`); since 4.12 trips are
+  named and several (`TripDef`: a Trip dropdown, the days in one key, Rename, New trip…): **Shots** (saved
   shots: a line, a moment or "any time", a name, the bell, **Reschedule** (4.4, `Reschedule.java`, tested: the next 60 days
   that give the same picture, the trip's marked; a street keeps You, Find the spot and Build the shot move You round the
   subject at the same distance and height); press and hold to rename) and **Trip** (by city, then date) (the days away and every moment on the saved shots' lines, each line
@@ -282,7 +283,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Both (4.10: the other body too, in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
-| Saved | open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture (3.35), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo), trip days; City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
+| Saved | open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture and Send as file (the trip's own shots, 4.12), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -353,6 +354,8 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
+Added in 4.12.0: **Trip** = a named stretch of days and the shots on them (several; the Trip dropdown); **New trip…**,
+**Rename**, **Delete trip** = its keys.
 Added in 4.11.0: **Sun shots** / **Moon shots** went (the plan is one list in time order, a heading per day).
 Added in 4.1: **Plan** = the tab that shows Home; **tabs** = the bar of five at the foot (Plan, Now, Saved, People, Settings).
 Added in 4.8.0: **Manual planner** = the heading over the three tools on Home; **Your cameras** = the cameras ticked for a plan.
@@ -767,6 +770,34 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.12.0 (2026-11-29)
+Owner, with the plan for Taif (a card with a grey photo place that never filled): "The app is still suggesting places in the
+water from the AI planner; some of the pictures never load", "also you're making spots inside buildings"; then, with Saved's
+Trip tab and a shared trip picture: "the date selection is weird, make it possible to name the trip, otherwise what's the
+difference between shots and trips; what is this in the shared trip"; "why are you repeating the app name in every city";
+asked, "Keep tabs, fix Trip" and, for the picture, "landmarks of the cities involved". Claude's calls (not yet confirmed):
+- **Named trips** (`Trip.TripDef`, prefs `trips` and `trip_pick`; the one trip of before becomes the first, named by its
+  cities): the Trip tab starts with a **Trip** dropdown (every trip, then **New trip…**), one key with the trip's days
+  ("Dec 1 to 4 · 4 days": the first day, then the last, in the phone's date pickers) and **Rename** (Delete trip there when
+  there are others; its shots stay in Shots). Shots stays every saved shot; Trip is a named stretch of days and the shots on
+  them. The AI planner's Save the trip makes a trip of its own ("Taif, Jan 20 to 22") and shows it. The shown trip's days are
+  still written to `trip_start` / `trip_days` for Reschedule. The long captions under Trip went (one short note).
+- **Share as a picture and Send as file send the trip's own shots**: both sent every saved shot (the owner's Khobar picture
+  said 8 shots). The picture is the trip's name, its days, "6 shots in Jeddah and Najran", and a tile per city (up to three)
+  with its landmarks: the city's drawn cover, else a photo of one of its landmarks (`Landmarks.kept`) or your own photo.
+- **No "SunWhere" on each city cover** in Saved; it stays once on a shared picture.
+- **Inside a building**: besides the map's colours, the spot is tested against the buildings' real outlines
+  (`Buildings.standsIn`, within 2 m of a wall), read even with Buildings left out, in the planner and in Find the spot.
+- **Water**: the planner checked only for a building in the way (and only with Buildings counted), never the ground under
+  the spot. Now every spot it picks on foot is checked as Find the spot's is: on water or inside a building (the map's
+  colours, `Ground`) rules it out, then a building hiding the subject (`Planner.problem`). A day ruled out on the first pass
+  (the day of your own plans) was picked unchecked on the second; it stays out now, and days found unfit are not offered
+  under Another day. Sunset / Sunrise, Another day, Any date and Height choose new spots on the phone: each card checks its
+  spot in the background and says in red "This spot is on water: pick another day, or the other side of the day."
+- **Photos**: two cards of one landmark (its sunrise and its moonrise) asked for the same photo; only the first was told when
+  it came, so the second's grey place stayed for good. Everyone waiting is told now (`Landmarks.WAITING`).
+- Left out now says "every spot that works on your days is on water, inside a building or behind one".
 
 ## Decisions for 4.11.0 (2026-11-29)
 Owner, with screenshots of the plan, Now and Google Maps' map type: "Make the shots to be in time order, not split by moon or

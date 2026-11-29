@@ -3872,32 +3872,38 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** Trip tab, Share as a picture: the saved shots as one card (3.35). */
-    @Override public void shareTrip(java.util.List<Trip.Line> shots, String dates) {
+    @Override public void shareTrip(java.util.List<Trip.Line> shots, String name, String dates) {
         if (shots.isEmpty()) {
-            say("Nothing saved to share yet.");
+            say("None of your shots falls on this trip's days yet.");
             return;
         }
-        String city = null;
-        java.util.List<ShareCard.Data> data = new java.util.ArrayList<>();
+        // 4.12 (owner: "landmarks of the cities involved"): a tile per city, its landmarks: the drawn cover, else a photo
+        java.util.LinkedHashMap<String, ShareCard.City> cities = new java.util.LinkedHashMap<>();
         for (Trip.Line l : shots) {
-            if (city == null && l.city != null && !l.city.isEmpty()) city = l.city;
-            if (data.size() >= 8) break;
-            ShareCard.Data d = new ShareCard.Data();
-            d.title = l.name;
-            d.moon = l.moon;
-            d.hasLine = true;
-            d.youLat = l.youLat; d.youLon = l.youLon; d.subLat = l.subLat; d.subLon = l.subLon;
-            java.util.List<java.io.File> ph = Photos.list(this, l.id);
-            if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 800);
-            data.add(d);
+            String c = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
+            ShareCard.City city = cities.get(c);
+            if (city == null) {
+                city = new ShareCard.City();
+                city.name = c;
+                if (l.city != null && !l.city.isEmpty()) city.cover = Covers.cached(this, l.city);
+                cities.put(c, city);
+            }
+            city.shots++;
+            if (city.cover == null && city.photo == null) {
+                city.photo = Landmarks.kept(this, l.subjectName, l.subLat, l.subLon);
+                if (city.photo == null) {
+                    java.util.List<java.io.File> ph = Photos.list(this, l.id);
+                    if (!ph.isEmpty()) city.photo = Photos.decode(ph.get(0), 900);
+                }
+            }
         }
-        final String cityName = city;
-        String words = "My shots" + (cityName == null ? "" : " in " + cityName) + (dates.isEmpty() ? "" : ", " + dates)
-                + ", planned with SunWhere.";
+        final java.util.List<ShareCard.City> list = new java.util.ArrayList<>(cities.values());
+        final int count = shots.size();
+        String words = name + ", " + dates + ": " + count + (count == 1 ? " shot" : " shots") + ", planned with SunWhere.";
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Share the trip as a picture")
+                .setTitle("Share " + name + " as a picture")
                 .setItems(new String[]{"Feed (X, WhatsApp, Telegram)", "Story (Instagram, X story)"}, (dlg, which) -> {
-                    if (!ShareCard.send(this, ShareCard.trip(this, cityName, dates, data, which == 1), words))
+                    if (!ShareCard.send(this, ShareCard.trip(this, name, dates, count, list, which == 1), words))
                         say("The picture could not be made or sent from this phone.");
                 })
                 .show();
@@ -4420,14 +4426,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final int sits = findSitsNow() == Spots.HEIGHT ? Spots.HORIZON : findSitsNow();
         final boolean near = r.first().dist <= 3000;
         new Thread(() -> {
-            int k = near ? Ground.at(la, lo, getPackageName()) : Ground.UNKNOWN;
+            int k0 = near ? Ground.at(la, lo, getPackageName()) : Ground.UNKNOWN;
             // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
             Buildings.Cover cv = null;
+            boolean in = false;
             try {
-                cv = Buildings.coverNow(MainActivity.this, la, lo, sla, slo, h);
+                Buildings.Area area = Buildings.loadNow(MainActivity.this, la, lo, sla, slo, true);
+                // 4.11.1 (owner: "you're making spots inside buildings"): the outlines, not only the map's colours
+                in = Buildings.standsIn(area, la, lo, 2);
+                if (Buildings.on(MainActivity.this)) cv = Buildings.cover(area, la, lo, sla, slo, h);
             } catch (RuntimeException e) {
                 CrashLog.caught(MainActivity.this, "find cover", e);
             }
+            final int k = k0 != Ground.WATER && in ? Ground.BUILDING : k0;
             final Buildings.Cover cover = Buildings.blocks(cv, h, sits) ? cv : null;
             runOnUiThread(() -> {
                 if (g != findGen || pickedRun() != r || isFinishing()) return;

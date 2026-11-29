@@ -248,7 +248,7 @@ public class PlannerTest {
         // every spot hidden: left out, and why
         Planner.Plan none = Planner.assemble(one, FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>(), (i, sp) -> false);
         assertTrue(none.shots.isEmpty());
-        assertTrue(none.leftOut.get(0)[1].contains("a building hides it"));
+        assertTrue(none.leftOut.get(0)[1].contains("on water, inside a building or behind one"));
         // what counts: the top for On top, the middle for Middle
         Buildings.Cover low = new Buildings.Cover(40, 11, 60, false, false);
         assertFalse(Buildings.blocks(low, 96, Spots.ON_TOP));
@@ -276,5 +276,23 @@ public class PlannerTest {
         assertEquals(1, back.get(0).sensor);
         assertTrue(back.get(1).phone);
         assertArrayEquals(new double[]{14, 72}, back.get(1).range(), 0.01);
+    }
+
+    /**
+     * 4.11.1 (owner: "still suggesting places in the water"): a spot ruled out on the first pass (the day of their own plans)
+     * is not picked on the second unchecked, and a day found unfit is not offered under Another day.
+     */
+    @Test public void aSpotRuledOutStaysOut() {
+        Planner.Plan open = Planner.assemble(java.util.Collections.singletonList(bigBen(false, Spots.SETS)), FIRST, 6,
+                new double[]{24, 200}, LONDON, new ArrayList<>(), null);
+        assertFalse(open.shots.isEmpty());
+        final long wet = open.shots.get(0).spot().timeMs;     // say this day's spot is on water
+        Planner.Idea i = bigBen(false, Spots.SETS);
+        i.day = Planner.date(wet, LONDON);                   // and it is the day of their plans: the first pass looks there
+        Planner.Plan p = Planner.assemble(java.util.Collections.singletonList(i), FIRST, 6, new double[]{24, 200}, LONDON,
+                new ArrayList<>(), (idea, sp) -> sp.timeMs != wet);
+        assertFalse(p.shots.isEmpty());
+        assertTrue("not the spot on water", p.shots.get(0).spot().timeMs != wet);
+        for (Spots.Spot d : p.shots.get(0).days) assertTrue("not offered again", d.timeMs != wet);
     }
 }

@@ -615,6 +615,7 @@ final class PlannerScreen extends FrameLayout {
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
         card.addView(hr, hl2);
+        addSpotCheck(card, shot);
         if (i.fromPlan) {                        // 4.5: one of their own plans
             boolean onDay = !i.day.isEmpty() && i.day.equals(Planner.date(sp.timeMs, tz));
             TextView mine = Ui.text(c, onDay ? "From your plans · the day you are there" : "From your plans", 12.5f, 700, p.accent);
@@ -713,6 +714,58 @@ final class PlannerScreen extends FrameLayout {
             img.setImageBitmap(ph.bitmap);
             credit.setText(ph.credit);
         });
+    }
+
+    /** 4.11.1: what each spot was found to be (problem words, or "" for fine), by landmark and moment. */
+    private final java.util.Map<String, String> spotChecked = new java.util.HashMap<>();
+    private static final java.util.concurrent.ExecutorService CHECKS = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /**
+     * 4.11.1 (owner: "the app is still suggesting places in the water"): the plan's own spots are checked as it is made,
+     * but Sunset / Sunrise, Another day, Any date and Height pick new ones here. Each card's spot is checked in the
+     * background (on land, not in a building, nothing hiding the subject) and a problem is said in red on the card.
+     */
+    private void addSpotCheck(LinearLayout card, Planner.Shot shot) {
+        if (request.drone || !Ground.enabled) return;
+        Context c = getContext();
+        Spots.Spot sp = shot.spot();
+        final String k = Landmarks.key(shot.idea) + "@" + sp.timeMs;
+        Ui.Note warn = Ui.note(c, p, Ui.Icon.WARNING, "").color(p.bad).size(13, 600);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
+        wl.topMargin = Ui.dp(c, 6);
+        card.addView(warn, wl);
+        String known = spotChecked.get(k);
+        if (known != null) {
+            show(warn, known);
+            return;
+        }
+        warn.setVisibility(View.GONE);
+        final Context app = c.getApplicationContext();
+        final Planner.Idea idea = shot.idea;
+        CHECKS.execute(() -> {
+            String words;
+            try {
+                words = Planner.problem(app, idea, sp);
+            } catch (RuntimeException e) {
+                words = null;
+            }
+            final String w = words == null ? "" : words;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                spotChecked.put(k, w);
+                show(warn, w);
+            });
+        });
+    }
+
+    private void show(Ui.Note warn, String problem) {
+        if (problem.isEmpty()) {
+            warn.setVisibility(View.GONE);
+            return;
+        }
+        String w = problem.endsWith(".") ? problem.substring(0, problem.length() - 1) : problem;
+        warn.setText(w + ": pick another day, or the other side of the day.");
+        warn.setContentDescription(warn.text.getText());
+        warn.setVisibility(View.VISIBLE);
     }
 
     /** Landmarks with no photo this visit, so their cards stop holding a place for one. */
@@ -1079,7 +1132,9 @@ final class PlannerScreen extends FrameLayout {
         List<Planner.Shot> order = plan.byTime();
         for (Planner.Shot s : order) Trip.addShot(c, Planner.line(s, cityName));
         // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
-        prefs.edit().putLong("trip_start", firstDay).putInt("trip_days", Math.min(Trip.MAX_DAYS, days)).putInt("saved_tab3", 1).apply();
+        // 4.12 (owner: "make it possible to name the trip"): the visit is a trip of its own, named by its city and days
+        Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, Math.min(Trip.MAX_DAYS, days)), firstDay, Math.min(Trip.MAX_DAYS, days));
+        prefs.edit().putInt("saved_tab3", 1).apply();
         host.plannerSaved(order.size());
     }
 

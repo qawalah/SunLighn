@@ -105,7 +105,7 @@ final class Trip extends FrameLayout {
         /** Saved, Send as file (3.28): these shots in one .sunwhere file, through the share menu. */
         void sendShots(List<Line> shots);
         /** Trip, Share as a picture (3.35): these shots as one card, with the trip's dates in words. */
-        void shareTrip(List<Line> shots, String dates);
+        void shareTrip(List<Line> shots, String name, String dates);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
         void styleMap(org.osmdroid.views.MapView m);
         /** What just happened, in the bar (4.4: a shot rescheduled). */
@@ -119,6 +119,9 @@ final class Trip extends FrameLayout {
     private int tab;   // 0 = Shots, 1 = Trip
     private long startDay; // local midnight of the first day
     private int days;
+    /** 4.12 (owner: "make it possible to name the trip"): the trips, each named, and the one shown. */
+    private final List<TripDef> trips = new ArrayList<>();
+    private TripDef cur;
 
     private final LinearLayout body;
     private int insetTop, insetBottom;
@@ -182,17 +185,123 @@ final class Trip extends FrameLayout {
     // ---- saving as you go ----
 
     private void load() {
-        Calendar today = midnight(System.currentTimeMillis());
-        startDay = prefs.getLong("trip_start", today.getTimeInMillis());
-        if (startDay < today.getTimeInMillis()) startDay = today.getTimeInMillis(); // a trip in the past moves to today
-        days = Math.max(1, Math.min(MAX_DAYS, prefs.getInt("trip_days", 3)));
         lines.clear();
         lines.addAll(loadLines(getContext()));
+        trips.clear();
+        trips.addAll(loadTrips(getContext()));
+        if (trips.isEmpty()) {                     // 4.12: the one trip of before becomes the first named one
+            Calendar today = midnight(System.currentTimeMillis());
+            TripDef t = new TripDef();
+            t.id = "t" + System.currentTimeMillis();
+            t.start = prefs.getLong("trip_start", today.getTimeInMillis());
+            t.days = Math.max(1, Math.min(MAX_DAYS, prefs.getInt("trip_days", 3)));
+            t.name = defaultName(lines, t.start, t.days);
+            trips.add(t);
+            saveTrips(getContext(), trips, t.id);
+        }
+        cur = picked(trips, prefs.getString("trip_pick", ""));
+        startDay = cur.start;
+        days = cur.days;
     }
 
     private void save() {
         saveLines(getContext(), lines);
-        prefs.edit().putLong("trip_start", startDay).putInt("trip_days", days).apply();
+        if (cur != null) {
+            cur.start = startDay;
+            cur.days = days;
+        }
+        saveTrips(getContext(), trips, cur == null ? "" : cur.id);
+    }
+
+    // ---- trips (4.12): named, several, one shown ----
+
+    static final class TripDef {
+        String id = "", name = "";
+        long start;
+        int days = 3;
+    }
+
+    static List<TripDef> loadTrips(Context c) {
+        List<TripDef> out = new ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("trips", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                TripDef t = new TripDef();
+                t.id = o.optString("id", "t" + i);
+                t.name = o.optString("name", "Trip");
+                t.start = o.optLong("start", System.currentTimeMillis());
+                t.days = Math.max(1, Math.min(MAX_DAYS, o.optInt("days", 3)));
+                out.add(t);
+            }
+        } catch (org.json.JSONException ignored) {
+        }
+        return out;
+    }
+
+    /** Saves the trips, and the shown one's days where the rest of the app reads them (trip_start, trip_days). */
+    static void saveTrips(Context c, List<TripDef> trips, String pickId) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            for (TripDef t : trips) a.put(new org.json.JSONObject().put("id", t.id).put("name", t.name).put("start", t.start).put("days", t.days));
+        } catch (org.json.JSONException ignored) {
+        }
+        TripDef shown = picked(trips, pickId);
+        SharedPreferences.Editor e = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trips", a.toString())
+                .putString("trip_pick", pickId);
+        if (shown != null) e.putLong("trip_start", shown.start).putInt("trip_days", shown.days);
+        e.apply();
+    }
+
+    private static TripDef picked(List<TripDef> trips, String id) {
+        for (TripDef t : trips) if (t.id.equals(id)) return t;
+        return trips.isEmpty() ? null : trips.get(0);
+    }
+
+    /** A new trip, shown at once (the AI planner's Save the trip makes one). */
+    static TripDef addTrip(Context c, String name, long start, int days) {
+        List<TripDef> trips = loadTrips(c);
+        TripDef t = new TripDef();
+        t.id = "t" + System.currentTimeMillis();
+        t.name = name == null || name.trim().isEmpty() ? "Trip " + (trips.size() + 1) : name.trim();
+        t.start = midnight(start).getTimeInMillis();
+        t.days = Math.max(1, Math.min(MAX_DAYS, days));
+        trips.add(t);
+        saveTrips(c, trips, t.id);
+        return t;
+    }
+
+    /** "Jan 20 to 22", "Jan 30 to Feb 2", "Jan 20": a trip's days in words. */
+    static String dateRange(long start, int days) {
+        java.text.SimpleDateFormat md = new java.text.SimpleDateFormat("MMM d", Locale.getDefault()),
+                d = new java.text.SimpleDateFormat("d", Locale.getDefault());
+        long end = start + (days - 1) * 86_400_000L;
+        if (days <= 1) return md.format(new java.util.Date(start));
+        Calendar a = midnight(start), b = midnight(end);
+        boolean sameMonth = a.get(Calendar.MONTH) == b.get(Calendar.MONTH);
+        return md.format(new java.util.Date(start)) + " to " + (sameMonth ? d : md).format(new java.util.Date(end));
+    }
+
+    /** The name a trip gets when none is given: its cities, else "My trip". */
+    static String defaultName(List<Line> lines, long start, int days) {
+        java.util.LinkedHashSet<String> cities = new java.util.LinkedHashSet<>();
+        long end = start + days * 86_400_000L;
+        for (Line l : lines) if (l.timeMs >= start && l.timeMs < end && l.city != null && !l.city.isEmpty()) cities.add(l.city);
+        if (cities.isEmpty()) return "My trip";
+        List<String> c = new ArrayList<>(cities);
+        return c.size() == 1 ? c.get(0) : c.size() == 2 ? c.get(0) + " and " + c.get(1) : c.get(0) + ", " + c.get(1) + " and more";
+    }
+
+    /** The shots on the shown trip's days (what Send and Share as a picture send; 4.12: they sent every shot). */
+    List<Line> tripLines() {
+        List<Line> out = new ArrayList<>();
+        if (moments != null) {
+            for (Moment m : moments) if (!out.contains(m.line)) out.add(m.line);
+            return out;
+        }
+        long end = endMs();
+        for (Line l : lines) if (l.timeMs >= startDay && l.timeMs < end) out.add(l);
+        return out;
     }
 
     // ---- shots: saved lines with a moment, kept as you go ----
@@ -535,48 +644,54 @@ final class Trip extends FrameLayout {
 
             return;
         }
-        // The trip: the days you are away. Every moment on the saved lines in those days is listed below.
-        caption("The days you are away. Your shots in those days, by city, each city with its map.");
-        if (!lines.isEmpty()) {
-            body.addView(fileRow(false), rowParams());
-            TextView pic = Ui.button(c, p, "Share as a picture", false);
-            pic.setContentDescription("Share the trip as a picture");
-            pic.setOnClickListener(v -> {
-                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MMM d", Locale.getDefault());
-                String dates = days <= 1 ? f.format(new java.util.Date(startDay))
-                        : f.format(new java.util.Date(startDay)) + " to "
-                        + f.format(new java.util.Date(startDay + (days - 1) * 86_400_000L));
-                host.shareTrip(new ArrayList<>(lines), dates);
-            });
-            body.addView(pic, rowParams());
+        // 4.12 (owner: "the date selection is weird, make it possible to name the trip"): the trip by its name, its days in
+        // one key (first day, then last day), Rename, and sharing only its own shots
+        String[] names = new String[trips.size() + 1];
+        int at = 0;
+        for (int i = 0; i < trips.size(); i++) {
+            names[i] = trips.get(i).name;
+            if (trips.get(i) == cur) at = i;
         }
+        names[trips.size()] = "New trip…";
+        final int shown = at;
+        body.addView(Ui.dropdown(c, p, "Trip", names, at, i -> {
+            if (i == trips.size()) {
+                askName(null);
+                return;
+            }
+            if (i == shown) return;
+            cur = trips.get(i);
+            startDay = cur.start;
+            days = cur.days;
+            changed();
+        }), rowParams());
         LinearLayout when = new LinearLayout(c);
         when.setGravity(Gravity.CENTER_VERTICAL);
-        TextView date = Ui.button(c, p, Fmt.dayShort(c, startDay, TimeZone.getDefault()), false);
-        date.setContentDescription("First day of the trip");
-        date.setOnClickListener(v -> pickDate());
-        when.addView(date);
-        TextView minus = Ui.button(c, p, "−", false);
-        minus.setContentDescription("One day less");
-        minus.setEnabled(days > 1);
-        minus.setAlpha(days > 1 ? 1f : 0.4f);
-        minus.setOnClickListener(v -> setDays(days - 1));
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
-        ml.setMarginStart(Ui.dp(c, 12));
-        when.addView(minus, ml);
-        TextView count = Ui.text(c, days == 1 ? "1 day" : days + " days", 15, true, p.text);
-        count.setGravity(Gravity.CENTER);
-        count.setMinWidth(Ui.dp(c, 64));
-        when.addView(count);
-        TextView plus = Ui.button(c, p, "+", false);
-        plus.setContentDescription("One day more");
-        plus.setEnabled(days < MAX_DAYS);
-        plus.setAlpha(days < MAX_DAYS ? 1f : 0.4f);
-        plus.setOnClickListener(v -> setDays(days + 1));
-        when.addView(plus);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-        wl.topMargin = Ui.dp(c, 10);
-        body.addView(when, wl);
+        TextView date = Ui.button(c, p, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days"), false);
+        date.setContentDescription("The trip's days: " + date.getText() + ". Change them");
+        date.setOnClickListener(v -> pickDates());
+        when.addView(date, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView rename = Ui.button(c, p, "Rename", false);
+        rename.setContentDescription("Rename " + cur.name);
+        rename.setOnClickListener(v -> askName(cur));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+        rl.setMarginStart(Ui.dp(c, 8));
+        when.addView(rename, rl);
+        body.addView(when, rowParams());
+        if (!lines.isEmpty()) {
+            LinearLayout share = new LinearLayout(c);
+            TextView pic = Ui.button(c, p, "Share as a picture", false);
+            pic.setContentDescription("Share the trip as a picture");
+            pic.setOnClickListener(v -> host.shareTrip(tripLines(), cur.name, dateRange(startDay, days)));
+            share.addView(pic, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView send = Ui.button(c, p, "Send as file", false);
+            send.setContentDescription("Send the shots of " + cur.name + " as a file");
+            send.setOnClickListener(v -> host.sendShots(tripLines()));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
+            sl.setMarginStart(Ui.dp(c, 8));
+            share.addView(send, sl);
+            body.addView(share, rowParams());
+        }
 
         // Every moment in those days.
         section("Moments");
@@ -585,7 +700,7 @@ final class Trip extends FrameLayout {
         } else if (moments == null) {
             note("Working it out…");
         } else if (moments.isEmpty()) {
-            note("None of your shots falls on these days. Move the first day or add days, or Reschedule a shot (the clock, in Shots).");
+            note("None of your shots falls on these days. Change the days, or Reschedule a shot (the clock, in Shots).");
         } else {
             // 3.25 (phase 3 B-03): one heading per date. Each moment is on its own place's date, and the days are said
             // against the phone's calendar, so Paris and London on the same date no longer read Today, Tomorrow, Today.
@@ -630,8 +745,7 @@ final class Trip extends FrameLayout {
                     body.addView(momentRow(m, stopOf.get(m)), rowParams());
                 }
             }
-            note("Each saved shot is its own moment; a line saved with no time lists every time it lines up. Reschedule (the clock, in Shots) moves a shot to another day.");
-            note("Times are each place's own time. Tap a moment to see it in the viewfinder. The bell plans it as a shoot and reminds you 30 minutes before.");
+            note("Tap a moment to see it in the viewfinder; the bell reminds you 30 minutes before. Times are each place's own.");
         }
     }
 
@@ -1009,13 +1123,8 @@ final class Trip extends FrameLayout {
             words.addView(n);
             int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
             banner.addView(words, new FrameLayout.LayoutParams(paper ? (int) (bw * 0.42f) : -1, -1));   // clear of the skyline
-            if (paper) {
-                TextView mark = Ui.text(c, "SunWhere", 13, true, 0xFF22211F);
-                FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-                ml.setMargins(Ui.dp(c, 18), 0, 0, Ui.dp(c, 8));
-                banner.addView(mark, ml);
-                banner.setElevation(Ui.dp(c, 3));
-            }
+            // 4.12 (owner: "why are you repeating the app name in every city"): no "SunWhere" on each cover
+            if (paper) banner.setElevation(Ui.dp(c, 3));
             // 3.34: a tap folds or opens the city; press and hold offers Rename and Redraw the cover
             banner.setOnClickListener(v -> toggleFold(city));
             banner.setOnLongClickListener(v -> { cityMenu(city, any, true); return true; });
@@ -1150,22 +1259,79 @@ final class Trip extends FrameLayout {
 
     // ---- changes ----
 
-    private void pickDate() {
+    /** 4.12: the trip's days: the first day, then the last (up to MAX_DAYS later). */
+    private void pickDates() {
         Calendar c = midnight(startDay);
-        DatePickerDialog d = new DatePickerDialog(getContext(), (v, y, mo, dd) -> {
-            Calendar n = Calendar.getInstance();
-            n.set(y, mo, dd, 0, 0, 0);
-            n.set(Calendar.MILLISECOND, 0);
-            startDay = n.getTimeInMillis();
-            changed();
+        DatePickerDialog first = new DatePickerDialog(getContext(), (v, y, mo, dd) -> {
+            Calendar a = Calendar.getInstance();
+            a.set(y, mo, dd, 0, 0, 0);
+            a.set(Calendar.MILLISECOND, 0);
+            final long start = a.getTimeInMillis();
+            Calendar e = midnight(start + (days - 1) * 86_400_000L);
+            DatePickerDialog last = new DatePickerDialog(getContext(), (v2, y2, mo2, d2) -> {
+                Calendar b = Calendar.getInstance();
+                b.set(y2, mo2, d2, 0, 0, 0);
+                b.set(Calendar.MILLISECOND, 0);
+                startDay = start;
+                days = Math.max(1, Math.min(MAX_DAYS, (int) Math.round((b.getTimeInMillis() - start) / 86_400_000.0) + 1));
+                changed();
+            }, e.get(Calendar.YEAR), e.get(Calendar.MONTH), e.get(Calendar.DAY_OF_MONTH));
+            last.setTitle("Last day");
+            last.getDatePicker().setMinDate(start);
+            last.getDatePicker().setMaxDate(start + (MAX_DAYS - 1) * 86_400_000L);
+            last.show();
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
-        d.getDatePicker().setMinDate(midnight(System.currentTimeMillis()).getTimeInMillis());
-        d.show();
+        first.setTitle("First day");
+        first.show();
     }
 
-    private void setDays(int n) {
-        days = Math.max(1, Math.min(MAX_DAYS, n));
-        changed();
+    /** Name a new trip (null) or rename one; Delete for a trip when there are others. */
+    private void askName(TripDef t) {
+        Context c = getContext();
+        android.widget.EditText f = new android.widget.EditText(c);
+        Ui.ink(f, p);
+        f.setSingleLine(true);
+        f.setHint("Taif in January");
+        if (t != null) {
+            f.setText(t.name);
+            f.setSelectAllOnFocus(true);
+        }
+        FrameLayout w = new FrameLayout(c);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        w.addView(f);
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(c, p.night
+                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle(t == null ? "New trip" : "Rename the trip").setView(w)
+                .setPositiveButton(t == null ? "Make it" : "Rename", (d, i) -> {
+                    String n = f.getText().toString().trim();
+                    if (t == null) {
+                        TripDef nt = new TripDef();
+                        nt.id = "t" + System.currentTimeMillis();
+                        nt.name = n.isEmpty() ? "Trip " + (trips.size() + 1) : n;
+                        nt.start = midnight(System.currentTimeMillis()).getTimeInMillis();
+                        nt.days = 3;
+                        save();                          // the trip shown keeps its days
+                        trips.add(nt);
+                        cur = nt;
+                        startDay = nt.start;
+                        days = nt.days;
+                        changed();
+                        pickDates();
+                    } else if (!n.isEmpty()) {
+                        t.name = n;
+                        changed();
+                    }
+                })
+                .setNegativeButton("Cancel", null);
+        if (t != null && trips.size() > 1) b.setNeutralButton("Delete trip", (d, i) -> {
+            trips.remove(t);
+            cur = trips.get(0);
+            startDay = cur.start;
+            days = cur.days;
+            changed();
+            host.say("Trip deleted. Its shots stay in Shots.");
+        });
+        b.show();
     }
 
     private void changed() {

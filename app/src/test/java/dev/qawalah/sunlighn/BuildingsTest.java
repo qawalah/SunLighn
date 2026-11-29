@@ -135,4 +135,16 @@ public class BuildingsTest {
         assertEquals(65.6, c.hides, 0.01);
         assertFalse(c.whole);                            // no height known: never "whole"
     }
+
+    /** 4.11.1 (owner: "you're making spots inside buildings"): a spot inside an outline, or at its wall, is inside. */
+    @Test public void aSpotInsideAnOutlineIsInside() {
+        Buildings.Area a = area(square(50, 20, 12));                  // a block 50 to 70 m north, 20 m wide
+        double[] in = Astro.destination(LAT, LON, 0, 60);
+        double[] wall = Astro.destination(LAT, LON, 0, 49);
+        double[] out = Astro.destination(LAT, LON, 0, 30);
+        assertTrue(Buildings.standsIn(a, in[0], in[1], 2));
+        assertTrue("a metre from the wall counts", Buildings.standsIn(a, wall[0], wall[1], 2));
+        assertFalse(Buildings.standsIn(a, out[0], out[1], 2));
+        assertFalse(Buildings.standsIn(null, in[0], in[1], 2));
+    }
 }

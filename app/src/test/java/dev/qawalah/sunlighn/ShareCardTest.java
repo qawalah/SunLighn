@@ -77,19 +77,31 @@ public class ShareCardTest {
         save(b, "long-title");
     }
 
-    @Test public void tripOfOneAndFive() throws Exception {
+    /** 4.12: a trip card: its name, days, and a tile per city with its landmarks (a cover, a photo, or neither). */
+    @Test public void tripShowsItsCities() throws Exception {
         android.content.Context c = RuntimeEnvironment.getApplication();
-        List<ShareCard.Data> one = new ArrayList<>(), five = new ArrayList<>();
-        one.add(data("Kingdom Centre", true));
-        for (int i = 0; i < 5; i++) five.add(data("Shot " + i, i % 2 == 0));
-        Bitmap a = ShareCard.trip(c, "Riyadh", "Nov 26 to 28", one, false);
-        Bitmap b = ShareCard.trip(c, "Riyadh", "Nov 26 to 28", five, false);
-        Bitmap s = ShareCard.trip(c, "Riyadh", "Nov 26 to 28", five, true);
+        ShareCard.City jeddah = new ShareCard.City();
+        jeddah.name = "Jeddah";
+        jeddah.shots = 2;
+        jeddah.cover = Covers.drawn(sampleDesign());
+        ShareCard.City najran = new ShareCard.City();
+        najran.name = "Najran";
+        najran.shots = 1;
+        najran.photo = Bitmap.createBitmap(800, 450, Bitmap.Config.ARGB_8888);
+        najran.photo.eraseColor(0xFF8A7A60);
+        ShareCard.City taif = new ShareCard.City();
+        taif.name = "Taif";
+        taif.shots = 3;
+        List<ShareCard.City> three = new ArrayList<>(java.util.Arrays.asList(jeddah, najran, taif));
+        Bitmap a = ShareCard.trip(c, "West coast in December", "Dec 1 to 4", 6, three, false);
+        Bitmap s = ShareCard.trip(c, "West coast in December", "Dec 1 to 4", 6, three, true);
         assertEquals(1200, a.getWidth());
-        assertEquals(1200, b.getWidth());
         assertEquals(1920, s.getHeight());
-        save(a, "trip-1");
-        save(b, "trip-5");
-        save(s, "trip-story");
+        save(a, "trip-cities");
+        save(s, "trip-cities-story");
+    }
+
+    private static Covers.Design sampleDesign() throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readValue(CoversTest.RIYADH, Covers.Design.class);
     }
 }

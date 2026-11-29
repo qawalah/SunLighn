@@ -60,48 +60,83 @@ final class ShareCard {
         return b;
     }
 
-    // ---- a trip: 1 to 4 tiles ----
+    // ---- a trip: its name, its days, and its cities' landmarks ----
 
-    static Bitmap trip(Context c, String city, String dates, List<Data> shots, boolean story) {
+    /** One city of a trip: its name, how many shots there, and its landmarks (the drawn cover, or a landmark's photo). */
+    static final class City {
+        String name = "";
+        int shots;
+        Bitmap cover;      // City covers: the skyline of its landmarks, drawn by Claude (paper, an orange disc)
+        Bitmap photo;      // else a photo of one of its landmarks, or your own photo of a shot there
+    }
+
+    /**
+     * 4.12 (owner: "what is this in the shared trip"; the tiles were abstract sketches of each shot's line): the trip's
+     * name, its days and how many shots in which cities, and a tile per city (up to three) showing its landmarks.
+     */
+    static Bitmap trip(Context c, String title, String dates, int count, List<City> cities, boolean story) {
         int w = story ? SW : W, h = story ? SH : H;
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
-        background(cv, w, h);
+        cv.drawColor(PAPER);
         float pad = story ? 72 : 56;
-        TextPaint p = paint(c, 700, story ? 84 : 64, INK);
-        float headW = story ? w - 2 * pad : w * 0.40f;
-        Layout name = layout(city == null || city.isEmpty() ? "Trip" : city, p, (int) headW, 2, story ? 52 : 40);
+        float headW = story ? w - 2 * pad : w * 0.36f;
+        TextPaint p = paint(c, 700, story ? 88 : 64, INK);
+        Layout name = layout(title == null || title.isEmpty() ? "My trip" : title, p, (int) headW, 3, story ? 52 : 36);
         canvas(cv, name, pad, pad);
-        float y = pad + name.getHeight() + 14;
-        TextPaint dp = paint(c, 500, story ? 38 : 30, MUTED);
-        Layout dl = layout(dates == null ? "" : dates, dp, (int) headW, 2, 20);
+        float y = pad + name.getHeight() + 18;
+        Layout dl = layout(dates == null ? "" : dates, paint(c, 600, story ? 42 : 32, 0xFFC4520F), (int) headW, 2, 20);
         canvas(cv, dl, pad, y);
         y += dl.getHeight() + 10;
-        TextPaint cp = paint(c, 500, story ? 34 : 28, MUTED);
-        String count = shots.size() == 1 ? "1 shot" : shots.size() + " shots";
-        Layout cl = layout(count, cp, (int) headW, 1, 20);
-        canvas(cv, cl, pad, y);
-        int n = Math.min(4, shots.size());
-        RectF area = story ? new RectF(pad, y + cl.getHeight() + 48, w - pad, h - 190) : new RectF(w * 0.46f, pad, w - pad, h - pad);
-        float gap = 18;
-        int cols = n <= 1 ? 1 : 2, rows = n <= 2 ? (n == 2 && !story ? 1 : n) : 2;
-        if (n == 2 && story) { cols = 1; rows = 2; }
-        float tw = (area.width() - gap * (cols - 1)) / cols, th = (area.height() - gap * (rows - 1)) / rows;
-        for (int i = 0; i < n; i++) {
-            int col = i % cols, row = i / cols;
-            RectF r = new RectF(area.left + col * (tw + gap), area.top + row * (th + gap),
-                    area.left + col * (tw + gap) + tw, area.top + row * (th + gap) + th);
-            Data s = shots.get(i);
-            if (s.photo != null) cropped(cv, s.photo, r);
-            else sketch(cv, s, r, false);
+        StringBuilder where = new StringBuilder(count == 1 ? "1 shot" : count + " shots");
+        for (int i = 0; i < cities.size(); i++) {
+            where.append(i == 0 ? " in " : i == cities.size() - 1 ? " and " : ", ").append(cities.get(i).name);
         }
-        if (shots.size() > 4) {
-            TextPaint mp = paint(c, 600, 28, MUTED);
-            cv.drawText("+" + (shots.size() - 4) + " more", area.right - mp.measureText("+" + (shots.size() - 4) + " more"),
-                    area.bottom + 34, mp);
+        Layout wl = layout(where.toString(), paint(c, 500, story ? 36 : 28, MUTED), (int) headW, 4, 20);
+        canvas(cv, wl, pad, y);
+        y += wl.getHeight();
+        int n = Math.max(1, Math.min(3, cities.size()));
+        RectF area = story ? new RectF(pad, y + 56, w - pad, h - 190) : new RectF(w * 0.40f, pad, w - pad, h - pad);
+        float gap = 16, th = (area.height() - gap * (n - 1)) / n;
+        for (int i = 0; i < Math.min(3, cities.size()); i++) {
+            RectF r = new RectF(area.left, area.top + i * (th + gap), area.right, area.top + i * (th + gap) + th);
+            cityTile(c, cv, cities.get(i), r);
+        }
+        if (cities.size() > 3) {
+            TextPaint mp = paint(c, 600, 26, MUTED);
+            String more = "+" + (cities.size() - 3) + (cities.size() - 3 == 1 ? " more city" : " more cities");
+            cv.drawText(more, area.right - mp.measureText(more), Math.min(h - 12, area.bottom + 32), mp);
         }
         brand(c, cv, pad, h - pad);
         return b;
+    }
+
+    /** A city's tile: its landmarks (cover or photo) filling it, its name and shots on it. */
+    private static void cityTile(Context c, Canvas cv, City city, RectF r) {
+        float rad = 22;
+        Path clip = new Path();
+        clip.addRoundRect(r, rad, rad, Path.Direction.CW);
+        cv.save();
+        cv.clipPath(clip);
+        Bitmap pic = city.cover != null ? city.cover : city.photo;
+        boolean paper = city.cover != null;
+        if (pic != null) cropped(cv, pic, r);
+        else cv.drawColor(0xFFDCDAD4);
+        if (!paper && pic != null) {                       // a photo: a shade so white words read
+            Paint sh = new Paint();
+            sh.setShader(new android.graphics.LinearGradient(r.left, 0, r.left + r.width() * 0.7f, 0, 0x99000000, 0x00000000,
+                    android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(r, sh);
+        }
+        int ink = paper || pic == null ? INK : 0xFFFFFFFF;
+        float tx = r.left + 24, tw = r.width() * (paper ? 0.42f : 0.7f);
+        Layout nm = layout(city.name, paint(c, 700, 44, ink), (int) tw, 2, 22, r.height() - 70);
+        Layout ct = layout(city.shots == 1 ? "1 shot" : city.shots + " shots", paint(c, 500, 26, paper || pic == null ? MUTED : 0xE6FFFFFF),
+                (int) tw, 1, 16);
+        float top = r.top + Math.max(14, (r.height() - nm.getHeight() - ct.getHeight() - 6) / 2);
+        canvas(cv, nm, tx, top);
+        canvas(cv, ct, tx, top + nm.getHeight() + 6);
+        cv.restore();
     }
 
     // ---- sending ----
