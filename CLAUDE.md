@@ -91,7 +91,11 @@ Compass and AR as usual.
 
 **AI planner** (4.2, `Flow.PLAN`, no steps: a screen of its own, `PlannerScreen.java`, like Saved; the tabs step aside over it): the fourth card on Home.
 A short form (where, the first day and how many days, **Your camera**, Sun / Moon / Both, On foot / Drone, a line of your own
-words), **Make the plan**; Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
+words, **Already planned?** (4.5: your plans; a planned place that can be photographed joins on its day, a planned time
+gets no shot)), **Make the plan**; a **microphone** beside each text field (4.5: the phone's own voice typing) and a
+**speaker** key in the head (**Read aloud**: the steps, the question and the plan spoken; speaking turns it on); while it
+works, a scene (`PlannerAnim`: the body on its arc, pins dropping, lines to the body) over the **steps** (done ones ticked,
+the one under way with what it is doing and its seconds); Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
 The plan: **Sun shots** and **Moon shots**, each a card (when, the subject, the side and height, Distance, the lens in mm and
 x, why), with **Sunset / Sunrise** (4.4: the other side of the day; "Going down / Going up" above 6°), **Another day** (every
 day it works, then **Any date…**, 4.4) and Remove (a move into another shot's hour says so); **Left out** (with why); **Change it by asking**; **Save the
@@ -257,7 +261,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
-| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words; on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in two groups, each with its time, spot and lens; what Claude is doing, step by step; Left out with why |
+| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in two groups, each with its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
@@ -292,6 +296,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
 | A row card: name and words on the left, icon on the right | Starts a mode | Home (Line up a street, Find the spot, Build the shot, AI planner) |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
+| A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20) | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
@@ -330,6 +335,8 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
 Added in 4.1: **Plan** = the tab that shows Home; **tabs** = the bar of five at the foot (Plan, Now, Saved, People, Settings).
+Added in 4.5.0: **Read aloud** = the AI planner speaks (the speaker key); **Already planned** = the field for the plans you have;
+**Kept clear** = a time your plans take, where no shot goes; **From your plans** = a shot of a place you had planned.
 Added in 4.2.0: **AI planner** = the card on Home and its screen (never "assistant" or "AI support"); **Your camera** = the
 camera the plan is made for (a phone or a camera, in the profile); **Make the plan**, **Save the trip**, **Change the plan**
 = its keys; **Left out** = the ideas the app found do not work on the days, with why; **Sun shots** / **Moon shots** = its two
@@ -739,6 +746,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.5.0 (2026-11-29)
+Owner: "Make the AI work with voice input and return voice if possible, and get more information if the user has a plan
+already for the attractions. Let the AI show animation and tell the user more of what's happening, like finding places".
+Claude's calls (not yet confirmed):
+- **Voice in**: a microphone beside every text field of the planner opens the phone's own voice typing
+  (`RecognizerIntent`; no microphone permission of the app's; the words go into the field, added to what is there for your
+  words and plans). A phone without voice typing is told how to turn it on.
+- **Voice out**: **Read aloud** (the speaker key in the head) speaks the steps' names, Claude's question with its answers,
+  the plan (how many shots, the first three with day, time and distance, how many left out) and failures, with the phone's
+  text-to-speech in its language. Off by default; **speaking into a field turns it on** (a spoken question gets a spoken
+  answer), the bar says so. The manifest declares the TTS and speech queries (Android 11+, LESSONS.md).
+- **Your plans**: **Already planned? (optional)**, in your words. Claude makes a planned place an idea when it can be
+  photographed from outside (`from_plan`, with your `day`), and lists every planned time as **busy** (morning 9 to 12,
+  afternoon 13 to 17, evening 18 to 21 when no hour is given). The app never puts a shot in a busy time or the half hour
+  round it (`BUSY_MARGIN`), and gives a planned place its own day first. The plan says "Kept clear: …" for each, and the card
+  "From your plans · the day you are there". Claude may ask when a plan is unclear.
+- **What is happening**: while it works, a scene (`PlannerAnim`, still with animations off) and the steps: Finding the city
+  (its time zone), Claude is choosing (what it reads; then its ideas by name and the times it keeps clear), Finding the
+  places on the map (each by name, n of N), Working out the light (for how many days), Sharing out the days (how many shots,
+  left out). Every step is real; the one under way counts its seconds.
+- Not done: streaming Claude's answer as it comes (one request still takes most of the minute), voice in the other screens.
 
 ## Decisions for 4.4.0 (2026-11-29)
 Owner: "Add possibility to reschedule a shot in the plan"; asked where (the plan already had Another day): "Both" (after

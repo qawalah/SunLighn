@@ -58,6 +58,9 @@ final class Planner {
         int bodies;                      // 0 the sun, 1 the moon, 2 both
         boolean drone;
         String wishes = "";
+        /** 4.5 (owner: "gets more information if the user has a plan already for the attractions"): what they have
+         *  planned already, in their words ("Louvre Tuesday morning, boat tour Wednesday 5 pm"). */
+        String plans = "";
         /** Questions asked and answered so far: {question, answer}. */
         final List<String[]> answers = new ArrayList<>();
         /** A change asked of the plan before (null: a new plan), with the ideas it had. */
@@ -75,6 +78,15 @@ final class Planner {
         int light = Spots.ANY;           // Spots.ANY, SETS, RISES
         double lo = 2, hi = 8;           // the body's heights, degrees
         double lensLo = 24, lensHi = 200;
+        /** 4.5: the date they are at this place by their own plans ("2027-06-04"), or "" */
+        String day = "";
+        /** 4.5: the place is one of their plans */
+        boolean fromPlan;
+    }
+
+    /** 4.5: a time their plans already take (a tour, a museum, a dinner), so no shot is put in it. */
+    static final class Busy {
+        String date = "", from = "", to = "", what = "";
     }
 
     /** Claude's answer: a question to ask first, or the ideas. */
@@ -82,6 +94,7 @@ final class Planner {
         String question = "", note = "";
         final List<String> options = new ArrayList<>();
         final List<Idea> ideas = new ArrayList<>();
+        final List<Busy> busy = new ArrayList<>();
     }
 
     /** One shot of the plan: the idea, the day chosen, and every day it works (for Another day). */
@@ -102,6 +115,9 @@ final class Planner {
         /** Ideas that do not work on these days, each with why: {name, reason}. */
         final List<String[]> leftOut = new ArrayList<>();
         String note = "";
+        /** 4.5: the times their plans take, {from, to} ms, and what each is */
+        final List<long[]> busy = new ArrayList<>();
+        final List<String> busyWhat = new ArrayList<>();
 
         List<Shot> group(boolean moon) {
             List<Shot> out = new ArrayList<>();
@@ -139,7 +155,25 @@ final class Planner {
 
     /** Every day each idea works, then one day for each, the ideas first named first, no two in the same hour and a half. */
     static Plan assemble(List<Idea> ideas, long firstDay, int days, double[] camera) {
+        return assemble(ideas, firstDay, days, camera, TimeZone.getDefault(), new ArrayList<>());
+    }
+
+    /** Half an hour to get there and away round a time their plans take. */
+    static final long BUSY_MARGIN = 30 * 60000L;
+
+    /**
+     * 4.5: the same, with their plans: a shot never falls in a busy time (with half an hour either side), and an idea
+     * with a day of their own ("we are at the Louvre on Tuesday") takes that day first when it works then.
+     */
+    static Plan assemble(List<Idea> ideas, long firstDay, int days, double[] camera, TimeZone tz, List<Busy> busy) {
         Plan plan = new Plan();
+        for (Busy b : busy) {
+            long[] t = busyMs(b, tz);
+            if (t != null) {
+                plan.busy.add(t);
+                plan.busyWhat.add(b.what);
+            }
+        }
         List<Long> taken = new ArrayList<>();
         for (Idea i : ideas) {
             double[] lens = lenses(i, camera);
@@ -160,13 +194,22 @@ final class Planner {
                 continue;
             }
             int pick = -1;
-            for (int k = 0; k < all.size() && pick < 0; k++) {
-                boolean free = true;
-                for (long t : taken) free &= Math.abs(t - all.get(k).timeMs) >= APART;
-                if (free) pick = k;
+            boolean anyFree = false;
+            for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
+                for (int k = 0; k < all.size() && pick < 0; k++) {
+                    long t0 = all.get(k).timeMs;
+                    if (pass == 0 && (i.day.isEmpty() || !i.day.equals(date(t0, tz)))) continue;
+                    boolean free = true;
+                    for (long t : taken) free &= Math.abs(t - t0) >= APART;
+                    boolean clear = true;
+                    for (long[] b : plan.busy) clear &= t0 < b[0] - BUSY_MARGIN || t0 > b[1] + BUSY_MARGIN;
+                    anyFree |= free;
+                    if (free && clear) pick = k;
+                }
             }
             if (pick < 0) {
-                plan.leftOut.add(new String[]{i.name, "every time it works another shot is planned"});
+                plan.leftOut.add(new String[]{i.name, anyFree ? "every time it works falls in something you have planned"
+                        : "every time it works another shot is planned"});
                 continue;
             }
             Shot s = new Shot(i, all);
@@ -176,6 +219,29 @@ final class Planner {
             plan.shots.add(s);
         }
         return plan;
+    }
+
+    /** "2027-06-04": a moment's date where the city is. */
+    static String date(long ms, TimeZone tz) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(tz);
+        return f.format(new java.util.Date(ms));
+    }
+
+    /** A busy time as {from, to} ms where the city is; null when its date or times cannot be read. No end: an hour. */
+    static long[] busyMs(Busy b, TimeZone tz) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+            f.setTimeZone(tz);
+            f.setLenient(false);
+            String from = b.from.isEmpty() ? "09:00" : b.from;
+            long a = f.parse(b.date + " " + from).getTime();
+            long z = b.to.isEmpty() ? a + 3600000L : f.parse(b.date + " " + b.to).getTime();
+            if (z < a) z += Spots.DAY;
+            return new long[]{a, z};
+        } catch (java.text.ParseException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Another day for a shot (the user's edit), the lens worked out again for its distance. */
@@ -287,6 +353,15 @@ final class Planner {
         b.append("Light: ").append(r.bodies == 0 ? "the sun only" : r.bodies == 1 ? "the moon only" : "the sun and the moon").append('\n');
         b.append(r.drone ? "They fly a drone: a spot may be over water or a roof.\n" : "On foot: spots must be on land.\n");
         if (!r.wishes.trim().isEmpty()) b.append("Their words: ").append(r.wishes.trim()).append('\n');
+        if (!r.plans.trim().isEmpty()) {
+            b.append("What they have planned already (attractions, tours, meals; their words): ").append(r.plans.trim())
+                    .append("\nUse it: when a planned attraction can be photographed from outside, make it an idea (from_plan "
+                            + "true) with the date they are there as day (YYYY-MM-DD, within the visit; empty when they gave "
+                            + "none); prefer other ideas near where they will be. List every planned time as busy (date, from "
+                            + "and to as HH:MM in the city's time, what), so no shot is put in it; a morning is 09:00 to 12:00, "
+                            + "an afternoon 13:00 to 17:00, an evening 18:00 to 21:00 when they give no hour. If a planned "
+                            + "place or day is unclear and it matters, ask about it.\n");
+        }
         for (String[] qa : r.answers) b.append("You asked: ").append(qa[0]).append(" They answered: ").append(qa[1]).append('\n');
         if (r.change != null && r.before != null) {
             b.append("\nThe plan had these ideas: ").append(ideasJson(r.before)).append("\nThey ask to change it: ")
@@ -308,6 +383,10 @@ final class Planner {
     }
 
     static String ideasJson(List<Idea> ideas) {
+        return ideasJsonArray(ideas).toString();
+    }
+
+    private static JSONArray ideasJsonArray(List<Idea> ideas) {
         JSONArray a = new JSONArray();
         try {
             for (Idea i : ideas) {
@@ -315,11 +394,11 @@ final class Planner {
                         .put("height_m", i.height).put("body", i.moon ? "moon" : "sun").put("sits", SITS_WORDS[i.sits])
                         .put("side", i.behindYou ? "behind_you" : "behind_subject").put("light", LIGHT_WORDS[i.light])
                         .put("height_low", i.lo).put("height_high", i.hi).put("lens_low_mm", i.lensLo).put("lens_high_mm", i.lensHi)
-                        .put("why", i.why));
+                        .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan));
             }
         } catch (JSONException ignored) {
         }
-        return a.toString();
+        return a;
     }
 
     /** The JSON schema of the answer, by hand (the SDK's derivation needs a method Android lacks; 3.31). */
@@ -339,6 +418,8 @@ final class Planner {
         p.put("lens_low_mm", prop("number", "Shortest lens, full-frame mm, within the camera's"));
         p.put("lens_high_mm", prop("number", "Longest lens, full-frame mm, within the camera's"));
         p.put("why", prop("string", "One short sentence: why this shot"));
+        p.put("day", prop("string", "The date they are at this place by their own plans, YYYY-MM-DD; empty if none"));
+        p.put("from_plan", prop("boolean", "true when the place is one of the attractions they have planned"));
         Map<String, Object> idea = new LinkedHashMap<>();
         idea.put("type", "object");
         idea.put("properties", p);
@@ -352,7 +433,22 @@ final class Planner {
         options.put("type", "array");
         options.put("description", "Two to four short answers to the question; empty when there is none");
         options.put("items", prop("string", "An answer"));
+        Map<String, Object> bp = new LinkedHashMap<>();
+        bp.put("date", prop("string", "YYYY-MM-DD"));
+        bp.put("from", prop("string", "Start, HH:MM in the city's time"));
+        bp.put("to", prop("string", "End, HH:MM in the city's time"));
+        bp.put("what", prop("string", "What they do then, in a few words"));
+        Map<String, Object> busyItem = new LinkedHashMap<>();
+        busyItem.put("type", "object");
+        busyItem.put("properties", bp);
+        busyItem.put("required", new ArrayList<>(bp.keySet()));
+        busyItem.put("additionalProperties", false);
+        Map<String, Object> busy = new LinkedHashMap<>();
+        busy.put("type", "array");
+        busy.put("description", "Every time their own plans already take; empty when they gave none");
+        busy.put("items", busyItem);
         Map<String, Object> top = new LinkedHashMap<>();
+        top.put("busy", busy);
         top.put("question", prop("string", "One short question, only when you cannot plan without it; else empty"));
         top.put("options", options);
         top.put("note", prop("string", "One short sentence about the plan as a whole; may be empty"));
@@ -360,7 +456,7 @@ final class Planner {
         return JsonOutputFormat.Schema.builder()
                 .putAdditionalProperty("type", JsonValue.from("object"))
                 .putAdditionalProperty("properties", JsonValue.from(top))
-                .putAdditionalProperty("required", JsonValue.from(Arrays.asList("question", "options", "note", "ideas")))
+                .putAdditionalProperty("required", JsonValue.from(Arrays.asList("question", "options", "note", "ideas", "busy")))
                 .putAdditionalProperty("additionalProperties", JsonValue.from(false))
                 .build();
     }
@@ -412,7 +508,21 @@ final class Planner {
             i.lensLo = x.optDouble("lens_low_mm", 24);
             i.lensHi = x.optDouble("lens_high_mm", 200);
             i.why = x.optString("why", "").trim();
+            String day = x.optString("day", "").trim();
+            i.day = day.matches("\\d{4}-\\d{2}-\\d{2}") ? day : "";
+            i.fromPlan = x.optBoolean("from_plan", false);
             a.ideas.add(i);
+        }
+        JSONArray busy = o.optJSONArray("busy");
+        if (busy != null) for (int k = 0; k < busy.length() && k < 40; k++) {
+            JSONObject x = busy.optJSONObject(k);
+            if (x == null) continue;
+            Busy bz = new Busy();
+            bz.date = x.optString("date", "").trim();
+            bz.from = x.optString("from", "").trim();
+            bz.to = x.optString("to", "").trim();
+            bz.what = x.optString("what", "").trim();
+            if (bz.date.matches("\\d{4}-\\d{2}-\\d{2}")) a.busy.add(bz);
         }
         return a;
     }
@@ -460,20 +570,34 @@ final class Planner {
     interface Fake { Answer answer(Request r) throws JSONException; }
     static Fake fake;
 
-    /** Says what the planner is doing, on the worker's thread. */
-    interface Progress { void step(String words); }
+    /**
+     * Says what the planner is doing, on the worker's thread (4.5, owner: "tell the user more of what's happening"):
+     * a step starts (the one before is done), and the step under way says more ({@link #detail}).
+     */
+    interface Progress {
+        void step(String words);
+        default void detail(String words) {}
+    }
 
     /**
      * The whole of it, on a worker thread: Claude's ideas, each landmark's place checked against the map (Claude's
      * coordinates can be a street off), then the app's sums. A question comes back as an Answer with no plan.
      */
     static Object plan(Context c, String apiKey, Request r, Progress progress) throws JSONException {
-        progress.step("Claude is choosing what to shoot in " + r.city + "…");
+        progress.step("Claude is choosing what to shoot in " + r.city);
+        progress.detail(r.plans.trim().isEmpty() ? "Reading your words, your camera and your days"
+                : "Reading your words, your camera, your days and your plans");
         Answer a = ask(apiKey, r);
         if (a.ideas.isEmpty()) return a;
+        StringBuilder names = new StringBuilder();
+        for (Idea i : a.ideas) names.append(names.length() > 0 ? ", " : "").append(i.name);
+        progress.detail(a.ideas.size() + " ideas: " + names);
+        if (!a.busy.isEmpty()) progress.detail(a.ideas.size() + " ideas: " + names + ". Kept clear: "
+                + a.busy.size() + (a.busy.size() == 1 ? " planned time" : " planned times"));
         int n = 0;
+        progress.step("Finding the places on the map");
         if (fake == null) for (Idea i : a.ideas) {
-            progress.step("Finding " + i.name + " on the map (" + (++n) + " of " + a.ideas.size() + ")…");
+            progress.detail(i.name + " (" + (++n) + " of " + a.ideas.size() + ")");
             List<Places.Place> found = Places.searchNow(i.name, new double[]{r.lat, r.lon});
             if (found != null) for (Places.Place p : found) {
                 if (Astro.distance(p.lat, p.lon, i.lat, i.lon) < 3000) {     // the map's point for the same thing
@@ -490,10 +614,16 @@ final class Planner {
                 break;
             }
         }
-        progress.step("Working out the " + (r.bodies == 0 ? "sun" : r.bodies == 1 ? "moon" : "sun and moon")
-                + " for each day of your visit…");
+        else progress.detail(a.ideas.size() + " places");
+        String body = r.bodies == 0 ? "sun" : r.bodies == 1 ? "moon" : "sun and moon";
+        progress.step("Working out the " + body + " for each day");
+        progress.detail("Where to stand and when, for " + r.days + (r.days == 1 ? " day" : " days") + ", from real "
+                + body + " positions");
         double[] range = r.camera == null ? new double[]{24, 24} : r.camera.range();
-        Plan p = assemble(a.ideas, r.firstDay, r.days, range);
+        Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy);
+        progress.step("Sharing out the days");
+        progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"
+                + (p.busy.isEmpty() ? "" : ", none in your plans") + (p.leftOut.isEmpty() ? "" : "; " + p.leftOut.size() + " left out"));
         p.note = a.note;
         return p;
     }

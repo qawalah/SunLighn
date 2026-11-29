@@ -143,6 +143,52 @@ public class PlannerTest {
         assertTrue(s.contains("Silhouettes"));
     }
 
+    @Test public void yourPlansKeepTheirTimesAndDays() throws Exception {
+        String day1 = Planner.date(FIRST + 3600000L, LONDON), day3 = Planner.date(FIRST + 2 * Spots.DAY + 3600000L, LONDON);
+        Planner.Answer a = Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"busy\":["
+                + "{\"date\":\"" + day1 + "\",\"from\":\"19:30\",\"to\":\"23:30\",\"what\":\"Dinner cruise\"},"
+                + "{\"date\":\"tomorrow\",\"from\":\"\",\"to\":\"\",\"what\":\"bad\"}],\"ideas\":["
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,\"body\":\"sun\","
+                + "\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":2,\"height_high\":8,"
+                + "\"lens_low_mm\":24,\"lens_high_mm\":200,\"why\":\"\",\"day\":\"" + day3 + "\",\"from_plan\":true}]}", 0);
+        assertEquals("a date that cannot be read is dropped", 1, a.busy.size());
+        Planner.Idea i = a.ideas.get(0);
+        assertEquals(day3, i.day);
+        assertTrue(i.fromPlan);
+        long[] cruise = Planner.busyMs(a.busy.get(0), LONDON);
+        assertNotNull(cruise);
+        assertEquals("19:30 to 23:30", 4 * 3600000L, cruise[1] - cruise[0]);
+
+        // their own day wins; with no day, the first evening; the cruise takes the first evening
+        Planner.Plan own = Planner.assemble(new ArrayList<>(a.ideas), FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>());
+        assertEquals(day3, Planner.date(own.shots.get(0).spot().timeMs, LONDON));
+        i.day = "";
+        Planner.Plan noDay = Planner.assemble(new ArrayList<>(a.ideas), FIRST, 5, new double[]{14, 200}, LONDON, new ArrayList<>());
+        assertEquals(day1, Planner.date(noDay.shots.get(0).spot().timeMs, LONDON));
+        assertTrue("the first evening's shot is in the cruise", noDay.shots.get(0).spot().timeMs > cruise[0] - Planner.BUSY_MARGIN);
+        Planner.Plan busy = Planner.assemble(new ArrayList<>(a.ideas), FIRST, 5, new double[]{14, 200}, LONDON, a.busy);
+        long t = busy.shots.get(0).spot().timeMs;
+        assertTrue("never in the cruise, with half an hour round it",
+                t < cruise[0] - Planner.BUSY_MARGIN || t > cruise[1] + Planner.BUSY_MARGIN);
+        assertEquals(1, busy.busy.size());
+        assertEquals("Dinner cruise", busy.busyWhat.get(0));
+    }
+
+    @Test public void thePromptCarriesYourPlans() {
+        Planner.Request r = new Planner.Request();
+        r.city = "Paris";
+        r.tz = TimeZone.getTimeZone("Europe/Paris");
+        r.firstDay = Planner.midnight(1811808000000L, r.tz);
+        r.camera = Cameras.usualPhone();
+        r.plans = "Louvre Tuesday morning";
+        String s = Planner.prompt(r, java.util.Locale.ENGLISH);
+        assertTrue(s.contains("Louvre Tuesday morning"));
+        assertTrue(s.contains("busy"));
+        assertTrue(s.contains("from_plan"));
+        r.plans = "";
+        assertFalse(Planner.prompt(r, java.util.Locale.ENGLISH).contains("from_plan"));
+    }
+
     @Test public void camerasReadAndKeep() {
         assertArrayEquals(new double[]{0.5, 1, 3, 5}, Cameras.parseZooms("1, 0.5x, 3x, 5"), 0.001);
         assertNull(Cameras.parseZooms("none"));

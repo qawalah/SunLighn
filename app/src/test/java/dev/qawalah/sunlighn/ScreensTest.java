@@ -938,9 +938,16 @@ public class ScreensTest {
      * The AI planner (4.1): the card on Home, the form, a question back, the plan in two groups (sun, moon) worked out
      * by the app, Another day and Remove, Save the trip into Saved under the city; Back steps out.
      */
+    private static volatile java.util.concurrent.CountDownLatch hold;
+
     @Test public void aiPlannerMakesAPlan() throws Exception {
         fresh(null, null, null);
         Planner.fake = r -> {
+            java.util.concurrent.CountDownLatch h = hold;
+            if (h != null) {
+                try { h.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+                hold = null;
+            }
             if (r.answers.isEmpty()) {
                 Planner.Answer q = new Planner.Answer();
                 q.question = "Evenings only, or mornings too?";
@@ -963,7 +970,24 @@ public class ScreensTest {
             click(byDescription("AI planner"));
             waitFor("Make the plan");
             shot("41-planner-form");
+            // 4.5: voice typing: the phone's own voice screen answers, the words go in the field, read-aloud comes on
+            click(byDescription("Speak: Say the city"));
+            org.robolectric.shadows.ShadowActivity.IntentForResult asked = shadowOf(act).getNextStartedActivityForResult();
+            assertNotNull("the phone's voice typing is asked", asked);
+            assertEquals(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH, asked.intent.getAction());
+            android.content.Intent said = new android.content.Intent().putStringArrayListExtra(
+                    android.speech.RecognizerIntent.EXTRA_RESULTS, new java.util.ArrayList<>(java.util.Arrays.asList("London")));
+            shadowOf(act).receiveResult(asked.intent, android.app.Activity.RESULT_OK, said);
+            idle();
+            assertEquals("London", prefs().getString("plan_city", ""));
+            assertTrue("speaking turns read-aloud on", prefs().getBoolean("plan_voice", false));
+            assertNotNull(byDescription("Read aloud: on. Press to turn it off"));
+            // 4.5: the steps show while it works (the stand-in for Claude waits for the picture)
+            hold = new java.util.concurrent.CountDownLatch(1);
             click(find("Make the plan"));
+            waitForPrefix("Claude is choosing what to shoot in London");
+            shot("41b-planner-working");
+            hold.countDown();
             waitFor("Evenings only, or mornings too?");
             shot("42-planner-question");
             click(find("Go on"));

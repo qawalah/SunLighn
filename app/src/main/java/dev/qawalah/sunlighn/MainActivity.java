@@ -271,8 +271,37 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    // ---- voice typing for the AI planner (4.5) ----
+
+    static final int REQ_SPEECH = 47;
+    private java.util.function.Consumer<String> heard;
+
+    /** The phone's own voice typing (no microphone permission of ours: the system's screen listens). */
+    @Override public void listen(String prompt, java.util.function.Consumer<String> got) {
+        android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        heard = got;
+        try {
+            startActivityForResult(i, REQ_SPEECH);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            heard = null;
+            say("Voice typing is not on this phone. Turn on a voice keyboard (speech services) in Android's settings.");
+        }
+    }
+
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == REQ_SPEECH) {
+            java.util.function.Consumer<String> got = heard;
+            heard = null;
+            java.util.ArrayList<String> words = data == null ? null
+                    : data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (result == RESULT_OK && got != null && words != null && !words.isEmpty()) got.accept(words.get(0));
+            else if (result == RESULT_OK) say("Nothing was heard. Try again, closer to the phone.");
+            return;
+        }
         if (request == PICK_FILE && result == RESULT_OK && data != null && data.getData() != null) openShotFile(data.getData());
         if (request == PICK_PHOTO && result == RESULT_OK && data != null && data.getData() != null && photoShot != null) {
             if (Photos.add(this, photoShot, data.getData()) == null)

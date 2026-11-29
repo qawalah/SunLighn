@@ -33,6 +33,8 @@ final class PlannerScreen extends FrameLayout {
         void say(String words);
         /** The plan was saved: open Saved on the Trip. */
         void plannerSaved(int shots);
+        /** 4.5: speech to text through the phone's own voice typing; {@code heard} gets the words (main thread). */
+        void listen(String prompt, java.util.function.Consumer<String> heard);
     }
 
     private static final int FORM = 0, WORKING = 1, QUESTION = 2, PLAN = 3;
@@ -46,10 +48,28 @@ final class PlannerScreen extends FrameLayout {
     private int insetTop, insetBottom;
     private int stage = FORM;
     private int generation;
-    private String progress = "", error;
+    private String error;
+    /** 4.5: what the planner is doing, step by step: {words, more}; the last is under way. */
+    private final List<String[]> steps = new ArrayList<>();
+    private long stepStarted;
+    private LinearLayout stepsBox;
+    private PlannerAnim anim;
+    private TextView elapsed;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (stage != WORKING || elapsed == null) return;
+            elapsed.setText(((System.currentTimeMillis() - stepStarted) / 1000) + " s");
+            main.postDelayed(this, 1000);
+        }
+    };
+    /** 4.5: read aloud (the answer, the question, what is under way); turned on by speaking, off with the speaker key. */
+    private boolean voice;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+    private String toSay;
 
     // the form, kept as you go
-    private String city, wishes;
+    private String city, wishes, plans;
     private long firstDay;
     private int days, bodies;
     private boolean drone;
@@ -66,6 +86,8 @@ final class PlannerScreen extends FrameLayout {
         setClickable(true);                         // the screen underneath must not get taps
         city = prefs.getString("plan_city", "");
         wishes = prefs.getString("plan_wishes", "");
+        plans = prefs.getString("plan_plans", "");
+        voice = prefs.getBoolean("plan_voice", false);
         long today = Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault());
         firstDay = Math.max(today, prefs.getLong("plan_first", today));
         days = Math.max(1, Math.min(14, prefs.getInt("plan_days", 3)));
@@ -95,7 +117,73 @@ final class PlannerScreen extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         generation++;                               // a plan still being worked out is dropped
+        main.removeCallbacks(tick);
+        if (tts != null) tts.shutdown();
+        tts = null;
+        ttsReady = false;
         super.onDetachedFromWindow();
+    }
+
+    // ---- voice (4.5, owner: "make the AI work with voice input and return voice if possible") ----
+
+    /** Reads the words aloud when read-aloud is on; the phone's own voice, in its language. */
+    private void speak(String words) {
+        if (!voice || words == null || words.isEmpty()) return;
+        if (tts == null) {
+            toSay = words;
+            tts = new android.speech.tts.TextToSpeech(getContext().getApplicationContext(), status -> main.post(() -> {
+                if (tts == null) return;
+                if (status != android.speech.tts.TextToSpeech.SUCCESS) {
+                    host.say("This phone cannot read aloud (no text-to-speech voice). Turn one on in Android's settings.");
+                    setVoice(false);
+                    return;
+                }
+                int lang = tts.setLanguage(java.util.Locale.getDefault());
+                if (lang < 0) tts.setLanguage(java.util.Locale.ENGLISH);
+                ttsReady = true;
+                if (toSay != null) tts.speak(toSay, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "plan");
+                toSay = null;
+            }));
+            return;
+        }
+        if (!ttsReady) {
+            toSay = words;
+            return;
+        }
+        tts.speak(words, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "plan");
+    }
+
+    private void setVoice(boolean on) {
+        voice = on;
+        prefs.edit().putBoolean("plan_voice", on).apply();
+        if (!on && tts != null) tts.stop();
+        render();
+    }
+
+    /**
+     * A text field with a microphone beside it: the words heard go in (added to what is there, or in its place). Speaking
+     * turns read-aloud on, so a spoken question gets a spoken answer.
+     */
+    private LinearLayout withMic(EditText f, String prompt, boolean append) {
+        Context c = getContext();
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(f, new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.IconButton mic = new Ui.IconButton(c, p, Ui.Icon.MIC, "Speak: " + prompt);
+        mic.setOnClickListener(v -> host.listen(prompt, heard -> {
+            if (heard == null || heard.trim().isEmpty()) return;
+            String was = f.getText().toString().trim();
+            f.setText(append && !was.isEmpty() ? was + (was.endsWith(".") || was.endsWith(",") ? " " : ", ") + heard.trim() : heard.trim());
+            f.setSelection(f.getText().length());
+            if (!voice) {
+                voice = true;
+                prefs.edit().putBoolean("plan_voice", true).apply();
+                host.say("Read aloud is on: answers are spoken. The speaker key at the top turns it off.");
+                render();                               // the speaker key shows it (the words are saved already)
+            }
+        }));
+        row.addView(mic);
+        return row;
     }
 
     /** Back: from the plan or a question, the form (kept); from the form, out. True when it stepped back here. */
@@ -108,7 +196,7 @@ final class PlannerScreen extends FrameLayout {
     }
 
     private void saveForm() {
-        prefs.edit().putString("plan_city", city).putString("plan_wishes", wishes).putLong("plan_first", firstDay)
+        prefs.edit().putString("plan_city", city).putString("plan_wishes", wishes).putString("plan_plans", plans).putLong("plan_first", firstDay)
                 .putInt("plan_days", days).putInt("plan_bodies", bodies).putBoolean("plan_drone", drone).apply();
     }
 
@@ -126,7 +214,17 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
         tl.setMarginStart(Ui.dp(c, 12));
         head.addView(title, tl);
+        Ui.IconButton speaker = new Ui.IconButton(c, p, voice ? Ui.Icon.SPEAKER : Ui.Icon.SPEAKER_OFF,
+                voice ? "Read aloud: on. Press to turn it off" : "Read aloud: off. Press to turn it on");
+        speaker.setOnClickListener(v -> {
+            setVoice(!voice);
+            host.say(voice ? "Read aloud is on." : "Read aloud is off.");
+        });
+        head.addView(speaker);
         body.addView(head);
+        stepsBox = null;
+        anim = null;
+        elapsed = null;
         if (stage == FORM) renderForm();
         else if (stage == WORKING) renderWorking();
         else if (stage == QUESTION) renderQuestion();
@@ -170,7 +268,7 @@ final class PlannerScreen extends FrameLayout {
         label("Where are you going?", 18);
         EditText where = field("A city, like Lisbon", city, false);
         where.addTextChangedListener(new Watch(s -> { city = s; saveForm(); }));
-        add(where, 4);
+        add(withMic(where, "Say the city", false), 4);
 
         label("When", 14);
         LinearLayout when = new LinearLayout(c);
@@ -247,23 +345,95 @@ final class PlannerScreen extends FrameLayout {
         label("How do you want the shots?", 14);
         EditText words = field("Silhouettes at sunset, a big moon over the old town, nothing before 7 am…", wishes, true);
         words.addTextChangedListener(new Watch(s -> { wishes = s; saveForm(); }));
-        add(words, 4);
+        add(withMic(words, "How do you want the shots?", true), 4);
+
+        // 4.5 (owner: "gets more information if the user has a plan already for the attractions")
+        label("Already planned? (optional)", 14);
+        EditText planned = field("The Louvre Tuesday morning, a boat tour Wednesday at 5 pm, dinner in Montmartre…", plans, true);
+        planned.addTextChangedListener(new Watch(s -> { plans = s; saveForm(); }));
+        add(withMic(planned, "What have you planned already?", true), 4);
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned. A planned place that can be photographed joins the plan on its day."), 6);
 
         if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, error), 12);
         TextView go = Ui.button(c, p, "Make the plan", true);
         go.setOnClickListener(v -> start(null));
         add(go, 16);
-        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera and your words. Never where you are."), 12);
+        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera, your words and your plans. Never where you are."), 12);
+        add(Ui.note(c, p, Ui.Icon.MIC, "The microphones use your phone's own voice typing; the speaker key reads the plan aloud."), 4);
         add(Ui.note(c, p, Ui.Icon.CHECK, "Claude picks the places. Every time and spot is worked out by the app, as in Find the spot."), 4);
     }
 
+    /**
+     * 4.5 (owner: "let the AI show animation and tell the user more of what's happening, like finding places"): the scene,
+     * then every step so far, done ones ticked, the one under way with what it is doing and how long it has taken.
+     */
     private void renderWorking() {
         Context c = getContext();
-        add(Ui.text(c, progress, 16, 600, p.text), 24);
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "Takes about a minute. You can leave this screen: nothing is saved until Save the trip."), 10);
+        anim = new PlannerAnim(c, p, request != null && request.bodies == 1);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
+        al.topMargin = Ui.dp(c, 12);
+        body.addView(anim, al);
+        stepsBox = new LinearLayout(c);
+        stepsBox.setOrientation(LinearLayout.VERTICAL);
+        add(stepsBox, 8);
+        fillSteps();
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "Takes about a minute. You can leave this screen: nothing is saved until Save the trip."), 14);
         TextView stop = Ui.button(c, p, "Stop", false);
         stop.setOnClickListener(v -> back());
-        add(stop, 18);
+        add(stop, 14);
+    }
+
+    /** The steps' rows, again (only they change while it works: the scene keeps moving). */
+    private void fillSteps() {
+        if (stepsBox == null) return;
+        Context c = getContext();
+        stepsBox.removeAllViews();
+        elapsed = null;
+        for (int i = 0; i < steps.size(); i++) {
+            boolean now = i == steps.size() - 1;
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.TOP);
+            android.widget.ImageView icon = new android.widget.ImageView(c);
+            icon.setImageDrawable(Ui.icon(c, now ? Ui.Icon.CLOCK : Ui.Icon.CHECK, now ? p.accent : p.muted));
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20));
+            il.topMargin = Ui.dp(c, 2);
+            il.setMarginEnd(Ui.dp(c, 10));
+            row.addView(icon, il);
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Ui.text(c, steps.get(i)[0] + (now ? "…" : ""), now ? 16 : 14.5f, now ? 700 : 500, now ? p.text : p.muted));
+            if (!steps.get(i)[1].isEmpty() && (now || steps.get(i)[1].length() < 140)) {
+                TextView more = Ui.text(c, steps.get(i)[1], 13, false, p.muted);
+                LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
+                ml.topMargin = Ui.dp(c, 2);
+                words.addView(more, ml);
+            }
+            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (now) {
+                elapsed = Ui.text(c, ((System.currentTimeMillis() - stepStarted) / 1000) + " s", 13, 600, p.muted);
+                row.addView(elapsed);
+            }
+            row.setContentDescription(steps.get(i)[0] + (now ? ", under way. " : ", done. ") + steps.get(i)[1]);
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+            rl.topMargin = Ui.dp(c, i == 0 ? 4 : 12);
+            stepsBox.addView(row, rl);
+        }
+        if (anim != null) anim.setStep(Math.max(0, steps.size() - 2));   // the city first, then Claude's steps
+        main.removeCallbacks(tick);
+        main.postDelayed(tick, 1000);
+    }
+
+    private void step(String words) {
+        steps.add(new String[]{words, ""});
+        stepStarted = System.currentTimeMillis();
+        if (stage == WORKING) fillSteps();
+        speak(words);
+    }
+
+    private void detail(String words) {
+        if (steps.isEmpty()) return;
+        steps.get(steps.size() - 1)[1] = words;
+        if (stage == WORKING) fillSteps();
     }
 
     private void renderQuestion() {
@@ -274,7 +444,7 @@ final class PlannerScreen extends FrameLayout {
             add(Ui.dropdown(c, p, "Your answer", question.options.toArray(new String[0]), 0, i -> pick[0] = question.options.get(i)), 12);
         }
         EditText own = field(question.options.isEmpty() ? "Your answer" : "Or say it in your words", "", false);
-        add(own, 10);
+        add(withMic(own, question.question, false), 10);
         TextView go = Ui.button(c, p, "Go on", true);
         go.setOnClickListener(v -> {
             String a = own.getText().toString().trim();
@@ -304,6 +474,11 @@ final class PlannerScreen extends FrameLayout {
         row.addView(change);
         add(row, 6);
         if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);
+        for (int k = 0; k < plan.busy.size(); k++) {          // 4.5: what their plans take, kept clear
+            long[] b = plan.busy.get(k);
+            add(Ui.note(c, p, Ui.Icon.CLOCK, "Kept clear: " + (plan.busyWhat.get(k).isEmpty() ? "your plan" : plan.busyWhat.get(k)) + ", "
+                    + Fmt.dayShort(c, b[0], request.tz) + " " + Fmt.time(c, b[0], request.tz) + " to " + Fmt.time(c, b[1], request.tz) + "."), 4);
+        }
         if (plan.shots.isEmpty()) add(Ui.note(c, p, Ui.Icon.WARNING, "No shot works on these days. Try more days, or other words."), 14);
         boolean both = !plan.group(false).isEmpty() && !plan.group(true).isEmpty();
         for (int m = 0; m < 2; m++) {
@@ -328,7 +503,7 @@ final class PlannerScreen extends FrameLayout {
 
         add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
         EditText ask = field("Swap a sunrise for a sunset, add a moon shot, closer to the old town…", "", true);
-        add(ask, 4);
+        add(withMic(ask, "What should change?", false), 4);
         TextView redo = Ui.button(c, p, "Change the plan", false);
         redo.setOnClickListener(v -> {
             String words = ask.getText().toString().trim();
@@ -384,6 +559,13 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
+        if (i.fromPlan) {                        // 4.5: one of their own plans
+            boolean onDay = !i.day.isEmpty() && i.day.equals(Planner.date(sp.timeMs, tz));
+            TextView mine = Ui.text(c, onDay ? "From your plans · the day you are there" : "From your plans", 12.5f, 700, p.accent);
+            LinearLayout.LayoutParams ml2 = new LinearLayout.LayoutParams(-1, -2);
+            ml2.topMargin = Ui.dp(c, 4);
+            card.addView(mine, ml2);
+        }
         if (!i.why.isEmpty()) {
             TextView why = Ui.text(c, i.why, 13, false, p.muted);
             LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
@@ -590,6 +772,7 @@ final class PlannerScreen extends FrameLayout {
         r.bodies = bodies;
         r.drone = drone;
         r.wishes = wishes;
+        r.plans = plans == null ? "" : plans;
         r.change = change;
         r.before = before;
         if (change != null && request != null) r.answers.addAll(request.answers);
@@ -602,8 +785,9 @@ final class PlannerScreen extends FrameLayout {
         String key = Covers.key(app, Covers.CLAUDE);
         int gen = ++generation;
         stage = WORKING;
-        progress = "Finding " + r.city + "…";
+        steps.clear();
         render();
+        step("Finding " + r.city + " on the map");
         long first = firstDay;
         new Thread(() -> {
             Object out;
@@ -619,6 +803,7 @@ final class PlannerScreen extends FrameLayout {
                     }
                     TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
                     r.tz = tz == null ? TimeZone.getDefault() : tz;
+                    main.post(() -> { if (gen == generation) detail("Its time zone: " + r.tz.getID().replace('_', ' ')); });
                 }
                 // the first day as the phone's calendar shows it, from midnight where the city is
                 Calendar phone = Calendar.getInstance();
@@ -627,11 +812,14 @@ final class PlannerScreen extends FrameLayout {
                 there.clear();
                 there.set(phone.get(Calendar.YEAR), phone.get(Calendar.MONTH), phone.get(Calendar.DAY_OF_MONTH), 0, 0, 0);
                 r.firstDay = there.getTimeInMillis();
-                out = Planner.plan(app, key, r, words -> main.post(() -> {
-                    if (gen != generation) return;
-                    progress = words;
-                    if (stage == WORKING) render();
-                }));
+                out = Planner.plan(app, key, r, new Planner.Progress() {
+                    @Override public void step(String words) {
+                        main.post(() -> { if (gen == generation) PlannerScreen.this.step(words); });
+                    }
+                    @Override public void detail(String words) {
+                        main.post(() -> { if (gen == generation) PlannerScreen.this.detail(words); });
+                    }
+                });
             } catch (Throwable e) {
                 if (!(e instanceof IllegalStateException) && !Covers.expected(e)) CrashLog.caught(app, "planner", e);
                 out = e;
@@ -639,24 +827,53 @@ final class PlannerScreen extends FrameLayout {
             final Object result = out;
             main.post(() -> {
                 if (gen != generation) return;
+                main.removeCallbacks(tick);
                 if (result instanceof Planner.Plan) {
                     plan = (Planner.Plan) result;
                     stage = PLAN;
+                    speak(spoken(plan));
                 } else if (result instanceof Planner.Answer) {
                     question = (Planner.Answer) result;
                     if (question.question.isEmpty()) {
                         error = question.note.isEmpty() ? "Claude gave no ideas. Try other words." : question.note;
                         stage = FORM;
-                    } else stage = QUESTION;
+                        speak(error);
+                    } else {
+                        stage = QUESTION;
+                        speak(question.question + (question.options.isEmpty() ? "" : " " + String.join(", or ", question.options) + "?"));
+                    }
                 } else {
                     Throwable e = (Throwable) result;
                     error = e instanceof IllegalStateException ? e.getMessage() : Planner.reason(e);
                     stage = FORM;
+                    speak(error);
                 }
                 render();
                 scroll.scrollTo(0, 0);
             });
         }, "planner").start();
+    }
+
+    /** The plan in a few spoken sentences: how many shots, then the first three, when and where. */
+    private String spoken(Planner.Plan p) {
+        Context c = getContext();
+        if (p.shots.isEmpty()) return "No shot works on these days. Try more days, or other words.";
+        int sun = p.group(false).size(), moon = p.group(true).size();
+        StringBuilder b = new StringBuilder("Your plan is ready: ");
+        if (sun > 0) b.append(sun).append(sun == 1 ? " sun shot" : " sun shots");
+        if (sun > 0 && moon > 0) b.append(" and ");
+        if (moon > 0) b.append(moon).append(moon == 1 ? " moon shot" : " moon shots");
+        b.append(". ");
+        List<Planner.Shot> all = new ArrayList<>(p.shots);
+        all.sort((x, y) -> Long.compare(x.spot().timeMs, y.spot().timeMs));
+        for (int i = 0; i < Math.min(3, all.size()); i++) {
+            Planner.Shot s = all.get(i);
+            b.append(i == 0 ? "First, " : i == 1 ? "Then " : "And ").append(s.idea.name).append(", ")
+                    .append(Fmt.day(c, s.spot().timeMs, request.tz)).append(" at ").append(Fmt.time(c, s.spot().timeMs, request.tz))
+                    .append(", ").append(Fmt.distance(s.spot().dist)).append(" away. ");
+        }
+        if (!p.leftOut.isEmpty()) b.append(p.leftOut.size()).append(p.leftOut.size() == 1 ? " idea was left out." : " ideas were left out.");
+        return b.toString();
     }
 
     private void saveTrip() {

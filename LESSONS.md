@@ -233,3 +233,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   city's landmarks, what the words mean, how to share out the days) and runs every sun and moon fact through the
   tested sums of Find the spot; an idea that does not work is left out with its reason, never shown as Claude said it.
   (SunLighn, 2026-11-28) → DevStore (sent 2026-11-28)
+- **On Android 11 and later, declare the system services you look for in the manifest's `<queries>`.** Text-to-speech
+  (`android.intent.action.TTS_SERVICE`) finds no engine without it and fails quietly; declare the speech intent too.
+  Caught while adding Read aloud to the AI planner (4.5), before release. (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **A test's "contains" search can match a sentence that only mentions the words.** The planner's test waited for "Save the
+  trip" and found the note "nothing is saved until Save the trip" while the plan was still being made, so it failed only
+  when the machine was slow. Wait for the key's own full label. (SunLighn, 2026-11-28) → DevStore (sent 2026-11-29)
