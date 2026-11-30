@@ -98,7 +98,13 @@ final class TripMap extends FrameLayout {
 
     MapView map() { return map; }
 
-    void release() { map.onDetach(); }
+    /** 4.17: a map rebuilt before it was ever drawn has no receiver to let go of; that is not a failure. */
+    void release() {
+        try {
+            map.onDetach();
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
 
     /** The page under the map does not scroll while a finger moves the map. */
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {

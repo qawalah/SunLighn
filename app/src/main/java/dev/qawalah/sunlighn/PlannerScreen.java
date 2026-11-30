@@ -264,6 +264,8 @@ final class PlannerScreen extends FrameLayout {
     private void renderForm() {
         Context c = getContext();
         // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
+        Trip.TripDef again = replacing(c);
+        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + ": Save the trip replaces its shots."), 4);
         // 4.15 (Ali on the phone: the key was asked only at Make the plan, after the whole form): say it first
         if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
             add(Ui.note(c, p, Ui.Icon.WARNING, "Needs your Anthropic API key (from console.anthropic.com, paid per use).")
@@ -1130,6 +1132,14 @@ final class PlannerScreen extends FrameLayout {
         return b.toString();
     }
 
+    /** 4.17: the trip this plan replaces (opened from its Change the plan), or null for a new trip. */
+    private Trip.TripDef replacing(Context c) {
+        String id = prefs.getString("plan_replace", null);
+        if (id == null) return null;
+        for (Trip.TripDef t : Trip.loadTrips(c)) if (t.id.equals(id)) return t;
+        return null;
+    }
+
     private void saveTrip() {
         Context c = getContext();
         if (plan.shots.isEmpty()) {
@@ -1138,10 +1148,28 @@ final class PlannerScreen extends FrameLayout {
         }
         String cityName = Places.cleanCity(request.city);
         List<Planner.Shot> order = plan.byTime();
+        int span = Math.min(Trip.MAX_DAYS, days);
+        // 4.17 (owner: "the ability to re-plan"): opened from a trip's Change the plan, the trip keeps its name and takes
+        // the new days, and the shots it had on its old days make way for the new plan's
+        Trip.TripDef old = replacing(c);
+        if (old != null) {
+            long end = old.start + old.days * 86_400_000L;
+            for (Trip.Line l : Trip.loadLines(c)) if (l.timeMs >= old.start && l.timeMs < end) Trip.removeShot(c, l.id);
+        }
         for (Planner.Shot s : order) Trip.addShot(c, Planner.line(s, cityName));
-        // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
-        // 4.12 (owner: "make it possible to name the trip"): the visit is a trip of its own, named by its city and days
-        Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, Math.min(Trip.MAX_DAYS, days)), firstDay, Math.min(Trip.MAX_DAYS, days));
+        if (old != null) {
+            List<Trip.TripDef> all = Trip.loadTrips(c);
+            for (Trip.TripDef t : all) if (t.id.equals(old.id)) {
+                t.start = firstDay;
+                t.days = span;
+            }
+            Trip.saveTrips(c, all, old.id);
+            prefs.edit().remove("plan_replace").apply();
+        } else {
+            // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
+            // 4.12 (owner: "make it possible to name the trip"): the visit is a trip of its own, named by its city and days
+            Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, span), firstDay, span);
+        }
         prefs.edit().putInt("saved_tab3", 1).apply();
         host.plannerSaved(order.size());
     }

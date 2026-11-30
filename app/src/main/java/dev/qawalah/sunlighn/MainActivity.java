@@ -3340,6 +3340,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
+            prefs.edit().remove("plan_replace").apply();   // 4.17: from Home it makes a new trip
             showPlanner();
             return;
         }
@@ -3419,6 +3420,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     // ---- the AI planner (4.2) ----
+
+    /** 4.17 (owner: "the ability to re-plan"): the AI planner on a trip's city and days; saving replaces its shots. */
+    @Override public void replan(Trip.TripDef t, String city) {
+        prefs.edit().putString("plan_replace", t.id).putLong("plan_first", t.start).putInt("plan_days", t.days)
+                .putString("plan_city", city == null || city.isEmpty() ? prefs.getString("plan_city", "") : city).apply();
+        if (trip != null) closeTrip();
+        showPlanner();
+    }
 
     private void showPlanner() {
         if (planner != null) return;

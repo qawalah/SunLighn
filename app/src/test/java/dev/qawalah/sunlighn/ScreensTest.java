@@ -858,7 +858,9 @@ public class ScreensTest {
         idle();
         click(tab("Trip"));
         idle();
-        assertNotNull(byDescription("Share the trip as a picture"));
+        assertNotNull(byDescription("Share the trip"));   // 4.17: one Share key in the trip's head
+        assertNotNull(walk(root(), "Change the plan", false, false));
+        shot("13b-trip-guide");
     }
 
     /** Publish on Your shot works with no network: the shot waits in the outbox and the row says so (server 0.1). */
@@ -1200,7 +1202,7 @@ public class ScreensTest {
         shot("51-trip-map");
         // 4.12 (owner: "make it possible to name the trip"): the trip by its name, its days in one key, Rename, New trip
         assertNotNull(describedFrom("The trip's days: "));
-        assertNotNull(describedFrom("Rename "));
+        assertNotNull(byDescription("The trip: its days, its name, a new trip"));   // 4.17: the trip's own keys
         java.util.List<Trip.TripDef> ts = Trip.loadTrips(act);
         assertEquals("the old trip became a named one", 1, ts.size());
         Trip.addTrip(act, "London in winter", System.currentTimeMillis(), 5);
@@ -1220,7 +1222,7 @@ public class ScreensTest {
         goHome();
         click(byDescription("Saved"));
         waitForDescribed("Map of the trip: 1 place");
-        waitForPrefix("1 moment");
+        waitForPrefix("Jeddah");   // 4.17: the city named over its map when the trip has two
         int maps = 0;
         for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Map of the trip")) maps++;
         assertEquals("one map in each city", 2, maps);
