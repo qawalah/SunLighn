@@ -1045,9 +1045,21 @@ final class Trip extends FrameLayout {
                 on ? "Planned. Press to take it off your shoots" : "Plan this shoot: remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 said + " at " + time(m), detail(m)), m.line, this::render));
+        // 4.21 (owner: "edit each shot, for example being unrealistic, and save in the same trip"): Edit beside the bell
+        LinearLayout keys = new LinearLayout(c);
+        keys.setGravity(Gravity.END);
+        if (m.line.timeMs > 0 && cur != null) {
+            Ui.IconButton edit = new Ui.IconButton(c, p, Ui.Icon.EDIT, "Edit " + subject).small();
+            edit.setOnClickListener(v -> {
+                prefs.edit().putString("plan_edit_shot", m.line.id).apply();
+                host.replan(cur, m.line.city);
+            });
+            keys.addView(edit);
+        }
+        keys.addView(bell);
         LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
         bel.gravity = Gravity.END;
-        right.addView(bell, bel);
+        right.addView(keys, bel);
         card.addView(right, new LinearLayout.LayoutParams(0, -2, 1.1f));
 
         card.setClickable(true);

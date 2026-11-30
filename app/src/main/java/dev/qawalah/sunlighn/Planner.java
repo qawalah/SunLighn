@@ -42,6 +42,9 @@ final class Planner {
 
     static final String[] KIND_WORDS = {"person", "tree", "house", "building", "tower", "peak"};
     static final String[] SITS_WORDS = {"horizon", "middle", "on_top"};
+
+    /** 4.21: where the body sits, as Claude's word ("any_height": you set the height only, on the edit page). */
+    static String sitsWord(Idea i) { return i.sits >= 0 && i.sits < SITS_WORDS.length ? SITS_WORDS[i.sits] : "any_height"; }
     static final String[] LIGHT_WORDS = {"any", "sunset", "sunrise"};
     /** Two shots closer in time than this cannot both be made. */
     static final long APART = 90 * 60000L;
@@ -106,6 +109,17 @@ final class Planner {
         double maxDist = Spots.FARTHEST;
         /** 4.20: a shot rebuilt from a saved one with no idea kept: the distance it had, kept as it is (metres; 0: none). */
         double fixedDist;
+        /** 4.21 (owner: "edit each shot, for example being unrealistic"): the distances you set, metres (0: from the lens) */
+        double distLo, distHi;
+
+        Idea copy() {
+            Idea i = new Idea();
+            i.name = name; i.why = why; i.lat = lat; i.lon = lon; i.height = height; i.kind = kind; i.moon = moon;
+            i.behindYou = behindYou; i.sits = sits; i.light = light; i.lo = lo; i.hi = hi; i.lensLo = lensLo; i.lensHi = lensHi;
+            i.day = day; i.fromPlan = fromPlan; i.heightFrom = heightFrom; i.wiki = wiki; i.maxDist = maxDist;
+            i.fixedDist = fixedDist; i.distLo = distLo; i.distHi = distHi;
+            return i;
+        }
     }
 
     /** 4.20: on foot, no spot farther than this from its subject. */
@@ -182,6 +196,10 @@ final class Planner {
         }
         a.dMax = Math.min(Spots.distanceForLens(i.height, lens[1], false), i.maxDist);
         a.dMin = Math.min(Spots.distanceForLens(i.height, lens[0], false), a.dMax);
+        if (i.distHi > 0) {                              // 4.21: the distances you set win over the lens's
+            a.dMin = Math.max(Spots.NEAREST, Math.min(i.distLo, i.distHi));
+            a.dMax = Math.max(a.dMin, i.distHi);
+        }
         if (i.fixedDist > 0) {                           // 4.20: an old saved shot keeps its distance
             a.sits = Spots.HEIGHT;
             a.dMin = a.dMax = i.fixedDist;
@@ -306,7 +324,7 @@ final class Planner {
     static String traceAsk(Idea i, double[] lens, Spots.Ask a, double[] works) {
         return String.format(Locale.US, "%s · %s %.0f m (%s) · %s %s, %s · %s · heights %.1f°–%.1f° · lens %.0f–%.0f mm\n"
                         + "  app: lenses used %.0f–%.0f mm frame it from %s to %s%s; the heights put you %s",
-                i.name, KIND_WORDS[i.kind], i.height, i.heightFrom, body(i), SITS_WORDS[i.sits],
+                i.name, KIND_WORDS[i.kind], i.height, i.heightFrom, body(i), sitsWord(i),
                 i.behindYou ? "behind_you" : "behind_subject", LIGHT_WORDS[i.light], i.lo, i.hi, i.lensLo, i.lensHi,
                 lens[0], lens[1], Fmt.distance(a.dMin), Fmt.distance(a.dMax),
                 i.maxDist < Spots.FARTHEST ? " (on foot, at most " + Fmt.distance(i.maxDist) + ")" : "",
@@ -369,7 +387,8 @@ final class Planner {
     static String keep(Idea i, TimeZone tz) {
         try {
             JSONObject o = ideasJsonArray(java.util.Collections.singletonList(i)).getJSONObject(0);
-            return o.put("tz", tz.getID()).put("height_from", i.heightFrom).put("fixed_dist", i.fixedDist).toString();
+            return o.put("tz", tz.getID()).put("height_from", i.heightFrom).put("fixed_dist", i.fixedDist)
+                    .put("dist_lo", i.distLo).put("dist_hi", i.distHi).put("sits_code", i.sits).toString();
         } catch (JSONException e) {
             return "";
         }
@@ -385,6 +404,9 @@ final class Planner {
             Idea i = a.ideas.get(0);
             i.heightFrom = o.optString("height_from", i.heightFrom);
             i.fixedDist = o.optDouble("fixed_dist", 0);
+            i.distLo = o.optDouble("dist_lo", 0);
+            i.distHi = o.optDouble("dist_hi", 0);
+            if (o.has("sits_code")) i.sits = o.optInt("sits_code", i.sits);    // "Any" (height only) has no word in the schema
             return i;
         } catch (JSONException e) {
             return null;
@@ -505,6 +527,28 @@ final class Planner {
         return true;
     }
 
+    /**
+     * 4.21: the days an edited idea works on one side of the day over the trip, soonest first (none: it never does). The
+     * shot is not changed: the edit page shows the answer before Save.
+     */
+    static List<Spots.Spot> rework(Idea i, boolean rises, long from, int days, double[] camera) {
+        double minLit = i.moon ? 0.5 : 0;
+        List<Spots.Spot> found = new ArrayList<>(Spots.find(i.moon, i.lat, i.lon, ask(i, lenses(i, camera)), rises, from, days, minLit));
+        found.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        return found;
+    }
+
+    /** 4.21: an edited idea and the days it works become the shot's, on the day nearest the one it had. */
+    static void apply(Shot s, Idea i, List<Spots.Spot> found, double[] camera) {
+        long was = s.spot().timeMs;
+        Idea o = s.idea;
+        o.height = i.height; o.heightFrom = i.heightFrom; o.behindYou = i.behindYou; o.sits = i.sits; o.lo = i.lo; o.hi = i.hi;
+        o.fixedDist = i.fixedDist; o.distLo = i.distLo; o.distHi = i.distHi; o.lensLo = i.lensLo; o.lensHi = i.lensHi;
+        s.days.clear();
+        s.days.addAll(found);
+        pickDay(s, nearest(s.days, was), camera);
+    }
+
     /** Another shot of the plan within {@link #APART} of this one (you cannot be at both), or null. */
     static Shot clash(Plan p, Shot s) {
         for (Shot o : p.shots) if (o != s && Math.abs(o.spot().timeMs - s.spot().timeMs) < APART) return o;
@@ -608,7 +652,7 @@ final class Planner {
         try {
             for (Idea i : ideas) {
                 a.put(new JSONObject().put("name", i.name).put("lat", i.lat).put("lon", i.lon).put("kind", KIND_WORDS[i.kind])
-                        .put("height_m", i.height).put("body", i.moon ? "moon" : "sun").put("sits", SITS_WORDS[i.sits])
+                        .put("height_m", i.height).put("body", i.moon ? "moon" : "sun").put("sits", sitsWord(i))
                         .put("side", i.behindYou ? "behind_you" : "behind_subject").put("light", LIGHT_WORDS[i.light])
                         .put("height_low", i.lo).put("height_high", i.hi).put("lens_low_mm", i.lensLo).put("lens_high_mm", i.lensHi)
                         .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan)

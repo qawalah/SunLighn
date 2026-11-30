@@ -892,6 +892,25 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNotNull("Back is the trip", byDescription("Share the trip"));
+        // 4.21 (owner: "edit each shot … and save in the same trip"): Edit on a shot's card, change it, save it back
+        String before = Trip.loadLines(act).get(0).id;
+        click(describedFrom("Edit "));
+        idle();
+        assertNotNull(find("Edit the shot"));
+        RangeBar dist = (RangeBar) byDescription("Distance range");
+        assertNotNull(dist);
+        shot("13f-trip-edit-shot");
+        View saveIt = walk(root(), "Save to the trip", false, false);
+        assertNotNull(saveIt);
+        click(saveIt);
+        idle();
+        assertNotNull("saved, back in the trip", byDescription("Share the trip"));
+        assertEquals("the same shot, kept in the trip", before, Trip.loadLines(act).get(0).id);
+        click(describedFrom("Edit "));
+        idle();
+        act.onBackPressed();                                   // Back from the edit page: the trip, nothing changed
+        idle();
+        assertNotNull(byDescription("Share the trip"));
     }
 
     /** Publish on Your shot works with no network: the shot waits in the outbox and the row says so (server 0.1). */
