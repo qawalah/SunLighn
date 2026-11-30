@@ -859,10 +859,21 @@ final class Trip extends FrameLayout {
         card.addView(row);
         card.setClickable(true);
         Ui.pressable(card);
-        card.setContentDescription(subject + ", " + side(m) + " at " + time(m) + ". Opens the viewfinder");
-        card.setOnClickListener(v -> host.showMoment(m.line, m.hit.timeMs, m.moon));
-        text.setOnClickListener(v -> host.showMoment(m.line, m.hit.timeMs, m.moon));
+        card.setContentDescription(subject + ", " + side(m) + " at " + time(m) + ". Opens the shot");
+        card.setOnClickListener(v -> openMoment(m));
+        text.setOnClickListener(v -> openMoment(m));
         return card;
+    }
+
+    /**
+     * 4.17.1 (owner: "when I open the shot I don't want to jump to the viewfinder, but show me more about the shot,
+     * specially map location"): a shot opens Your shot (the map with where you stand, the subject and the line; the
+     * moment, its keys and the picture); the viewfinder is one tap from there. A line saved with no time still opens
+     * the viewfinder at the moment picked, since it has no Your shot of its own for that day.
+     */
+    private void openMoment(Moment m) {
+        if (m.line.timeMs > 0 && Math.abs(m.line.timeMs - m.hit.timeMs) < 60_000L) host.openShot(m.line);
+        else host.showMoment(m.line, m.hit.timeMs, m.moon);
     }
 
     /** Sunset, Sunrise (or the moon's) when low, else going down or up: the side of the day by the height (3.25, B-11). */
@@ -1082,7 +1093,7 @@ final class Trip extends FrameLayout {
             Moment first = null;
             for (Moment m : moments) if (first == null && stopFor(stops, m.line) == s) first = m;
             final Moment go = first;
-            if (go != null) s.open = () -> host.showMoment(go.line, go.hit.timeMs, go.moon);
+            if (go != null) s.open = () -> openMoment(go);
         }
         Context c = getContext();
         TripMap map = new TripMap(c, p, stops, host::styleMap);

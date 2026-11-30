@@ -1828,8 +1828,10 @@ public class ScreensTest {
         for (TextView t : texts(root())) if (t.getText().toString().contains(" behind subject") && t.isClickable()) moment = t;
         if (moment == null) for (TextView t : texts(root())) if (t.getText().toString().contains(" behind subject")) moment = (View) t.getParent();
         click(moment);
-        act.onBackPressed();                              // the viewfinder
         idle();
+        // 4.17.1 (owner): a shot opens Your shot, with its map, not the viewfinder
+        assertTrue(stepBar().contains("Your shot"));
+        shot("13c-trip-opens-your-shot");
         act.onBackPressed();                              // Your shot: back to Saved, where the moment was opened
         idle();
         assertNotNull(tab("Trip"));
