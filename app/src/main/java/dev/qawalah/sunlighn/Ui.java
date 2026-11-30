@@ -262,15 +262,21 @@ final class Ui {
         return new Note(c, p, icon, s);
     }
 
+    /**
+     * 4.14 (owner: "the most reduction of text on the screen, clean screens, info bubbles, small"): a note is one line;
+     * a warning (red) two. What does not fit ends in "…" and a tap on the note opens all of it in a small bubble.
+     */
     static final class Note extends LinearLayout {
         final TextView text;
         private final android.widget.ImageView glyph;
         private final Context c;
+        private final Palette p;
         private Icon icon;
 
         Note(Context c, Palette p, Icon icon, CharSequence s) {
             super(c);
             this.c = c;
+            this.p = p;
             this.icon = icon;
             setOrientation(HORIZONTAL);
             setGravity(android.view.Gravity.TOP);
@@ -283,6 +289,12 @@ final class Ui {
             size(12.5f, 400);
             color(p.muted);
             setText(s);
+            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            setOnClickListener(v -> {
+                android.text.Layout l = text.getLayout();
+                boolean cut = l != null && l.getLineCount() > 0 && l.getEllipsisCount(l.getLineCount() - 1) > 0;
+                if (cut) bubble(this, this.p, text.getText().toString());
+            });
         }
 
         /** The words' size and weight; the icon follows the size, centred on the first line. */
@@ -300,6 +312,7 @@ final class Ui {
         /** The words' colour, and the icon's with them. */
         Note color(int color) {
             text.setTextColor(color);
+            text.setMaxLines(color == p.bad ? 2 : 1);   // 4.14: a warning keeps two lines
             glyph.setImageDrawable(Ui.icon(c, icon, color));
             return this;
         }
@@ -362,12 +375,12 @@ final class Ui {
     static android.widget.PopupWindow bubble(View anchor, Palette p, String words) {
         Context c = anchor.getContext();
         if (openBubble != null) openBubble.dismiss();
-        TextView t = text(c, words, 14, 400, p.text);
-        t.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
-        t.setBackground(shape(c, p.raised, p.line, 14, false));
+        TextView t = text(c, words, 13, 400, p.text);   // 4.14: a small bubble
+        t.setPadding(dp(c, 12), dp(c, 9), dp(c, 12), dp(c, 9));
+        t.setBackground(shape(c, p.raised, p.line, 12, false));
         t.setElevation(dp(c, 6));
         t.setLineSpacing(0, 1.15f);
-        int w = Math.min(dp(c, 300), c.getResources().getDisplayMetrics().widthPixels - dp(c, 32));
+        int w = Math.min(dp(c, 260), c.getResources().getDisplayMetrics().widthPixels - dp(c, 32));
         android.widget.PopupWindow pw = new android.widget.PopupWindow(t, w, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
         pw.setOutsideTouchable(true);
         pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));

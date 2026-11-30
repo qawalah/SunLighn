@@ -312,7 +312,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
 | A ? key beside a setting (4.9) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings |
-| A note: a small line icon, then one idea in words (`Ui.note`, 3.20) | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
+| A note: a small line icon, then one idea in words (`Ui.note`, 3.20); one line since 4.14 (a red warning two), what does not fit ends in "…" and a tap opens it whole in a small bubble | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
 **No pills** (owner, 2026-11-15): a pick from a list is always a dropdown; `NoPillsTest` keeps `Ui.chip` out.
 
@@ -764,6 +764,18 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.14.0 (2026-11-30)
+Owner, after 4.13.0's audit: "I want the most reduction of text on the screen, I want clean screens; if required, info
+bubbles, and make them small"; and a test on the USB phone by Ali, blind then knowing the app (asked of the session on the
+owner's PC that has the phone; its findings come back for 4.15). Claude's calls (not yet confirmed):
+- **Every note is one line** (`Ui.Note`, app-wide: When, the Day chart, Your shot, Build the shot, the planner, Saved,
+  People, search, the viewfinder's sheet); a red warning keeps two. What does not fit ends in "…"; a tap on the note opens
+  the whole of it in a **small bubble** (13 sp, 260 dp wide, the same bubble as Settings' ?). Nothing was deleted: the
+  words are a tap away.
+- **Paragraphs that were not notes** became one-line notes or went: the point steps' instructions ("Tap where you will
+  stand. Use your location if you are there."; once set, "Next shows when the sun lines up. Drag the pin to move it."), the
+  AI planner's intro (the title says it), Now's "Where are you?" sentence (its key and note say it), a plan card's why.
 
 ## Decisions for 4.13.0 (2026-11-29)
 Owner: "a complete overview of the app, it's overwhelming to use, double check every layout, check UI consistency, every back

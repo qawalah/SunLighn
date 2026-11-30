@@ -4176,14 +4176,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(Ui.text(this, title, 22, 700, p.text));
         }
         // 3.8: the subject first in both tools, then where you stand (owner: "inconsistent").
-        String how = youStep ? (line ? "Use your location, or tap the map where you will stand on the street, looking to its far end."
-                : "Use your location, or tap the map where you will stand.")
-                : line ? "Tap the far end of the street on the map, or search above: the end you want the sun or the moon in line with."
-                : "Tap it on the map or search above: a building, a peak, a tree. That is your subject.";
-        if (pt != null) how = "Tap again or drag it to move it. " + (youStep ? "Next shows when the " + b + " lines up."
+        // 4.14 (owner: "the most reduction of text"): one short line; the rest is in its bubble
+        String how = youStep ? (line ? "Tap where you will stand on the street. Use your location if you are there, looking to its far end."
+                : "Tap where you will stand. Use your location if you are there.")
+                : line ? "Tap the street's far end, or search. It is the end you want the sun or the moon in line with."
+                : "Tap it on the map, or search. A building, a peak, a tree: that is your subject.";
+        if (pt != null) how = (youStep ? "Next shows when the " + b + " lines up."
                 : line ? "Next: where you stand." : flow.tool == Flow.BUILD
-                ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".");
-        sheet.head.addView(Ui.text(this, how, 15, 400, p.muted), top(6));
+                ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".") + " Drag the pin to move it.";
+        sheet.head.addView(note(pt != null ? Ui.Icon.MOVE : Ui.Icon.INFO, how), top(6));
         if (p.design == Ui.POCKET && (you != null || subject != null)) {
             // Pocket map (3.7): the map key names what is on the map.
             LinearLayout key = Ui.mapKey(this, p);
@@ -5051,8 +5052,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.setPullable(false);
             sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
             sheet.head.addView(Ui.text(this, "Where are you?", 22, 700, p.text));
-            sheet.head.addView(Ui.text(this, "Now shows the sun and the moon from where you are, and the shadows round you.",
-                    14, 500, p.muted), top(4));
             TextView use = Ui.button(this, p, "Use my location", true);
             use.setOnClickListener(v -> {
                 pendingSetHere = true;

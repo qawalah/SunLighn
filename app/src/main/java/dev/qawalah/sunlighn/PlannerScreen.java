@@ -263,8 +263,7 @@ final class PlannerScreen extends FrameLayout {
 
     private void renderForm() {
         Context c = getContext();
-        add(Ui.text(c, "Tell it where and when. It picks the places, and the app works out where to stand and when.",
-                14, false, p.muted), 6);
+        // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
 
         label("Where are you going?", 18);
         EditText where = field("A city, like Lisbon", city, false);
@@ -624,7 +623,7 @@ final class PlannerScreen extends FrameLayout {
             card.addView(mine, ml2);
         }
         if (!i.why.isEmpty()) {
-            TextView why = Ui.text(c, i.why, 13, false, p.muted);
+            Ui.Note why = Ui.note(c, p, Ui.Icon.INFO, i.why);   // 4.14: one line, all of it in its bubble
             LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
             wl.topMargin = Ui.dp(c, 4);
             card.addView(why, wl);
