@@ -1038,6 +1038,11 @@ final class Trip extends FrameLayout {
         TextView where = Ui.text(c, (m.moon ? "Moon " : "Sun ") + m.line.whereAt(), 12.5f, 400, soft);
         where.setSingleLine(true);
         right.addView(where);
+        // 4.22 (owner: "live weather forecast in the trip plan"): the sky at the shot's hour
+        Ui.Note sky = Weather.note(c, p, m.line.subLat, m.line.subLon, m.hit.timeMs, zone(m.line), m.moon, soft);
+        LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
+        skl.topMargin = Ui.dp(c, 3);
+        right.addView(sky, skl);
         String key = Reminders.key(m.line.id, m.moon, m.hit.timeMs);
         boolean on = Reminders.has(c, key);
         String said = (m.moon ? "Moon " : "Sun ") + m.line.where();

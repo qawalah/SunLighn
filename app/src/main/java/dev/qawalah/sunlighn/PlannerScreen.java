@@ -763,6 +763,11 @@ final class PlannerScreen extends FrameLayout {
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
         card.addView(hr, hl2);
+        // 4.22: the forecast at the shot's hour (up to 16 days ahead), live
+        Ui.Note sky = Weather.note(c, p, i.lat, i.lon, sp.timeMs, tz, i.moon, p.muted);
+        LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
+        skl.topMargin = Ui.dp(c, 4);
+        card.addView(sky, skl);
         addSpotCheck(card, shot);
         if (i.fromPlan) {                        // 4.5: one of their own plans
             boolean onDay = !i.day.isEmpty() && i.day.equals(Planner.date(sp.timeMs, tz));

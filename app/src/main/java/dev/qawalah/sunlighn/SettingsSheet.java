@@ -199,6 +199,16 @@ final class SettingsSheet extends FrameLayout {
                             build();
                         }));
 
+        // ---- Weather (4.22) ----
+        card("Weather");
+        named("Forecast", "The sky at each planned shot's hour, in the AI planner and the trip: clouds low and high, the "
+                + "chance of rain, the temperature; green when it helps, red when it may spoil the shot. Up to 16 days ahead, "
+                + "fetched again every hour. From Open-Meteo, free, no key.",
+                Ui.segmented(c, p, new String[]{"Show", "Hide"}, Weather.on(c) ? 0 : 1, i -> {
+                    Weather.set(c, i == 0);
+                    build();
+                }));
+
         addCovers(c);
         addSharing(c);
         addGuides(c);

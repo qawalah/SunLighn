@@ -183,6 +183,9 @@ are never in one list. Saved and Settings are on Home.
   lead is not a photo; JPEG photos only; cut to 16:9 a
   little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
   (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
+- `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
+  ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
+  (`WeatherTest`); Settings, Weather: Show / Hide.
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
@@ -306,6 +309,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Saved, Now, Plan (Home, the middle, 4.8), People, Settings; hidden inside a tool, the viewfinder, search and the guides |
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Both (4.10), Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
+| A line with a cloud (4.22) | The forecast at the shot's hour, green good, red bad | Plan cards, a trip's shot cards |
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
@@ -767,6 +771,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.22.0 (2026-11-30)
+Owner: "Add the possibility to add live weather forecast in the trip plan". Claude's calls (not yet confirmed):
+- **Open-Meteo's forecast** (the provider of the time zone and the ground's height; free, no key): hourly total, low, middle
+  and high clouds, chance of rain, temperature, weather code, visibility, 16 days ahead. "Live": fetched again when an hour
+  old; kept per place (about 5 km) in memory and the cache folder. Sent: the subject's place only.
+- **On each shot's card**, in the AI planner's plan and in the trip's book, one line with a cloud: the sky at the shot's
+  hour said for photography (`Weather.verdict`): **Clear sky** and, for the sun, **High clouds: they may glow** (high or
+  middle clouds over a clear horizon) in green; **Rain likely**, **Fog or haze**, **Low clouds: the sun may be hidden**,
+  **Overcast** in red; else **Partly cloudy** in grey; with the temperature. Past the 16 days: "Forecast from Dec 3".
+  Nothing offline, and nothing for a shot already past.
+- **Settings, Weather: Show / Hide** (its own card). Not done: the forecast in Your shot, the viewfinder or a reminder.
+- Open-Meteo refused this session's machine (its daily limit for the shared address), so the parsing and the verdicts were
+  tested on a sample answer (`WeatherTest`); look on the phone.
 
 ## Decisions for 4.21.0 (2026-11-30)
 Owner: "Add the possibility to edit each shot, for example being unrealistic; I can edit and save in the same plan trip".

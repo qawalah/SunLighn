@@ -54,6 +54,7 @@ public class ScreensTest {
     @Before public void setUp() {
         Heights.enabled = false;
         Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
+        Weather.enabled = false;    // 4.22: no forecast (no network here)
         MainActivity.thumbsOnline = false;
         Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots   // level ground unless a test says otherwise: no network in these tests
         Buildings.enabled = false; // no buildings either (3.14)
