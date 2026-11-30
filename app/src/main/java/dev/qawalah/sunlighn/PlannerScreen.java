@@ -37,7 +37,9 @@ final class PlannerScreen extends FrameLayout {
         void listen(String prompt, java.util.function.Consumer<String> heard);
     }
 
-    private static final int FORM = 0, WORKING = 1, QUESTION = 2, PLAN = 3;
+    private static final int FORM = 0, WORKING = 1, QUESTION = 2, PLAN = 3, DEBUG = 4;
+    /** 4.20: the debug page's questions to Claude and its answers, {question, answer} ("" while it thinks) */
+    private final List<String[]> debugQa = new ArrayList<>();
 
     private final Ui.Palette p;
     private final Host host;
@@ -76,6 +78,8 @@ final class PlannerScreen extends FrameLayout {
     private Planner.Request request;
     private Planner.Answer question;
     private Planner.Plan plan;
+    /** 4.20 (owner: "changing the plan should not start from scratch"): a trip's own shots are being changed */
+    private boolean editing;
 
     PlannerScreen(Context c, Ui.Palette p, Host host) {
         super(c);
@@ -100,6 +104,8 @@ final class PlannerScreen extends FrameLayout {
         scroll.addView(body);
         addView(scroll, new LayoutParams(-1, -1));
         applyPadding();
+        Trip.TripDef again = replacing(c);
+        if (again != null) openTrip(again);
         render();
         Social.pullCameras(c, () -> { if (stage == FORM) render(); });   // a new phone, the same account
     }
@@ -189,6 +195,18 @@ final class PlannerScreen extends FrameLayout {
     /** Back: from the plan or a question, the form (kept); from the form, out. True when it stepped back here. */
     boolean back() {
         if (stage == FORM) return false;
+        if (stage == DEBUG) {                                   // 4.20: the debug page goes back to the plan
+            stage = PLAN;
+            render();
+            return true;
+        }
+        if (editing) {                                          // 4.20: a trip being changed: its plan, then the trip
+            if (stage == PLAN) return false;
+            generation++;
+            stage = plan != null ? PLAN : FORM;
+            render();
+            return true;
+        }
         generation++;
         stage = FORM;
         render();
@@ -228,6 +246,7 @@ final class PlannerScreen extends FrameLayout {
         if (stage == FORM) renderForm();
         else if (stage == WORKING) renderWorking();
         else if (stage == QUESTION) renderQuestion();
+        else if (stage == DEBUG) renderDebug();
         else renderPlan();
     }
 
@@ -503,7 +522,7 @@ final class PlannerScreen extends FrameLayout {
 
     private void renderPlan() {
         Context c = getContext();
-        String summary = city + " · " + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
+        String summary = (city.trim().isEmpty() ? "" : city.trim() + " · ") + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
                 + (days > 1 ? " to " + Fmt.dayShort(c, firstDay + (days - 1) * Spots.DAY, TimeZone.getDefault()) : "")
                 + " · " + cameraNames(request);
         LinearLayout row = new LinearLayout(c);
@@ -515,6 +534,8 @@ final class PlannerScreen extends FrameLayout {
         change.setOnClickListener(v -> back());
         row.addView(change);
         add(row, 6);
+        Trip.TripDef again = editing ? replacing(c) : null;
+        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + ": move or remove a shot below, or ask for more."), 8);
         if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);
         for (int k = 0; k < plan.busy.size(); k++) {          // 4.5: what their plans take, kept clear
             long[] b = plan.busy.get(k);
@@ -540,7 +561,8 @@ final class PlannerScreen extends FrameLayout {
         }
 
         add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
-        EditText ask = field("Swap a sunrise for a sunset, add a moon shot, closer to the old town…", "", true);
+        EditText ask = field(editing ? "Add a moon shot, drop a shot, two more sunsets…"
+                : "Swap a sunrise for a sunset, add a moon shot, closer to the old town…", "", true);
         add(withMic(ask, "What should change?", false), 4);
         TextView redo = Ui.button(c, p, "Change the plan", false);
         redo.setOnClickListener(v -> {
@@ -554,12 +576,111 @@ final class PlannerScreen extends FrameLayout {
             start(words, before);
         });
         add(redo, 8);
-        TextView save = Ui.button(c, p, plan.shots.isEmpty() ? "Save the trip" : "Save the trip · " + plan.shots.size()
+        String saveWords = editing ? "Save the changes" : "Save the trip";
+        TextView save = Ui.button(c, p, plan.shots.isEmpty() ? saveWords : saveWords + " · " + plan.shots.size()
                 + (plan.shots.size() == 1 ? " shot" : " shots"), true);
         save.setAlpha(plan.shots.isEmpty() ? 0.5f : 1f);
         save.setOnClickListener(v -> saveTrip());
         add(save, 18);
         add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like Find the spot. Open a saved shot to count the hills and buildings."), 10);
+        // 4.20 (owner: "allow debugging in the AI planner"): what Claude was asked and how the app worked it out
+        TextView debug = Ui.smallButton(c, p, "Debug the plan");
+        debug.setContentDescription("Debug the plan: what Claude was asked, its answer, and the app's working");
+        debug.setOnClickListener(v -> {
+            stage = DEBUG;
+            render();
+            scroll.scrollTo(0, 0);
+        });
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.topMargin = Ui.dp(c, 14);
+        body.addView(debug, dl);
+    }
+
+    /** 4.20: the plan laid bare: each shot's numbers, the app's working, the prompt and Claude's answer; and Ask Claude. */
+    private void renderDebug() {
+        Context c = getContext();
+        add(Ui.text(c, "Debug the plan", 17, 700, p.text), 6);
+        EditText q = field("Why is the Alamillo shot 2 km away?", "", true);
+        add(withMic(q, "Ask Claude about the plan", false), 8);
+        LinearLayout keys = new LinearLayout(c);
+        TextView ask = Ui.button(c, p, "Ask Claude", true);
+        ask.setOnClickListener(v -> {
+            String words = q.getText().toString().trim();
+            if (words.isEmpty()) {
+                host.say("Type or say a question first.");
+                return;
+            }
+            askDebug(words);
+        });
+        keys.addView(ask, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView copy = Ui.button(c, p, "Copy all", false);
+        copy.setOnClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("SunWhere plan", debugText()));
+            host.say("Copied: the plan's working, the prompt and Claude's answer.");
+        });
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+        cl.setMarginStart(Ui.dp(c, 8));
+        keys.addView(copy, cl);
+        add(keys, 8);
+        for (String[] qa : debugQa) {
+            add(Ui.text(c, qa[0], 14, 700, p.text), 14);
+            TextView a = Ui.text(c, qa[1].isEmpty() ? "Claude is reading the plan…" : qa[1], 14, false, qa[1].isEmpty() ? p.muted : p.text);
+            a.setTextIsSelectable(true);
+            add(a, 4);
+        }
+        TextView t = Ui.text(c, debugText(), 11, false, p.text);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        add(t, 18);
+    }
+
+    private void askDebug(String question) {
+        Context app = getContext().getApplicationContext();
+        String key = Covers.key(app, Covers.CLAUDE);
+        String context = debugText();
+        List<String[]> history = new ArrayList<>();
+        for (String[] qa : debugQa) if (!qa[1].isEmpty()) history.add(qa.clone());
+        String[] entry = {question, ""};
+        debugQa.add(entry);
+        render();
+        new Thread(() -> {
+            String answer;
+            try {
+                answer = Planner.debugAsk(key, context, history, question);
+                if (answer.isEmpty()) answer = "(Claude said nothing.)";
+            } catch (Throwable e) {
+                answer = Planner.reason(e);
+            }
+            final String said = answer;
+            main.post(() -> {
+                entry[1] = said;
+                if (stage == DEBUG) render();
+                speak(said);
+            });
+        }, "planner-debug").start();
+    }
+
+    /** Everything about the plan as plain text: the request, each shot now, the working at planning, the prompt, the answer. */
+    private String debugText() {
+        Context c = getContext();
+        StringBuilder b = new StringBuilder();
+        double[] cam = request.range();
+        b.append(String.format(java.util.Locale.US, "REQUEST\n%s · %d days from %s · %s (%.0f–%.0f mm full frame) · %s\n",
+                city, days, Planner.date(request.firstDay, request.tz), cameraNames(request), cam[0], cam[1],
+                request.drone ? "drone" : "on foot"));
+        b.append("\nSHOTS NOW\n");
+        for (Planner.Shot s : plan.byTime()) {
+            double[] lens = Planner.lenses(s.idea, cam);
+            Spots.Ask a = Planner.ask(s.idea, lens);
+            b.append(Planner.traceAsk(s.idea, lens, a, a.works())).append("\n  → ")
+                    .append(Planner.date(s.spot().timeMs, request.tz)).append(' ').append(Fmt.time(c, s.spot().timeMs, request.tz))
+                    .append(": ").append(Planner.traceSpot(s)).append(" (").append(s.days.size()).append(" days work)\n");
+        }
+        if (!plan.trace.isEmpty()) b.append("\nWORKING AT PLANNING\n").append(String.join("\n", plan.trace)).append('\n');
+        b.append("\nPROMPT SENT TO CLAUDE\n").append(Planner.lastPrompt.isEmpty() ? "(none kept: made before this start of the app)" : Planner.lastPrompt);
+        b.append("\n\nCLAUDE'S ANSWER\n").append(Planner.lastAnswer.isEmpty() ? "(none kept)" : Planner.lastAnswer);
+        return b.toString();
     }
 
     /** One shot: when, the subject, how; Another day and Remove. */
@@ -1085,7 +1206,9 @@ final class PlannerScreen extends FrameLayout {
                 if (gen != generation) return;
                 main.removeCallbacks(tick);
                 if (result instanceof Planner.Plan) {
+                    Planner.Plan was = plan;
                     plan = (Planner.Plan) result;
+                    if (editing && was != null) keepShots(was, plan);
                     stage = PLAN;
                     speak(spoken(plan));
                 } else if (result instanceof Planner.Answer) {
@@ -1110,6 +1233,19 @@ final class PlannerScreen extends FrameLayout {
         }, "planner").start();
     }
 
+    /** 4.20: a plan asked again while a trip is changed: a shot of the same subject stays that shot, on the day it had. */
+    private static void keepShots(Planner.Plan was, Planner.Plan now) {
+        for (Planner.Shot n : now.shots) for (Planner.Shot o : was.shots) {
+            if (o.lineId == null || !o.idea.name.equalsIgnoreCase(n.idea.name)) continue;
+            boolean taken = false;
+            for (Planner.Shot m : now.shots) taken |= o.lineId.equals(m.lineId);
+            if (taken) continue;
+            n.lineId = o.lineId;
+            for (int k = 0; k < n.days.size(); k++) if (Math.abs(n.days.get(k).timeMs - o.spot().timeMs) < 3600000L) n.pick = k;
+            break;
+        }
+    }
+
     /** The plan in a few spoken sentences: how many shots, then the first three, when and where. */
     private String spoken(Planner.Plan p) {
         Context c = getContext();
@@ -1132,6 +1268,55 @@ final class PlannerScreen extends FrameLayout {
         return b.toString();
     }
 
+    /**
+     * 4.20 (owner: "it should allow me to move the shot to a different day, or sunset or sunrise, or delete or add more
+     * shots using AI"): the trip's shots as the plan, each with its keys (Another day, Sunset / Sunrise, Height, Remove);
+     * Change it by asking adds or changes shots with Claude; Save the changes keeps each shot's id.
+     */
+    private void openTrip(Trip.TripDef t) {
+        Context c = getContext();
+        List<Cameras.Camera> cams = Cameras.load(c);
+        Planner.Request r = new Planner.Request();
+        r.city = city.trim();
+        r.days = t.days;
+        r.firstDay = t.start;
+        r.cameras = cams.isEmpty() ? new ArrayList<>(java.util.Collections.singletonList(Cameras.usualPhone()))
+                : pick(cams, Cameras.chosenSet(c, cams.size()));
+        r.camera = r.cameras.get(0);
+        r.bodies = bodies;
+        r.drone = drone;
+        r.wishes = wishes;
+        r.plans = plans == null ? "" : plans;
+        Planner.Plan pl = new Planner.Plan();
+        long end = t.start + t.days * Spots.DAY;
+        List<Trip.Line> lines = new ArrayList<>();
+        for (Trip.Line l : Trip.loadLines(c)) if (l.timeMs >= t.start && l.timeMs < end) lines.add(l);
+        lines.sort((a, b) -> Long.compare(a.timeMs, b.timeMs));
+        double lat = 0, lon = 0;
+        for (Trip.Line l : lines) {
+            String json = prefs.getString("plan_idea_" + l.id, "");
+            if (r.tz == TimeZone.getDefault() && !json.isEmpty()) {
+                try {
+                    r.tz = TimeZone.getTimeZone(new org.json.JSONObject(json).optString("tz", TimeZone.getDefault().getID()));
+                } catch (org.json.JSONException ignored) {
+                }
+            }
+            Planner.Shot s = Planner.fromLine(l, Planner.kept(json), t.start, t.days, r.range(), r.drone);
+            if (s == null) pl.leftOut.add(new String[]{l.name, "it no longer works on the trip's days"});
+            else pl.shots.add(s);
+            lat += l.subLat / lines.size();
+            lon += l.subLon / lines.size();
+        }
+        r.lat = lat;
+        r.lon = lon;
+        request = r;
+        plan = pl;
+        firstDay = t.start;
+        days = t.days;
+        editing = true;
+        stage = PLAN;
+    }
+
     /** 4.17: the trip this plan replaces (opened from its Change the plan), or null for a new trip. */
     private Trip.TripDef replacing(Context c) {
         String id = prefs.getString("plan_replace", null);
@@ -1152,18 +1337,59 @@ final class PlannerScreen extends FrameLayout {
         // 4.17 (owner: "the ability to re-plan"): opened from a trip's Change the plan, the trip keeps its name and takes
         // the new days, and the shots it had on its old days make way for the new plan's
         Trip.TripDef old = replacing(c);
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        for (Planner.Shot s : order) if (s.lineId != null) keep.add(s.lineId);
         if (old != null) {
             long end = old.start + old.days * 86_400_000L;
-            for (Trip.Line l : Trip.loadLines(c)) if (l.timeMs >= old.start && l.timeMs < end) Trip.removeShot(c, l.id);
+            for (Trip.Line l : Trip.loadLines(c))
+                if (l.timeMs >= old.start && l.timeMs < end && !keep.contains(l.id)) Trip.removeShot(c, l.id);
         }
-        for (Planner.Shot s : order) Trip.addShot(c, Planner.line(s, cityName));
+        android.content.SharedPreferences.Editor ideas = prefs.edit();
+        List<Trip.Line> all = Trip.loadLines(c);
+        List<Planner.Shot> fresh = new ArrayList<>();
+        for (Planner.Shot s : order) {
+            int at = -1;
+            for (int k = 0; k < all.size() && s.lineId != null; k++) if (all.get(k).id.equals(s.lineId)) at = k;
+            if (at < 0) {
+                fresh.add(s);
+                continue;
+            }
+            // 4.20: a shot the trip had stays itself (its id, name, photos and framing); its moment and spot follow the plan
+            Trip.Line o = all.get(at), n = Planner.line(s, cityName);
+            Trip.Line m = new Trip.Line(o.id, o.name, n.youLat, n.youLon, n.subLat, n.subLon, n.mode);
+            m.height = n.height;
+            m.kind = n.kind;
+            m.timeMs = n.timeMs;
+            m.moon = n.moon;
+            m.named = o.named;
+            m.subjectName = n.subjectName;
+            m.panDeg = o.panDeg;
+            m.pitch = o.pitch;
+            m.tool = n.tool;
+            m.city = o.city != null ? o.city : n.city;
+            all.set(at, m);
+            String was = Reminders.key(o.id, o.moon, o.timeMs);
+            if (o.timeMs != m.timeMs && Reminders.has(c, was)) {     // the reminder goes with it
+                Reminders.remove(c, was);
+                if (m.timeMs > System.currentTimeMillis())
+                    Reminders.add(c, new Reminders.Item(Reminders.key(m.id, m.moon, m.timeMs), m.timeMs,
+                            (m.moon ? "Moon " : "Sun ") + m.whereAt() + " at " + Fmt.time(c, m.timeMs, request.tz), m.name));
+            }
+            ideas.putString("plan_idea_" + o.id, Planner.keep(s.idea, request.tz));
+        }
+        Trip.saveLines(c, all);
+        for (Planner.Shot s : fresh) {
+            Trip.Line l = Trip.addShot(c, Planner.line(s, cityName));
+            ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
+        }
+        ideas.apply();
         if (old != null) {
-            List<Trip.TripDef> all = Trip.loadTrips(c);
-            for (Trip.TripDef t : all) if (t.id.equals(old.id)) {
+            List<Trip.TripDef> trips = Trip.loadTrips(c);
+            for (Trip.TripDef t : trips) if (t.id.equals(old.id)) {
                 t.start = firstDay;
                 t.days = span;
             }
-            Trip.saveTrips(c, all, old.id);
+            Trip.saveTrips(c, trips, old.id);
             prefs.edit().remove("plan_replace").apply();
         } else {
             // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)

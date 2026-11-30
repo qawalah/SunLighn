@@ -614,9 +614,7 @@ final class Trip extends FrameLayout {
                 }
                 int unknown = 0;
                 for (Line l : lines) if (l.city == null) unknown++;
-                if (!Covers.working.isEmpty()) {
-                    note("Claude is drawing the cover of " + String.join(", ", Covers.working) + " (about a minute each).");
-                } else if (drawn < real || unknown > 0) {
+                if (Covers.working.isEmpty() && (drawn < real || unknown > 0)) {   // 4.19.1: drawing is said on the cover
                     LinearLayout row = row();
                     row.addView(Ui.text(c, drawn + " of " + real + " cities have a cover"
                             + (unknown > 0 ? "; " + unknown + " shots wait for their city" : "") + ".", 14, false, p.muted),
@@ -1436,6 +1434,9 @@ final class Trip extends FrameLayout {
         android.graphics.Bitmap cover = real ? Covers.cached(c, city) : null;
         if (real && cover == null)
             Covers.make(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
+        // 4.19.1 (owner): while Claude draws it, the city shows a plain booklet cover saying so inside it
+        boolean making = real && cover == null && Covers.working.contains(city);
+        if (making) cover = Covers.blank();
         if (cover != null) {
             FrameLayout banner = new FrameLayout(c);
             android.widget.ImageView img = new android.widget.ImageView(c);
@@ -1445,7 +1446,7 @@ final class Trip extends FrameLayout {
             banner.addView(img, new FrameLayout.LayoutParams(-1, -1));
             // A drawn cover (Claude) is a paper booklet: dark words on it, the app's name at the foot (owner's picture,
             // 3.30). A photo or a painting gets a shade and white words.
-            boolean paper = Covers.source(c) == Covers.CLAUDE;
+            boolean paper = making || Covers.source(c) == Covers.CLAUDE;
             if (!paper) {
                 View shade = new View(c);
                 shade.setBackground(new android.graphics.drawable.GradientDrawable(
@@ -1472,10 +1473,16 @@ final class Trip extends FrameLayout {
             int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
             banner.addView(words, new FrameLayout.LayoutParams(paper ? (int) (bw * 0.42f) : -1, -1));   // clear of the skyline
             // 4.12 (owner: "why are you repeating the app name in every city"): no "SunWhere" on each cover
+            if (making) {                                  // 4.19.1: said small, inside the cover, under its ruled line
+                TextView w = Ui.text(c, "Drawing the cover…", 11, false, 0xFF5E5D5A);
+                FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+                wl.setMargins(0, 0, Ui.dp(c, 12), Ui.dp(c, 4));
+                banner.addView(w, wl);
+            }
             if (paper) banner.setElevation(Ui.dp(c, 3));
             // 3.34: a tap folds or opens the city; press and hold offers Rename and Redraw the cover
             banner.setOnClickListener(v -> toggleFold(city));
-            banner.setOnLongClickListener(v -> { cityMenu(city, any, true); return true; });
+            banner.setOnLongClickListener(v -> { cityMenu(city, any, !making); return true; });
             banner.setClipToOutline(true);
             android.graphics.drawable.GradientDrawable round = new android.graphics.drawable.GradientDrawable();
             round.setCornerRadius(Ui.dp(c, 14));

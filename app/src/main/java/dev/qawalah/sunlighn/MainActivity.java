@@ -3426,7 +3426,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** 4.17 (owner: "the ability to re-plan"): the AI planner on a trip's city and days; saving replaces its shots. */
     @Override public void replan(Trip.TripDef t, String city) {
-        prefs.edit().putString("plan_replace", t.id).putLong("plan_first", t.start).putInt("plan_days", t.days)
+        prefs.edit().putString("plan_replace", t.id).putString("trip_pick", t.id).putLong("plan_first", t.start).putInt("plan_days", t.days)
                 .putString("plan_city", city == null || city.isEmpty() ? prefs.getString("plan_city", "") : city).apply();
         if (trip != null) closeTrip();
         showPlanner();
@@ -3443,6 +3443,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (planner == null) return;
         root.removeView(planner);
         planner = null;
+        // 4.20 (owner: "when I press back it takes me to home"): opened from a trip's Change the plan, it goes back there
+        if (prefs.getString("plan_replace", null) != null) {
+            prefs.edit().remove("plan_replace").putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();
+            if (trip != null) closeTrip();
+            showTrip();
+        }
     }
 
     @Override public void plannerSaved(int shots) {

@@ -150,6 +150,7 @@ final class Landmarks {
         File dir = new File(c.getFilesDir(), "landmarks");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
+        refreshOnce(dir);
         File jpg = new File(dir, k + ".jpg"), txt = new File(dir, k + ".txt"), none = new File(dir, k + ".none");
         if (jpg.exists()) {
             Bitmap b = BitmapFactory.decodeFile(jpg.getPath());
@@ -176,6 +177,19 @@ final class Landmarks {
         return new Photo(out, f.credit);
     }
 
+    /** 4.20: photos found by the old rules (some of another place) are found again once. */
+    private static void refreshOnce(File dir) {
+        File mark = new File(dir, "rules-2");
+        if (mark.exists()) return;
+        File[] all = dir.listFiles();
+        if (all != null) for (File f : all) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        try {
+            new FileOutputStream(mark).close();
+        } catch (java.io.IOException ignored) {
+        }
+    }
+
     private static boolean online(Context c) {
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -191,54 +205,98 @@ final class Landmarks {
     private static final String WP = "https://en.wikipedia.org/w/api.php?format=json&formatversion=2&action=query";
     private static final String COMMONS = "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&action=query";
 
+    /** 4.20: how far from the landmark an article's or a photo's own place may be. */
+    static final double NEAR = 3000;
+
+    /**
+     * 4.20 (owner: "some pictures don't match the subject, some places have none"): a photo that is of the landmark. An
+     * article or a file counts only when its title shares a word of the landmark's own name (not the city's, not a word
+     * like "mosque") and, when it has a place, stands within 3 km; the nearest wins, never the search's order (a search
+     * for a station in Madinah put "Medina" and "Hejaz railway" first: the Prophet's Mosque and Damascus). Tried in turn:
+     * the article Claude named; Wikipedia articles placed within 1 km; a Wikipedia search; Commons photos taken within
+     * 1 km; a Commons search. An article whose lead picture is not a photo gives its Wikidata picture instead.
+     */
     static Found find(String name, String wiki, String city, double lat, double lon) throws Exception {
-        String file = null;
+        String props = "&prop=pageimages|coordinates|pageprops&ppprop=wikibase_item&piprop=name&redirects=1";
         if (wiki != null && !wiki.isEmpty()) {
-            JSONObject o = json(WP + "&prop=pageimages|coordinates&piprop=name&redirects=1&titles=" + enc(wiki));
-            if (o != null) file = pickArticle(o, name, lat, lon, false);
-        }
-        if (file == null) {
-            JSONObject o = json(WP + "&generator=search&gsrlimit=5&prop=pageimages|coordinates&piprop=name&redirects=1&gsrsearch="
-                    + enc(name + (city == null || city.isEmpty() ? "" : " " + city)));
-            if (o != null) file = pickArticle(o, name, lat, lon, true);
-        }
-        if (file != null) {
-            JSONObject o = json(WP + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=" + W + "&titles=" + enc("File:" + file));
-            Found f = o == null ? null : imageInfo(firstPage(o), file);
+            Found f = article(json(WP + props + "&titles=" + enc(wiki)), name, city, lat, lon, true);
             if (f != null) return f;
         }
-        JSONObject o = json(COMMONS + "&generator=geosearch&ggsradius=400&ggsnamespace=6&ggslimit=30&ggscoord=" + lat + "%7C" + lon
-                + "&prop=imageinfo|coordinates&iiprop=url|extmetadata&iiurlwidth=" + W);
-        return o == null ? null : pickCommons(o, name, lat, lon);
+        Found f = article(json(WP + "&generator=geosearch&ggsradius=1000&ggslimit=30&ggscoord=" + lat + "%7C" + lon + props),
+                name, city, lat, lon, false);
+        if (f != null) return f;
+        f = article(json(WP + "&generator=search&gsrlimit=10&gsrsearch=" + enc(name + (city == null || city.isEmpty() ? "" : " " + city))
+                + props), name, city, lat, lon, false);
+        if (f != null) return f;
+        String files = "&prop=imageinfo|coordinates&iiprop=url|extmetadata&iiurlwidth=" + W;
+        f = pickCommons(json(COMMONS + "&generator=geosearch&ggsradius=1000&ggsnamespace=6&ggslimit=50&ggscoord=" + lat + "%7C" + lon
+                + files), name, city, lat, lon);
+        if (f != null) return f;
+        return pickCommons(json(COMMONS + "&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch="
+                + enc(name + (city == null || city.isEmpty() ? "" : " " + city)) + files), name, city, lat, lon);
+    }
+
+    /** The photo of the best article in an answer (see {@link #pickArticle}), its Wikidata picture when its own is not one. */
+    private static Found article(JSONObject o, String name, String city, double lat, double lon, boolean named) {
+        JSONObject page = o == null ? null : pickArticle(o, name, city, lat, lon, named);
+        if (page == null) return null;
+        String file = page.optString("pageimage", "");
+        if (!isPhoto(file)) {
+            JSONObject pp = page.optJSONObject("pageprops");
+            file = pp == null ? null : wikidataPicture(pp.optString("wikibase_item", ""));
+        }
+        if (file == null || !isPhoto(file)) return null;
+        try {
+            JSONObject info = json(COMMONS + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=" + W + "&titles=" + enc("File:" + file));
+            return info == null ? null : imageInfo(firstPage(info), file);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The picture (P18) of a Wikidata item, a Commons file name, or null. */
+    private static String wikidataPicture(String item) {
+        if (item == null || !item.matches("Q\\d+")) return null;
+        JSONObject o = json("https://www.wikidata.org/w/api.php?format=json&action=wbgetclaims&property=P18&entity=" + item);
+        JSONArray p18 = o == null || o.optJSONObject("claims") == null ? null : o.optJSONObject("claims").optJSONArray("P18");
+        if (p18 == null || p18.length() == 0) return null;
+        JSONObject snak = p18.optJSONObject(0).optJSONObject("mainsnak");
+        JSONObject dv = snak == null ? null : snak.optJSONObject("datavalue");
+        String f = dv == null ? "" : dv.optString("value", "");
+        return f.isEmpty() ? null : f.replace(' ', '_');
     }
 
     /**
-     * The lead photo of the best article: one whose photo is a JPEG and that stands within 5 km of the landmark (an
-     * article with no place is taken only when its title shares a word with the name, and for a search only then).
+     * The best article: its title shares a word of the landmark's own name, and it stands within {@link #NEAR} (the
+     * nearest wins). One with no place is taken only when Claude named it, and only when no placed one fits. Its lead
+     * picture or Wikidata item is read by {@link #article}.
      */
-    static String pickArticle(JSONObject o, String name, double lat, double lon, boolean search) {
+    static JSONObject pickArticle(JSONObject o, String name, String city, double lat, double lon, boolean named) {
         JSONArray pages = o.optJSONObject("query") == null ? null : o.optJSONObject("query").optJSONArray("pages");
         if (pages == null) return null;
-        List<JSONObject> list = new ArrayList<>();
-        for (int i = 0; i < pages.length(); i++) list.add(pages.optJSONObject(i));
-        list.sort((a, b) -> Integer.compare(a.optInt("index", 0), b.optInt("index", 0)));
-        for (JSONObject p : list) {
+        JSONObject best = null, unplaced = null;
+        double bestD = Double.MAX_VALUE;
+        for (int i = 0; i < pages.length(); i++) {
+            JSONObject p = pages.optJSONObject(i);
             if (p == null || p.optBoolean("missing", false)) continue;
-            String img = p.optString("pageimage", "");
-            if (!isPhoto(img)) continue;
+            if (!named && !sharesWord(p.optString("title", ""), name, city)) continue;
+            if (p.optString("pageimage", "").isEmpty() && p.optJSONObject("pageprops") == null) continue;
             JSONArray co = p.optJSONArray("coordinates");
             if (co != null && co.length() > 0) {
                 JSONObject c0 = co.optJSONObject(0);
-                if (Astro.distance(lat, lon, c0.optDouble("lat"), c0.optDouble("lon")) > 5000) continue;
-            } else if (search && !sharesWord(p.optString("title", ""), name)) continue;
-            return img;
+                double d = Astro.distance(lat, lon, c0.optDouble("lat"), c0.optDouble("lon"));
+                if (d <= NEAR && d < bestD) {
+                    best = p;
+                    bestD = d;
+                }
+            } else if (named && unplaced == null) unplaced = p;
         }
-        return null;
+        return best != null ? best : unplaced;
     }
 
-    /** The nearest Commons photo within the radius whose file name shares a word with the landmark's. */
-    static Found pickCommons(JSONObject o, String name, double lat, double lon) {
-        JSONArray pages = o.optJSONObject("query") == null ? null : o.optJSONObject("query").optJSONArray("pages");
+    /** The nearest Commons photo whose file name shares a word of the landmark's own name, within {@link #NEAR} when placed. */
+    static Found pickCommons(JSONObject o, String name, String city, double lat, double lon) {
+        JSONArray pages = o == null || o.optJSONObject("query") == null ? null : o.optJSONObject("query").optJSONArray("pages");
         if (pages == null) return null;
         Found best = null;
         double bestD = Double.MAX_VALUE;
@@ -246,10 +304,13 @@ final class Landmarks {
             JSONObject p = pages.optJSONObject(i);
             if (p == null) continue;
             String title = p.optString("title", "").replaceFirst("^File:", "");
-            if (!isPhoto(title) || !sharesWord(title, name)) continue;
-            double d = 0;
+            if (!isPhoto(title) || !sharesWord(title, name, city)) continue;
+            double d = NEAR;                                   // a file with no place ranks after the placed ones
             JSONArray co = p.optJSONArray("coordinates");
-            if (co != null && co.length() > 0) d = Astro.distance(lat, lon, co.optJSONObject(0).optDouble("lat"), co.optJSONObject(0).optDouble("lon"));
+            if (co != null && co.length() > 0) {
+                d = Astro.distance(lat, lon, co.optJSONObject(0).optDouble("lat"), co.optJSONObject(0).optDouble("lon"));
+                if (d > NEAR) continue;
+            }
             Found f = imageInfo(p, title);
             if (f != null && d < bestD) {
                 best = f;
@@ -284,9 +345,16 @@ final class Landmarks {
     }
 
     /** Do the two share a word of four letters or more (not "the", "park", "tower" alone)? */
-    static boolean sharesWord(String a, String b) {
-        Set<String> generic = new HashSet<>(java.util.Arrays.asList("park", "tower", "palace", "house", "museum", "mosque",
-                "church", "street", "road", "beach", "city", "with", "from", "view", "rocks", "building", "bridge", "garden"));
+    static boolean sharesWord(String a, String b) { return sharesWord(a, b, null); }
+
+    /** 4.20: the same, leaving out the city's own words ("Madinah" in "Hejaz Railway Station (Madinah)" is not the station). */
+    static boolean sharesWord(String a, String b, String city) {
+        Set<String> generic = new HashSet<>(java.util.Arrays.asList("park", "tower", "towers", "palace", "house", "museum",
+                "mosque", "church", "street", "road", "beach", "city", "with", "from", "view", "rocks", "building", "bridge",
+                "garden", "gardens", "station", "square", "centre", "center", "great", "grand", "old", "new", "saint",
+                "national", "central", "minaret", "minarets", "mount", "lake", "river", "gate", "market", "souq", "fort",
+                "castle", "cathedral", "temple", "monument", "plaza", "hotel", "district", "historic", "island"));
+        if (city != null) for (String w : city.toLowerCase(Locale.ROOT).split("[^\\p{L}0-9]+")) generic.add(w);
         Set<String> wa = new HashSet<>();
         for (String w : a.toLowerCase(Locale.ROOT).split("[^\\p{L}0-9]+")) if (w.length() >= 4 && !generic.contains(w)) wa.add(w);
         for (String w : b.toLowerCase(Locale.ROOT).split("[^\\p{L}0-9]+")) if (wa.contains(w)) return true;

@@ -102,7 +102,14 @@ final class Planner {
         String heightFrom = "estimate";
         /** 4.11 (owner: "each shot to show the landmark, from a real picture"): its English Wikipedia article, or "" */
         String wiki = "";
+        /** 4.20 (owner: "ridiculously far shots"): the farthest the spot may be from the subject (on foot, {@link #ON_FOOT_MAX}). */
+        double maxDist = Spots.FARTHEST;
+        /** 4.20: a shot rebuilt from a saved one with no idea kept: the distance it had, kept as it is (metres; 0: none). */
+        double fixedDist;
     }
+
+    /** 4.20: on foot, no spot farther than this from its subject. */
+    static final double ON_FOOT_MAX = 1500;
 
     /** 4.5: a time their plans already take (a tour, a museum, a dinner), so no shot is put in it. */
     static final class Busy {
@@ -123,6 +130,8 @@ final class Planner {
         final List<Spots.Spot> days;
         int pick;
         double lens;
+        /** 4.20: the saved shot this one is (a trip being changed): saving keeps its id, so its photos and reminder stay */
+        String lineId;
         Shot(Idea idea, List<Spots.Spot> days) {
             this.idea = idea;
             this.days = days;
@@ -138,6 +147,8 @@ final class Planner {
         /** 4.5: the times their plans take, {from, to} ms, and what each is */
         final List<long[]> busy = new ArrayList<>();
         final List<String> busyWhat = new ArrayList<>();
+        /** 4.20 (debugging): for each idea, what Claude asked and what the app made of it */
+        final List<String> trace = new ArrayList<>();
 
         /** 4.11 (owner: "make the shots to be in time order, not split by moon or sun"): every shot, soonest first. */
         List<Shot> byTime() {
@@ -169,8 +180,12 @@ final class Planner {
             a.lo = Math.max(0, Math.min(40, Math.min(i.lo, i.hi)));
             a.hi = Math.max(a.lo + 0.5, Math.min(40, Math.max(i.lo, i.hi)));
         }
-        a.dMin = Spots.distanceForLens(i.height, lens[0], false);
-        a.dMax = Spots.distanceForLens(i.height, lens[1], false);
+        a.dMax = Math.min(Spots.distanceForLens(i.height, lens[1], false), i.maxDist);
+        a.dMin = Math.min(Spots.distanceForLens(i.height, lens[0], false), a.dMax);
+        if (i.fixedDist > 0) {                           // 4.20: an old saved shot keeps its distance
+            a.sits = Spots.HEIGHT;
+            a.dMin = a.dMax = i.fixedDist;
+        }
         return a;
     }
 
@@ -216,8 +231,13 @@ final class Planner {
             double[] lens = lenses(i, camera);
             Spots.Ask a = ask(i, lens);
             double[] works = a.works();
+            String asked = traceAsk(i, lens, a, works);
             if (works[0] > works[1] + 1e-6) {
-                plan.leftOut.add(new String[]{i.name, "the " + body(i) + " cannot sit there at the distances your lenses frame it"});
+                String why = i.maxDist < Spots.FARTHEST && Spots.distanceFor(a.sits, i.height, a.hi) > i.maxDist
+                        ? "the " + body(i) + " that high on it needs you farther than " + Fmt.distance(i.maxDist) + " away"
+                        : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
+                plan.leftOut.add(new String[]{i.name, why});
+                plan.trace.add(asked + "\n  → left out: " + why);
                 continue;
             }
             double minLit = i.moon ? 0.5 : 0;
@@ -228,6 +248,7 @@ final class Planner {
             if (all.isEmpty()) {
                 plan.leftOut.add(new String[]{i.name, i.moon ? "the moon is never that high and half lit on these days"
                         : "the sun never stands that way on these days"});
+                plan.trace.add(asked + "\n  → left out: no day in the visit has the " + body(i) + " at those heights and distances");
                 continue;
             }
             int pick = -1;
@@ -259,9 +280,12 @@ final class Planner {
                 }
             }
             if (pick < 0) {
-                plan.leftOut.add(new String[]{i.name, anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
+                String why = anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
                         : anyFree ? "every time it works falls in something you have planned"
-                        : "every time it works another shot is planned"});
+                        : "every time it works another shot is planned";
+                plan.leftOut.add(new String[]{i.name, why});
+                plan.trace.add(asked + "\n  → " + all.size() + " days work; left out: " + why
+                        + (bad.isEmpty() ? "" : " (" + bad.size() + " spots ruled out on the ground)"));
                 continue;
             }
             // 4.11.1: the days found unfit are not offered again under Another day
@@ -272,9 +296,103 @@ final class Planner {
             s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
             taken.add(s.spot().timeMs);
             plan.shots.add(s);
+            plan.trace.add(asked + "\n  → " + all.size() + " days work" + (bad.isEmpty() ? "" : ", " + bad.size()
+                    + " spots ruled out on the ground") + "; picked " + date(s.spot().timeMs, tz) + ": " + traceSpot(s));
         }
         return plan;
     }
+
+    /** 4.20 (debugging): what Claude asked of an idea and the distances the app allows it, in one block of plain words. */
+    static String traceAsk(Idea i, double[] lens, Spots.Ask a, double[] works) {
+        return String.format(Locale.US, "%s · %s %.0f m (%s) · %s %s, %s · %s · heights %.1f°–%.1f° · lens %.0f–%.0f mm\n"
+                        + "  app: lenses used %.0f–%.0f mm frame it from %s to %s%s; the heights put you %s",
+                i.name, KIND_WORDS[i.kind], i.height, i.heightFrom, body(i), SITS_WORDS[i.sits],
+                i.behindYou ? "behind_you" : "behind_subject", LIGHT_WORDS[i.light], i.lo, i.hi, i.lensLo, i.lensHi,
+                lens[0], lens[1], Fmt.distance(a.dMin), Fmt.distance(a.dMax),
+                i.maxDist < Spots.FARTHEST ? " (on foot, at most " + Fmt.distance(i.maxDist) + ")" : "",
+                works[0] > works[1] + 1e-6 ? "nowhere in that range" : a.heightSetsDistance()
+                        ? Fmt.distance(works[0]) + " to " + Fmt.distance(works[1]) + " away"
+                        : Fmt.distance(Math.sqrt(a.dMin * a.dMax)) + " away (the height does not set it)");
+    }
+
+    /** 4.20: a shot's chosen day in numbers. */
+    static String traceSpot(Shot s) {
+        Spots.Spot sp = s.spot();
+        return String.format(Locale.US, "%s, %.1f° up, distance %s, lens %.0f mm", sp.rises ? "rising" : "setting", sp.alt,
+                Fmt.distance(sp.dist), s.lens);
+    }
+
+    /**
+     * 4.20 (owner: "changing the plan should not start from scratch"): a saved shot of a trip as a shot of the plan again,
+     * from the idea kept when it was saved, or (a shot saved before 4.20) one made from the shot itself: its subject, its
+     * side, the body's height at its moment and its distance. Its days are every day of the trip it works on its side
+     * (or both, by the idea's light), the one shown the saved moment's. Null when it works on none.
+     */
+    static Shot fromLine(Trip.Line l, Idea kept, long firstDay, int days, double[] camera, boolean drone) {
+        double dist = Astro.distance(l.youLat, l.youLon, l.subLat, l.subLon);
+        double[] at = l.moon ? Astro.moon(l.timeMs, l.subLat, l.subLon) : Astro.sun(l.timeMs, l.subLat, l.subLon);
+        double[] later = l.moon ? Astro.moon(l.timeMs + 600000, l.subLat, l.subLon) : Astro.sun(l.timeMs + 600000, l.subLat, l.subLon);
+        boolean rises = later[1] > at[1];
+        Idea i = kept;
+        if (i == null) {
+            i = new Idea();
+            i.name = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name;
+            i.lat = l.subLat;
+            i.lon = l.subLon;
+            i.kind = Math.max(0, Math.min(FrameMath.KIND_HEIGHTS.length - 1, l.kind));
+            i.height = l.height > 0 ? l.height : FrameMath.KIND_HEIGHTS[i.kind];
+            i.moon = l.moon;
+            i.behindYou = l.mode == 1;
+            i.fixedDist = Math.max(Spots.NEAREST, dist);
+            i.lo = Math.max(0, at[1] - 1);
+            i.hi = Math.max(i.lo + 0.5, at[1] + 1);
+            i.light = rises ? Spots.RISES : Spots.SETS;
+        }
+        // a shot already planned is never dropped for the on-foot reach (it was planned before the reach was kept)
+        i.maxDist = drone ? Spots.FARTHEST : Math.max(ON_FOOT_MAX, dist + 1);
+        double[] lens = lenses(i, camera);
+        Spots.Ask a = ask(i, lens);
+        double minLit = i.moon ? 0.5 : 0;
+        List<Spots.Spot> all = new ArrayList<>();
+        if (i.light != Spots.RISES) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        if (all.isEmpty()) return null;
+        all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        Shot s = new Shot(i, all);
+        s.pick = nearest(all, l.timeMs);
+        s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
+        s.lineId = l.id;
+        return s;
+    }
+
+    /** 4.20: an idea as kept beside its saved shot (Claude's words for it, the time zone, where its height came from). */
+    static String keep(Idea i, TimeZone tz) {
+        try {
+            JSONObject o = ideasJsonArray(java.util.Collections.singletonList(i)).getJSONObject(0);
+            return o.put("tz", tz.getID()).put("height_from", i.heightFrom).put("fixed_dist", i.fixedDist).toString();
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+
+    /** 4.20: the idea kept beside a saved shot, or null. */
+    static Idea kept(String json) {
+        if (json == null || json.isEmpty()) return null;
+        try {
+            JSONObject o = new JSONObject(json);
+            Answer a = parse(new JSONObject().put("ideas", new JSONArray().put(o)).toString(), 2);
+            if (a.ideas.isEmpty()) return null;
+            Idea i = a.ideas.get(0);
+            i.heightFrom = o.optString("height_from", i.heightFrom);
+            i.fixedDist = o.optDouble("fixed_dist", 0);
+            return i;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** 4.20: the last request to Claude and its answer, as sent and as read (for the planner's debug page). */
+    static volatile String lastPrompt = "", lastAnswer = "";
 
     /**
      * 4.11.1: what is wrong with standing at this spot on foot, in words, or null when nothing is known to be: on water,
@@ -443,7 +561,12 @@ final class Planner {
         b.append(r.cameras.size() > 1 ? "Cameras (they bring all of them): " : "Camera: ").append(r.cameraWords())
                 .append(String.format(Locale.US, "; in full-frame terms %.0f to %.0f mm (a phone's 1x is about 24 mm)\n", range[0], range[1]));
         b.append("Light: ").append(r.bodies == 0 ? "the sun only" : r.bodies == 1 ? "the moon only" : "the sun and the moon").append('\n');
-        b.append(r.drone ? "They fly a drone: a spot may be over water or a roof.\n" : "On foot: spots must be on land.\n");
+        b.append(r.drone ? "They fly a drone: a spot may be over water or a roof.\n" : "On foot: spots must be on land, and the "
+                + "app keeps none farther than " + Math.round(ON_FOOT_MAX) + " m from its subject.\n");
+        b.append("Distance: for on_top the photographer stands about height_m / tan(body height) from the subject (middle: "
+                + "half that); a 140 m tower with the body on top at 5 degrees means 1.6 km away, at 15 degrees 520 m. So for "
+                + "a tall subject choose higher bodies, or horizon or behind_you; aim for 150 m to 1.2 km. The longest lens "
+                + "only matters for framing, never pick heights that need a long walk away.\n");
         if (!r.wishes.trim().isEmpty()) b.append("Their words: ").append(r.wishes.trim()).append('\n');
         if (!r.plans.trim().isEmpty()) {
             b.append("What they have planned already (attractions, tours, meals; their words): ").append(r.plans.trim())
@@ -638,7 +761,7 @@ final class Planner {
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
                     .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM)
                             .format(JsonOutputFormat.builder().schema(schema()).build()).build())
-                    .addUserMessage(prompt(r, Locale.getDefault()))
+                    .addUserMessage(lastPrompt = prompt(r, Locale.getDefault()))
                     .build();
             Message m = client.messages().create(params);
             if (m.stopReason().map(StopReason.REFUSAL::equals).orElse(false)) {
@@ -648,7 +771,37 @@ final class Planner {
             }
             StringBuilder text = new StringBuilder();
             m.content().forEach(cb -> cb.text().ifPresent(t -> text.append(t.text())));
-            return parse(text.toString(), r.bodies);
+            lastAnswer = text.toString();
+            return parse(lastAnswer, r.bodies);
+        } finally {
+            client.close();
+        }
+    }
+
+    /**
+     * 4.20 (owner: "allow debugging in the AI planner, to check with Claude directly what's happening"): a plain question
+     * to Claude about the plan, with what it was asked, what it answered and how the app worked each idea out. History is
+     * {question, answer} pairs, the oldest first. On this thread.
+     */
+    static String debugAsk(String apiKey, String context, List<String[]> history, String question) {
+        if (fake != null) return "(test) " + question;
+        AnthropicClient client = AnthropicOkHttpClient.builder().apiKey(apiKey).build();
+        try {
+            MessageCreateParams.Builder b = MessageCreateParams.builder()
+                    .model(Covers.CLAUDE_MODEL)
+                    .maxTokens(4000L)
+                    .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+                    .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+                    .system("You help the owner of SunWhere, a photography app, debug its AI planner. You planned the ideas; "
+                            + "the app worked out every time, spot and distance from them. Below is everything: your request, "
+                            + "your answer and the app's working. Explain plainly and briefly what happened and why, point at "
+                            + "the number that causes a problem, and say what to change (in your ideas, the prompt or the "
+                            + "app). No headings.\n\n" + context);
+            for (String[] qa : history) b.addUserMessage(qa[0]).addAssistantMessage(qa[1]);
+            Message m = client.messages().create(b.addUserMessage(question).build());
+            StringBuilder text = new StringBuilder();
+            m.content().forEach(cb -> cb.text().ifPresent(t -> text.append(t.text())));
+            return text.toString().trim();
         } finally {
             client.close();
         }
@@ -688,6 +841,7 @@ final class Planner {
                 : "Reading your words, your camera, your days and your plans");
         Answer a = ask(apiKey, r);
         if (a.ideas.isEmpty()) return a;
+        for (Idea i : a.ideas) i.maxDist = r.drone ? Spots.FARTHEST : ON_FOOT_MAX;
         StringBuilder names = new StringBuilder();
         for (Idea i : a.ideas) names.append(names.length() > 0 ? ", " : "").append(i.name);
         progress.detail(a.ideas.size() + " ideas: " + names);

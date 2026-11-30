@@ -177,8 +177,10 @@ are never in one list. Saved and Settings are on Home.
   tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
   `Cameras.java` your cameras (a phone's zooms, or a sensor and lenses, all said in full-frame mm), kept on the phone and in
   the account's profile (`Social.syncCameras`, server `GET/PUT /api/me/cameras`).
-- `Landmarks.java` (4.11) a real photo of each planned landmark: its Wikipedia article (Claude names it, `Idea.wiki`), else a
-  search kept within 5 km, else a Commons photo within 400 m sharing a word with the name; JPEG photos only; cut to 16:9 a
+- `Landmarks.java` (4.11) a real photo of each planned landmark: its Wikipedia article (Claude names it, `Idea.wiki`), else
+  articles placed within 1 km, else a search, else Commons photos within 1 km, else a Commons search; since 4.20 each only when
+  it shares a word of the landmark's own name and stands within 3 km, the nearest first; the Wikidata picture when an article's
+  lead is not a photo; JPEG photos only; cut to 16:9 a
   little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
   (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
@@ -272,7 +274,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
-| AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
+| AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
@@ -330,7 +332,7 @@ other end.
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
 | Find the spot, How you want it / Where to stand | One step back (Your subject / How you want it); the choices stay |
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
-| AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Nothing is saved until Save the trip; a restart goes to Home |
+| AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
 | Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
 | Sheet pulled to full | Goes back to half |
@@ -764,6 +766,38 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.20.0 (2026-11-30)
+Owner, from the phone: Saved's "Claude is drawing the cover of Seville" line → "show the city with a temporary cover and say
+inside that cover is being made in small text"; "the AI keeps suggesting ridiculously far shots, I set the camera as 24-200 mm
+… allow debugging in the AI planner, preferably inside the planner to check with Claude directly"; "some pictures don't match
+the subject, and some places don't have pictures at all"; "changing the plan should not start from scratch, it should allow me
+to move the shot to a different day, or sunset or sunrise, or to delete or add more shots using AI; and when I press back it
+takes me to home". Claude's calls (not yet confirmed):
+- **A cover being drawn** is a plain booklet cover (paper, the disc, the ruled line; `Covers.blank`) with the city and its
+  count, and "Drawing the cover…" small in its lower corner; the line above the list went.
+- **Why the shots were far**: the lens never set the distance alone. For On top the distance is the subject's height over the
+  tangent of the body's height (a 142 m pylon with the sun on top at 5° is 1.6 km away, whatever the lens), and Claude asked low
+  heights of tall landmarks; 200 mm also framed a tall subject from 3 km. Now **on foot no spot is farther than 1.5 km**
+  (`Planner.ON_FOOT_MAX`, `Idea.maxDist`; a drone has no limit), Claude is told the rule with an example and asked for 150 m to
+  1.2 km, and an idea that cannot be nearer is Left out "needs you farther than 1.5 km away".
+- **Debug the plan** (a small key at the plan's foot): the request, each shot now (Claude's numbers: kind, height and its
+  source, where it sits, the side, the heights, the lens; the app's: the lenses used, the distances they frame it from, the
+  distances the heights give, the day's height, distance and lens), the working of every idea when the plan was made
+  (`Plan.trace`, with why it was left out), the prompt sent and Claude's answer as it came; **Ask Claude** (or speak) sends all
+  of it with your question and shows the answer (a conversation; `Planner.debugAsk`); **Copy all**. Back is the plan.
+- **Landmark photos** (`Landmarks.find`, rules-2: photos found before are found again once): an article or a file counts only
+  when its title shares a word of the landmark's own name, leaving out the city's words and words like mosque or station, and
+  stands within 3 km; the nearest wins, never the search's order (the Madinah station got "Medina", the Prophet's Mosque, and
+  "Hejaz railway", Damascus). More sources: Wikipedia articles placed within 1 km, the Wikidata picture when an article's lead
+  is a drawing, Commons photos within 1 km, a Commons search. Wikimedia rate-limited this session's machine: checked on the real
+  answer for Madinah in a test only; look on the phone.
+- **Change the plan opens the trip's own shots** in the planner (`PlannerScreen.openTrip`, `Planner.fromLine`): each shot with
+  its keys (Another day, Sunset / Sunrise, Height, Remove), Change it by asking to add, drop or change shots with Claude (a shot of
+  the same subject keeps its day and id), **Save the changes** keeps each shot's id, so its photos, framing and reminder stay (a
+  moved reminder moves). Each saved plan shot keeps its idea beside it (`plan_idea_<id>`); a shot saved before 4.20 is made into
+  one from itself (its subject, side, the body's height at its moment and its distance). **Back goes to the trip's book**
+  (`MainActivity.closePlanner` with `plan_replace`), never Home.
 
 ## Decisions for 4.19.0 (2026-11-30)
 Owner, with the 4.18 Trip tab and its trip picker open: "This is retarded, let each trip be saved and show at the same

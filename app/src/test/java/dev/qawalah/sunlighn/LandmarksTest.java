@@ -15,7 +15,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** 4.11: a real photo for each planned landmark, from Wikipedia and Commons, made alike. */
+/** 4.11 (4.20: picked by place and name, not the search's order): a real photo for each planned landmark, from Wikipedia and Commons, made alike. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class LandmarksTest {
@@ -25,18 +25,29 @@ public class LandmarksTest {
         JSONObject o = new JSONObject("{\"query\":{\"pages\":["
                 + "{\"index\":2,\"title\":\"Nasseef House\",\"pageimage\":\"Nasseef_House.jpg\",\"coordinates\":[{\"lat\":21.4835,\"lon\":39.1870}]},"
                 + "{\"index\":1,\"title\":\"Nassif (disambiguation)\",\"pageimage\":\"Flag_of_X.svg\"}]}}");
-        assertEquals("Nasseef_House.jpg", Landmarks.pickArticle(o, "Nasseef House", LAT, LON, true));
+        assertEquals("Nasseef_House.jpg", Landmarks.pickArticle(o, "Nasseef House", "Jeddah", LAT, LON, false).optString("pageimage"));
     }
 
-    @Test public void articleFarAwayOrADrawingIsNot() throws Exception {
+    @Test public void articleFarAwayOrUnrelatedIsNot() throws Exception {
         JSONObject far = new JSONObject("{\"query\":{\"pages\":[{\"index\":1,\"title\":\"Nasseef House\",\"pageimage\":\"N.jpg\","
                 + "\"coordinates\":[{\"lat\":24.7,\"lon\":46.7}]}]}}");
-        assertNull("an article 800 km away is another place", Landmarks.pickArticle(far, "Nasseef House", LAT, LON, true));
-        JSONObject drawing = new JSONObject("{\"query\":{\"pages\":[{\"index\":1,\"title\":\"Nasseef House\",\"pageimage\":\"Plan.png\"}]}}");
-        assertNull(Landmarks.pickArticle(drawing, "Nasseef House", LAT, LON, false));
+        assertNull("an article 800 km away is another place", Landmarks.pickArticle(far, "Nasseef House", "Jeddah", LAT, LON, true));
         JSONObject unrelated = new JSONObject("{\"query\":{\"pages\":[{\"index\":1,\"title\":\"Jeddah\",\"pageimage\":\"Jeddah.jpg\"}]}}");
-        assertNull("a search hit with no place must share a word with the name",
-                Landmarks.pickArticle(unrelated, "Nasseef House", LAT, LON, true));
+        assertNull("a search hit must share a word with the name",
+                Landmarks.pickArticle(unrelated, "Nasseef House", "Jeddah", LAT, LON, false));
+        assertFalse(Landmarks.isPhoto("Plan.png"));
+    }
+
+    /** 4.20 (owner's Madinah plan): the search's order put Medina and the Damascus station first; the museum is the one. */
+    @Test public void theStationIsNotTheCityOrAnotherCountrysStation() throws Exception {
+        double lat = 24.4617, lon = 39.6002;
+        JSONObject o = new JSONObject("{\"query\":{\"pages\":["
+                + "{\"index\":2,\"title\":\"Medina\",\"pageimage\":\"Al-Masjid_An-Nabawi.jpg\",\"coordinates\":[{\"lat\":24.47,\"lon\":39.61}]},"
+                + "{\"index\":1,\"title\":\"Hejaz railway\",\"pageimage\":\"Damascus_Hejaz_railway_station.jpg\"},"
+                + "{\"index\":5,\"title\":\"Hejaz Railway Museum\",\"pageimage\":\"Madinah-station.JPG\",\"coordinates\":[{\"lat\":24.46167,\"lon\":39.60019}]}]}}");
+        assertEquals("Madinah-station.JPG",
+                Landmarks.pickArticle(o, "Hejaz Railway Station (Madinah)", "Madinah", lat, lon, false).optString("pageimage"));
+        assertFalse("the city's own name is not the landmark's", Landmarks.sharesWord("Madinah view", "Hejaz Railway Station (Madinah)", "Madinah"));
     }
 
     @Test public void commonsPhotoNearestThatSharesAWord() throws Exception {
@@ -45,7 +56,7 @@ public class LandmarksTest {
                 + "{\"title\":\"File:Rudaf rocks 2.jpg\",\"coordinates\":[{\"lat\":21.4880,\"lon\":39.1925}],\"imageinfo\":[{\"thumburl\":\"https://x/far.jpg\"}]},"
                 + "{\"title\":\"File:Rudaf rocks.jpg\",\"coordinates\":[{\"lat\":21.4860,\"lon\":39.1925}],\"imageinfo\":[{\"thumburl\":\"https://x/near.jpg\","
                 + "\"extmetadata\":{\"Artist\":{\"value\":\"<a href='u'>Jane Doe</a>\"},\"LicenseShortName\":{\"value\":\"CC BY-SA 4.0\"}}}]}]}}");
-        Landmarks.Found f = Landmarks.pickCommons(o, "Al Rudaf Park rocks", LAT, LON);
+        Landmarks.Found f = Landmarks.pickCommons(o, "Al Rudaf Park rocks", "Jeddah", LAT, LON);
         assertNotNull(f);
         assertEquals("https://x/near.jpg", f.url);
         assertEquals("Photo: Jane Doe · CC BY-SA 4.0 · Wikimedia Commons", f.credit);

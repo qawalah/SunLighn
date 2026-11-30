@@ -11,6 +11,18 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Back returns to where the screen was opened from, not to its usual parent.** The AI planner opened from a trip's
+  Change the plan went Home on Back; the owner was furious. A screen reached from several places remembers which. (SunLighn,
+  2026-11-30) → DevStore
+- **"Change" edits what is there; it never starts from scratch.** Change the plan opened an empty form and replaced the
+  whole trip; the owner wanted to move one shot. Open the existing items with their own controls, and keep their ids so
+  photos and reminders survive. (SunLighn, 2026-11-30) → DevStore
+- **Never trust a search's order to name a picture: check the result's own name and place.** The Madinah station got the
+  city's article (the Prophet's Mosque) because it came first and stood within 5 km. Require a shared distinctive word (not
+  the city's) and a short distance, nearest first. (SunLighn, 2026-11-30) → DevStore
+- **When an AI picks parameters that the app turns into something physical, tell it the consequence and cap it.** Claude
+  chose low sun heights for tall landmarks, which the geometry turned into spots 2 km away. Give the AI the rule with an
+  example, cap the result in code, and show the working on a debug page. (SunLighn, 2026-11-30)
 - **Ask for what a feature needs before the form, not after it.** The AI planner asked for its API key only at Make the
   plan, after the whole form was filled; a first-time tester gave up there. Say what is missing at the top, with the key
   that fixes it. (SunLighn, 2026-11-30) → DevStore

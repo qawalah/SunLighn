@@ -124,6 +124,21 @@ public class ScreensTest {
         org.junit.Assert.assertTrue(app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE)
                 .getStringSet("folded_cities", java.util.Collections.emptySet()).contains("Riyadh"));
         shot("15-saved-city-folded");
+        // 4.19.1 (owner): a city whose cover is being drawn shows a plain cover saying so, not a line above the list
+        Covers.working.add("Dubai");
+        try {
+            ((View) byDescription("Cover of Riyadh").getParent()).performClick();
+            act.onBackPressed();
+            idle();
+            click(byDescription("Saved"));
+            idle();
+            assertNotNull(byDescription("Cover of Dubai"));
+            assertNotNull(find("Drawing the cover…"));
+            assertNull(walk(root(), "Claude is drawing", true, false));
+            shot("15b-saved-cover-being-drawn");
+        } finally {
+            Covers.working.remove("Dubai");
+        }
     }
 
     /** 3.7: the designs (Classic, Pocket map, Readout; Appliance since 3.19), day and night: Home, When and Your shot. */
@@ -868,6 +883,15 @@ public class ScreensTest {
         }
         idle();
         shot("13d-trip-guide-shots");
+        // 4.20 (owner): Change the plan opens the trip's own shots to change, and Back goes back to the trip, not Home
+        click(walk(root(), "Change the plan", false, false));
+        idle();
+        assertNotNull(walk(root(), "Save the changes", true, false));
+        assertNotNull(walk(root(), "Changing ", true, false));
+        shot("13e-trip-change-the-plan");
+        act.onBackPressed();
+        idle();
+        assertNotNull("Back is the trip", byDescription("Share the trip"));
     }
 
     /** Publish on Your shot works with no network: the shot waits in the outbox and the row says so (server 0.1). */
@@ -1134,6 +1158,15 @@ public class ScreensTest {
             click(find("Go on"));
             waitForPrefix("Save the trip");
             shot("43-planner-plan");
+            // 4.20 (owner: "allow debugging in the AI planner"): the plan laid bare, and Back to the plan
+            click(find("Debug the plan"));
+            idle();
+            assertNotNull(walk(root(), "REQUEST", true, false));
+            assertNotNull(find("Ask Claude"));
+            shot("43b-planner-debug");
+            act.onBackPressed();
+            idle();
+            assertNotNull(walk(root(), "Save the trip", true, false));
             assertNotNull(findOrNull("Three evenings on the river."));
             // 4.11 (owner): one list in time order under day headings, not split by sun and moon
             assertNull(walk(root(), "Sun shots", true, false));
