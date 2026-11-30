@@ -857,6 +857,7 @@ public class ScreensTest {
         act.onBackPressed();                                   // back to Saved
         idle();
         click(tab("Trip"));
+        openTrip();
         idle();
         assertNotNull(byDescription("Share the trip"));   // 4.17: one Share key in the trip's head
         assertNotNull(walk(root(), "Change the plan", false, false));
@@ -1197,9 +1198,10 @@ public class ScreensTest {
         two.add(a);
         two.add(b);
         Trip.saveLines(act, two);
-        prefs().edit().putInt("trip_days", 14).putInt("saved_tab3", 1).apply();
+        prefs().edit().putInt("trip_days", 14).putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();
         goHome();
         click(byDescription("Saved"));
+        openTrip();
         waitForDescribed("Map of the trip");
         View map = walk(root(), "Map of the trip: 2 places, numbered in order", false, true);
         assertNotNull("two places on the map", map);
@@ -1227,12 +1229,17 @@ public class ScreensTest {
         Trip.saveLines(act, two);
         goHome();
         click(byDescription("Saved"));
+        openTrip();                                       // 4.19: the Saved tab opens on the shelf
         waitForDescribed("Map of the trip: 1 place");
         waitForPrefix("Jeddah");   // 4.17: the city named over its map when the trip has two
         int maps = 0;
         for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Map of the trip")) maps++;
         assertEquals("one map in each city", 2, maps);
         shot("51b-trip-maps-by-city");
+        act.onBackPressed();                              // 4.19: the book closes onto the shelf
+        idle();
+        assertNotNull(describedFrom("Open the trip "));
+        shot("51c-trip-shelf");
         act.onBackPressed();
         idle();
         assertNotNull(byDescription("Build the shot"));
@@ -1570,6 +1577,7 @@ public class ScreensTest {
         click(byDescription("Saved"));
         waitFor("Shot 1");
         click(tab("Trip"));
+        openTrip();
         waitForPrefix(" behind subject");
         shot("13-saved-trip");
 
@@ -1580,6 +1588,8 @@ public class ScreensTest {
         assertNotNull(shadowOf(am).getNextScheduledAlarm());
 
         // Removing the shot takes its reminder with it; Undo brings both back.
+        act.onBackPressed();                              // 4.19: the open trip closes onto the shelf, its tabs come back
+        idle();
         click(tab("Shots"));
         click(byDescription("Remove Shot 1"));
         assertEquals(0, Reminders.all(act).size());
@@ -1829,6 +1839,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         click(tab("Trip"));
+        openTrip();
         waitForPrefix(" behind subject");
         View moment = null;
         for (TextView t : texts(root())) if (t.getText().toString().contains(" behind subject") && t.isClickable()) moment = t;
@@ -1840,7 +1851,11 @@ public class ScreensTest {
         shot("13c-trip-opens-your-shot");
         act.onBackPressed();                              // Your shot: back to Saved, where the moment was opened
         idle();
+        assertNotNull("back in the open trip", byDescription("Back to your trips"));
+        act.onBackPressed();                              // 4.19: Back closes the book onto the shelf
+        idle();
         assertNotNull(tab("Trip"));
+        assertNotNull(describedFrom("Open the trip "));
     }
 
     /** Ali 3.3: Centre appearing does not shift the other keys. */
@@ -2532,6 +2547,16 @@ public class ScreensTest {
 
     private void idle() {
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */
+    private void openTrip() throws Exception {
+        View cover = null;                               // already open (it comes back open): nothing to do
+        for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
+        if (cover == null) return;
+        click(cover);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        idle();
     }
 
     private void click(View v) {

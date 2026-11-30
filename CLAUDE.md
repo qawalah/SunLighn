@@ -332,7 +332,7 @@ other end.
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
 | AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
-| Saved | Back to Home (where it is opened). Saved as you go |
+| Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
 | Sheet pulled to full | Goes back to half |
 | A tool, step 2 or later | The step before. Points and settings stay |
 | A tool, step 1 | Home |
@@ -764,6 +764,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.19.0 (2026-11-30)
+Owner, with the 4.18 Trip tab and its trip picker open: "This is retarded, let each trip be saved and show at the same
+time; when I open one it opens in a new page with a book animation and shows me the plan and everything inside".
+Claude's calls (not yet confirmed):
+- **The Trip tab is a shelf** (`Trip.renderShelf`): every trip at once, each its own booklet cover (paper, its name,
+  "Trip guide", its days and shots, the city's skyline and disc along the foot when Saved has drawn one, else the disc
+  alone), soonest first, then **New trip…**. Press and hold a cover to rename or delete it. The trip picker went.
+- **A tap opens the trip as a book** (`Trip.openBook`): the cover swings open on its left edge, then the trip's page turns
+  in (no animation with animations off). The page has no Saved title or tabs: Back to your trips, the trip's name and days
+  (a tap changes them), Share and ⋯ (Change the days, Rename or delete), the skyline as a banner, then Change the plan, the
+  maps and the day pages as in 4.18. **Back** (the key or the phone's) closes the book onto the shelf; a shot opened from
+  the book comes back to it (`trip_reading`); the AI planner's Save the trip and a new trip open their book.
+- Fixed: 4.18's cover put the skyline picture under the count and the keys; the cover's words now sit in its upper left,
+  the skyline along its foot.
 
 ## Decisions for 4.18.0 (2026-11-30)
 Owner, with a picture of a Braun-style map booklet ("Riyadh City Map": the name, an orange quarter disc, a grey skyline on a

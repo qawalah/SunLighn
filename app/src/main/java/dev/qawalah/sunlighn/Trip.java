@@ -156,6 +156,7 @@ final class Trip extends FrameLayout {
         load();
         // Open where there is something to see: the planned shoots if any, else the lines.
         tab = Math.max(0, Math.min(1, prefs.getInt("saved_tab3", 0)));
+        reading = prefs.getBoolean("trip_reading", false);   // 4.19: an open trip comes back open
 
         scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
@@ -563,6 +564,12 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
         body.removeAllViews();
+        // 4.19 (owner: "let each trip be saved and show at the same time; when I open one it opens in a new page with a
+        // book animation and shows me the plan and everything inside"): an open trip is a page of its own
+        if (tab == 1 && reading && cur != null) {
+            renderGuide();
+            return;
+        }
 
         body.addView(Ui.pageTitle(c, p, "Saved"));   // 4.13: a tab's page has its title only (Back and the tabs go Home)
 
@@ -637,9 +644,90 @@ final class Trip extends FrameLayout {
 
             return;
         }
-        // 4.17 (owner, with the Trip tab: "not happy with this page"; "make it more like a picture guide, with photos of the
-        // monument, the ability to re-plan as well"): the trip read as a guide book
-        renderGuide();
+        // 4.19: every trip on a shelf, each its own booklet; a tap opens it as a book
+        renderShelf();
+    }
+
+    /** 4.19: is a trip open as a book (its own page), or is the shelf shown? Kept, so a shot opened from it comes back to it. */
+    private boolean reading;
+
+    /** The shelf (4.19): every trip as its own booklet cover, soonest first, then New trip. */
+    private void renderShelf() {
+        Context c = getContext();
+        if (trips.isEmpty()) {
+            note("No trip yet. Make one, or let the AI planner make one.");
+        }
+        List<TripDef> order = new ArrayList<>(trips);
+        order.sort((a, b) -> Long.compare(a.start, b.start));
+        for (TripDef t : order) {
+            View v = cover(t, shotsIn(t));
+            v.setOnClickListener(x -> openBook(t, x));
+            body.addView(v);
+        }
+        TextView add = Ui.button(c, p, "New trip…", false);
+        add.setContentDescription("Make a new trip");
+        add.setOnClickListener(v -> askName(null));
+        body.addView(add, rowParams());
+    }
+
+    private int shotsIn(TripDef t) {
+        long end = t.start + t.days * 86_400_000L;
+        int n = 0;
+        // as the book counts them: a shot on the trip's days, and a line saved with no time (it lines up any day)
+        for (Line l : lines) if (l.timeMs == 0 || (l.timeMs >= t.start && l.timeMs < end)) n++;
+        return n;
+    }
+
+    /** Opens a trip as a book: the cover swings open on its left edge, then the trip's page turns in. */
+    private void openBook(TripDef t, View coverView) {
+        Runnable open = () -> {
+            reading = true;
+            prefs.edit().putBoolean("trip_reading", true).apply();
+            cur = t;
+            startDay = t.start;
+            days = t.days;
+            changed();
+            scroll.scrollTo(0, 0);
+            if (motion()) {
+                body.setPivotX(0);
+                body.setPivotY(body.getHeight() / 3f);
+                body.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
+                body.setRotationY(28);
+                body.setAlpha(0f);
+                body.animate().rotationY(0).alpha(1f).setDuration(320)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
+        };
+        if (!motion() || coverView == null) {
+            open.run();
+            return;
+        }
+        coverView.setPivotX(0);
+        coverView.setPivotY(coverView.getHeight() / 2f);
+        coverView.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
+        coverView.animate().rotationY(-85).alpha(0.4f).setDuration(300)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(open).start();
+    }
+
+    /** Back on an open trip closes the book onto the shelf; false when the shelf is already shown. */
+    boolean back() {
+        if (tab != 1 || !reading) return false;
+        reading = false;
+        prefs.edit().putBoolean("trip_reading", false).apply();
+        render();
+        scroll.scrollTo(0, 0);
+        if (motion()) {
+            body.setPivotX(getWidth());
+            body.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
+            body.setRotationY(-20);
+            body.setAlpha(0f);
+            body.animate().rotationY(0).alpha(1f).setDuration(280).start();
+        }
+        return true;
+    }
+
+    private boolean motion() {
+        return android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
     }
 
     /**
@@ -652,8 +740,9 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         List<Line> mine = tripLines();
         int n = mine.size();
-        // 4.18 (owner, with a picture of a map booklet: "I want the trip guide to be similar to this"): the trip's cover
-        body.addView(cover(mine, n), rowParams());
+        // 4.19: the open book's head: Back to the shelf, the trip's name and days, Share and the trip's keys; the city's
+        // skyline as its banner when Saved has drawn one
+        bookHead(mine, n);
         // Re-plan: the AI planner again, on this trip's city and days; saving replaces the trip's shots
         String city = tripCity(mine);
         TextView replan = Ui.button(c, p, n == 0 ? "Plan it with the AI planner" : "Change the plan", false);
@@ -739,36 +828,12 @@ final class Trip extends FrameLayout {
         body.addView(rule, rl);
     }
 
-    /** Another trip, or a new one. */
-    private void pickTrip() {
-        String[] names = new String[trips.size() + 1];
-        int at = 0;
-        for (int i = 0; i < trips.size(); i++) {
-            names[i] = trips.get(i).name;
-            if (trips.get(i) == cur) at = i;
-        }
-        names[trips.size()] = "New trip…";
-        final int shown = at;
-        PickSheet.open((android.app.Activity) getContext(), p, "Trip", names, null, at, i -> {
-            if (i == trips.size()) {
-                askName(null);
-                return;
-            }
-            if (i == shown) return;
-            cur = trips.get(i);
-            startDay = cur.start;
-            days = cur.days;
-            changed();
-        });
-    }
-
     /** The trip's own keys: its days, its name (and Delete there), a new trip. */
     private void tripMenu() {
         PickSheet.open((android.app.Activity) getContext(), p, cur.name,
-                new String[]{"Change the days", "Rename or delete", "New trip…"}, null, -1, i -> {
+                new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
                     if (i == 0) pickDates();
-                    else if (i == 1) askName(cur);
-                    else askName(null);
+                    else askName(cur);
                 });
     }
 
@@ -778,33 +843,38 @@ final class Trip extends FrameLayout {
      * under it, and at the foot how many days and shots, with Share and the trip's keys. A tap on the name picks another
      * trip; a tap on the days changes them. No app name: it is said only on a picture shared out.
      */
-    private View cover(List<Line> mine, int shots) {
+    private View cover(TripDef t, int shots) {
         Context c = getContext();
         final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
-        String city = tripCity(mine);
+        List<Line> mine = new ArrayList<>();
+        long end = t.start + t.days * 86_400_000L;
+        for (Line l : lines) if (l.timeMs >= t.start && l.timeMs < end) mine.add(l);
+        String city = tripCityOf(mine, t);
         android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
         FrameLayout box = new FrameLayout(c) {
             @Override protected void onMeasure(int w, int h) {
                 int width = MeasureSpec.getSize(w);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.round(width * 0.62f), MeasureSpec.EXACTLY));
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.round(width * 0.56f), MeasureSpec.EXACTLY));
             }
         };
         box.setBackground(Ui.shape(c, Covers.PAPER, 0xFFD3D0C9, 14, false));
         box.setClipToOutline(true);
-        if (sky != null) {
+        box.setElevation(Ui.dp(c, 2));
+        if (sky != null) {                               // the city's skyline and disc, along the foot of the cover
             android.widget.ImageView img = new android.widget.ImageView(c);
             img.setImageBitmap(sky);
-            img.setScaleType(android.widget.ImageView.ScaleType.FIT_END);
+            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
             img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            box.addView(img, new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM));
+            box.addView(img, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            img.setAdjustViewBounds(true);
         } else {
             View disc = new View(c) {                    // the quarter disc alone, while no skyline is drawn
                 private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(android.graphics.Canvas cv) {
-                    pt.setColor(p.moon() && !hasSun(mine) ? p.violet : Covers.DISC);
+                    pt.setColor(!mine.isEmpty() && !hasSun(mine) ? p.violet : Covers.DISC);
                     cv.drawCircle(getWidth(), 0, getHeight() * 0.55f, pt);
                     pt.setColor(Covers.LINE);
-                    float y = getHeight() * 0.78f;
+                    float y = getHeight() * 0.80f;
                     cv.drawRect(getWidth() * 0.06f, y, getWidth(), y + Math.max(2, getHeight() / 160f), pt);
                 }
             };
@@ -812,33 +882,59 @@ final class Trip extends FrameLayout {
         }
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 18), Ui.dp(c, 18), Ui.dp(c, 12));
-        TextView title = Ui.text(c, cur.name, 24, 700, ink);
+        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 12));
+        TextView title = Ui.text(c, t.name, 22, 700, ink);
         title.setLineSpacing(0, 1.0f);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setClickable(true);
-        title.setContentDescription("Trip: " + cur.name + ". Pick another trip or make a new one");
-        title.setOnClickListener(v -> pickTrip());
-        // clear of the disc: the disc's radius is 62% of the cover's height, the cover's height 62% of its width
         words.addView(title, new LinearLayout.LayoutParams(Math.round(getResources().getDisplayMetrics().widthPixels * 0.50f), -2));
-        TextView guide = Ui.text(c, "Trip guide", 15, 500, ink);
-        words.addView(guide);
-        TextView dates = Ui.text(c, dateRange(startDay, days), 13.5f, 500, soft);
+        words.addView(Ui.text(c, "Trip guide", 14, 500, ink));
+        TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days")
+                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 12.5f, 500, soft);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.topMargin = Ui.dp(c, 4);
+        words.addView(dates, dl);
+        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+        box.setClickable(true);
+        Ui.pressable(box);
+        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days));
+        box.setOnLongClickListener(v -> {
+            cur = t;
+            startDay = t.start;
+            days = t.days;
+            askName(t);
+            return true;
+        });
+        LinearLayout.LayoutParams bl = rowParams();
+        bl.topMargin = Ui.dp(c, 14);
+        box.setLayoutParams(bl);
+        return box;
+    }
+
+    /** The open book's head (4.19): Back to the shelf, the trip's name and its days, Share and ⋯; the skyline under it. */
+    private void bookHead(List<Line> mine, int shots) {
+        Context c = getContext();
+        LinearLayout head = new LinearLayout(c);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips");
+        back.setOnClickListener(v -> back());
+        head.addView(back);
+        LinearLayout names = new LinearLayout(c);
+        names.setOrientation(LinearLayout.VERTICAL);
+        TextView title = Ui.text(c, cur.name, 22, 700, p.text);
+        title.setMaxLines(2);
+        title.setLineSpacing(0, 1.0f);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        names.addView(title);
+        TextView dates = Ui.text(c, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days")
+                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 13, 500, p.muted);
         dates.setClickable(true);
         dates.setContentDescription("The trip's days: " + dateRange(startDay, days) + ". Change them");
         dates.setOnClickListener(v -> pickDates());
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
-        dl.topMargin = Ui.dp(c, 6);
-        words.addView(dates, dl);
-        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
-
-        LinearLayout foot = new LinearLayout(c);
-        foot.setGravity(Gravity.CENTER_VERTICAL);
-        foot.setPadding(Ui.dp(c, 18), 0, Ui.dp(c, 8), Ui.dp(c, 6));
-        TextView count = Ui.text(c, (days == 1 ? "1 day" : days + " days") + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")),
-                12.5f, 600, ink);
-        foot.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
+        names.addView(dates);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+        nl.setMarginStart(Ui.dp(c, 12));
+        head.addView(names, nl);
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
             share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
@@ -846,18 +942,34 @@ final class Trip extends FrameLayout {
                         if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
                         else host.sendShots(tripLines());
                     }));
-            foot.addView(share);
+            head.addView(share);
         }
         Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "The trip: its days, its name, a new trip").small();
         more.setOnClickListener(v -> tripMenu());
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
         ml.setMarginStart(Ui.dp(c, 6));
-        foot.addView(more, ml);
-        box.addView(foot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        LinearLayout.LayoutParams bl = rowParams();
-        bl.topMargin = Ui.dp(c, 14);
-        box.setLayoutParams(bl);
-        return box;
+        head.addView(more, ml);
+        LinearLayout.LayoutParams hl = rowParams();
+        hl.topMargin = Ui.dp(c, 8);
+        body.addView(head, hl);
+        String city = tripCity(mine);
+        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        if (sky != null) {
+            android.widget.ImageView img = new android.widget.ImageView(c);
+            img.setImageBitmap(sky);
+            img.setAdjustViewBounds(true);
+            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+            img.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));
+            img.setClipToOutline(true);
+            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            body.addView(img, rowParams());
+        }
+    }
+
+    private String tripCityOf(List<Line> mine, TripDef t) {
+        for (Line l : mine) if (l.city != null && !l.city.isEmpty()) return l.city;
+        int comma = t.name.indexOf(',');
+        return comma > 0 ? t.name.substring(0, comma) : "";
     }
 
     private static boolean hasSun(List<Line> mine) {
@@ -1551,6 +1663,8 @@ final class Trip extends FrameLayout {
                         cur = nt;
                         startDay = nt.start;
                         days = nt.days;
+                        reading = true;                  // 4.19: a new trip opens as its book
+                        prefs.edit().putBoolean("trip_reading", true).apply();
                         changed();
                         pickDates();
                     } else if (!n.isEmpty()) {
@@ -1561,6 +1675,8 @@ final class Trip extends FrameLayout {
                 .setNegativeButton("Cancel", null);
         if (t != null && trips.size() > 1) b.setNeutralButton("Delete trip", (d, i) -> {
             trips.remove(t);
+            reading = false;                             // 4.19: back on the shelf
+            prefs.edit().putBoolean("trip_reading", false).apply();
             cur = trips.get(0);
             startDay = cur.start;
             days = cur.days;

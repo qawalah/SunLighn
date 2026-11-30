@@ -1170,7 +1170,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             flow.tool = Flow.HOME;
             enterStep();
         }
-        if (t == TabBar.SAVED) showTrip();
+        if (t == TabBar.SAVED) {                  // 4.19: the Saved tab opens on the shelf, not inside a trip
+            prefs.edit().putBoolean("trip_reading", false).apply();
+            showTrip();
+        }
         else if (t == TabBar.PEOPLE) showPeople();
         else if (t == TabBar.SETTINGS) showSettings();
         updateTabs();
@@ -3281,7 +3284,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (search != null) closeSearch();
         else if (people != null) closePeople();
         else if (planner != null) { if (!planner.back()) closePlanner(); }
-        else if (trip != null) closeTrip();
+        else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable()) sheet.setStop(Sheet.HALF, true);
         else if (fromSaved && flow.current() == Flow.SHOT) {

@@ -1147,9 +1147,12 @@ public class SweepTest {
         assertEquals(1, Reminders.all(act).size());
         // the Trip tab, and a moment's bell
         click(tab("Trip"));
+        openTrip();
         waitForPrefix(" behind subject", " behind Big Ben");
         View planned = walk(root(), "Planned. Press to take it off your shoots", false, true);
         assertNotNull("the reminder set on the shot shows lit on its moment in Trip", planned);
+        act.onBackPressed();                              // 4.19: the open trip closes onto the shelf first
+        idle();
         assertBackLeaves("Saved");
     }
 
@@ -1409,6 +1412,7 @@ public class SweepTest {
         launch(YOU, SUB, null);
         click(byDescription("Saved"));
         click(tab("Trip"));
+        openTrip();
         // 4.12: the days are one key: the first day, then the last (never more than 14 days)
         for (int end = 0; end < 2; end++) {
             click(describedFrom(root(), "The trip's days: "));
@@ -1641,6 +1645,16 @@ public class SweepTest {
 
     private void idle() { shadowOf(Looper.getMainLooper()).idle(); }
 
+    /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */
+    private void openTrip() throws Exception {
+        View cover = null;                               // already open (it comes back open): nothing to do
+        for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
+        if (cover == null) return;
+        click(cover);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        idle();
+    }
+
     private void click(View v) {
         assertNotNull(v);
         v.performClick();
@@ -1699,6 +1713,14 @@ public class SweepTest {
     }
 
     private View root() { return act.getWindow().getDecorView(); }
+
+    private static java.util.List<View> allViews(View v) {
+        java.util.List<View> out = new java.util.ArrayList<>();
+        out.add(v);
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++)
+            out.addAll(allViews(((android.view.ViewGroup) v).getChildAt(i)));
+        return out;
+    }
 
     private View find(String text) {
         View v = findOrNull(text);

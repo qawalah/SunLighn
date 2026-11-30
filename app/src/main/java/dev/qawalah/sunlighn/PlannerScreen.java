@@ -1170,7 +1170,7 @@ final class PlannerScreen extends FrameLayout {
             // 4.12 (owner: "make it possible to name the trip"): the visit is a trip of its own, named by its city and days
             Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, span), firstDay, span);
         }
-        prefs.edit().putInt("saved_tab3", 1).apply();
+        prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();   // 4.19: the trip opens as its book
         host.plannerSaved(order.size());
     }
 
