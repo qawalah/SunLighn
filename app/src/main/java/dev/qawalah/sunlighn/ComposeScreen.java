@@ -272,6 +272,8 @@ final class ComposeScreen extends FrameLayout {
         settingsRow.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
         settingsRow.setClickable(true);
         settingsWords = Ui.text(c, "", 14, 600, p.text);
+        settingsWords.setSingleLine(true);          // 4.15 (Ali: crowded): one line; Settings opens the rest
+        settingsWords.setEllipsize(android.text.TextUtils.TruncateAt.END);
         settingsRow.addView(settingsWords, new LinearLayout.LayoutParams(0, -2, 1f));
         settingsChevron = new android.widget.ImageView(c);
         settingsRow.addView(settingsChevron, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));

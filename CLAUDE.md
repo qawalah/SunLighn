@@ -275,7 +275,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | AI planner | Make the plan; on the plan, Save the trip, Change the plan (asking), Change (the form) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
-| Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
+| Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Both (4.10: the other body too, in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip: Share as a picture and Send as file (the trip's own shots, 4.12), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
@@ -764,6 +764,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.15.0 (2026-11-30)
+Ali's two rounds on the owner's Note 8 (4.13.0, a clean install; run by the session on the owner's PC, report in
+`Documents\SunLighn UX Review 2026-11-30\REVIEW.md`): 13 findings, every Back as the table says. Owner: "it finished"
+(fix them). Claude's calls (not yet confirmed):
+- **The AI planner says it needs the key first** (blocker: it was asked only at Make the plan, after the whole form): a
+  red note and **Add the key** at the top of the form while no key is kept. Its three notes at the foot are one.
+- **Your shot names the side of the day** (Ali wanted a sunset and saved a sunrise without seeing it): "Sunset at Big Ben ·
+  2° up", "Sun going down …" above 6° (3.25's B-11 names).
+- **Your shot's keys come first** (Save was found only through the three dots): Save, Remind me, Directions and Share sit
+  right under the head and show at half height; the picture and the photos follow ("Pull up for the picture and your
+  photos").
+- **One line where Ali saw two**: Build the shot's folded settings summary, the viewfinder's lens words.
+- **The first start shows the overview only** (the modes were explained twice): Which mode? stays on Home.
+- Not done (kept as designed or for later): the Day chart's drag moves the time (only the grab bar pulls the sheet), Line it
+  up's one-line notice, the words Horizon / Middle / On top and Golden hour (each has its guide), the map labels under the
+  North key, the guides' moon pictures, Both with the other body off the picture, Saved's icon labels.
 
 ## Decisions for 4.14.0 (2026-11-30)
 Owner, after 4.13.0's audit: "I want the most reduction of text on the screen, I want clean screens; if required, info

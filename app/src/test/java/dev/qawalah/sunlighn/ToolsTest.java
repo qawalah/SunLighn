@@ -251,12 +251,9 @@ public class ToolsTest {
         assertNotNull(find("See it first"));
         shot("51-guide-overview");
         back();
-        assertNotNull("then which mode", find("Which mode?"));
-        assertNotNull(walk(root(), "You give a street", true, false));
-        shot("52-guide-which-mode");
-        back();
-        assertTrue(read().getBoolean("guide_choose", false));
+        // 4.15 (Ali: the modes were explained twice): the overview alone; Which mode? waits on Home
         assertNull(ofType(root(), Tutorial.class));
+        assertNotNull(find("Which mode?"));
         // the first mode: its own cards, then the map's
         click(byDescription("Line up a street"));
         idle();

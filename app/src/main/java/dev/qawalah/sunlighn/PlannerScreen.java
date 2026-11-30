@@ -264,6 +264,14 @@ final class PlannerScreen extends FrameLayout {
     private void renderForm() {
         Context c = getContext();
         // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
+        // 4.15 (Ali on the phone: the key was asked only at Make the plan, after the whole form): say it first
+        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
+            add(Ui.note(c, p, Ui.Icon.WARNING, "Needs your Anthropic API key (from console.anthropic.com, paid per use).")
+                    .color(p.bad), 4);
+            TextView addKey = Ui.button(c, p, "Add the key", false);
+            addKey.setOnClickListener(v -> Covers.askKey(c, p, this::render, false));
+            add(addKey, 8);
+        }
 
         label("Where are you going?", 18);
         EditText where = field("A city, like Lisbon", city, false);
@@ -389,9 +397,10 @@ final class PlannerScreen extends FrameLayout {
         TextView go = Ui.button(c, p, "Make the plan", true);
         go.setOnClickListener(v -> start(null));
         add(go, 16);
-        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera, your words and your plans. Never where you are."), 12);
-        add(Ui.note(c, p, Ui.Icon.MIC, "The microphones use your phone's own voice typing; the speaker key reads the plan aloud."), 4);
-        add(Ui.note(c, p, Ui.Icon.CHECK, "Claude picks the places. Every time and spot is worked out by the app, as in Find the spot."), 4);
+        // 4.15: one note under the key (each was a line of its own); the rest is in its bubble
+        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera, your words and your plans, never "
+                + "where you are. Claude picks the places; every time and spot is worked out by the app. The microphones use "
+                + "your phone's voice typing; the speaker key reads the plan aloud."), 12);
     }
 
     /**

@@ -3220,11 +3220,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         tutorial = null;
         prefs.edit().putBoolean(Tutorial.seenKey(kind), true).apply();
         if (map) prefs.edit().putBoolean(Tutorial.seenKey(Tutorial.Kind.MAP), true).apply();
-        // 3.24.2 (owner): after the short overview, which mode for what, once
-        if (kind == Tutorial.Kind.INTRO && !seen(Tutorial.Kind.CHOOSE)) {
-            root.post(() -> { if (tutorial == null) showTutorial(Tutorial.Kind.CHOOSE); });
-            return;
-        }
+        // 4.15 (Ali on the phone: the modes were explained twice at the first start, by the overview's "Pick a mode" and
+        // then Which mode?): the overview alone; Which mode? stays one tap away on Home
         // Location is asked when the first map opens (a tool), not on Home where nothing needs it yet (audit 3.2.2)
         if (locationAskPending) {
             locationAskPending = false;
@@ -3596,7 +3593,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // strip of their own; the other tool is one quiet row at the foot.
         sheet.setPullable(true);
         sheet.setHalfShare(0.5f);
-        sheet.setMoreWords("Pull up for Save, Share and your photos");
+        sheet.setMoreWords("Pull up for the picture and your photos");
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
         LinearLayout under = sheet.body;
         boolean moon = flow.moon;
@@ -3604,7 +3601,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double[] pos = moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
         double lit = moon ? Astro.moonLit(ms) : 1;
         Astro.Hit h = new Astro.Hit(ms, pos[1], lit);
-        String sub = (moon ? "Moon " : "Sun ") + shotWhere(ms, moon) + " · " + up(h) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
+        // 4.15 (Ali on the phone wanted a sunset and saved a sunrise without noticing): the side of the day is said first,
+        // by the height as everywhere (3.25, B-11): Sunset / Sunrise when low, else going down / up
+        double[] later = moon ? Astro.moon(ms + 600_000L, you.getLatitude(), you.getLongitude())
+                : Astro.sun(ms + 600_000L, you.getLatitude(), you.getLongitude());
+        boolean rising = later[1] > pos[1];
+        String side = pos[1] <= 6 ? (moon ? (rising ? "Moonrise " : "Moonset ") : (rising ? "Sunrise " : "Sunset "))
+                : (moon ? "Moon " : "Sun ") + (rising ? "going up " : "going down ");
+        String sub = side + shotWhere(ms, moon) + " · " + up(h) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
         String wd = Fmt.weekday(this, ms, tz);    // the time is the answer: never cut for a long weekday (Ali, 3.3)
         double back = Astro.bearing(subject.getLatitude(), subject.getLongitude(), you.getLatitude(), you.getLongitude());
         double m = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
@@ -3648,16 +3652,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         ends.addView(close, xl);
         sheet.head.addView(ends, top(12));
 
-        // The picture is the shot: taller, the distance and the light written on it (they were two rows under it).
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 176));
-        pl.topMargin = Ui.dp(this, 12);
-        under.addView(shotPictureBlock(ms, h, moon, lit, m, back), pl);
-        if (!ground.isEmpty()) under.addView(note(Ui.Icon.HILL, ground.substring(0, 1).toUpperCase(Locale.ROOT)
-                + ground.substring(1) + ".").size(13, 400), top(8));
-        String cover = coverWords();
-        if (!cover.isEmpty()) under.addView(note(Ui.Icon.WARNING, cover).color(p.bad).size(13, 600), top(8));
-        if (!zoneSame()) under.addView(note(Ui.Icon.CLOCK, zoneNote()).size(13, 400), top(6));
-
         // Everything done to the shot, one row of named keys (one shape, one meaning: a round key, its name under it).
         Trip.Line saved = savedShot();
         boolean reminds = saved != null && Reminders.has(this, Reminders.key(saved.id, moon, ms));
@@ -3681,7 +3675,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         share.setContentDescription("Share: a link, a file, a picture, or publish online");
         share.setOnClickListener(v -> shareShot());
         for (View k : new View[]{save, remind, go, share}) keys.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
-        under.addView(keys, top(18));
+        // 4.15 (Ali on the phone found Save only through the three dots): the keys come first, right under the head, so
+        // they show at half height; the picture follows
+        under.addView(keys, top(4));
+        // The picture is the shot: taller, the distance and the light written on it (they were two rows under it).
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 176));
+        pl.topMargin = Ui.dp(this, 16);
+        under.addView(shotPictureBlock(ms, h, moon, lit, m, back), pl);
+        if (!ground.isEmpty()) under.addView(note(Ui.Icon.HILL, ground.substring(0, 1).toUpperCase(Locale.ROOT)
+                + ground.substring(1) + ".").size(13, 400), top(8));
+        String cover = coverWords();
+        if (!cover.isEmpty()) under.addView(note(Ui.Icon.WARNING, cover).color(p.bad).size(13, 600), top(8));
+        if (!zoneSame()) under.addView(note(Ui.Icon.CLOCK, zoneNote()).size(13, 400), top(6));
+
+
         // Publishing is said only while there is something to say (it waits for a network, or it is up).
         String state = saved == null ? null : Social.status(this, saved.id);
         if (state != null) under.addView(note(Ui.Icon.GLOBE, state).size(13, 400), top(10));

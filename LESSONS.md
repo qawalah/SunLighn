@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Ask for what a feature needs before the form, not after it.** The AI planner asked for its API key only at Make the
+  plan, after the whole form was filled; a first-time tester gave up there. Say what is missing at the top, with the key
+  that fixes it. (SunLighn, 2026-11-30) → DevStore
+- **The answer names what the user chose between.** Light "Any" gave a sunrise to a tester who wanted a sunset, and Your
+  shot never said "sunrise". When a result could be either of two things, its headline says which. (SunLighn, 2026-11-30)
 - **Pages of the same rank get the same head.** Saved and People had a Back arrow on the left and Settings a × on the
   right, all three tabs that do the same thing; each was added in a different release copying a different neighbour.
   When a screen is added beside others of its rank, copy their head (one helper, `Ui.pageTitle`), and a tab's page has

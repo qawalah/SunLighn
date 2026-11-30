@@ -345,6 +345,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         lensLabel = Ui.text(c, "", 18, 600, TEXT);
         lensLabel.setGravity(Gravity.CENTER);
         lensKind = Ui.text(c, "", 11, 400, MUTED);
+        lensKind.setSingleLine(true);               // 4.15 (Ali: it wrapped onto two lines)
+        lensKind.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lensKind.setGravity(Gravity.CENTER);
         mid.addView(lensLabel);
         mid.addView(lensKind);
