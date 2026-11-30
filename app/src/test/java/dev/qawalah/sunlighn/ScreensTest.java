@@ -861,6 +861,12 @@ public class ScreensTest {
         assertNotNull(byDescription("Share the trip"));   // 4.17: one Share key in the trip's head
         assertNotNull(walk(root(), "Change the plan", false, false));
         shot("13b-trip-guide");
+        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown()) {
+            android.widget.ScrollView sv = (android.widget.ScrollView) v;
+            sv.scrollTo(0, Math.max(0, sv.getChildAt(0).getHeight() - sv.getHeight()));
+        }
+        idle();
+        shot("13d-trip-guide-shots");
     }
 
     /** Publish on Your shot works with no network: the shot waits in the outbox and the row says so (server 0.1). */

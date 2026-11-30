@@ -765,6 +765,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.18.0 (2026-11-30)
+Owner, with a picture of a Braun-style map booklet ("Riyadh City Map": the name, an orange quarter disc, a grey skyline on a
+ruled line) and handheld navigators (a framed screen, the map on one side, large figures on the other): "I want the trip
+guide to be similar to this"; then "don't say SunWhere every time, unless when shared". Claude's calls (not yet confirmed):
+- **The cover** (`Trip.cover`): the trip opens on a booklet cover in paper whatever the theme: the city's skyline and
+  quarter disc when Saved has drawn its cover (`Covers.cached`), else the disc alone (violet for a trip of moon shots) on a
+  ruled line; the trip's name large (a tap picks another trip), "Trip guide", its days (a tap changes them), and at the
+  foot "5 days · 7 shots" with Share and ⋯. No app name: it is said only on a picture shared out.
+- **Day pages**: "Day 1 · Saturday, Dec 21" over a rule, as a booklet's page; "Free day" when it has no shot.
+- **Each shot a readout panel** (`Trip.guideCard`): the landmark's photo on the left with its number over it, and on the
+  right the time in large figures, the side of the day in the body's colour, a rule, the landmark, "Distance 700 m · 2° up",
+  the sun or moon behind the subject, and the bell. Graphite in Readout, paper in Pocket map. A tap opens Your shot.
+
 ## Decisions for 4.17.1 (2026-11-30)
 Owner: "when I open the shot I don't want to jump to the viewfinder, but show me more about the shot, specially map
 location". A shot's card on the Trip tab, and its number on the trip's map, open **Your shot** (the map with where you

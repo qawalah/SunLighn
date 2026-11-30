@@ -651,56 +651,9 @@ final class Trip extends FrameLayout {
     private void renderGuide() {
         Context c = getContext();
         List<Line> mine = tripLines();
-        LinearLayout head = new LinearLayout(c);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout names = new LinearLayout(c);
-        names.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout titleRow = new LinearLayout(c);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(c, cur.name, 21, 700, p.text);
-        title.setMaxLines(2);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.ImageView chev = new android.widget.ImageView(c);
-        chev.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.muted));
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18));
-        cl.setMarginStart(Ui.dp(c, 4));
-        titleRow.addView(chev, cl);
-        titleRow.setClickable(true);
-        Ui.pressable(titleRow);
-        titleRow.setContentDescription("Trip: " + cur.name + ". Pick another trip or make a new one");
-        titleRow.setOnClickListener(v -> pickTrip());
-        names.addView(titleRow);
         int n = mine.size();
-        TextView sub = Ui.text(c, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days")
-                + (n == 0 ? "" : " · " + (n == 1 ? "1 shot" : n + " shots")), 13.5f, 500, p.muted);
-        sub.setClickable(true);
-        sub.setContentDescription("The trip's days: " + sub.getText() + ". Change them");
-        sub.setOnClickListener(v -> pickDates());
-        LinearLayout.LayoutParams subl = new LinearLayout.LayoutParams(-2, -2);
-        subl.topMargin = Ui.dp(c, 2);
-        names.addView(sub, subl);
-        head.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (n > 0) {
-            Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
-            share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
-                    new String[]{"Share as a picture", "Send as a file (works offline)"}, null, -1, i -> {
-                        if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
-                        else host.sendShots(tripLines());
-                    }));
-            LinearLayout.LayoutParams shl = new LinearLayout.LayoutParams(-2, -2);
-            shl.setMarginStart(Ui.dp(c, 8));
-            head.addView(share, shl);
-        }
-        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "The trip: its days, its name, a new trip").small();
-        more.setOnClickListener(v -> tripMenu());
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
-        ml.setMarginStart(Ui.dp(c, 8));
-        head.addView(more, ml);
-        LinearLayout.LayoutParams hl = rowParams();
-        hl.topMargin = Ui.dp(c, 14);
-        body.addView(head, hl);
-
+        // 4.18 (owner, with a picture of a map booklet: "I want the trip guide to be similar to this"): the trip's cover
+        body.addView(cover(mine, n), rowParams());
         // Re-plan: the AI planner again, on this trip's city and days; saving replaces the trip's shots
         String city = tripCity(mine);
         TextView replan = Ui.button(c, p, n == 0 ? "Plan it with the AI planner" : "Change the plan", false);
@@ -746,7 +699,7 @@ final class Trip extends FrameLayout {
         java.util.Set<Moment> shown = new java.util.HashSet<>();
         for (int d = 0; d < days; d++) {
             int key = dateKey(startDay + d * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
-            dayHeading(Fmt.day(c, phoneNoon(key), TimeZone.getDefault()));
+            dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, phoneNoon(key), TimeZone.getDefault()));
             boolean any = false;
             for (Moment m : order) {
                 if (keys.get(m) != key) continue;
@@ -771,13 +724,19 @@ final class Trip extends FrameLayout {
         return comma > 0 ? cur.name.substring(0, comma) : "";
     }
 
+    /** A day's page (4.18): its name over a thin rule, as a booklet's page. */
     private void dayHeading(String s) {
         Context c = getContext();
-        TextView t = Ui.text(c, s, 17, 700, p.text);
+        TextView t = Ui.text(c, s, 16, 700, p.text);
         if (android.os.Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 22);
+        l.topMargin = Ui.dp(c, 24);
         body.addView(t, l);
+        View rule = new View(c);
+        rule.setBackgroundColor(p.text);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1.5f)));
+        rl.topMargin = Ui.dp(c, 6);
+        body.addView(rule, rl);
     }
 
     /** Another trip, or a new one. */
@@ -813,41 +772,162 @@ final class Trip extends FrameLayout {
                 });
     }
 
-    /** One shot of the guide: the landmark's photo, then the time and side of the day, the landmark, the bell. */
+    /**
+     * 4.18: the trip's cover, as a pocket map's booklet: paper, the orange quarter disc in the top corner, the city's
+     * skyline on its ruled line when one is drawn ({@link Covers}), the trip's name large with "Trip guide" and its days
+     * under it, and at the foot how many days and shots, with Share and the trip's keys. A tap on the name picks another
+     * trip; a tap on the days changes them. No app name: it is said only on a picture shared out.
+     */
+    private View cover(List<Line> mine, int shots) {
+        Context c = getContext();
+        final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
+        String city = tripCity(mine);
+        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        FrameLayout box = new FrameLayout(c) {
+            @Override protected void onMeasure(int w, int h) {
+                int width = MeasureSpec.getSize(w);
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.round(width * 0.62f), MeasureSpec.EXACTLY));
+            }
+        };
+        box.setBackground(Ui.shape(c, Covers.PAPER, 0xFFD3D0C9, 14, false));
+        box.setClipToOutline(true);
+        if (sky != null) {
+            android.widget.ImageView img = new android.widget.ImageView(c);
+            img.setImageBitmap(sky);
+            img.setScaleType(android.widget.ImageView.ScaleType.FIT_END);
+            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            box.addView(img, new FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM));
+        } else {
+            View disc = new View(c) {                    // the quarter disc alone, while no skyline is drawn
+                private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                @Override protected void onDraw(android.graphics.Canvas cv) {
+                    pt.setColor(p.moon() && !hasSun(mine) ? p.violet : Covers.DISC);
+                    cv.drawCircle(getWidth(), 0, getHeight() * 0.55f, pt);
+                    pt.setColor(Covers.LINE);
+                    float y = getHeight() * 0.78f;
+                    cv.drawRect(getWidth() * 0.06f, y, getWidth(), y + Math.max(2, getHeight() / 160f), pt);
+                }
+            };
+            box.addView(disc, new FrameLayout.LayoutParams(-1, -1));
+        }
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 18), Ui.dp(c, 18), Ui.dp(c, 12));
+        TextView title = Ui.text(c, cur.name, 24, 700, ink);
+        title.setLineSpacing(0, 1.0f);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setClickable(true);
+        title.setContentDescription("Trip: " + cur.name + ". Pick another trip or make a new one");
+        title.setOnClickListener(v -> pickTrip());
+        // clear of the disc: the disc's radius is 62% of the cover's height, the cover's height 62% of its width
+        words.addView(title, new LinearLayout.LayoutParams(Math.round(getResources().getDisplayMetrics().widthPixels * 0.50f), -2));
+        TextView guide = Ui.text(c, "Trip guide", 15, 500, ink);
+        words.addView(guide);
+        TextView dates = Ui.text(c, dateRange(startDay, days), 13.5f, 500, soft);
+        dates.setClickable(true);
+        dates.setContentDescription("The trip's days: " + dateRange(startDay, days) + ". Change them");
+        dates.setOnClickListener(v -> pickDates());
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.topMargin = Ui.dp(c, 6);
+        words.addView(dates, dl);
+        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+
+        LinearLayout foot = new LinearLayout(c);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(Ui.dp(c, 18), 0, Ui.dp(c, 8), Ui.dp(c, 6));
+        TextView count = Ui.text(c, (days == 1 ? "1 day" : days + " days") + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")),
+                12.5f, 600, ink);
+        foot.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (shots > 0) {
+            Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
+            share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
+                    new String[]{"Share as a picture", "Send as a file (works offline)"}, null, -1, i -> {
+                        if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
+                        else host.sendShots(tripLines());
+                    }));
+            foot.addView(share);
+        }
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "The trip: its days, its name, a new trip").small();
+        more.setOnClickListener(v -> tripMenu());
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
+        ml.setMarginStart(Ui.dp(c, 6));
+        foot.addView(more, ml);
+        box.addView(foot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        LinearLayout.LayoutParams bl = rowParams();
+        bl.topMargin = Ui.dp(c, 14);
+        box.setLayoutParams(bl);
+        return box;
+    }
+
+    private static boolean hasSun(List<Line> mine) {
+        for (Line l : mine) if (!l.moon) return true;
+        return false;
+    }
+
+    /**
+     * One shot of the guide as a handheld readout (4.18): the landmark's photo on the left (its number over it), and on
+     * the right the time in large figures, the side of the day in the body's colour, a rule, then the landmark, the
+     * distance and the height, with the bell. Readout's graphite in that design, paper in Pocket map. A tap opens Your shot.
+     */
     private View guideCard(Moment m, TripMap.Stop stop) {
         Context c = getContext();
+        boolean ro = p.readoutLike();
+        int bg = ro ? p.readout : p.panel, ink = ro ? p.readoutText : p.text, soft = ro ? p.readoutMuted : p.muted;
+        int bodyColour = m.moon ? p.violet : p.amber;
         LinearLayout card = new LinearLayout(c);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.shape(c, p.panel, p.line, 16, false));
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setBackground(Ui.shape(c, bg, ro ? 0 : p.line, 18, false));
         card.setClipToOutline(true);
+        card.setMinimumHeight(Ui.dp(c, 150));
         String subject = m.line.subjectName != null && !m.line.subjectName.isEmpty() ? m.line.subjectName : m.line.name;
-        addLandmarkPhoto(card, subject, m.line);
 
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 12));
-        if (stop != null) numberMark(row, stop.number, m.moon);
-        LinearLayout text = new LinearLayout(c);
-        text.setOrientation(LinearLayout.VERTICAL);
-        TextView when = Ui.text(c, "", 15, 700, p.text);
-        String sd = side(m), tm = time(m) + " · ";
-        android.text.SpannableString ws = new android.text.SpannableString(tm + sd);   // the whole side word in the body's colour
-        ws.setSpan(new android.text.style.ForegroundColorSpan(m.moon ? p.violet : p.amber), tm.length(), ws.length(), 0);
-        when.setText(ws);
-        text.addView(when);
-        TextView what = Ui.text(c, subject, 17, 700, p.text);
+        FrameLayout left = new FrameLayout(c);
+        left.setBackgroundColor(ro ? p.readoutLine : p.raised);
+        android.widget.ImageView img = new android.widget.ImageView(c);
+        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        img.setContentDescription("Photo of " + subject);
+        left.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        if (stop != null) {
+            TextView num = Ui.text(c, String.valueOf(stop.number), 13, 700, 0xFFFFFFFF);
+            num.setGravity(Gravity.CENTER);
+            num.setBackground(Ui.shape(c, bodyColour, 0, 99, false));
+            num.setContentDescription("Place " + stop.number);
+            FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.TOP | Gravity.START);
+            nl.setMargins(Ui.dp(c, 8), Ui.dp(c, 8), 0, 0);
+            left.addView(num, nl);
+        }
+        card.addView(left, new LinearLayout.LayoutParams(0, -1, 0.9f));
+        loadPhoto(img, subject, m.line);
+
+        LinearLayout right = new LinearLayout(c);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 10));
+        TextView time = Ui.text(c, time(m), 26, 700, ink);
+        time.setSingleLine(true);
+        right.addView(time);
+        TextView side = Ui.text(c, side(m), 14, 700, bodyColour);
+        right.addView(side);
+        View rule = new View(c);
+        rule.setBackgroundColor(ro ? p.readoutLine : p.line);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+        rl.topMargin = Ui.dp(c, 8);
+        rl.bottomMargin = Ui.dp(c, 8);
+        right.addView(rule, rl);
+        TextView what = Ui.text(c, subject, 14.5f, 700, ink);
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-        wl.topMargin = Ui.dp(c, 2);
-        text.addView(what, wl);
+        right.addView(what);
+        double dist = Astro.distance(m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
         String alt = m.hit.alt < 0.5 ? "on the horizon" : Math.round(m.hit.alt) + "° up";
-        TextView more = Ui.text(c, (m.moon ? "Moon " : "Sun ") + m.line.whereAt() + " · " + alt + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "% lit" : ""),
-                12.5f, 400, p.muted);
+        TextView more = Ui.text(c, "Distance " + Fmt.distance(dist) + " · " + alt + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "% lit" : ""),
+                12.5f, 400, soft);
         more.setSingleLine(true);
         more.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        text.addView(more, wl);
-        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        right.addView(more);
+        TextView where = Ui.text(c, (m.moon ? "Moon " : "Sun ") + m.line.whereAt(), 12.5f, 400, soft);
+        where.setSingleLine(true);
+        right.addView(where);
         String key = Reminders.key(m.line.id, m.moon, m.hit.timeMs);
         boolean on = Reminders.has(c, key);
         String said = (m.moon ? "Moon " : "Sun ") + m.line.where();
@@ -855,14 +935,33 @@ final class Trip extends FrameLayout {
                 on ? "Planned. Press to take it off your shoots" : "Plan this shoot: remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 said + " at " + time(m), detail(m)), m.line, this::render));
-        row.addView(bell);
-        card.addView(row);
+        LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
+        bel.gravity = Gravity.END;
+        right.addView(bell, bel);
+        card.addView(right, new LinearLayout.LayoutParams(0, -2, 1.1f));
+
         card.setClickable(true);
         Ui.pressable(card);
         card.setContentDescription(subject + ", " + side(m) + " at " + time(m) + ". Opens the shot");
         card.setOnClickListener(v -> openMoment(m));
-        text.setOnClickListener(v -> openMoment(m));
+        right.setOnClickListener(v -> openMoment(m));
         return card;
+    }
+
+    /** The landmark's photo into its place: from the phone, or found online (4.11's photos); none leaves the plain panel. */
+    private void loadPhoto(android.widget.ImageView img, String name, Line l) {
+        Context c = getContext();
+        android.graphics.Bitmap kept = Landmarks.kept(c, name, l.subLat, l.subLon);
+        if (kept != null) {
+            img.setImageBitmap(kept);
+            return;
+        }
+        if (!Landmarks.enabled) return;
+        Planner.Idea i = new Planner.Idea();
+        i.name = name;
+        i.lat = l.subLat;
+        i.lon = l.subLon;
+        Landmarks.get(c, i, cityOf(l), ph -> { if (ph != null) img.setImageBitmap(ph.bitmap); });
     }
 
     /**
@@ -885,39 +984,6 @@ final class Trip extends FrameLayout {
         return rising ? "Going up" : "Going down";
     }
 
-    /** The landmark's photo across the top of a card, 16:9, from the phone or found online (4.11's photos). */
-    private void addLandmarkPhoto(LinearLayout card, String name, Line l) {
-        Context c = getContext();
-        android.graphics.Bitmap kept = Landmarks.kept(c, name, l.subLat, l.subLon);
-        if (kept == null && !Landmarks.enabled) return;
-        FrameLayout box = new FrameLayout(c) {
-            @Override protected void onMeasure(int w, int h) {
-                int width = MeasureSpec.getSize(w);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(width * Landmarks.H / Landmarks.W, MeasureSpec.EXACTLY));
-            }
-        };
-        box.setBackgroundColor(p.raised);
-        android.widget.ImageView img = new android.widget.ImageView(c);
-        img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        img.setContentDescription("Photo of " + name);
-        box.addView(img, new FrameLayout.LayoutParams(-1, -1));
-        card.addView(box, new LinearLayout.LayoutParams(-1, -2));
-        if (kept != null) {
-            img.setImageBitmap(kept);
-            return;
-        }
-        Planner.Idea i = new Planner.Idea();
-        i.name = name;
-        i.lat = l.subLat;
-        i.lon = l.subLon;
-        Landmarks.get(c, i, cityOf(l), ph -> {
-            if (ph == null) {
-                if (box.getParent() != null) ((android.view.ViewGroup) box.getParent()).removeView(box);
-                return;
-            }
-            img.setImageBitmap(ph.bitmap);
-        });
-    }
 
     private void caption(String s) {
         TextView t = Ui.text(getContext(), s, 13.5f, false, p.muted);
