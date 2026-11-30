@@ -1360,7 +1360,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (a != null && (state == Buildings.READY || walkPanel != null)) {
             int n = a.list.size(), g = a.guessed();
             words = n == 0 ? "No buildings mapped here" : "Buildings: " + n + " near" + (g == 0 ? ""
-                    : g == n ? " · heights guessed (about " + Fmt.height(Buildings.GUESS) + ")" : " · " + g + " heights guessed");
+                    : g == n ? " · heights not mapped, about " + Fmt.height(Buildings.GUESS) + " used" : " · " + g + " heights not mapped");
         } else if (state == Buildings.FAILED_) {
             words = "Buildings could not be fetched (no network?)";
         } else {

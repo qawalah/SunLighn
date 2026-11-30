@@ -278,6 +278,8 @@ final class Sheet extends LinearLayout {
                 // From the head, or from the body when it is at its top and the pull is downwards.
                 float dy = e.getRawY() - downY;
                 boolean fromBody = !inHead(e) && scroll.getScrollY() == 0 && dy > slop && stop != PEEK;
+                // 4.16 (Ali): a pull up from the body grows the sheet first while it can, as Android's sheets do
+                if (!inHead(e) && dy < -slop && stop != FULL && getHeight() < heightOf(FULL) - slop) fromBody = true;
                 if ((inHead(e) && Math.abs(dy) > slop) || fromBody) {
                     dragging = true;
                     if (anim != null) anim.cancel();

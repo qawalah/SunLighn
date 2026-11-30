@@ -292,7 +292,7 @@ final class ComposeScreen extends FrameLayout {
         panelBody.addView(ks, kl);
         TextView sitsName = Ui.text(c, "Where the " + (moon ? "moon" : "sun") + " sits on the subject", 13, 500, p.muted);
         LinearLayout.LayoutParams sn = pad(14);
-        panelBody.addView(sitsName, sn);
+        panelBody.addView(Ui.withInfo(c, p, sitsName, Ui.SITS_INFO), sn);   // 4.16: what the three keys mean
         LinearLayout.LayoutParams sl0 = new LinearLayout.LayoutParams(-1, -2);
         sl0.topMargin = Ui.dp(c, 6);
         panelBody.addView(sitsRow, sl0);

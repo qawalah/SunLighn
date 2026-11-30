@@ -302,7 +302,8 @@ final class Tutorial extends FrameLayout {
         this.withMap = withMap;
         Page[] made = pages(c, kind, withMap);
         // 3.25 (phase 3 B-23): with the moon chosen, a mode's guide speaks of the moon (the overview keeps both)
-        if (p.moon() && kind != Kind.INTRO && kind != Kind.CHOOSE) {
+        moonGuide = p.moon() && kind != Kind.INTRO && kind != Kind.CHOOSE;
+        if (moonGuide) {
             for (int i = 0; i < made.length; i++) made[i] = moonPage(made[i]);
         }
         this.pages = made;
@@ -493,6 +494,10 @@ final class Tutorial extends FrameLayout {
     private interface Runnable1 { void run(int page); }
 
     /** The small animated picture on each card. t runs 0..1 over a few seconds. */
+    /** 4.16 (Ali: a moon guide's pictures showed an orange sun): the body the pictures draw, in its own colour. */
+    private boolean moonGuide;
+    private int bodyColor() { return moonGuide ? p.violet : p.amber; }
+
     private final class Art extends View {
         private final Page pg;
         private final int kind;
@@ -584,13 +589,13 @@ final class Tutorial extends FrameLayout {
                 float ex = bx + ux * reach * on, ey = by + uy * reach * on;
                 paint.setStrokeWidth(3 * k);
                 paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{0.1f, 8 * k}, 0));
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawLine(bx, by, ex, ey, paint);
                 paint.setPathEffect(null);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.withAlpha(p.amber, 70));
+                paint.setColor(Ui.withAlpha(bodyColor(), 70));
                 cv.drawCircle(ex, ey, 18 * k, paint);
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawCircle(ex, ey, 11 * k, paint);
             }
             // the subject: tapped first, an ink mark with a white ring
@@ -711,7 +716,7 @@ final class Tutorial extends FrameLayout {
             path.quadTo(qx, qy, x1, y1);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2 * k);
-            paint.setColor(Ui.withAlpha(p.amber, 200));
+            paint.setColor(Ui.withAlpha(bodyColor(), 200));
             paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{2 * k, 6 * k}, 0));
             cv.drawPath(path, paint);
             paint.setPathEffect(null);
@@ -741,7 +746,7 @@ final class Tutorial extends FrameLayout {
             float sr = 10 * k;
             paint.setColor(0x55FFC067);
             cv.drawCircle(pos[0], pos[1], sr * 2.2f, paint);
-            paint.setColor(p.amber);
+            paint.setColor(bodyColor());
             cv.drawCircle(pos[0], pos[1], sr, paint);
             sunX = (pos[0] - cx) * zoom + cx;
             sunY = (pos[1] - ttop) * zoom + ttop;
@@ -872,7 +877,7 @@ final class Tutorial extends FrameLayout {
                 paint.setAlpha(Math.round(220 * on));
                 float big = i == pick ? 1 + picked * 0.7f : 1;
                 cv.drawCircle(x, y, 5.5f * k * big, paint);
-                paint.setColor(i == pick && picked > 0 ? p.accent : p.amber);
+                paint.setColor(i == pick && picked > 0 ? p.accent : bodyColor());
                 paint.setAlpha(Math.round(255 * on));
                 cv.drawCircle(x, y, 4f * k * big, paint);
                 paint.setAlpha(255);
@@ -907,7 +912,7 @@ final class Tutorial extends FrameLayout {
             RectF arc = new RectF(ax - r, ay - r, ax + r, ay + r);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2.5f * k);
-            paint.setColor(Ui.withAlpha(p.amber, 200));
+            paint.setColor(Ui.withAlpha(bodyColor(), 200));
             cv.drawArc(arc, 10, 160, false, paint);   // the day's path, the south half round you
             float f = ease(part(0.2f, 0.85f));
             double ang = Math.toRadians(lerp(150, 40, f));
@@ -917,11 +922,11 @@ final class Tutorial extends FrameLayout {
             cv.drawLine(ax, ay, sx, sy, paint);
             paint.setPathEffect(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.withAlpha(p.amber, 70));
+            paint.setColor(Ui.withAlpha(bodyColor(), 70));
             cv.drawCircle(sx, sy, 19 * k, paint);
             paint.setColor(0xFFFFFFFF);
             cv.drawCircle(sx, sy, 13 * k, paint);
-            paint.setColor(p.amber);
+            paint.setColor(bodyColor());
             cv.drawCircle(sx, sy, 10.5f * k, paint);
             Ui.drawPinHalo(cv, ax, ay, 2.2f * k, p.you, 1f);
             Ui.drawPin(cv, ax, ay, 2.2f * k, 0f, 1f);
@@ -1057,7 +1062,7 @@ final class Tutorial extends FrameLayout {
             // the band (Answer band) or the status line (Camera)
             RectF band = new RectF(b.left, b.top, b.right, b.top + 34 * k);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(camera ? Ui.withAlpha(0xFF0B1220, 220) : at ? p.amber : Ui.withAlpha(p.amber, 150));
+            paint.setColor(camera ? Ui.withAlpha(0xFF0B1220, 220) : at ? bodyColor() : Ui.withAlpha(bodyColor(), 150));
             cv.drawRoundRect(band, 12 * k, 12 * k, paint);
             paint.setTypeface(Ui.font(getContext(), 700));
             paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
@@ -1080,7 +1085,7 @@ final class Tutorial extends FrameLayout {
             }
             float px = pinX - shift;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.amber);
+            paint.setColor(bodyColor());
             cv.drawCircle(px, sy - 14 * k, 5 * k, paint);
             paint.setStrokeWidth(2 * k);
             cv.drawLine(px, sy - 10 * k, px, sy + 8 * k, paint);
@@ -1091,7 +1096,7 @@ final class Tutorial extends FrameLayout {
                 float kx = b.right - 30 * k, ky = pic.bottom - 26 * k;
                 paint.setStyle(at ? Paint.Style.FILL : Paint.Style.STROKE);
                 paint.setStrokeWidth(3 * k);
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawCircle(kx, ky, 15 * k, paint);
             }
             finger(cv, b.centerX() + 30 * k - shift * 0.1f, sy + 4 * k, part(0.05f, 0.1f) * (1 - part(0.7f, 0.78f)), k);
@@ -1126,7 +1131,7 @@ final class Tutorial extends FrameLayout {
             float sr = 10 * k;
             boolean behind = stage == 1;
             if (behind) {
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawCircle(cx, sy, sr, paint);
             }
             paint.setColor(0xFF0C0F15);
@@ -1135,12 +1140,12 @@ final class Tutorial extends FrameLayout {
             if (!behind) {
                 paint.setColor(0x55FFC067);
                 cv.drawCircle(cx, sy, sr * 2.2f, paint);
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawCircle(cx, sy, sr, paint);
             } else {   // behind the subject: the ring shows where it is
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2 * k);
-                paint.setColor(p.amber);
+                paint.setColor(bodyColor());
                 cv.drawCircle(cx, sy, sr * 1.8f, paint);
             }
             cv.restore();
@@ -1196,7 +1201,7 @@ final class Tutorial extends FrameLayout {
             float sx = lerp(l + (r - l) * 0.2f, cx, f), sy = lerp(t0 + (b - t0) * 0.18f, ttop - sr, f);
             paint.setColor(0x55FFC067);
             cv.drawCircle(sx, sy, sr * 2.2f, paint);
-            paint.setColor(p.amber);
+            paint.setColor(bodyColor());
             cv.drawCircle(sx, sy, sr, paint);
             // 3.20: a finger takes the sun there (it is dragged by its ring)
             finger(cv, sx + 7 * k, sy + 12 * k, part(0.04f, 0.12f) * (1f - part(0.72f, 0.8f)), k);
@@ -1205,7 +1210,7 @@ final class Tutorial extends FrameLayout {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2 * k);
                 paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{4 * k, 4 * k}, 0));
-                paint.setColor(Ui.withAlpha(p.amber, Math.round(255 * ring)));
+                paint.setColor(Ui.withAlpha(bodyColor(), Math.round(255 * ring)));
                 cv.drawCircle(sx, sy, sr * 1.8f, paint);
                 paint.setPathEffect(null);
             }

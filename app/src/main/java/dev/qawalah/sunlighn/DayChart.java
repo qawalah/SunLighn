@@ -266,13 +266,29 @@ final class DayChart extends View {
         paint.setTypeface(Ui.font(getContext(), 400));
     }
 
+    private float downX, downY;
+    private boolean sideways;
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (sunAlt == null) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                getParent().requestDisallowInterceptTouchEvent(true); // dragging along the day must not scroll the card
+                // 4.16 (Ali on the phone: a drag up on the chart moved the time, not the sheet): which way the finger goes
+                // decides. Sideways moves the time (and keeps the sheet still); up or down is left to the sheet.
+                downX = e.getX();
+                downY = e.getY();
+                sideways = false;
                 // fall through
             case MotionEvent.ACTION_MOVE: {
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !sideways) {
+                    float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
+                    int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (dx > slop && dx >= dy) {
+                        sideways = true;
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    } else if (dy > slop) return false;          // the sheet takes it
+                    else return true;
+                }
                 float ex = Math.max(left, Math.min(right, e.getX()));
                 long t = start + (long) ((ex - left) / (right - left) * (end - start));
                 t = snap(t, ex);

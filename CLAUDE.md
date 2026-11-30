@@ -765,6 +765,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.16.0 (2026-11-30)
+Owner: "fix all" (the seven findings of Ali's phone test that 4.15 left). Claude's calls (not yet confirmed):
+- **The Day chart**: which way the finger goes decides. Sideways moves the time; up or down is the sheet's. And a pull up
+  from any sheet's body grows the sheet first while it can (Android's sheets do), then scrolls.
+- **Line it up** says what it did: "Moved where you stand 120 m, now NW of the far end, so it lines up." with Undo.
+- **The terms have their ?** (`Ui.infoKey`, `Ui.withInfo`, the Settings bubble): Sun height (degrees, golden hour), Where
+  it sits on the subject (Horizon / Middle / On top), Distance and Lens (mm and a phone's 1x / 3x). The viewfinder's
+  buildings line says "heights not mapped, about 9 m used" (was "heights guessed").
+- **Overlaps**: the map's labels and the sun's badge keep clear of the round keys on the map's side (the badge walks back
+  along the line); the viewfinder's "Lined up" tag goes under the body when above it would meet the compass.
+- **A moon guide draws the moon's colour** (violet), not the sun's.
+- **The viewfinder says where an unseen body is**: below the horizon, higher up (tilt up), lower (tilt down), or so many
+  degrees left or right, for the shot's body and, with Both, the other.
+- **Reopened inside a tool** (Android brought the screen back after a minute or more): the bar says "Back where you left
+  off: Find the spot, The sun." with Home.
+- **Icon keys have their names on press and hold** (a tooltip from the description, every `Ui.IconButton`).
+
 ## Decisions for 4.15.0 (2026-11-30)
 Ali's two rounds on the owner's Note 8 (4.13.0, a clean install; run by the session on the owner's PC, report in
 `Documents\SunLighn UX Review 2026-11-30\REVIEW.md`): 13 findings, every Back as the table says. Owner: "it finished"

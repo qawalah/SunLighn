@@ -342,6 +342,25 @@ final class Ui {
         return t;
     }
 
+    /** 4.16 (Ali: words with no help): a small ? that opens what a term means in a bubble, as Settings' ? keys do. */
+    static View infoKey(Context c, Palette p, String name, String words) {
+        IconButton q = new IconButton(c, p, Icon.HELP, "What " + name + " means").small();
+        q.setOnClickListener(v -> bubble(v, p, words));
+        return q;
+    }
+
+    /** A label with its ? beside it, on one row. */
+    static android.widget.LinearLayout withInfo(Context c, Palette p, TextView label, String words) {
+        android.widget.LinearLayout r = new android.widget.LinearLayout(c);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.addView(label, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(infoKey(c, p, label.getText().toString(), words));
+        return r;
+    }
+
+    static final String SITS_INFO = "Horizon: on the skyline beside the subject's foot. Middle: behind its middle. On top: "
+            + "just touching its top. The app works out where to stand for each.";
+
     /** A button: primary (accent fill, accent ink) or ghost (raised fill with border). */
     static TextView button(Context c, Palette p, String label, boolean primary) {
         TextView b = text(c, label, 15, 700, primary ? p.ink : p.text);
@@ -745,6 +764,12 @@ final class Ui {
         private int sizeDp = 48;
         private final Palette p;
         private android.graphics.drawable.Drawable drawable;
+
+        /** 4.16 (Ali: Saved's bell, clock and bin had no names): press and hold an icon key to read its name. */
+        @Override public void setContentDescription(CharSequence d) {
+            super.setContentDescription(d);
+            if (android.os.Build.VERSION.SDK_INT >= 26) setTooltipText(d);
+        }
 
         IconButton(Context c, Palette p, Icon icon, String description) {
             super(c);

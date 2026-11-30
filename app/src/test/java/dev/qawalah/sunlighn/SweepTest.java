@@ -495,7 +495,7 @@ public class SweepTest {
         click(describedFrom("Continue"));
         waitFor("Line it up");
         doubleTap(find("Line it up"));
-        waitForPrefix("You moved round the far end");
+        waitForPrefix("Moved where you stand");
         click(find("Undo"));
         idle();
         assertEquals("Undo puts You back where it was", 51.4980, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
@@ -1069,7 +1069,7 @@ public class SweepTest {
         click(describedFrom("Continue"));
         waitFor("Line it up");
         click(find("Line it up"));
-        waitForPrefix("You moved round the far end");
+        waitForPrefix("Moved where you stand");
         double movedLat = Double.parseDouble(prefs().getString("you_lat", "0"));
         // the card is the answer for the new spot: Line it up again must not be offered when it now lines up
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 15000);
@@ -1079,7 +1079,7 @@ public class SweepTest {
         assertEquals(51.4980, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
         waitFor("Line it up");
         click(find("Line it up"));
-        waitForPrefix("You moved round the far end");
+        waitForPrefix("Moved where you stand");
         assertEquals("Line it up is the same move each time", movedLat, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-6);
         recreate();
         assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));

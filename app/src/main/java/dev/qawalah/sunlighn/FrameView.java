@@ -980,12 +980,22 @@ final class FrameView extends View {
         paint.setStrokeWidth(2 * k);
         paint.setColor(color);
         c.drawCircle(x, y, r + 7 * k, paint);
-        pill(c, "Lined up", x, y - r - 24 * k, color, 0xFF1A1203);
+        // 4.16 (Ali: the tag covered a compass number): under the body when above it would meet the compass along the top
+        float ty = y - r - 24 * k;
+        if (ty < frame.top + 40 * k) ty = y + r + 24 * k;
+        pill(c, "Lined up", x, ty, color, 0xFF1A1203);
     }
 
     /** The name beside a body when it is small, or which way to turn when it is out of sight. */
     private void tag(Canvas c, String name, double az, double alt, float[] q, float r, int color, float edgeY) {
-        if (alt < -1) return;
+        // 4.16 (Ali: Both lit and nothing changed): a body out of the picture always says where it is
+        if (alt < -1) {
+            text.setTextSize(12 * sp);
+            String s = name + " is below the horizon";
+            float half = (text.measureText(s) + 20 * k) / 2;
+            pill(c, s, frame.right - 10 * k - half, frame.top + frame.height() * edgeY, 0xB30B1220, color);
+            return;
+        }
         boolean seen = q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight();
         if (seen) {
             if (onLine(az, alt)) return;                       // the ring already names it
@@ -1000,7 +1010,9 @@ final class FrameView extends View {
             return;
         }
         double off = FrameMath.diff(az, azCenter);
+        double halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
         String s = Math.abs(off) > 150 ? name + " is behind you"
+                : Math.abs(off) <= halfW && q != null ? name + (q[1] < frame.top ? " is higher up: tilt up" : " is lower: tilt down")
                 : name + " is " + Math.round(Math.abs(off)) + "° to the " + (off < 0 ? "left" : "right");
         text.setTextSize(12 * sp);
         float half = (text.measureText(s) + 20 * k) / 2;

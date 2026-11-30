@@ -189,6 +189,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (savedInstanceState.getBoolean("frame")) {
                 final long at = savedInstanceState.getLong("frame_ms", 0);
                 root.post(() -> { if (flow.current() == Flow.SHOT) showFrame(at > 0 ? at : shotMs); });
+            } else if (System.currentTimeMillis() - savedInstanceState.getLong("saved_at", 0) > 60_000L) {
+                // 4.16 (Ali: the app reopened inside a tool with no hint): Android brought the screen back after a while
+                root.post(() -> say("Back where you left off: " + Flow.toolName(flow.tool) + ", " + flow.stepTitle() + ".",
+                        "Home", this::closeTool));
             }
         } else if (savedInstanceState != null && savedInstanceState.getBoolean("now")) {
             here = load("here");
@@ -424,6 +428,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         out.putBoolean("in_tool", home == null && flow.tool != Flow.HOME && flow.tool != Flow.NOW);
         out.putBoolean("now", home == null && flow.tool == Flow.NOW);   // 3.24: a restart keeps Now open
         out.putBoolean("from_saved", fromSaved);
+        out.putLong("saved_at", System.currentTimeMillis());   // 4.16: a restart after a while says where it is
         out.putBoolean("frame", frame != null);
         out.putLong("frame_ms", frame != null ? frame.time() : 0);
     }
@@ -2150,6 +2155,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout aHead = new LinearLayout(this);
         aHead.setGravity(Gravity.CENTER_VERTICAL);
         aHead.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 15, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        aHead.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         boolean any = lineSits != 4;
         double showLo = any ? 0 : Math.max(0, sitsWindow(4)[0]), showHi = any ? sliderTop : Math.min(sliderTop, sitsWindow(4)[1]);
         TextView aValue = Ui.text(this, any ? "Any height" : String.format(Locale.US, "%.1f° to %.1f° up", lineLo, lineHi), 14, 700, p.text);
@@ -2575,7 +2581,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         fit(you, subject);
         // Says what was done, not the answer (Ali, 2026-11-20: "lines up" over a "Never" card): the land and buildings
         // this new way come later and can still hide it, and the card always shows the answer as it stands.
-        say("You moved round " + endWord() + ", the same distance away.", "Undo", () -> {
+        // 4.16 (Ali: the move was easy to miss): how far You went and where it stands now
+        double moved = Astro.distance(was.getLatitude(), was.getLongitude(), you.getLatitude(), you.getLongitude());
+        double from = Astro.bearing(subject.getLatitude(), subject.getLongitude(), you.getLatitude(), you.getLongitude());
+        say("Moved where you stand " + Fmt.distance(moved) + ", now " + Astro.compass(from) + " of " + endWord()
+                + ", so it lines up.", "Undo", () -> {
             you = was;
             mapLineId = id;
             dropPin();
@@ -4593,7 +4603,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             findChanged();
         }), top(6));
         if (findBehind == 0) {
-            sb.addView(Ui.text(this, "Where it sits on the subject", 14, 600, p.text), top(14));
+            sb.addView(Ui.withInfo(this, p, Ui.text(this, "Where it sits on the subject", 14, 600, p.text), Ui.SITS_INFO), top(14));
             sb.addView(Ui.segmented(this, p, FIND_SITS, findSits, i -> {
                 findSits = i;
                 findChanged();
@@ -4774,6 +4784,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         TextView value = Ui.text(this, heightRange(ask.lo, ask.hi), 14, 700, p.text);
         head.addView(value);
         sb.addView(head, top(14));
@@ -4814,6 +4825,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.infoKey(this, p, "distance", "How far you stand from the subject. Closer makes the subject bigger in "
+                + "the picture; farther makes the " + (flow.moon ? "moon" : "sun") + " bigger beside it."));
         TextView value = Ui.text(this, findDistances(), 14, 700, p.text);
         head.addView(value);
         sb.addView(head, top(14));
@@ -4855,6 +4868,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout lh = new LinearLayout(this);
         lh.setGravity(Gravity.CENTER_VERTICAL);
         lh.addView(Ui.text(this, "Lens", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        lh.addView(Ui.infoKey(this, p, "lens", "The zoom, in millimetres. A phone's main camera (1x) is about 24 mm, 3x about "
+                + "72 mm. Longer makes the subject and the " + (flow.moon ? "moon" : "sun") + " bigger."));
         TextView lv = Ui.text(this, lensRangeWords(), 14, 700, p.text);
         lh.addView(lv);
         sb.addView(lh, top(14));
@@ -5850,6 +5865,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (vy < -1e-3f) reach = Math.min(reach, (topY - sy) / vy);
             if (reach == Float.MAX_VALUE || reach < 56 * k) reach = 56 * k;   // the end of the line is at the edge already
             float ex = sx + (mode == 0 ? ux : -ux) * reach, ey = sy + (mode == 0 ? uy : -uy) * reach;
+            // 4.16 (Ali: the sun's badge sat under the map's keys): walk it back along the line until it is clear of them
+            while (reach > 56 * k && overKeys(ex, ey, 22 * k)) {
+                reach -= 6 * k;
+                ex = sx + vx * reach;
+                ey = sy + vy * reach;
+            }
             boolean moonFirst = flow.moon;
             int color = moonFirst ? p.violet : p.amber;
             paint.setStyle(Paint.Style.STROKE);
@@ -6139,10 +6160,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             c.drawCircle(pt.x, pt.y, 8 * k * s, paint);
         }
 
+        /** Is this point (with a margin) under the round keys on the map's side? */
+        private boolean overKeys(float x, float y, float margin) {
+            if (sideKeys == null || sideKeys.getVisibility() != View.VISIBLE || sideKeys.getWidth() == 0) return false;
+            return x + margin > sideKeys.getLeft() && x - margin < sideKeys.getRight()
+                    && y + margin > sideKeys.getTop() && y - margin < sideKeys.getBottom();
+        }
+
         private void label(Canvas c, String s, float x, float y, float k) {
             float w = labelText.measureText(s) + 18 * k, h = 24 * k;
             // Kept inside the map: the sun's label at the map's edge was cut in half (3.9)
             if (map != null && map.view().getWidth() > 0) x = Math.max(w / 2 + 4 * k, Math.min(map.view().getWidth() - w / 2 - 4 * k, x));
+            // 4.16 (Ali: the subject's name was clipped behind the map's keys): a label that would sit under them moves left
+            if (overKeys(x + w / 2, y - h / 2, h / 2) && sideKeys != null) x = Math.max(w / 2 + 4 * k, sideKeys.getLeft() - w / 2 - 6 * k);
             RectF r = new RectF(x - w / 2, y - h, x + w / 2, y);
             labelBg.setColor(p.panel);
             c.drawRoundRect(r, h / 2, h / 2, labelBg);
