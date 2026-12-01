@@ -843,6 +843,39 @@ public class ScreensTest {
     }
 
     /** 3.35: Your shot has a Photo key and the shot's photos; Share offers a picture; Trip can share its card. */
+    /** 4.23 (owner): a saved shot opened and changed asks Replace it or New shot, never saving a copy silently. */
+    @Test public void changedSavedShotAsksReplaceOrNew() throws Exception {
+        offline();
+        waitForPrefix("Sun at the far end");
+        useSoonest();
+        click(byDescription("Save this shot"));
+        waitForPrefix("Saved as Shot 1");
+        Trip.Line first = Trip.loadLines(act).get(0);
+        goHome();
+        click(byDescription("Saved"));
+        waitFor("Shot 1");
+        click(describedFrom("Open Shot 1"));
+        idle();
+        long later = first.timeMs + 86_400_000L;
+        act.saveShot(later);                                   // the viewfinder's Save at another moment
+        idle();
+        android.app.AlertDialog ask = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+        assertNotNull(ask);
+        assertTrue(ask.isShowing());
+        ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();   // Replace it
+        idle();
+        assertEquals("replaced, not copied", 1, Trip.loadLines(act).size());
+        assertEquals(first.id, Trip.loadLines(act).get(0).id);
+        assertEquals(later, Trip.loadLines(act).get(0).timeMs);
+        act.saveShot(later + 86_400_000L);
+        idle();
+        android.app.AlertDialog again = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(again.isShowing());
+        again.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();   // New shot
+        idle();
+        assertEquals("a new shot beside it", 2, Trip.loadLines(act).size());
+    }
+
     @Test public void photoRowAndShareCard() throws Exception {
         offline();
         waitForPrefix("Sun at the far end");

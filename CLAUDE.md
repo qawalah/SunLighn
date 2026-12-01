@@ -772,6 +772,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.23.0 (2026-11-30)
+Owner: "The edit options is confusing, cuz when editing in view finder saves as a new shot, so it should ask if new shot or
+overwrite". Claude's calls (not yet confirmed):
+- A shot opened from Saved or a trip remembers where it came from (`originShotId`, pref `origin_shot`) while it is changed:
+  moved (Move, a dragged point), another moment (the viewfinder's time, Save there), the other body. Saving it then asks
+  **Save the changes**: **Replace it** (the same id, name, city, photos and trip; the new points, moment, height and
+  framing; a reminder moves with it; `replaceShot`) or **New shot** (the old one stays, this one is saved beside it), or
+  Cancel. Remind me and Add a photo ask first too, then go on.
+- An unchanged shot saves nothing new (as before: its framing is brought up to date). A tool started from Home makes new
+  shots, never asks.
+
 ## Decisions for 4.22.0 (2026-11-30)
 Owner: "Add the possibility to add live weather forecast in the trip plan". Claude's calls (not yet confirmed):
 - **Open-Meteo's forecast** (the provider of the time zone and the ground's height; free, no key): hourly total, low, middle

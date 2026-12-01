@@ -129,6 +129,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private long pathMs;            // 3.19.4: on All times, the moment whose day's path is drawn on the map (0: none)
     private long shotMs;                         // the moment of Your shot
     private String savedShotId;                  // Your shot as saved (its id in Saved), or null
+    /** 4.23 (owner: "editing in the viewfinder saves as a new shot; it should ask if new shot or overwrite"): the saved
+     *  shot this one was opened from, kept while it is changed (moved, another moment), so Save can replace it */
+    private String originShotId;
+    /** 4.23: what to do once Replace or New shot is chosen (Remind me, a photo) */
+    private Runnable afterSaveChoice;
     private GeoPoint asideYou;                   // where You was before Where to stand / Build the shot took it off
     private boolean retimeShot;                  // You moved in the viewfinder: Your shot takes the new soonest moment
     private ComposeScreen keptCompose;           // Build it, kept as it was left while Your shot shows
@@ -3342,6 +3347,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             startNow();
             return;
         }
+        setOrigin(null);                           // 4.23: a tool started from Home makes a new shot
         if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
             prefs.edit().remove("plan_replace").apply();   // 4.17: from Home it makes a new trip
             showPlanner();
@@ -3875,7 +3881,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void pickPhoto() {
         Trip.Line l = savedShot();
         if (l == null) l = saveShot(true);                 // a photo belongs to a saved shot
-        if (l == null) return;
+        if (l == null) {
+            afterSaveChoice = this::pickPhoto;             // 4.23: after Replace or New shot
+            return;
+        }
         photoShot = l.id;
         try {
             startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
@@ -4005,6 +4014,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // ---- shots: saved in one press, named by their place ----
 
+    private void setOrigin(String id) {
+        originShotId = id;
+        if (id == null) prefs.edit().remove("origin_shot").apply();
+        else prefs.edit().putString("origin_shot", id).apply();
+    }
+
+    /** 4.23: the saved shot Your shot came from, while it is still in Saved, or null. */
+    private Trip.Line originShot() {
+        if (originShotId == null) return null;
+        for (Trip.Line l : Trip.loadLines(this)) if (l.id.equals(originShotId)) return l;
+        return null;
+    }
+
     private void setSavedShot(String id) {
         savedShotId = id;
         if (id == null) prefs.edit().remove("saved_shot").apply();
@@ -4037,6 +4059,29 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             return have;
         }
+        // 4.23 (owner: "it should ask if new shot or overwrite"): opened from Saved or a trip and changed since (moved, another
+        // moment, the other body): Replace it, or keep it and save this as a new shot
+        Trip.Line from = originShot();
+        if (from != null) {
+            new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                    : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                    .setTitle("Save the changes")
+                    .setMessage("This shot came from \"" + from.name + "\" and has changed. Replace it, or keep it and save this as a new shot?")
+                    .setPositiveButton("Replace it", (d, w) -> {
+                        Trip.Line l = replaceShot(from);
+                        if (tell && l != null) say("Replaced " + l.name);
+                        afterChoice();
+                    })
+                    .setNeutralButton("New shot", (d, w) -> {
+                        setOrigin(null);
+                        saveShot(tell);
+                        afterChoice();
+                    })
+                    .setNegativeButton("Cancel", (d, w) -> afterSaveChoice = null)
+                    .setOnCancelListener(d -> afterSaveChoice = null)
+                    .show();
+            return null;
+        }
         Trip.Line onMap = mapLine();
         Trip.Line draft = new Trip.Line(onMap.id, subjectName, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
         draft.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();   // 3.24: a Find the spot subject keeps its height
@@ -4062,6 +4107,47 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }, "Rename", () -> askRename(l));
         buildSheet();
         return l;
+    }
+
+    private void afterChoice() {
+        Runnable r = afterSaveChoice;
+        afterSaveChoice = null;
+        if (r != null) r.run();
+    }
+
+    /**
+     * 4.23: Your shot written over the saved shot it came from: the same id, name, city and photos (and its trip), the new
+     * points, moment, body, height and framing; a reminder of it moves to the new moment.
+     */
+    private Trip.Line replaceShot(Trip.Line o) {
+        Trip.Line onMap = mapLine();
+        Trip.Line m = new Trip.Line(o.id, o.name, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
+        m.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();
+        m.kind = subjectKind;
+        m.timeMs = shotMs;
+        m.moon = flow.moon;
+        m.named = o.named;
+        m.subjectName = subjectName != null ? subjectName : o.subjectName;
+        m.panDeg = onMap.panDeg;
+        m.pitch = onMap.pitch;
+        m.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : o.tool;
+        m.city = o.city;
+        java.util.List<Trip.Line> all = Trip.loadLines(this);
+        for (int k = 0; k < all.size(); k++) if (all.get(k).id.equals(o.id)) all.set(k, m);
+        Trip.saveLines(this, all);
+        String was = Reminders.key(o.id, o.moon, o.timeMs);
+        if ((o.timeMs != m.timeMs || o.moon != m.moon) && Reminders.has(this, was)) {
+            Reminders.remove(this, was);
+            if (m.timeMs > System.currentTimeMillis())
+                Reminders.add(this, new Reminders.Item(Reminders.key(m.id, m.moon, m.timeMs), m.timeMs,
+                        (m.moon ? "Moon " : "Sun ") + where() + " at " + Fmt.time(this, m.timeMs, tz), m.name));
+        }
+        prefs.edit().remove("plan_idea_" + o.id).apply();     // the planner's idea no longer matches it
+        mapLineIs(m);
+        setSavedShot(m.id);
+        if (trip != null) trip.reload();
+        buildSheet();
+        return m;
     }
 
     private boolean online() {
@@ -4118,6 +4204,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The bell: saves the shot too (a reminder belongs to a shot), then sets or takes off its reminder. */
     private void remind(long ms, Runnable changed) {
         Trip.Line l = saveShot(false);
+        if (l == null) {                                   // 4.23: asked Replace or New shot first; the bell follows
+            afterSaveChoice = () -> remind(ms, changed);
+            return;
+        }
         boolean moon = flow.moon;
         String key = Reminders.key(l.id, moon, ms);
         toggleReminder(new Reminders.Item(key, ms, (moon ? "Moon " : "Sun ") + where() + " at " + Fmt.time(this, ms, tz),
@@ -4146,6 +4236,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             p.setMoon(l.moon);
             shotMs = l.timeMs;
             setSavedShot(l.id);
+            setOrigin(l.id);
             setShotFraming(l.panDeg, l.pitch);   // framed as it was saved, before the sheet is drawn
             goShot(l.timeMs, true);
             fromSaved = true;      // Back goes back to Saved, where the shot was opened (audit 3.2.2)
@@ -5393,6 +5484,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         closeTrip();
         map.view().post(() -> fit(you, subject));
         goShot(ms);
+        setOrigin(l.id);
         fromSaved = true;                          // Back from it returns to Saved (Ali, 3.3)
         showFrame(ms);
     }
@@ -5481,6 +5573,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             shotPitch = Double.NaN;
         }
         savedShotId = prefs.getString("saved_shot", null);
+        originShotId = prefs.getString("origin_shot", null);
         flow.moon = prefs.getBoolean("moon", Flow.decode(prefs.getString("flow", null)).moon);
         p.setMoon(flow.moon);
         drone = prefs.getBoolean("drone", false);

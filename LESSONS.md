@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **An item opened to be changed is saved over itself, or the user is asked.** A saved shot opened from Saved and
+  changed in the viewfinder was saved as a new shot without a word, so edits looked lost and copies piled up. Remember
+  where it came from and ask: Replace it, or New shot. (SunLighn, 2026-11-30) → DevStore
 - **Back returns to where the screen was opened from, not to its usual parent.** The AI planner opened from a trip's
   Change the plan went Home on Back; the owner was furious. A screen reached from several places remembers which. (SunLighn,
   2026-11-30) → DevStore
