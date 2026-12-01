@@ -1373,12 +1373,33 @@ final class PlannerScreen extends FrameLayout {
     private Planner.Idea startDraft(Planner.Shot shot) {
         Planner.Idea d = shot.idea.copy();
         if (d.fixedDist > 0) {
-            d.distLo = d.fixedDist * 0.8;
-            d.distHi = d.fixedDist * 1.25;
             d.fixedDist = 0;
             d.sits = Spots.HEIGHT;
         }
+        // 4.26: the page starts from the shot as it is: its distance and its height, one value each
+        d.lo = Math.max(0, shot.spot().alt - 0.5);
+        d.hi = shot.spot().alt + 0.5;
+        setDistance(d, shot.spot().dist);
         return d;
+    }
+
+    /**
+     * 4.26: one distance. With the body on the subject's top or middle the height goes with it (a narrow band round the
+     * height that distance asks for, so each day finds its moment); otherwise the distance alone is set.
+     */
+    private static void setDistance(Planner.Idea d, double m) {
+        boolean coupled = !d.behindYou && (d.sits == Spots.ON_TOP || d.sits == Spots.MIDDLE);
+        if (coupled) {
+            double a = FrameMath.targetAlt(d.sits, d.height, m, -FrameMath.EYE);
+            double near = FrameMath.targetAlt(d.sits, d.height, m * 1.08, -FrameMath.EYE),
+                    far = FrameMath.targetAlt(d.sits, d.height, m / 1.08, -FrameMath.EYE);
+            d.lo = Math.max(0, Math.min(near, a));
+            d.hi = Math.max(d.lo + 0.1, Math.max(far, a));
+            d.distLo = m / 1.1;
+            d.distHi = m * 1.1;
+        } else {
+            d.distLo = d.distHi = m;
+        }
     }
 
     /** 20 m to 10 km on a slider of 0 to 100, evenly in proportion. */
@@ -1408,83 +1429,85 @@ final class PlannerScreen extends FrameLayout {
 
         label("Where the " + (d.moon ? "moon" : "sun") + " is", 16);
         add(Ui.segmented(c, p, new String[]{"Behind the subject", "Behind you"}, d.behindYou ? 1 : 0, k -> {
+            double keep = Math.sqrt(d.distLo * d.distHi);
             d.behindYou = k == 1;
+            setDistance(d, keep);
             redrawEdit();
         }), 6);
         if (!d.behindYou) {
             label("Where it sits on the subject", 16);
             add(Ui.segmented(c, p, new String[]{"Horizon", "Middle", "On top", "Any"}, Math.min(3, d.sits), k -> {
+                double keep = Math.sqrt(d.distLo * d.distHi);
                 d.sits = k;
+                setDistance(d, keep);
                 redrawEdit();
             }), 6);
         }
-        boolean heights = d.behindYou || d.sits != Spots.HORIZON;
-        // 4.24 (owner: "the applicable ranges don't appear"): on each slider, what works with the other's choice; the
-        // heights from the horizon to the highest the body gets on the trip's days, kept to those the distances allow
+        // 4.26 (owner: "I don't get this From the lens, I don't get the sliders, what is driving what, and range is
+        // difficult"): one value each, no ranges. With the body on the subject's top or middle, where you stand and how
+        // high the body is are one choice (the closer, the higher), so there is one slider: the distance, the height said
+        // beside it. Otherwise the distance, and (Any, Behind you) the body's height, each its own slider.
+        String body = d.moon ? "moon" : "sun";
         double top = Planner.highest(d.moon, d.lat, d.lon, request.firstDay, request.days);
-        Spots.Ask range = Planner.ask(d, Planner.lenses(d, cam));
-        boolean setsD = range.heightSetsDistance();
-        java.util.List<Double> okH = new java.util.ArrayList<>(), okD = new java.util.ArrayList<>();
-        for (double h = 0; h <= Math.min(40, top); h += 0.25) {
-            double dist = setsD ? Spots.distanceFor(range.sits, d.height, h) : 0;
-            if (!setsD || dist >= range.dMin - 1e-6 && dist <= range.dMax + 1e-6) okH.add(h);
-            if (setsD && h >= d.lo - 1e-6 && h <= d.hi + 1e-6) okD.add(sliderAt(dist));
+        boolean coupled = !d.behindYou && (d.sits == Spots.ON_TOP || d.sits == Spots.MIDDLE);
+        double dist = Math.sqrt(Math.max(1, d.distLo) * Math.max(1, d.distHi));
+        double alt = (d.lo + d.hi) / 2;
+        java.util.List<Double> okD = new java.util.ArrayList<>();
+        for (double v = 0; v <= 100; v += 0.5) {
+            double a = coupled ? FrameMath.targetAlt(d.sits, d.height, distAt(v), -FrameMath.EYE) : 0;
+            if (!coupled || a >= 0 && a <= Math.min(40, top)) okD.add(v);
         }
-        if (!setsD) for (double v = sliderAt(range.dMin); v <= sliderAt(range.dMax) + 1e-6; v += 0.5) okD.add(v);
-        if (heights) {
-            TextView hl = Ui.text(c, "", 14, 600, p.text);
-            add(hl, 16);
-            RangeBar hb = new RangeBar(c, p, 0, 40);
-            hb.set(d.lo, d.hi);
-            hb.setContentDescription((d.moon ? "Moon" : "Sun") + " height range");
-            hb.setAvailability(toArray(okH), -90);
-            hl.setText(String.format(Locale.US, "%s height %.0f° to %.0f°", d.moon ? "Moon" : "Sun", d.lo, d.hi));
-            hb.setListener((lo, hi, done) -> {
-                hl.setText(String.format(Locale.US, "%s height %.0f° to %.0f°", d.moon ? "Moon" : "Sun", lo, hi));
-                if (!done) return;
-                d.lo = Math.round(lo * 2) / 2.0;
-                d.hi = Math.max(d.lo + 0.5, Math.round(hi * 2) / 2.0);
-                redrawEdit();
-            });
-            add(hb, 4);
-            add(Ui.note(c, p, Ui.Icon.CHART, okH.isEmpty()
-                    ? "No height works with these distances: widen the distance."
-                    : String.format(Locale.US, "Works: %.1f° to %.1f° (marked)", okH.get(0), okH.get(okH.size() - 1)))
-                    .color(okH.isEmpty() ? p.bad : p.muted), 2);
-        }
-        Spots.Ask now = Planner.ask(d, Planner.lenses(d, cam));
         TextView dlab = Ui.text(c, "", 14, 600, p.text);
-        LinearLayout drow = new LinearLayout(c);
-        drow.setGravity(Gravity.CENTER_VERTICAL);
-        drow.addView(dlab, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (d.distHi > 0) {
-            TextView auto = Ui.smallButton(c, p, "From the lens");
-            auto.setContentDescription("Distance from the lens again");
-            auto.setOnClickListener(v -> {
-                d.distLo = d.distHi = 0;
-                redrawEdit();
-            });
-            drow.addView(auto);
-        }
-        add(drow, 16);
-        dlab.setText("Distance " + Fmt.distance(now.dMin) + " to " + Fmt.distance(now.dMax) + (d.distHi > 0 ? "" : " · from the lens"));
+        add(dlab, 16);
+        java.util.function.DoubleFunction<String> distWords = m -> coupled
+                ? String.format(Locale.US, "Distance %s · the %s %.1f° up", Fmt.distance(m), body,
+                FrameMath.targetAlt(d.sits, d.height, m, -FrameMath.EYE))
+                : "Distance " + Fmt.distance(m);
+        dlab.setText(distWords.apply(dist));
         RangeBar db = new RangeBar(c, p, 0, 100);
-        db.set(sliderAt(now.dMin), sliderAt(now.dMax));
-        db.setContentDescription("Distance range");
-        db.setAvailability(toArray(okD), -90);
+        db.setSingle(true);
+        db.set(sliderAt(dist), sliderAt(dist));
+        db.setContentDescription("Distance");
+        if (coupled) db.setAvailability(toArray(okD), -90);
         db.setListener((lo, hi, done) -> {
-            dlab.setText("Distance " + Fmt.distance(distAt(lo)) + " to " + Fmt.distance(distAt(hi)));
+            dlab.setText(distWords.apply(distAt(lo)));
             if (!done) return;
-            d.distLo = distAt(lo);
-            d.distHi = Math.max(d.distLo, distAt(hi));
+            double v = lo;
+            if (coupled && !okD.isEmpty() && !okD.contains(Math.round(v * 2) / 2.0)) {   // let go off the marks: the nearest
+                double best = okD.get(0);
+                for (double o : okD) if (Math.abs(o - v) < Math.abs(best - v)) best = o;
+                v = best;
+            }
+            setDistance(d, distAt(v));
             redrawEdit();
         });
         add(db, 4);
-        if (setsD) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
-                ? "No distance works with these heights: widen the height."
-                : "Works: " + Fmt.distance(distAt(java.util.Collections.min(okD))) + " to "
-                + Fmt.distance(distAt(java.util.Collections.max(okD))) + " (marked)")
+        if (coupled) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
+                ? "The " + body + " never gets that high on your days."
+                : "Closer, higher " + body + " · works " + Fmt.distance(distAt(okD.get(0))) + " to "
+                + Fmt.distance(distAt(okD.get(okD.size() - 1))))
                 .color(okD.isEmpty() ? p.bad : p.muted), 2);
+        if (!coupled && d.sits != Spots.HORIZON || d.behindYou) {
+            TextView hl = Ui.text(c, String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", alt), 14, 600, p.text);
+            add(hl, 16);
+            java.util.List<Double> okH = new java.util.ArrayList<>();
+            for (double h = 0; h <= Math.min(40, top); h += 0.25) okH.add(h);
+            RangeBar hb = new RangeBar(c, p, 0, 40);
+            hb.setSingle(true);
+            hb.set(alt, alt);
+            hb.setContentDescription((d.moon ? "Moon" : "Sun") + " height");
+            hb.setAvailability(toArray(okH), -90);
+            hb.setListener((lo, hi, done) -> {
+                hl.setText(String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", lo));
+                if (!done) return;
+                d.lo = Math.max(0, lo - 0.5);
+                d.hi = lo + 0.5;
+                redrawEdit();
+            });
+            add(hb, 4);
+            add(Ui.note(c, p, Ui.Icon.CHART, String.format(Locale.US, "Marked: the %s reaches up to %.0f° on your days.", body,
+                    Math.min(40, top))), 2);
+        }
 
         LinearLayout hr = new LinearLayout(c);
         hr.setGravity(Gravity.CENTER_VERTICAL);
@@ -1499,8 +1522,8 @@ final class PlannerScreen extends FrameLayout {
         java.util.List<Spots.Spot> found = Planner.rework(d, rises, request.firstDay, request.days, cam);
         String sideName = rises ? (d.moon ? "Moonrise" : "Sunrise") : (d.moon ? "Moonset" : "Sunset");
         if (found.isEmpty()) {
-            add(Ui.note(c, p, Ui.Icon.WARNING, "Nothing works on your days at " + sideName.toLowerCase(Locale.ROOT)
-                    + ": widen the height or the distance.").color(p.bad), 18);
+            add(Ui.note(c, p, Ui.Icon.WARNING, "Nothing works at " + sideName.toLowerCase(Locale.ROOT)
+                    + " on your days: try another distance or height.").color(p.bad), 18);
         } else {
             Spots.Spot best = found.get(0);
             long was = shot.spot().timeMs;
@@ -1517,7 +1540,7 @@ final class PlannerScreen extends FrameLayout {
         save.setOnClickListener(v -> {
             java.util.List<Spots.Spot> f = Planner.rework(d, rises, request.firstDay, request.days, cam);
             if (f.isEmpty()) {
-                host.say("Nothing works with these choices on your days: widen the height or the distance.");
+                host.say("Nothing works with these choices on your days: try another distance or height.");
                 return;
             }
             double wasDist = shot.spot().dist;
@@ -1631,7 +1654,9 @@ final class PlannerScreen extends FrameLayout {
                             host.say("A height is 1 to 9000 metres.");
                             return;
                         }
+                        double keep = Math.sqrt(draft.distLo * draft.distHi);
                         draft.height = m;
+                        setDistance(draft, keep);
                         draft.heightFrom = "you";
                         render();
                     } catch (NumberFormatException ignored) {

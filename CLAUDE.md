@@ -772,6 +772,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.26.0 (2026-12-01)
+Owner, with the edit page's two range sliders and "From the lens" circled: "I don't get this from lens, and I don't get the
+sliders, what is driving what, and range is difficult". Claude's calls (not yet confirmed):
+- **One value per slider, no ranges** (`RangeBar.setSingle`: one thumb). The page starts from the shot as it is (its
+  distance and the body's height).
+- **On top / Middle behind the subject: one slider, the distance**, with the body's height said beside it ("Distance 1.2
+  km · the sun 7.0° up"): there, where you stand and how high the body is are one choice (the closer, the higher). The
+  marks show the distances whose height the body reaches on the trip's days; let go off them and the thumb goes to the
+  nearest that works. One note: "Closer, higher sun · works 250 m to 2.5 km".
+- **Horizon, Any, Behind you**: the distance alone (no marks: any works), and for Any and Behind you the body's height as
+  its own slider, marked up to the highest it gets.
+- **From the lens went** (the lens still picks the length for the distance, as on the cards). Changing where it sits,
+  the side or the subject's height keeps the distance and works the height out again (`setDistance`).
+
 ## Decisions for 4.25.0 (2026-12-01)
 The PC session's phone audit of 4.24.0 (tracker https://claude.ai/artifact/RCBcc84aBQ33YRkSBUP3rg, report in
 `Documents\SunLighn UX Review 2026-12-01\REVIEW.md`); owner: "It's done" (fix it). Claude's calls (not yet confirmed):

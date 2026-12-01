@@ -43,6 +43,15 @@ final class RangeBar extends View {
 
     void setListener(Listener l) { listener = l; }
 
+    /** 4.26 (owner: "range is difficult"): one value, one thumb; a drag moves it (lo and hi stay together). */
+    private boolean single;
+
+    void setSingle(boolean on) {
+        single = on;
+        if (on) hi = lo;
+        invalidate();
+    }
+
     /** The heights it really lines up at (a tick each) and the height below which it is hidden (red; below min: none). */
     void setAvailability(double[] heights, double blockedUpTo) {
         bands.clear();
@@ -71,7 +80,7 @@ final class RangeBar extends View {
 
     /** As if a finger set the range and let go (the screen tests). */
     void commit(double lo, double hi) {
-        set(lo, hi);
+        set(lo, single ? lo : hi);
         if (listener != null) listener.onRange(this.lo, this.hi, true);
     }
 
@@ -145,7 +154,8 @@ final class RangeBar extends View {
             case MotionEvent.ACTION_MOVE: {
                 if (drag == 0) return false;
                 double v = value(e.getX() - grab);
-                if (drag == 1) lo = Math.min(v, hi);
+                if (single) lo = hi = v;
+                else if (drag == 1) lo = Math.min(v, hi);
                 else hi = Math.max(v, lo);
                 invalidate();
                 if (listener != null) listener.onRange(lo, hi, false);

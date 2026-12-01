@@ -931,29 +931,30 @@ public class ScreensTest {
         click(describedFrom("Edit "));
         idle();
         assertNotNull(find("Edit the shot"));
-        RangeBar dist = (RangeBar) byDescription("Distance range");
+        RangeBar dist = (RangeBar) byDescription("Distance");
         assertNotNull(dist);
         shot("13f-trip-edit-shot");
         // 4.25 (audit on the phone: dragging the distance crashed the app): drag both sliders, as a finger does
         for (double[] r : new double[][]{{10, 60}, {0, 100}, {55, 56}, {90, 100}}) {
-            ((RangeBar) byDescription("Distance range")).commit(r[0], r[1]);
+            ((RangeBar) byDescription("Distance")).commit(r[0], r[1]);
             idle();
         }
-        View hbar = byDescription("Sun height range");
-        if (hbar == null) hbar = byDescription("Moon height range");
+        View hbar = byDescription("Sun height");
+        if (hbar == null) hbar = byDescription("Moon height");
         if (hbar != null) {
             ((RangeBar) hbar).commit(0, 40);
             idle();
-            ((RangeBar) byDescription("Distance range")).commit(20, 80);
+            ((RangeBar) byDescription("Distance")).commit(20, 80);
             idle();
         }
         click(find("On top"));
         idle();
-        ((RangeBar) byDescription("Distance range")).commit(5, 95);
+        ((RangeBar) byDescription("Distance")).commit(5, 95);
         idle();
+        shot("13g-trip-edit-on-top");
         click(find("Moon"));
         idle();
-        ((RangeBar) byDescription("Distance range")).commit(30, 70);
+        ((RangeBar) byDescription("Distance")).commit(30, 70);
         idle();
         click(find("Sun"));
         idle();
