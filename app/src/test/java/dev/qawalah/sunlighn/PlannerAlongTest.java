@@ -86,9 +86,22 @@ public class PlannerAlongTest {
         g.maxDist = Planner.ON_FOOT_MAX;
         Planner.Plan p = Planner.assemble(Collections.singletonList(g), FIRST, 5, A7C, SEVILLE, new ArrayList<>(), null);
         String trace = String.join("\n", p.trace);
-        assertTrue(trace, trace.contains("whole range used"));
+        assertTrue(trace, trace.contains("whole range tried"));
         assertTrue("not left out for the lenses: " + p.leftOut.size(),
                 p.leftOut.isEmpty() || !p.leftOut.get(0)[1].contains("lenses"));
+    }
+
+    /** 4.27.1 (owner: "narrow first, then expand"): Claude's lenses give distances, but every spot there is blocked. */
+    @Test public void blockedWithClaudesLensesWidensToTheCamera() {
+        Planner.Idea i = torre(Spots.HORIZON, false);
+        i.lensLo = 135;
+        double nearestNarrow = Planner.ask(i, Planner.lenses(i, A7C)).works()[0];
+        Planner.Plan p = Planner.assemble(Collections.singletonList(i), FIRST, 5, A7C, SEVILLE, new ArrayList<>(),
+                (idea, s) -> s.dist < nearestNarrow - 1);              // only nearer than Claude's lenses frame it is clear
+        String trace = String.join("\n", p.trace);
+        assertEquals(trace, 1, p.shots.size());
+        assertTrue(trace, trace.contains("whole range tried"));
+        assertTrue(p.shots.get(0).spot().dist < nearestNarrow);
     }
 
     /** 4.27.1 (owner: "it only gave one subject in left out"): two shots of one landmark are two to plan. */

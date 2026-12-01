@@ -247,6 +247,92 @@ final class Planner {
     /** A spot's view is asked of at most this many days an idea (each can mean reading the buildings there). */
     static final int VIEW_TRIES = 8;
 
+    /** 4.27.1: one idea tried with one range of lenses: the shot, or why not, and the working. */
+    static final class Placed {
+        Shot shot;
+        String why = "", trace = "";
+    }
+
+    static Placed place(Idea i, double[] lens, long firstDay, int days, TimeZone tz, List<Long> taken, List<long[]> busy, Sight view) {
+        Placed r = new Placed();
+        Spots.Ask a = ask(i, lens);
+        double[] works = a.works();
+        r.trace = traceAsk(i, lens, a, works);
+        if (works[0] > works[1] + 1e-6) {
+            r.why = i.maxDist < Spots.FARTHEST && Spots.distanceFor(a.sits, i.height, a.hi) > i.maxDist
+                    ? "the " + body(i) + " that high on it needs you farther than " + Fmt.distance(i.maxDist) + " away"
+                    : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
+            return r;
+        }
+        double minLit = i.moon ? 0.5 : 0;
+        List<Spots.Spot> all = new ArrayList<>();
+        if (i.light != Spots.RISES) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        if (all.isEmpty()) {
+            r.why = i.moon ? "the moon is never that high and half lit on these days" : "the sun never stands that way on these days";
+            return r;
+        }
+        int pick = -1;
+        boolean anyFree = false, anyOpen = false;
+        int tries = 0, moved = 0;
+        java.util.Set<Integer> looked = new java.util.HashSet<>(), bad = new java.util.HashSet<>();
+        for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
+            for (int k = 0; k < all.size() && pick < 0; k++) {
+                long t0 = all.get(k).timeMs;
+                if (pass == 0 && (i.day.isEmpty() || !i.day.equals(date(t0, tz)))) continue;
+                boolean free = true;
+                for (long t : taken) free &= Math.abs(t - t0) >= APART;
+                boolean clear = true;
+                for (long[] b : busy) clear &= t0 < b[0] - BUSY_MARGIN || t0 > b[1] + BUSY_MARGIN;
+                anyFree |= free;
+                if (!free || !clear) continue;
+                anyOpen = true;
+                // 4.9: a building between the spot and the subject rules the spot out
+                // 4.11.1: a day ruled out on the first pass stays out on the second (it was picked unchecked)
+                if (bad.contains(k)) continue;
+                if (view != null && looked.add(k)) {
+                    if (tries++ >= VIEW_TRIES) break;
+                    if (!view.clear(i, all.get(k))) {
+                        // 4.27: on water, in a building or behind one: walk along the line, nearer and farther
+                        Spots.Spot along = null;
+                        for (Spots.Spot alt : alternates(i, a, all.get(k), tz)) {
+                            if (view.clear(i, alt)) {
+                                along = alt;
+                                break;
+                            }
+                        }
+                        if (along == null) {
+                            bad.add(k);
+                            continue;
+                        }
+                        all.set(k, along);
+                        moved++;
+                    }
+                }
+                pick = k;
+            }
+        }
+        String ground = bad.isEmpty() ? "" : " (" + bad.size() + " spots ruled out on the ground)";
+        if (pick < 0) {
+            r.why = anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
+                    : anyFree ? "every time it works falls in something you have planned"
+                    : "every time it works another shot is planned";
+            r.trace += "\n  → " + all.size() + " days work" + ground;
+            return r;
+        }
+        // 4.11.1: the days found unfit are not offered again under Another day
+        List<Spots.Spot> fit = new ArrayList<>();
+        for (int k = 0; k < all.size(); k++) if (!bad.contains(k)) fit.add(all.get(k));
+        Shot s = new Shot(i, fit);
+        s.pick = fit.indexOf(all.get(pick));
+        s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
+        r.shot = s;
+        r.trace += "\n  → " + all.size() + " days work" + (bad.isEmpty() ? "" : ", " + bad.size() + " spots ruled out on the ground")
+                + (moved > 0 ? ", moved along the line to a clear spot" : "");
+        return r;
+    }
+
     static Plan assemble(List<Idea> ideas, long firstDay, int days, double[] camera, TimeZone tz, List<Busy> busy, Sight view) {
         Plan plan = new Plan();
         for (Busy b : busy) {
@@ -258,104 +344,26 @@ final class Planner {
         }
         List<Long> taken = new ArrayList<>();
         for (Idea i : ideas) {
-            double[] lens = lenses(i, camera);
-            Spots.Ask a = ask(i, lens);
-            double[] works = a.works();
-            // 4.27 (owner's Seville plan: the Giralda's moon asked 100-200 mm, which frames it only from 1.1 km, while the moon
-            // on its top needs 190 to 490 m): when Claude's lenses leave no distance, the camera's whole range is tried
-            boolean widened = false;
-            if (works[0] > works[1] + 1e-6 && (lens[0] > camera[0] + 0.5 || lens[1] < camera[1] - 0.5)) {
-                double[] wide = camera.clone();
-                Spots.Ask wa = ask(i, wide);
-                double[] ww = wa.works();
-                if (ww[0] <= ww[1] + 1e-6) {
-                    lens = wide;
-                    a = wa;
-                    works = ww;
-                    widened = true;
-                }
+            // 4.27.1 (owner: "narrow first, then expand"): Claude's lenses first; when they give no shot for any reason (no
+            // distance, no day, every spot on water, in or behind a building, every time taken), the camera's whole range
+            double[] narrow = lenses(i, camera);
+            boolean canWiden = narrow[0] > camera[0] + 0.5 || narrow[1] < camera[1] - 0.5;
+            Placed first = place(i, narrow, firstDay, days, tz, taken, plan.busy, view);
+            Placed got = first;
+            if (first.shot == null && canWiden) {
+                Placed wide = place(i, camera.clone(), firstDay, days, tz, taken, plan.busy, view);
+                wide.trace = first.trace + "\n  → with Claude's lenses: " + first.why + "\n  app: your camera's whole range tried"
+                        + "\n" + wide.trace;
+                got = wide;
             }
-            String asked = traceAsk(i, lens, a, works) + (widened ? "\n  app: Claude's lenses left no distance; your camera's whole range used" : "");
-            if (works[0] > works[1] + 1e-6) {
-                String why = i.maxDist < Spots.FARTHEST && Spots.distanceFor(a.sits, i.height, a.hi) > i.maxDist
-                        ? "the " + body(i) + " that high on it needs you farther than " + Fmt.distance(i.maxDist) + " away"
-                        : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
-                plan.leave(i, why);
-                plan.trace.add(asked + "\n  → left out: " + why);
+            if (got.shot == null) {
+                plan.leave(i, got.why);
+                plan.trace.add(got.trace + "\n  → left out: " + got.why);
                 continue;
             }
-            double minLit = i.moon ? 0.5 : 0;
-            List<Spots.Spot> all = new ArrayList<>();
-            if (i.light != Spots.RISES) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
-            if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
-            all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
-            if (all.isEmpty()) {
-                plan.leave(i, i.moon ? "the moon is never that high and half lit on these days"
-                        : "the sun never stands that way on these days");
-                plan.trace.add(asked + "\n  → left out: no day in the visit has the " + body(i) + " at those heights and distances");
-                continue;
-            }
-            int pick = -1;
-            boolean anyFree = false, anyOpen = false;
-            int tries = 0, moved = 0;
-            java.util.Set<Integer> looked = new java.util.HashSet<>(), bad = new java.util.HashSet<>();
-            for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
-                for (int k = 0; k < all.size() && pick < 0; k++) {
-                    long t0 = all.get(k).timeMs;
-                    if (pass == 0 && (i.day.isEmpty() || !i.day.equals(date(t0, tz)))) continue;
-                    boolean free = true;
-                    for (long t : taken) free &= Math.abs(t - t0) >= APART;
-                    boolean clear = true;
-                    for (long[] b : plan.busy) clear &= t0 < b[0] - BUSY_MARGIN || t0 > b[1] + BUSY_MARGIN;
-                    anyFree |= free;
-                    if (!free || !clear) continue;
-                    anyOpen = true;
-                    // 4.9: a building between the spot and the subject rules the spot out
-                    // 4.11.1: a day ruled out on the first pass stays out on the second (it was picked unchecked)
-                    if (bad.contains(k)) continue;
-                    if (view != null && looked.add(k)) {
-                        if (tries++ >= VIEW_TRIES) break;
-                        if (!view.clear(i, all.get(k))) {
-                            // 4.27 (owner's Seville plan: five of eight ideas lost to the old town's buildings): the spot is
-                            // on water, in a building or behind one; walk along the line, nearer and farther, for a clear one
-                            Spots.Spot along = null;
-                            for (Spots.Spot alt : alternates(i, a, all.get(k), tz)) {
-                                if (view.clear(i, alt)) {
-                                    along = alt;
-                                    break;
-                                }
-                            }
-                            if (along == null) {
-                                bad.add(k);
-                                continue;
-                            }
-                            all.set(k, along);
-                            moved++;
-                        }
-                    }
-                    pick = k;
-                }
-            }
-            if (pick < 0) {
-                String why = anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
-                        : anyFree ? "every time it works falls in something you have planned"
-                        : "every time it works another shot is planned";
-                plan.leave(i, why);
-                plan.trace.add(asked + "\n  → " + all.size() + " days work; left out: " + why
-                        + (bad.isEmpty() ? "" : " (" + bad.size() + " spots ruled out on the ground)"));
-                continue;
-            }
-            // 4.11.1: the days found unfit are not offered again under Another day
-            List<Spots.Spot> fit = new ArrayList<>();
-            for (int k = 0; k < all.size(); k++) if (!bad.contains(k)) fit.add(all.get(k));
-            Shot s = new Shot(i, fit);
-            s.pick = fit.indexOf(all.get(pick));
-            s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
-            taken.add(s.spot().timeMs);
-            plan.shots.add(s);
-            plan.trace.add(asked + "\n  → " + all.size() + " days work" + (bad.isEmpty() ? "" : ", " + bad.size()
-                    + " spots ruled out on the ground") + (moved > 0 ? ", moved along the line to a clear spot" : "")
-                    + "; picked " + date(s.spot().timeMs, tz) + ": " + traceSpot(s));
+            taken.add(got.shot.spot().timeMs);
+            plan.shots.add(got.shot);
+            plan.trace.add(got.trace + "; picked " + date(got.shot.spot().timeMs, tz) + ": " + traceSpot(got.shot));
         }
         return plan;
     }

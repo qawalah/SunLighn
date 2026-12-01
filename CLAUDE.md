@@ -773,6 +773,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.27.2 (2026-12-01)
+Owner, asked whether the planner should always use the camera's whole lens range: "Narrow first, then expand". Claude's call
+(not yet confirmed): each idea is tried with Claude's lenses first; when they give no shot for **any** reason (no distance, no
+day, every spot on water, in or behind a building, every time taken), it is tried again with the camera's whole range
+(`Planner.place`). 4.27 widened only when Claude's lenses left no distance at all. Debug says "your camera's whole range tried"
+with why Claude's lenses failed.
+
 ## Decisions for 4.27.1 (2026-12-01)
 Owner: "It only gave one subject in left out. And when I wanted to plan it and pressed back it followed the process steps,
 didn't get back where I came from". Claude's calls (not yet confirmed):
