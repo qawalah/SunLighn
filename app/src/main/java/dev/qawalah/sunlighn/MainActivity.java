@@ -4570,6 +4570,41 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 + (Math.round(findLensLo) == Math.round(findLensHi) ? "" : " to " + Spots.phoneZoom(findLensHi)) + ")";
     }
 
+    /**
+     * 4.28.2 (owner: "when I come from the planner with the dates defined, I expect the spots to be limited to the dates"):
+     * the days Find the spot looks at, {from, days}: the trip's days (from now on) when Plan it opened it from a trip's To
+     * plan, else the coming year. Null when the trip's days are all past.
+     */
+    private long[] findWindow() {
+        long now = System.currentTimeMillis();
+        Trip.TripDef t = todoTrip();
+        if (t == null) return new long[]{now, 366, Long.MAX_VALUE};
+        long end = t.start + t.days * Spots.DAY;
+        if (end <= now) return null;
+        long from = Math.max(t.start, now);
+        return new long[]{from, Math.max(1, (end - from + Spots.DAY - 1) / Spots.DAY), end};
+    }
+
+    /** The spots before a moment (the trip's end). */
+    private static java.util.List<Spots.Spot> before(java.util.List<Spots.Spot> in, long until) {
+        java.util.List<Spots.Spot> out = new java.util.ArrayList<>();
+        for (Spots.Spot s : in) if (s.timeMs < until) out.add(s);
+        return out;
+    }
+
+    /** The trip whose To plan opened this Find the spot, or null. */
+    private Trip.TripDef todoTrip() {
+        if (fromTodo == null || flow.tool != Flow.FIND) return null;
+        for (Trip.TripDef t : Trip.loadTrips(this)) if (t.id.equals(fromTodo)) return t;
+        return null;
+    }
+
+    /** "for the coming year", or "on your trip, Mar 7 to 11". */
+    private String findWhenWords() {
+        Trip.TripDef t = todoTrip();
+        return t == null ? "the coming year" : "your trip, " + Fmt.days(this, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
+    }
+
     /** Works out every spot of the coming year in the background, if the choice changed. */
     private void computeSpots() {
         if (subject == null) return;
@@ -4580,7 +4615,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final double minLit = moon ? FIND_FULL_LIT[findFull] : 0;
         String key = lat + "|" + lon + "|" + ask.sits + "|" + ask.behindYou + "|" + ask.height + "|" + Math.round(ask.lo * 100) + "|"
                 + Math.round(ask.hi * 100) + "|" + Math.round(ask.dMin) + "|" + Math.round(ask.dMax) + "|" + moon + "|" + light + "|" + minLit
-                + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID();
+                + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID() + "|" + fromTodo;
         if (key.equals(findKey) && findRuns != null) return;
         findKey = key;
         final int g = ++findGen;
@@ -4588,15 +4623,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findHandRun = null;
         findPick = -1;
         findGround = Ground.UNKNOWN;
-        final long from = System.currentTimeMillis();
+        final long[] win = findWindow();
+        final long from = win == null ? 0 : win[0];
+        final int days = win == null ? 0 : (int) win[1];
+        final long until = win == null ? 0 : win[2];
         final TimeZone zone = tz;
         new Thread(() -> {
             java.util.List<Spots.Run> out = new java.util.ArrayList<>();
             try {
-                if (light != Spots.RISES)
-                    out.addAll(Spots.runs(Spots.find(moon, lat, lon, ask, false, from, 366, minLit), 2, 14, zone));
-                if (light != Spots.SETS)
-                    out.addAll(Spots.runs(Spots.find(moon, lat, lon, ask, true, from, 366, minLit), 2, 14, zone));
+                if (light != Spots.RISES && days > 0)
+                    out.addAll(Spots.runs(before(Spots.find(moon, lat, lon, ask, false, from, days, minLit), until), 2, 14, zone));
+                if (light != Spots.SETS && days > 0)
+                    out.addAll(Spots.runs(before(Spots.find(moon, lat, lon, ask, true, from, days, minLit), until), 2, 14, zone));
             } catch (RuntimeException e) {
                 CrashLog.caught(this, "computeSpots", e);
             }
@@ -4853,9 +4891,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Run r = pickedRun();
         if (findRuns == null) {
             sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), "Working it out…",
-                    "Every spot round the subject, for the coming year.", moreKey()));
+                    "Every spot round the subject, for " + findWhenWords() + ".", moreKey()));
         } else if (r == null) {
-            sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), "Not in the coming year",
+            sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), todoTrip() != null ? "Not on your trip's days"
+                    : "Not in the coming year",
                     findSummary() + ": never" + (findLight == Spots.ANY ? "" : " at " + findSideName(findLight == Spots.RISES)
                             .toLowerCase(Locale.ROOT)) + ".", moreKey()));
             // "Never" comes with the nearest thing that works
@@ -4875,7 +4914,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Spots.Spot s = nextDay(r);
             boolean soonest = findPick < 0 || findRuns.indexOf(r) == soonestRun();
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1 ? Fmt.days(this, r.first().timeMs, r.last().timeMs, tz)
-                    + " · " + r.days.size() + " days" : Fmt.day(this, s.timeMs, tz));
+                    + " · " + r.days.size() + " days" : Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, s.alt < 1, s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),
                     spotWords(s), moreKey()));
@@ -5186,20 +5225,29 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final int light = findLight, g = ++findHandGen, runGen = findGen;
         final double minLit = moon ? FIND_FULL_LIT[findFull] : 0;
         final TimeZone zone = tz;
-        final long from = System.currentTimeMillis();
+        final long[] win = findWindow();
+        if (win == null) {
+            say("Your trip's days are past.");
+            return;
+        }
+        final long from = win[0];
+        final int days = (int) win[1];
+        final String when = findWhenWords();
         say("Working out this spot…");
         new Thread(() -> {
             Spots.Run r = null;
             try {
-                r = Spots.at(moon, sLat, sLon, pt.getLatitude(), pt.getLongitude(), ask, light, from, 366, minLit, zone);
+                r = Spots.at(moon, sLat, sLon, pt.getLatitude(), pt.getLongitude(), ask, light, from, days, minLit, zone);
             } catch (RuntimeException e) {
                 CrashLog.caught(this, "pickSpotAt", e);
             }
+            if (r != null && r.first().timeMs >= win[2]) r = null;
+            if (r != null) r.days.removeIf(x -> x.timeMs >= win[2]);
             final Spots.Run run = r;
             runOnUiThread(() -> {
                 if (g != findHandGen || runGen != findGen || findRuns == null || isFinishing() || flow.current() != Flow.SPOTS) return;
                 if (run == null) {
-                    say("From there the " + (moon ? "moon" : "sun") + " never lines up as you asked this year: tap in the shaded area.");
+                    say("From there the " + (moon ? "moon" : "sun") + " never lines up as you asked in " + when + ": tap in the shaded area.");
                     return;
                 }
                 if (findHandRun != null) findRuns.remove(findHandRun);

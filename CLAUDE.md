@@ -773,6 +773,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.28.2 (2026-12-01)
+Owner, with Where to stand opened from a trip's To plan (the moon's spots for the whole year round the Hassan II minaret):
+"When I come from the planner with the dates defined, I expect the spots to be limited to the dates; the graph should also
+reflect the same". Claude's call (not yet confirmed): Find the spot opened by Plan it looks only at the trip's days (from now
+on, to the trip's last moment; `MainActivity.findWindow`): the dots, the pie, the runs by month and a spot tapped by hand. The
+head says "· on your trip", "Working it out" names the trip's days, and with nothing on them "Not on your trip's days".
+From Home it is the coming year as before. `ScreensTest.tripKeepsLandmarksToPlan`.
+
 ## Decisions for 4.28.1 (2026-12-01)
 Owner, with Home slid up (the name gone, the orange "where" over the orange disc): "Fix the header when I slide the screen,
 and make sure the orange text hides under the sun, orange on orange"; then, with the three tool icons circled: "Put accent

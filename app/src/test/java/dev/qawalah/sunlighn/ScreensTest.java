@@ -913,6 +913,23 @@ public class ScreensTest {
         idle();
         assertEquals("the shot saved there takes its place", saved.id, prefs().getString("origin_shot", null));
         assertTrue(stepBar(), stepBar().contains("The sun"));
+        // 4.28.2 (owner: "from the planner with the dates defined, I expect the spots to be limited to the dates"): every
+        // spot falls on the trip's days, not the coming year
+        java.lang.reflect.Method win = MainActivity.class.getDeclaredMethod("findWindow");
+        win.setAccessible(true);
+        long[] w = (long[]) win.invoke(act);
+        assertNotNull(w);
+        assertTrue("five days at most: " + w[1], w[1] <= 5);
+        click(find("Next"));
+        for (int i = 0; i < 400 && walk(root(), "Working it out", true, false) != null; i++) idle();
+        java.lang.reflect.Field runs = MainActivity.class.getDeclaredField("findRuns");
+        runs.setAccessible(true);
+        @SuppressWarnings("unchecked") java.util.List<Spots.Run> got = (java.util.List<Spots.Run>) runs.get(act);
+        assertNotNull(got);
+        for (Spots.Run r : got) for (Spots.Spot sp : r.days)
+            assertTrue("on the trip's days", sp.timeMs >= t.start && sp.timeMs < t.start + 5 * Spots.DAY);
+        act.onBackPressed();                                   // back to How you want it
+        idle();
         // 4.27.1 (owner: "pressed back, it followed the process steps"): Back goes back to the trip's book, not Your subject
         act.onBackPressed();
         idle();
