@@ -168,4 +168,32 @@ public class SpotsTest {
         double[] across = Astro.destination(LAT, LON, Astro.norm360(day.bearing + 180), day.dist);
         org.junit.Assert.assertNull(Spots.at(false, LAT, LON, across[0], across[1], a, Spots.SETS, FROM, 30, 0, utc));
     }
+
+    /** 4.28 (owner: "check the moon as well"): the moon, half lit or more, rising and setting, on top and on the horizon. */
+    @Test public void aMoonSpotPickedByHandGivesItsDay() {
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        for (boolean rises : new boolean[]{false, true}) {
+            for (int sits : new int[]{Spots.ON_TOP, Spots.HORIZON}) {
+                Spots.Ask a = ask(sits, false, 2, 8, 100, 3000);
+                List<Spots.Spot> s = Spots.find(true, LAT, LON, a, rises, FROM, 60, 0.5);
+                assertFalse("the moon works on some days", s.isEmpty());
+                Spots.Spot day = s.get(s.size() / 2);
+                assertTrue(day.lit >= 0.5);
+                long dayStart = day.timeMs - 12 * 3600000L;
+                Spots.Run r = Spots.at(true, LAT, LON, day.lat, day.lon, a, rises ? Spots.RISES : Spots.SETS, dayStart, 30, 0.5, utc);
+                org.junit.Assert.assertNotNull("rises " + rises + ", sits " + sits, r);
+                assertEquals(rises, r.rises);
+                for (Spots.Spot x : r.days) {
+                    assertTrue("half lit or more", x.lit >= 0.5);
+                    double[] moon = Astro.moon(x.timeMs, day.lat, day.lon);
+                    assertEquals("lined up with the subject", 0, FrameMath.diff(Astro.bearing(day.lat, day.lon, LAT, LON), moon[0]), 0.3);
+                }
+                assertTrue("its own day first, rises " + rises + ", sits " + sits,
+                        Math.abs(r.first().timeMs - day.timeMs) < 30 * 60000L);
+                // asked half lit, a spot never gives a thinner moon: asked nearly full, fewer or no days
+                Spots.Run full = Spots.at(true, LAT, LON, day.lat, day.lon, a, Spots.ANY, dayStart, 30, 0.95, utc);
+                if (full != null) for (Spots.Spot x : full.days) assertTrue(x.lit >= 0.95);
+            }
+        }
+    }
 }
