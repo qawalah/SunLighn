@@ -770,6 +770,33 @@ final class Ui {
         return d;
     }
 
+    /**
+     * 4.28.1 (owner: "put accent colour in these for the sun or moon"): a tool's icon with its sun in the accent (amber, or
+     * violet for the moon, which leaves the rays out) and the rest in ink. Other icons come back in ink alone.
+     */
+    static android.graphics.drawable.Drawable toolIcon(Context c, Icon icon, int ink, int accent, boolean moon) {
+        int base, body, rays;
+        switch (icon) {
+            case TOOL_LINE: base = R.drawable.ic_tool_line_base; body = R.drawable.ic_tool_line_body; rays = R.drawable.ic_tool_line_rays; break;
+            case TOOL_BUILD: base = R.drawable.ic_tool_build_base; body = R.drawable.ic_tool_build_body; rays = R.drawable.ic_tool_build_rays; break;
+            case TOOL_FIND: base = R.drawable.ic_tool_find_base; body = R.drawable.ic_tool_find_body; rays = 0; break;
+            default: return icon(c, icon, ink);
+        }
+        java.util.List<android.graphics.drawable.Drawable> layers = new java.util.ArrayList<>();
+        android.graphics.drawable.Drawable b = c.getDrawable(base).mutate();
+        b.setTint(ink);
+        layers.add(b);
+        android.graphics.drawable.Drawable d = c.getDrawable(body).mutate();
+        d.setTint(accent);
+        layers.add(d);
+        if (rays != 0 && !moon) {
+            android.graphics.drawable.Drawable r = c.getDrawable(rays).mutate();
+            r.setTint(accent);
+            layers.add(r);
+        }
+        return new android.graphics.drawable.LayerDrawable(layers.toArray(new android.graphics.drawable.Drawable[0]));
+    }
+
     /** Round button with a CrossPaths line icon. */
     static final class IconButton extends View {
         private Icon icon;

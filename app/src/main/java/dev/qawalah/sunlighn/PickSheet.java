@@ -22,6 +22,12 @@ final class PickSheet extends FrameLayout {
 
     static PickSheet open(Activity a, Ui.Palette p, String title, String[] options, int[] swatches, int selected,
                           IntConsumer onPick) {
+        return open(a, p, title, options, swatches, null, null, selected, onPick);
+    }
+
+    /** 4.28.1 (owner, Now's Sun / Moon / Both list: "put icons"): each choice with its icon, in its own colour. */
+    static PickSheet open(Activity a, Ui.Palette p, String title, String[] options, int[] swatches, Ui.Icon[] icons, int[] iconColors,
+                          int selected, IntConsumer onPick) {
         PickSheet s = new PickSheet(a);
         s.setTag("pick-sheet");
         s.setBackgroundColor(0x99000000);
@@ -57,6 +63,13 @@ final class PickSheet extends FrameLayout {
                 LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18));
                 dl.setMarginEnd(Ui.dp(c, 12));
                 row.addView(dot, dl);
+            }
+            if (icons != null && icons[i] != null) {
+                ImageView ic = new ImageView(c);
+                ic.setImageDrawable(Ui.icon(c, icons[i], iconColors != null ? iconColors[i] : p.text));
+                LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24));
+                il.setMarginEnd(Ui.dp(c, 14));
+                row.addView(ic, il);
             }
             row.addView(Ui.text(c, options[i], 15.5f, i == selected ? 700 : 500, p.text),
                     new LinearLayout.LayoutParams(0, -2, 1f));

@@ -773,6 +773,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.28.1 (2026-12-01)
+Owner, with Home slid up (the name gone, the orange "where" over the orange disc): "Fix the header when I slide the screen,
+and make sure the orange text hides under the sun, orange on orange"; then, with the three tool icons circled: "Put accent
+colour in these for the sun or moon". Claude's calls (not yet confirmed):
+- **Home's head stays put**: the name sits in a band of the page's colour at the top, and the disc lies over everything, so
+  the page slides under both (the tagline goes under the disc, never over it). `ScreensTest.opensOnHome` (`01c-home-slid`).
+- **The tools' icons are two-tone** (`Ui.toolIcon`, `ic_tool_*_base`, `_body`, `_rays`): the sun (its disc and rays) in the
+  accent, the rest in ink; with the moon, its disc in violet and no rays. On Home only; elsewhere the icons stay one colour.
+- **The Sun / Moon (/ Both) lists show their icons** (owner, Now's list: "Put icons"): each row the sun in amber, the moon in
+  violet, both in the accent (`PickSheet.open` with icons), in the step bar's dropdown of every tool and of Now.
+
 ## Decisions for 4.28.0 (2026-12-01)
 Owner, with Where to stand's pie circled: "Why can't I choose locations in this arc? I think I should be able to". Claude's
 calls (not yet confirmed):

@@ -965,6 +965,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         bodyKey.setOnClickListener(v -> {
             if (flow.tool == Flow.NOW) {               // 4.10: Now also offers both, its default
                 PickSheet.open(this, p, "Sun, moon or both", new String[]{"Sun", "Moon", "Both"}, null,
+                        new Ui.Icon[]{Ui.Icon.SUN, Ui.Icon.MOON, Ui.Icon.BOTH}, new int[]{p.amber, p.violet, p.accent},
                         nowBoth ? 2 : flow.moon ? 1 : 0, i -> {
                             nowBoth = i == 2;
                             prefs.edit().putBoolean("now_both", nowBoth).apply();
@@ -977,7 +978,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         });
                 return;
             }
-            PickSheet.open(this, p, "Sun or moon", new String[]{"Sun", "Moon"}, null, flow.moon ? 1 : 0, i -> setMoon(i == 1));
+            PickSheet.open(this, p, "Sun or moon", new String[]{"Sun", "Moon"}, null, new Ui.Icon[]{Ui.Icon.SUN, Ui.Icon.MOON},
+                    new int[]{p.amber, p.violet}, flow.moon ? 1 : 0, i -> setMoon(i == 1));
         });
         LinearLayout.LayoutParams bkl = new LinearLayout.LayoutParams(-2, -2);
         bkl.setMarginEnd(Ui.dp(this, 8));

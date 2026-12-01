@@ -288,6 +288,18 @@ public class ScreensTest {
         assertNotNull(byDescription("Build the shot"));
         assertNull(findOrNull("Continue"));
         shot("01-home");
+        // 4.28.1 (owner: the name slid away and the orange "where" ran over the orange disc): the page slides under both
+        View name = find("SunWhere");
+        int[] before = new int[2];
+        name.getLocationOnScreen(before);
+        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown()) v.scrollTo(0, 400);
+        idle();
+        int[] after = new int[2];
+        name.getLocationOnScreen(after);
+        assertEquals("the name stays put", before[1], after[1]);
+        shot("01c-home-slid");
+        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown()) v.scrollTo(0, 0);
+        idle();
         assertTrue("the cards have a size", byDescription("Line up a street").getHeight() > 0);
         boolean night = act.palette().night;
         int design = act.palette().design;   // 3.7: the design's own sun and moon
@@ -1234,6 +1246,13 @@ public class ScreensTest {
         click(byDescription("Now, the light where you are"));
         waitFor("Look through the camera");
         assertNotNull(byDescription("Sun, moon or both: Both"));
+        // 4.28.1 (owner: "put icons"): the list shows each choice with its icon
+        click(byDescription("Sun, moon or both: Both"));
+        idle();
+        assertTrue(PickSheet.isOpen(act));
+        shot("26b-now-sun-moon-both-list");
+        act.onBackPressed();
+        idle();
         View read = walk(root(), "Sun ", true, false);
         assertNotNull(read);
         String words = ((TextView) read).getText().toString();

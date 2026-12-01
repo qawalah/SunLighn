@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Find the spot (4.28.1, owner: "put accent colour in these for the sun or moon"): part of the two-tone tool icon on Home, the sun or moon. CrossPaths style. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10.3,4.5a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

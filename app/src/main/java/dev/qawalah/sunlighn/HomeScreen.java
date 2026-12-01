@@ -41,13 +41,26 @@ final class HomeScreen extends FrameLayout {
         setClickable(true);
         // Pocket map (3.7): Home is a map booklet's cover, the sun as a quarter disc in its corner (the moon a crescent).
         disc = new CoverDisc(c);
-        if (p.design == Ui.POCKET) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
         ScrollView scroll = new ScrollView(c);
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
         addView(scroll, new LayoutParams(-1, -1));
+        // 4.28.1 (owner, Home slid up: the name went with it and the orange "where" ran over the orange disc): the head
+        // (the name) stays put in the paper's colour, and the disc lies over everything, so the page slides under both
+        head = new FrameLayout(c);
+        head.setBackgroundColor(p.bg);
+        title = Ui.text(c, "SunWhere", p.design == Ui.POCKET ? 20 : 26, 700, p.text);
+        head.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        addView(head, new LayoutParams(-1, -2, Gravity.TOP));
+        if (p.design == Ui.POCKET) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
     }
+
+    private final FrameLayout head;
+    private final TextView title;
+
+    /** The head's height: the status bar, then the name. */
+    private int headHeight() { return insetTop + Ui.dp(getContext(), 12 + 34); }
 
     void setInsets(int top, int bottom) {
         if (top == insetTop && bottom == insetBottom && content.getChildCount() > 0) return;
@@ -68,13 +81,15 @@ final class HomeScreen extends FrameLayout {
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
         content.removeAllViews();
         int pad = Ui.dp(c, p.design == Ui.POCKET ? 20 : 16);
-        content.setPadding(pad, insetTop + Ui.dp(c, 12), pad, insetBottom + Ui.dp(c, 24));
+        content.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 24));
+        head.setPadding(pad, insetTop + Ui.dp(c, 12), pad, Ui.dp(c, 4));
+        head.getLayoutParams().height = headHeight();
+        head.requestLayout();
         disc.invalidate();
 
         // 4.0: Saved, People and Settings left the head (crowded over the cover's disc); 4.1: they are tabs, with Plan
         // and Now, in the bar MainActivity puts at the foot. The head is the name alone.
         boolean pocket = p.design == Ui.POCKET;
-        content.addView(Ui.text(c, "SunWhere", pocket ? 20 : 26, 700, p.text), new LinearLayout.LayoutParams(-1, -2));
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
         if (pocket) {
@@ -85,7 +100,7 @@ final class HomeScreen extends FrameLayout {
             cover.setLineSpacing(0, 1.05f);
             cover.setMaxLines(2);
             // clear of the corner disc (150 dp from the top of the screen), whatever the status bar's height
-            int clear = Ui.dp(c, 160) - insetTop - Ui.dp(c, 12) - Ui.dp(c, 30);
+            int clear = Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4);
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
             cl.topMargin = Math.max(Ui.dp(c, 20), clear);
             content.addView(cover, cl);
@@ -282,7 +297,7 @@ final class HomeScreen extends FrameLayout {
         tl.setMarginEnd(Ui.dp(c, 14));
         row.addView(text, tl);
         android.widget.ImageView glyph = new android.widget.ImageView(c);
-        glyph.setImageDrawable(Ui.icon(c, icon, p.text));
+        glyph.setImageDrawable(Ui.toolIcon(c, icon, p.text, p.accent, moon));
         if (p.design == Ui.READOUT) {
             FrameLayout key = new FrameLayout(c);
             android.graphics.drawable.GradientDrawable g = Ui.shape(c, p.panel, p.line, 99, false);
