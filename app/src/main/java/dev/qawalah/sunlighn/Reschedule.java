@@ -84,6 +84,7 @@ final class Reschedule {
         m.pitch = l.pitch;
         m.tool = l.tool;
         m.city = l.city;
+        m.trip = l.trip;
         return m;
     }
 

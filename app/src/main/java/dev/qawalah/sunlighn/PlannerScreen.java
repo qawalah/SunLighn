@@ -125,7 +125,14 @@ final class PlannerScreen extends FrameLayout {
 
     private void applyPadding() {
         int s = Ui.dp(getContext(), 16);
-        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), 24));
+        // 4.25 (audit: Ask Claude and the form's note sat under the phone's Back / Home bar): the page ends above that
+        // bar, which shows the page's own colour, so nothing scrolls under it
+        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, Ui.dp(getContext(), 24));
+        FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) scroll.getLayoutParams();
+        if (sl != null && sl.bottomMargin != insetBottom) {
+            sl.bottomMargin = insetBottom;
+            scroll.setLayoutParams(sl);
+        }
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -1312,7 +1319,7 @@ final class PlannerScreen extends FrameLayout {
         Planner.Plan pl = new Planner.Plan();
         long end = t.start + t.days * Spots.DAY;
         List<Trip.Line> lines = new ArrayList<>();
-        for (Trip.Line l : Trip.loadLines(c)) if (l.timeMs >= t.start && l.timeMs < end) lines.add(l);
+        for (Trip.Line l : Trip.loadLines(c)) if (l.timeMs > 0 && Trip.holds(t, l)) lines.add(l);   // 4.25: its own
         lines.sort((a, b) -> Long.compare(a.timeMs, b.timeMs));
         double lat = 0, lon = 0;
         for (Trip.Line l : lines) {
@@ -1560,6 +1567,7 @@ final class PlannerScreen extends FrameLayout {
             m.pitch = o.pitch;
             m.tool = n.tool;
             m.city = o.city;
+            m.trip = o.trip;
             all.set(k, m);
             String was = Reminders.key(o.id, o.moon, o.timeMs);
             if (o.timeMs != m.timeMs && Reminders.has(c, was)) {
@@ -1639,11 +1647,14 @@ final class PlannerScreen extends FrameLayout {
         Trip.TripDef old = replacing(c);
         java.util.Set<String> keep = new java.util.HashSet<>();
         for (Planner.Shot s : order) if (s.lineId != null) keep.add(s.lineId);
-        if (old != null) {
-            long end = old.start + old.days * 86_400_000L;
+        if (old != null) {                       // 4.25: only the trip's own shots make way, never another trip's
             for (Trip.Line l : Trip.loadLines(c))
-                if (l.timeMs >= old.start && l.timeMs < end && !keep.contains(l.id) && !unrebuilt.contains(l.id)) Trip.removeShot(c, l.id);
+                if (l.timeMs > 0 && Trip.holds(old, l) && !keep.contains(l.id) && !unrebuilt.contains(l.id)) Trip.removeShot(c, l.id);
         }
+        // 4.25 (audit: a new Amman plan took the Qassim trip's shots on the same days): the trip is made first, and every
+        // shot saved is named for it
+        Trip.TripDef into = old != null ? old
+                : Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, span), firstDay, span);
         android.content.SharedPreferences.Editor ideas = prefs.edit();
         List<Trip.Line> all = Trip.loadLines(c);
         List<Planner.Shot> fresh = new ArrayList<>();
@@ -1667,6 +1678,7 @@ final class PlannerScreen extends FrameLayout {
             m.pitch = o.pitch;
             m.tool = n.tool;
             m.city = o.city != null ? o.city : n.city;
+            m.trip = into.id;
             all.set(at, m);
             String was = Reminders.key(o.id, o.moon, o.timeMs);
             if (o.timeMs != m.timeMs && Reminders.has(c, was)) {     // the reminder goes with it
@@ -1679,7 +1691,9 @@ final class PlannerScreen extends FrameLayout {
         }
         Trip.saveLines(c, all);
         for (Planner.Shot s : fresh) {
-            Trip.Line l = Trip.addShot(c, Planner.line(s, cityName));
+            Trip.Line made = Planner.line(s, cityName);
+            made.trip = into.id;
+            Trip.Line l = Trip.addShot(c, made);
             ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
         }
         ideas.apply();
@@ -1692,9 +1706,9 @@ final class PlannerScreen extends FrameLayout {
             Trip.saveTrips(c, trips, old.id);
             prefs.edit().remove("plan_replace").apply();
         } else {
-            // the trip's days: the visit's (Saved's Trip tab lists every moment on these days)
             // 4.12 (owner: "make it possible to name the trip"): the visit is a trip of its own, named by its city and days
-            Trip.addTrip(c, cityName + ", " + Trip.dateRange(firstDay, span), firstDay, span);
+            // (made above, 4.25); it is the one shown
+            Trip.saveTrips(c, Trip.loadTrips(c), into.id);
         }
         prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();   // 4.19: the trip opens as its book
         host.plannerSaved(order.size());

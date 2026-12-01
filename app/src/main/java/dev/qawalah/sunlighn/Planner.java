@@ -651,7 +651,10 @@ final class Planner {
                 + "(0 to 40; low, 1 to 6, for golden light and big moons); the lens range in full-frame mm within the camera's. "
                 + "Heights matter: the app works out the distance from them, so give the published height and say when "
                 + "you are not sure (height_sure false); never round a building up to a famous tower's height. "
-                + "Spread them over the city and over evenings and mornings. If the city cannot be placed or their words "
+                + "Their words come first: when they ask for sunsets (or sunrises, the moon, a time of day), every idea "
+                + "is that, with light set to match (sunsets: light \"sunset\", never \"any\"); only when their words "
+                + "say nothing about it, spread the ideas over evenings and mornings. Spread them over the city. "
+                + "If the city cannot be placed or their words "
                 + "cannot be read, give no ideas and one short question with two to four answers to choose from; otherwise "
                 + "the question is empty. Write 'why' and 'note' in short plain sentences, no jargon");
         String lang = words == null ? "" : words.getDisplayLanguage(Locale.ENGLISH);
@@ -856,15 +859,21 @@ final class Planner {
                             + "the app worked out every time, spot and distance from them. Below is everything: your request, "
                             + "your answer and the app's working. Explain plainly and briefly what happened and why, point at "
                             + "the number that causes a problem, and say what to change (in your ideas, the prompt or the "
-                            + "app). No headings.\n\n" + context);
+                            + "app). Plain text: no headings, no bold, no markdown.\n\n" + context);
             for (String[] qa : history) b.addUserMessage(qa[0]).addAssistantMessage(qa[1]);
             Message m = client.messages().create(b.addUserMessage(question).build());
             StringBuilder text = new StringBuilder();
             m.content().forEach(cb -> cb.text().ifPresent(t -> text.append(t.text())));
-            return text.toString().trim();
+            return plainText(text.toString());
         } finally {
             client.close();
         }
+    }
+
+    /** 4.25 (audit: debug answers showed "**17:20**"): Claude's markdown as plain words for a text view. */
+    static String plainText(String md) {
+        return md.replaceAll("\\*\\*(.+?)\\*\\*", "$1").replaceAll("__(.+?)__", "$1").replaceAll("(?m)^#{1,6}\\s*", "")
+                .replaceAll("(?m)^\\s*[*-]\\s+", "• ").replace("`", "").trim();
     }
 
     /** Words for a failure: Covers' for the key and the service, the planner's own for the rest. */

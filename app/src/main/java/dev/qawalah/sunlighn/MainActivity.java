@@ -4132,6 +4132,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         m.pitch = onMap.pitch;
         m.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : o.tool;
         m.city = o.city;
+        m.trip = o.trip;                                       // 4.25: it stays in its trip
         java.util.List<Trip.Line> all = Trip.loadLines(this);
         for (int k = 0; k < all.size(); k++) if (all.get(k).id.equals(o.id)) all.set(k, m);
         Trip.saveLines(this, all);

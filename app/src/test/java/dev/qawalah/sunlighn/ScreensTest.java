@@ -934,6 +934,29 @@ public class ScreensTest {
         RangeBar dist = (RangeBar) byDescription("Distance range");
         assertNotNull(dist);
         shot("13f-trip-edit-shot");
+        // 4.25 (audit on the phone: dragging the distance crashed the app): drag both sliders, as a finger does
+        for (double[] r : new double[][]{{10, 60}, {0, 100}, {55, 56}, {90, 100}}) {
+            ((RangeBar) byDescription("Distance range")).commit(r[0], r[1]);
+            idle();
+        }
+        View hbar = byDescription("Sun height range");
+        if (hbar == null) hbar = byDescription("Moon height range");
+        if (hbar != null) {
+            ((RangeBar) hbar).commit(0, 40);
+            idle();
+            ((RangeBar) byDescription("Distance range")).commit(20, 80);
+            idle();
+        }
+        click(find("On top"));
+        idle();
+        ((RangeBar) byDescription("Distance range")).commit(5, 95);
+        idle();
+        click(find("Moon"));
+        idle();
+        ((RangeBar) byDescription("Distance range")).commit(30, 70);
+        idle();
+        click(find("Sun"));
+        idle();
         View saveIt = walk(root(), "Save to the trip", false, false);
         assertNotNull(saveIt);
         click(saveIt);

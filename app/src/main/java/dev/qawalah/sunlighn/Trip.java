@@ -50,6 +50,9 @@ final class Trip extends FrameLayout {
         double pitch = Double.NaN;    // its tilt; NaN: the usual tilt (shots from the other tools, and before 3.3)
         int tool = Flow.LINE;         // the tool it was made in (3.25, phase 3 B-14): it reopens there
         String city;                  // the subject's city (3.29): null = not asked yet, "" = asked, none named
+        /** 4.25 (audit: two trips on the same days showed each other's shots): the trip it belongs to; null: none named
+         *  (a shot saved by itself, or before 4.25), shown by every trip whose days hold it, as before */
+        String trip;
 
         Line(String id, String name, double youLat, double youLon, double subLat, double subLon, int mode) {
             this.id = id;
@@ -205,6 +208,10 @@ final class Trip extends FrameLayout {
         cur = picked(trips, prefs.getString("trip_pick", ""));
         startDay = cur.start;
         days = cur.days;
+        if (!prefs.getBoolean("trips_assigned", false)) {          // 4.25: once
+            if (assignTrips(lines, trips)) saveLines(getContext(), lines);
+            prefs.edit().putBoolean("trips_assigned", true).apply();
+        }
     }
 
     private void save() {
@@ -285,6 +292,42 @@ final class Trip extends FrameLayout {
         return md.format(new java.util.Date(start)) + " to " + (sameMonth ? d : md).format(new java.util.Date(end));
     }
 
+    /**
+     * 4.25: does the trip show this shot? One named for a trip shows only there; one named for none shows in every trip
+     * whose days hold its moment (a line with no moment: in every trip, as before).
+     */
+    static boolean holds(TripDef t, Line l) {
+        if (l.trip != null) return l.trip.equals(t.id);
+        return l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < t.start + t.days * 86_400_000L;
+    }
+
+    /**
+     * 4.25: once, the shots saved before shots knew their trip: each with a moment goes to the trip whose days hold it
+     * when only one does, or, when several do, to the one named after its city (the planner names trips so). The rest
+     * stay unnamed (shown by every trip that holds them, as before). True when something changed.
+     */
+    static boolean assignTrips(List<Line> lines, List<TripDef> trips) {
+        boolean changed = false;
+        for (Line l : lines) {
+            if (l.trip != null || l.timeMs == 0) continue;
+            List<TripDef> holding = new ArrayList<>();
+            for (TripDef t : trips) if (holds(t, l)) holding.add(t);
+            TripDef pick = holding.size() == 1 ? holding.get(0) : null;
+            if (holding.size() > 1 && l.city != null && !l.city.isEmpty()) {
+                for (TripDef t : holding)
+                    if (t.name != null && t.name.toLowerCase(Locale.ROOT).contains(l.city.toLowerCase(Locale.ROOT))) {
+                        if (pick != null) { pick = null; break; }   // two trips named after the city: leave it
+                        pick = t;
+                    }
+            }
+            if (pick != null) {
+                l.trip = pick.id;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     /** The name a trip gets when none is given: its cities, else "My trip". */
     static String defaultName(List<Line> lines, long start, int days) {
         java.util.LinkedHashSet<String> cities = new java.util.LinkedHashSet<>();
@@ -303,7 +346,7 @@ final class Trip extends FrameLayout {
             return out;
         }
         long end = endMs();
-        for (Line l : lines) if (l.timeMs >= startDay && l.timeMs < end) out.add(l);
+        for (Line l : lines) if (l.timeMs >= startDay && l.timeMs < end && (cur == null || holds(cur, l))) out.add(l);
         return out;
     }
 
@@ -327,6 +370,7 @@ final class Trip extends FrameLayout {
                 l.pitch = o.has("pitch") ? o.optDouble("pitch", Double.NaN) : Double.NaN;
                 l.tool = o.optInt("tool", Flow.LINE);
                 l.city = o.has("city") ? o.optString("city", "") : null;
+                l.trip = o.has("trip") ? o.optString("trip", null) : null;
                 out.add(l);
             }
         } catch (JSONException ignored) {
@@ -346,6 +390,7 @@ final class Trip extends FrameLayout {
                 if (!Double.isNaN(l.pitch)) o.put("pitch", l.pitch);
                 if (l.tool != Flow.LINE) o.put("tool", l.tool);
                 if (l.city != null) o.put("city", l.city);
+                if (l.trip != null) o.put("trip", l.trip);
                 a.put(o);
             }
         } catch (JSONException ignored) {
@@ -398,6 +443,7 @@ final class Trip extends FrameLayout {
         l.pitch = from.pitch;
         l.tool = from.tool;          // 4.2: it was set and dropped here, so every shot reopened in Line up a street
         l.city = from.city;
+        l.trip = from.trip;          // 4.25: the trip it was saved into
         all.add(l);
         saveLines(c, all);
         return l;
@@ -529,7 +575,11 @@ final class Trip extends FrameLayout {
         // spot is right for that day and height only; its other days are Reschedule's); a line saved with no moment
         // lists every time the sun and moon line up with it, as before (each such line once, 3.6)
         final List<Line> timed = new ArrayList<>(), open = new ArrayList<>();
-        for (Line l : lines) (l.timeMs > 0 ? timed : open).add(l);
+        final TripDef shown = cur;
+        for (Line l : lines) {
+            if (shown != null && l.trip != null && !l.trip.equals(shown.id)) continue;   // 4.25: another trip's shot
+            (l.timeMs > 0 ? timed : open).add(l);
+        }
         final List<Line> snapshot = distinctLines(open);
         final long from = Math.max(startDay, System.currentTimeMillis()), to = endMs();
         new Thread(() -> {
@@ -672,7 +722,7 @@ final class Trip extends FrameLayout {
         long end = t.start + t.days * 86_400_000L;
         int n = 0;
         // as the book counts them: a shot on the trip's days, and a line saved with no time (it lines up any day)
-        for (Line l : lines) if (l.timeMs == 0 || (l.timeMs >= t.start && l.timeMs < end)) n++;
+        for (Line l : lines) if (holds(t, l)) n++;
         return n;
     }
 
@@ -846,7 +896,7 @@ final class Trip extends FrameLayout {
         final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
         List<Line> mine = new ArrayList<>();
         long end = t.start + t.days * 86_400_000L;
-        for (Line l : lines) if (l.timeMs >= t.start && l.timeMs < end) mine.add(l);
+        for (Line l : lines) if (l.timeMs > 0 && holds(t, l)) mine.add(l);
         String city = tripCityOf(mine, t);
         android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
         FrameLayout box = new FrameLayout(c) {
@@ -1699,6 +1749,7 @@ final class Trip extends FrameLayout {
                 .setNegativeButton("Cancel", null);
         if (t != null && trips.size() > 1) b.setNeutralButton("Delete trip", (d, i) -> {
             trips.remove(t);
+            for (Line l : lines) if (t.id.equals(l.trip)) l.trip = null;   // 4.25: its shots belong to no trip now
             reading = false;                             // 4.19: back on the shelf
             prefs.edit().putBoolean("trip_reading", false).apply();
             cur = trips.get(0);

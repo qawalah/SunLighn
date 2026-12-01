@@ -278,9 +278,11 @@ final class DayChart extends View {
                 downX = e.getX();
                 downY = e.getY();
                 sideways = false;
-                // fall through
+                // 4.25 (audit: a drag up still moved the time to where the finger landed): nothing moves on the press;
+                // a sideways drag or a tap moves the time
+                return true;
             case MotionEvent.ACTION_MOVE: {
-                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !sideways) {
+                if (!sideways) {
                     float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
                     int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
                     if (dx > slop && dx >= dy) {
@@ -289,20 +291,30 @@ final class DayChart extends View {
                     } else if (dy > slop) return false;          // the sheet takes it
                     else return true;
                 }
-                float ex = Math.max(left, Math.min(right, e.getX()));
-                long t = start + (long) ((ex - left) / (right - left) * (end - start));
-                t = snap(t, ex);
-                cursor = t;
-                invalidate();
-                if (listener != null) listener.onCursor(t);
+                moveTo(e.getX());
                 return true;
             }
-            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_UP: {
+                float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
+                int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (!sideways && dx <= slop && dy <= slop) moveTo(e.getX());   // a tap: the time there
+                getParent().requestDisallowInterceptTouchEvent(false);
+                return true;
+            }
             case MotionEvent.ACTION_CANCEL:
                 getParent().requestDisallowInterceptTouchEvent(false);
                 return true;
         }
         return super.onTouchEvent(e);
+    }
+
+    private void moveTo(float x) {
+        float ex = Math.max(left, Math.min(right, x));
+        long t = start + (long) ((ex - left) / (right - left) * (end - start));
+        t = snap(t, ex);
+        cursor = t;
+        invalidate();
+        if (listener != null) listener.onCursor(t);
     }
 
     /** Near a tick, land exactly on it: the moment the sun or moon is on your line. */

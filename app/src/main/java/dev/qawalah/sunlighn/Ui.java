@@ -408,7 +408,19 @@ final class Ui {
         t.setOnClickListener(v -> pw.dismiss());
         t.setContentDescription(words);
         openBubble = pw;
-        pw.showAsDropDown(anchor, anchor.getWidth() - w, 0);
+        // 4.25 (audit: the Lens bubble opened under the phone's Back / Home bar, unreadable): above its key when there is
+        // no room below it over that bar
+        t.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        int h = t.getMeasuredHeight();
+        int[] at = new int[2];
+        anchor.getLocationOnScreen(at);
+        int screen = c.getResources().getDisplayMetrics().heightPixels;
+        int nav = android.os.Build.VERSION.SDK_INT >= 23 && anchor.getRootWindowInsets() != null
+                ? anchor.getRootWindowInsets().getSystemWindowInsetBottom() : dp(c, 48);
+        View root = anchor.getRootView();
+        if (root != null && root.getHeight() > 0) screen = Math.max(screen, root.getHeight());
+        boolean below = at[1] + anchor.getHeight() + h + dp(c, 8) <= screen - nav;
+        pw.showAsDropDown(anchor, anchor.getWidth() - w, below ? 0 : -(anchor.getHeight() + h + dp(c, 4)));
         return pw;
     }
 
