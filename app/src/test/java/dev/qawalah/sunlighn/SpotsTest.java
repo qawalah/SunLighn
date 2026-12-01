@@ -148,4 +148,24 @@ public class SpotsTest {
         assertEquals("too high for a person: as close as it goes", Spots.NEAREST, Spots.distanceFor(Spots.ON_TOP, 1.8, 30), 1e-9);
         assertEquals("too low: as far as it goes", Spots.FARTHEST, Spots.distanceFor(Spots.ON_TOP, 30, 0.1), 1e-9);
     }
+
+    /** 4.28 (owner: "why can't I choose locations in this arc?"): a spot tapped in the pie gives back the day it came from. */
+    @Test public void aSpotPickedByHandGivesItsDay() {
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        Spots.Ask a = ask(Spots.ON_TOP, false, 2, 8, 20, 20000);
+        List<Spots.Spot> s = Spots.find(false, LAT, LON, a, false, FROM, 30, 0);
+        Spots.Spot day = s.get(10);
+        long dayStart = day.timeMs - 12 * 3600000L;                // the spot's soonest days start on its own day
+        Spots.Run r = Spots.at(false, LAT, LON, day.lat, day.lon, a, Spots.SETS, dayStart, 20, 0, utc);
+        org.junit.Assert.assertNotNull(r);
+        boolean found = false;
+        for (Spots.Spot x : r.days) {
+            assertEquals(day.dist, x.dist, 2);
+            if (Math.abs(x.timeMs - day.timeMs) < 20 * 60000L) found = true;
+        }
+        assertTrue("the day the spot came from is its first", found && Math.abs(r.first().timeMs - day.timeMs) < 20 * 60000L);
+        // the other side of the subject: the setting sun never stands that way
+        double[] across = Astro.destination(LAT, LON, Astro.norm360(day.bearing + 180), day.dist);
+        org.junit.Assert.assertNull(Spots.at(false, LAT, LON, across[0], across[1], a, Spots.SETS, FROM, 30, 0, utc));
+    }
 }

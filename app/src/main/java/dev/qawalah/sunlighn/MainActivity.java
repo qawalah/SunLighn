@@ -821,9 +821,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } else if (st == Flow.SUBJECT) {
             place(0, pt);
         } else if (st == Flow.SPOTS) {
-            // 3.24: a dot on the map picks its days; a tap elsewhere moves nothing
-            if (!tapSpot(t)) say(findRuns == null || findRuns.isEmpty() ? "Press and hold the map to move the subject, or drag it."
-                    : "Tap a dot to pick its days. Drag the subject to move it.");
+            // 3.24: a dot on the map picks its days; 4.28 (owner: "why can't I choose locations in this arc?"): anywhere
+            // else, the days the sun lines up from that very spot as asked
+            if (!tapSpot(t)) pickSpotAt(pt);
         } else if (st == Flow.SUN) {
             say("Drag the subject to move it. Next shows every spot and day.");
         } else if (st == Flow.HERE) {
@@ -4583,6 +4583,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findKey = key;
         final int g = ++findGen;
         findRuns = null;
+        findHandRun = null;
         findPick = -1;
         findGround = Ground.UNKNOWN;
         final long from = System.currentTimeMillis();
@@ -5165,6 +5166,48 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             GeoPoint at = new GeoPoint(r.first().lat, r.first().lon);
             map.view().post(() -> fit(at, subject));
         }
+    }
+
+    /** 4.28: the run picked by hand on the map (kept at the end of the list until the runs are worked out again). */
+    private Spots.Run findHandRun;
+    private int findHandGen;
+
+    /** 4.28: a tap on Where to stand that is not on a dot: when, from that very spot, the body lines up as asked. */
+    private void pickSpotAt(GeoPoint pt) {
+        if (subject == null || findRuns == null) {
+            say("Wait for the spots to be worked out, then tap where you want to stand.");
+            return;
+        }
+        final double sLat = subject.getLatitude(), sLon = subject.getLongitude();
+        final Spots.Ask ask = findAsk();
+        final boolean moon = flow.moon;
+        final int light = findLight, g = ++findHandGen, runGen = findGen;
+        final double minLit = moon ? FIND_FULL_LIT[findFull] : 0;
+        final TimeZone zone = tz;
+        final long from = System.currentTimeMillis();
+        say("Working out this spot…");
+        new Thread(() -> {
+            Spots.Run r = null;
+            try {
+                r = Spots.at(moon, sLat, sLon, pt.getLatitude(), pt.getLongitude(), ask, light, from, 366, minLit, zone);
+            } catch (RuntimeException e) {
+                CrashLog.caught(this, "pickSpotAt", e);
+            }
+            final Spots.Run run = r;
+            runOnUiThread(() -> {
+                if (g != findHandGen || runGen != findGen || findRuns == null || isFinishing() || flow.current() != Flow.SPOTS) return;
+                if (run == null) {
+                    say("From there the " + (moon ? "moon" : "sun") + " never lines up as you asked this year: tap in the shaded area.");
+                    return;
+                }
+                if (findHandRun != null) findRuns.remove(findHandRun);
+                findHandRun = run;
+                findRuns.add(run);
+                pickRun(findRuns.size() - 1);
+                say("Your spot: " + Fmt.whenShort(this, run.first().timeMs, tz) + (run.days.size() > 1
+                        ? ", and " + (run.days.size() - 1) + " more " + (run.days.size() == 2 ? "day" : "days") : "") + ".");
+            });
+        }).start();
     }
 
     /** A tap on the map on Where to stand: the dot under the finger picks its days. */

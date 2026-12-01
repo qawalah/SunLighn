@@ -236,6 +236,38 @@ final class Spots {
         return -1;
     }
 
+    /** How close the body's height must be to the one the subject asks for, at a spot picked by hand: about a day's change. */
+    static final double PICK_SLACK = 0.75;
+
+    /**
+     * 4.28 (owner, Where to stand: "why can't I choose locations in this arc? I should be able to"): a spot picked by hand
+     * at {@code lat, lon}. The days the body lines up from there with the subject as asked: on its side of the line, its
+     * light, and its height (for Middle and On top the height the subject asks at that distance, within
+     * {@link #PICK_SLACK}; else in the height range), the moon lit enough. The soonest days as one run, or null.
+     */
+    static Run at(boolean moon, double subLat, double subLon, double lat, double lon, Ask ask, int light, long from, int days,
+                  double minLit, java.util.TimeZone tz) {
+        double dist = Astro.distance(subLat, subLon, lat, lon);
+        double fromSubject = Astro.bearing(subLat, subLon, lat, lon);
+        double az = ask.behindYou ? fromSubject : Astro.norm360(fromSubject + 180);
+        double want = ask.heightSetsDistance() ? FrameMath.targetAlt(ask.sits, ask.height, dist, -FrameMath.EYE) : Double.NaN;
+        List<Spot> ok = new ArrayList<>();
+        for (Astro.Hit h : Astro.searchAll(moon, lat, lon, az, from, from + days * DAY)) {
+            boolean rises = pos(moon, h.timeMs + 5 * 60000L, lat, lon)[1] > h.alt;
+            if (light == SETS && rises || light == RISES && !rises) continue;
+            if (moon && h.lit < minLit) continue;
+            if (Double.isNaN(want) ? h.alt < ask.lo - 1e-6 || h.alt > ask.hi + 1e-6 : Math.abs(h.alt - want) > PICK_SLACK) continue;
+            Spot sp = new Spot(h.timeMs, h.alt, az, fromSubject, lat, lon, moon ? h.lit : 1, rises);
+            sp.dist = dist;
+            sp.near = new double[]{lat, lon};
+            sp.far = new double[]{lat, lon};
+            ok.add(sp);
+        }
+        if (ok.isEmpty()) return null;
+        List<Run> runs = runs(ok, 2, 14, tz);
+        return runs.isEmpty() ? null : runs.get(0);
+    }
+
     private static double[] pos(boolean moon, long t, double lat, double lon) {
         return moon ? Astro.moon(t, lat, lon) : Astro.sun(t, lat, lon);
     }
