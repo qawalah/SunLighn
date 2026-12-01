@@ -773,6 +773,12 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.27.3 (2026-12-01)
+Owner, with the Seville trip's book (its name above the skyline, the paper left of the skyline circled empty): "Title is not
+inline". Claude's call (not yet confirmed): with the city's skyline drawn, the trip's name (19 sp, two lines at most, shrinking
+to fit) and its days (one line) sit inside the cover, in the paper left of the skyline, as on Saved's city covers; the row
+above keeps Back, Share and ⋯. With no skyline yet, the name stays beside Back. `ScreensTest.tripTitleInItsCover`.
+
 ## Decisions for 4.27.2 (2026-12-01)
 Owner, asked whether the planner should always use the camera's whole lens range: "Narrow first, then expand". Claude's call
 (not yet confirmed): each idea is tried with Claude's lenses first; when they give no shot for **any** reason (no distance, no

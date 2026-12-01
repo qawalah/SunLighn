@@ -142,6 +142,37 @@ public class ScreensTest {
         }
     }
 
+    /** 4.27.3 (owner, the Seville book: "title is not inline"): the trip's name sits in the cover, left of the skyline. */
+    @Test public void tripTitleInItsCover() throws Exception {
+        fresh(null, null, null);
+        Context app = RuntimeEnvironment.getApplication();
+        Trip.TripDef t = Trip.addTrip(app, "Riyadh, Dec 2 to 4", System.currentTimeMillis(), 3);
+        Trip.Line l = new Trip.Line("Kingdom Centre", "Kingdom Centre", 24.71, 46.67, 24.711, 46.674, 0);
+        l.city = "Riyadh";
+        l.trip = t.id;
+        l.timeMs = System.currentTimeMillis() + 86_400_000L;
+        Trip.saveLines(app, java.util.Collections.singletonList(l));
+        Covers.setSource(app, Covers.CLAUDE);
+        Covers.setKey(app, Covers.CLAUDE, "test");
+        java.io.File f = new java.io.File(new java.io.File(app.getFilesDir(), "covers"), "riyadh-" + Covers.CLAUDE + ".png");
+        f.getParentFile().mkdirs();
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+            Covers.drawn(new com.fasterxml.jackson.databind.ObjectMapper().readValue(CoversTest.RIYADH, Covers.Design.class))
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+        }
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1)
+                .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
+        click(byDescription("Saved"));
+        idle();
+        click(tab("Trip"));
+        openTrip();
+        idle();
+        View title = find("Riyadh, Dec 2 to 4");
+        assertNotNull(title);
+        assertTrue("the name is inside the cover", title.getParent().getParent() instanceof android.widget.FrameLayout);
+        shot("13i-trip-title-in-cover");
+    }
+
     /** 3.7: the designs (Classic, Pocket map, Readout; Appliance since 3.19), day and night: Home, When and Your shot. */
     @Test public void designs() throws Exception {
         String[] names = {"classic", "pocket", "readout"};   // 4.13: Appliance went too

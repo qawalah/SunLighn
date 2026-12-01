@@ -1024,27 +1024,42 @@ final class Trip extends FrameLayout {
     /** The open book's head (4.19): Back to the shelf, the trip's name and its days, Share and ⋯; the skyline under it. */
     private void bookHead(List<Line> mine, int shots) {
         Context c = getContext();
+        String city = tripCity(mine);
+        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips");
         back.setOnClickListener(v -> back());
         head.addView(back);
+        // 4.27.3 (owner, the Seville book: "title is not inline"): with the city's skyline drawn, the trip's name and days sit
+        // inside the cover, in the paper left of the skyline, as on Saved's city covers; else beside Back, as before
+        boolean inCover = sky != null;
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.text(c, cur.name, 22, 700, p.text);
+        int ink = inCover ? 0xFF22211F : p.text, soft = inCover ? 0xFF3C3B38 : p.muted;
+        TextView title = Ui.text(c, cur.name, inCover ? 19 : 22, 700, ink);
         title.setMaxLines(2);
         title.setLineSpacing(0, 1.0f);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (inCover && android.os.Build.VERSION.SDK_INT >= 26)
+            title.setAutoSizeTextTypeUniformWithConfiguration(13, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         names.addView(title);
         TextView dates = Ui.text(c, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days")
-                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 13, 500, p.muted);
+                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), inCover ? 12 : 13, 500, soft);
+        if (inCover) {                                   // one line inside the cover: the days, then the count if it fits
+            dates.setSingleLine(true);
+            dates.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         dates.setClickable(true);
         dates.setContentDescription("The trip's days: " + dateRange(startDay, days) + ". Change them");
         dates.setOnClickListener(v -> pickDates());
         names.addView(dates);
-        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
-        nl.setMarginStart(Ui.dp(c, 12));
-        head.addView(names, nl);
+        if (inCover) head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        else {
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+            nl.setMarginStart(Ui.dp(c, 12));
+            head.addView(names, nl);
+        }
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
             share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
@@ -1062,17 +1077,21 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams hl = rowParams();
         hl.topMargin = Ui.dp(c, 8);
         body.addView(head, hl);
-        String city = tripCity(mine);
-        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
-        if (sky != null) {
+        if (inCover) {
+            FrameLayout cover = new FrameLayout(c);
+            cover.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));
+            cover.setClipToOutline(true);
             android.widget.ImageView img = new android.widget.ImageView(c);
             img.setImageBitmap(sky);
             img.setAdjustViewBounds(true);
             img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            img.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));
-            img.setClipToOutline(true);
             img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            body.addView(img, rowParams());
+            cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
+            int pad = Ui.dp(c, 14);
+            names.setPadding(Ui.dp(c, 16), pad, Ui.dp(c, 4), pad);
+            int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            cover.addView(names, new FrameLayout.LayoutParams((int) (bw * 0.56f), -2));   // the paper left of the skyline
+            body.addView(cover, rowParams());
         }
     }
 
