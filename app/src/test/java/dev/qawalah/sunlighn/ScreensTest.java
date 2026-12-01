@@ -1012,6 +1012,8 @@ public class ScreensTest {
         idle();
         click(find("Sun"));
         idle();
+        click(find("Horizon"));                                // works on any day, whatever the hour the test runs
+        idle();
         View saveIt = walk(root(), "Save to the trip", false, false);
         assertNotNull(saveIt);
         click(saveIt);
