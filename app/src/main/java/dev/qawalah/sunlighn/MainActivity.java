@@ -3431,6 +3431,31 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     // ---- the AI planner (4.2) ----
 
     /** 4.17 (owner: "the ability to re-plan"): the AI planner on a trip's city and days; saving replaces its shots. */
+    /**
+     * 4.27: a landmark the planner kept in a trip with no spot: Find the spot on it (How you want it first), the trip's
+     * entry remembered as where the shot comes from, so Save puts the shot in its place, on its day in the plan.
+     */
+    @Override public void planTodo(Trip.Line l) {
+        if (trip != null) closeTrip();
+        subject = new GeoPoint(l.subLat, l.subLon);
+        subjectName = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name;
+        subjectHeight = l.height;
+        subjectKind = l.kind;
+        flow.moon = l.moon;
+        prefs.edit().putBoolean("moon", l.moon).apply();
+        p.setMoon(l.moon);
+        findBehind = l.mode == 1 ? 1 : 0;
+        saveFind();
+        setSavedShot(null);
+        setOrigin(l.id);
+        flow.start(Flow.FIND);
+        flow.go(Flow.SUN);
+        findFit = true;
+        saveState();
+        enterStep();
+        say("Planning " + subjectName + " by hand: the shot you save goes into its trip.");
+    }
+
     @Override public void replan(Trip.TripDef t, String city) {
         prefs.edit().putString("plan_replace", t.id).putString("trip_pick", t.id).putLong("plan_first", t.start).putInt("plan_days", t.days)
                 .putString("plan_city", city == null || city.isEmpty() ? prefs.getString("plan_city", "") : city).apply();
@@ -4064,6 +4089,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 4.23 (owner: "it should ask if new shot or overwrite"): opened from Saved or a trip and changed since (moved, another
         // moment, the other body): Replace it, or keep it and save this as a new shot
         Trip.Line from = originShot();
+        if (from != null && from.todo) {               // 4.27: a landmark kept to plan: the shot takes its place, no question
+            Trip.Line l = replaceShot(from);
+            if (tell && l != null) say("Saved in its trip: " + l.name);
+            afterChoice();
+            return l;
+        }
         if (from != null) {
             new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                     : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)

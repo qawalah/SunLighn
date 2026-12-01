@@ -157,6 +157,14 @@ final class Planner {
         final List<Shot> shots = new ArrayList<>();
         /** Ideas that do not work on these days, each with why: {name, reason}. */
         final List<String[]> leftOut = new ArrayList<>();
+        /** 4.27: the ideas left out, beside their words: kept in the trip to plan by hand (no two of one landmark) */
+        final List<Idea> leftOutIdeas = new ArrayList<>();
+
+        void leave(Idea i, String why) {
+            leftOut.add(new String[]{i.name, why});
+            for (Idea o : leftOutIdeas) if (o.name.equalsIgnoreCase(i.name)) return;
+            leftOutIdeas.add(i);
+        }
         String note = "";
         /** 4.5: the times their plans take, {from, to} ms, and what each is */
         final List<long[]> busy = new ArrayList<>();
@@ -249,12 +257,26 @@ final class Planner {
             double[] lens = lenses(i, camera);
             Spots.Ask a = ask(i, lens);
             double[] works = a.works();
-            String asked = traceAsk(i, lens, a, works);
+            // 4.27 (owner's Seville plan: the Giralda's moon asked 100-200 mm, which frames it only from 1.1 km, while the moon
+            // on its top needs 190 to 490 m): when Claude's lenses leave no distance, the camera's whole range is tried
+            boolean widened = false;
+            if (works[0] > works[1] + 1e-6 && (lens[0] > camera[0] + 0.5 || lens[1] < camera[1] - 0.5)) {
+                double[] wide = camera.clone();
+                Spots.Ask wa = ask(i, wide);
+                double[] ww = wa.works();
+                if (ww[0] <= ww[1] + 1e-6) {
+                    lens = wide;
+                    a = wa;
+                    works = ww;
+                    widened = true;
+                }
+            }
+            String asked = traceAsk(i, lens, a, works) + (widened ? "\n  app: Claude's lenses left no distance; your camera's whole range used" : "");
             if (works[0] > works[1] + 1e-6) {
                 String why = i.maxDist < Spots.FARTHEST && Spots.distanceFor(a.sits, i.height, a.hi) > i.maxDist
                         ? "the " + body(i) + " that high on it needs you farther than " + Fmt.distance(i.maxDist) + " away"
                         : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
-                plan.leftOut.add(new String[]{i.name, why});
+                plan.leave(i, why);
                 plan.trace.add(asked + "\n  → left out: " + why);
                 continue;
             }
@@ -264,14 +286,14 @@ final class Planner {
             if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
             all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
             if (all.isEmpty()) {
-                plan.leftOut.add(new String[]{i.name, i.moon ? "the moon is never that high and half lit on these days"
-                        : "the sun never stands that way on these days"});
+                plan.leave(i, i.moon ? "the moon is never that high and half lit on these days"
+                        : "the sun never stands that way on these days");
                 plan.trace.add(asked + "\n  → left out: no day in the visit has the " + body(i) + " at those heights and distances");
                 continue;
             }
             int pick = -1;
             boolean anyFree = false, anyOpen = false;
-            int tries = 0;
+            int tries = 0, moved = 0;
             java.util.Set<Integer> looked = new java.util.HashSet<>(), bad = new java.util.HashSet<>();
             for (int pass = 0; pass < 2 && pick < 0; pass++) {      // their day first, then any day
                 for (int k = 0; k < all.size() && pick < 0; k++) {
@@ -290,8 +312,21 @@ final class Planner {
                     if (view != null && looked.add(k)) {
                         if (tries++ >= VIEW_TRIES) break;
                         if (!view.clear(i, all.get(k))) {
-                            bad.add(k);
-                            continue;
+                            // 4.27 (owner's Seville plan: five of eight ideas lost to the old town's buildings): the spot is
+                            // on water, in a building or behind one; walk along the line, nearer and farther, for a clear one
+                            Spots.Spot along = null;
+                            for (Spots.Spot alt : alternates(i, a, all.get(k), tz)) {
+                                if (view.clear(i, alt)) {
+                                    along = alt;
+                                    break;
+                                }
+                            }
+                            if (along == null) {
+                                bad.add(k);
+                                continue;
+                            }
+                            all.set(k, along);
+                            moved++;
                         }
                     }
                     pick = k;
@@ -301,7 +336,7 @@ final class Planner {
                 String why = anyOpen ? "every spot that works on your days is on water, inside a building or behind one"
                         : anyFree ? "every time it works falls in something you have planned"
                         : "every time it works another shot is planned";
-                plan.leftOut.add(new String[]{i.name, why});
+                plan.leave(i, why);
                 plan.trace.add(asked + "\n  → " + all.size() + " days work; left out: " + why
                         + (bad.isEmpty() ? "" : " (" + bad.size() + " spots ruled out on the ground)"));
                 continue;
@@ -315,9 +350,59 @@ final class Planner {
             taken.add(s.spot().timeMs);
             plan.shots.add(s);
             plan.trace.add(asked + "\n  → " + all.size() + " days work" + (bad.isEmpty() ? "" : ", " + bad.size()
-                    + " spots ruled out on the ground") + "; picked " + date(s.spot().timeMs, tz) + ": " + traceSpot(s));
+                    + " spots ruled out on the ground") + (moved > 0 ? ", moved along the line to a clear spot" : "")
+                    + "; picked " + date(s.spot().timeMs, tz) + ": " + traceSpot(s));
         }
         return plan;
+    }
+
+    /** At most this many other places along a failed spot's line are tried (each a check on the ground). */
+    static final int ALONG_TRIES = 6;
+
+    /**
+     * 4.27: other places for a day's spot that failed on the ground, nearest first. With the body on the horizon, behind
+     * you or at any height, the distance does not set the time: the same moment, on the same line, nearer and farther
+     * within the distances that work. With the body on the subject's top or middle each height is its own distance and
+     * time: the day's moments at the other heights of the range.
+     */
+    static List<Spots.Spot> alternates(Idea i, Spots.Ask a, Spots.Spot s, TimeZone tz) {
+        List<Spots.Spot> out = new ArrayList<>();
+        if (!a.heightSetsDistance()) {
+            double[] f = {0.8, 1.25, 0.65, 1.5, 0.5, 1.8, 0.4, 2.2};
+            for (double k : f) {
+                double d = s.dist * k;
+                if (d < a.dMin - 1e-6 || d > a.dMax + 1e-6 || d < Spots.NEAREST) continue;
+                double[] at = Astro.destination(i.lat, i.lon, s.bearing, d);
+                Spots.Spot o = new Spots.Spot(s.timeMs, s.alt, s.bodyAz, s.bearing, at[0], at[1], s.lit, s.rises);
+                o.dist = d;
+                o.near = s.near;
+                o.far = s.far;
+                out.add(o);
+                if (out.size() >= ALONG_TRIES) break;
+            }
+            return out;
+        }
+        long day = midnight(s.timeMs, tz);
+        double minLit = i.moon ? 0.5 : 0;
+        List<Double> hs = new ArrayList<>();
+        for (int n = 1; n <= 4; n++) for (int sign = -1; sign <= 1; sign += 2) {
+            double h = s.alt + sign * n * Math.max(0.5, (a.hi - a.lo) / 8);
+            if (h >= a.lo - 1e-6 && h <= a.hi + 1e-6) hs.add(h);
+        }
+        for (double h : hs) {
+            Spots.Ask one = new Spots.Ask();
+            one.behindYou = a.behindYou;
+            one.sits = a.sits;
+            one.height = a.height;
+            one.lo = one.hi = h;
+            one.dMin = a.dMin;
+            one.dMax = a.dMax;
+            for (Spots.Spot o : Spots.find(i.moon, i.lat, i.lon, one, s.rises, day, 1, minLit)) {
+                if (Math.abs(o.timeMs - s.timeMs) < 6 * 3_600_000L) out.add(o);
+            }
+            if (out.size() >= ALONG_TRIES) break;
+        }
+        return out;
     }
 
     /** 4.20 (debugging): what Claude asked of an idea and the distances the app allows it, in one block of plain words. */
@@ -627,6 +712,9 @@ final class Planner {
                 + "half that); a 140 m tower with the body on top at 5 degrees means 1.6 km away, at 15 degrees 520 m. So for "
                 + "a tall subject choose higher bodies, or horizon or behind_you; aim for 150 m to 1.2 km. The longest lens "
                 + "only matters for framing, never pick heights that need a long walk away.\n");
+        b.append("Crowded old towns hide most spots inside or behind buildings: prefer views across a river, a square, a park "
+                + "or a wide avenue, and give a height range of several degrees so the app can move along the line to a "
+                + "clear spot. For on_top and middle the lens range must reach wide enough for that close distance.\n");
         if (!r.wishes.trim().isEmpty()) b.append("Their words: ").append(r.wishes.trim()).append('\n');
         if (!r.plans.trim().isEmpty()) {
             b.append("What they have planned already (attractions, tours, meals; their words): ").append(r.plans.trim())

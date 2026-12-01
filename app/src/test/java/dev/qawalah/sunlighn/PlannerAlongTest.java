@@ -1,0 +1,103 @@
+package dev.qawalah.sunlighn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.TimeZone;
+
+/** 4.27 (owner's Seville plan: two shots of eight ideas): a failed spot walks along its line, lenses widen, nothing is lost. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class PlannerAlongTest {
+    private static final TimeZone SEVILLE = TimeZone.getTimeZone("Europe/Madrid");
+    private static final long FIRST = Planner.midnight(1801440000000L, SEVILLE);   // early February 2027
+    private static final double[] A7C = {24, 200};
+
+    private static Planner.Idea torre(int sits, boolean behindYou) {
+        Planner.Idea i = new Planner.Idea();
+        i.name = "Torre del Oro";
+        i.lat = 37.38242;
+        i.lon = -5.99645;
+        i.height = 36;
+        i.kind = 4;
+        i.sits = sits;
+        i.behindYou = behindYou;
+        i.light = Spots.SETS;
+        i.lo = 1;
+        i.hi = 5;
+        i.lensLo = 50;
+        i.lensHi = 200;
+        i.maxDist = Planner.ON_FOOT_MAX;
+        return i;
+    }
+
+    @Test public void aBlockedSpotWalksAlongTheLineToAClearOne() {
+        Planner.Idea i = torre(Spots.HORIZON, false);
+        Planner.Plan first = Planner.assemble(Collections.singletonList(i), FIRST, 5, A7C, SEVILLE, new ArrayList<>(), null);
+        double usual = first.shots.get(0).spot().dist;
+        // every spot at the usual distance is "behind a building"; anywhere else on the line is clear
+        Planner.Plan p = Planner.assemble(Collections.singletonList(torre(Spots.HORIZON, false)), FIRST, 5, A7C, SEVILLE,
+                new ArrayList<>(), (idea, s) -> Math.abs(s.dist - usual) > 1);
+        assertEquals("kept, not left out", 1, p.shots.size());
+        assertNotEquals(usual, p.shots.get(0).spot().dist, 1);
+        assertEquals("the same moment: on the horizon the distance does not set the time",
+                first.shots.get(0).spot().timeMs, p.shots.get(0).spot().timeMs);
+        assertTrue(String.join("\n", p.trace), String.join("\n", p.trace).contains("moved along the line"));
+    }
+
+    @Test public void onTopTriesTheOtherHeightsOfTheRange() {
+        Planner.Idea i = torre(Spots.ON_TOP, false);
+        i.lo = 3;
+        i.hi = 12;
+        Planner.Plan first = Planner.assemble(Collections.singletonList(i), FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
+        double usual = first.shots.get(0).spot().dist;
+        Planner.Idea j = torre(Spots.ON_TOP, false);
+        j.lo = 3;
+        j.hi = 12;
+        Planner.Plan p = Planner.assemble(Collections.singletonList(j), FIRST, 3, A7C, SEVILLE, new ArrayList<>(),
+                (idea, s) -> Math.abs(s.dist - usual) > 5);
+        assertEquals(1, p.shots.size());
+        assertTrue("another height, another distance", Math.abs(p.shots.get(0).spot().dist - usual) > 5);
+    }
+
+    @Test public void claudesLongLensesWidenToTheCamera() {
+        // the Giralda's moon on top at 10 to 25 degrees with 100-200 mm: those lenses frame it only from 1.1 km away
+        Planner.Idea g = new Planner.Idea();
+        g.name = "Giralda";
+        g.lat = 37.38615;
+        g.lon = -5.9926;
+        g.height = 87;
+        g.kind = 4;
+        g.sits = Spots.ON_TOP;
+        g.light = Spots.ANY;
+        g.lo = 10;
+        g.hi = 25;
+        g.lensLo = 100;
+        g.lensHi = 200;
+        g.maxDist = Planner.ON_FOOT_MAX;
+        Planner.Plan p = Planner.assemble(Collections.singletonList(g), FIRST, 5, A7C, SEVILLE, new ArrayList<>(), null);
+        String trace = String.join("\n", p.trace);
+        assertTrue(trace, trace.contains("whole range used"));
+        assertTrue("not left out for the lenses: " + p.leftOut.size(),
+                p.leftOut.isEmpty() || !p.leftOut.get(0)[1].contains("lenses"));
+    }
+
+    @Test public void whatIsLeftOutIsKeptOnceForPlanningByHand() {
+        List<Planner.Idea> ideas = new ArrayList<>();
+        ideas.add(torre(Spots.HORIZON, false));
+        ideas.add(torre(Spots.HORIZON, true));                    // the same landmark twice
+        Planner.Plan p = Planner.assemble(ideas, FIRST, 3, A7C, SEVILLE, new ArrayList<>(), (idea, s) -> false);
+        assertEquals(0, p.shots.size());
+        assertEquals(2, p.leftOut.size());
+        assertEquals("one landmark, kept once", 1, p.leftOutIdeas.size());
+    }
+}

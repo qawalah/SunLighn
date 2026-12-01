@@ -843,6 +843,35 @@ public class ScreensTest {
     }
 
     /** 3.35: Your shot has a Photo key and the shot's photos; Share offers a picture; Trip can share its card. */
+    /** 4.27 (owner): a landmark the planner could not place waits in its trip under To plan; Plan it opens Find the spot. */
+    @Test public void tripKeepsLandmarksToPlan() throws Exception {
+        fresh(null, null, null);
+        Context app = RuntimeEnvironment.getApplication();
+        Trip.TripDef t = Trip.addTrip(app, "Seville, Feb 1 to 5", System.currentTimeMillis(), 5);
+        Trip.Line todo = new Trip.Line("todo", "Giralda", 37.38615, -5.9926, 37.38615, -5.9926, 0);
+        todo.subjectName = "Giralda";
+        todo.height = 87;
+        todo.kind = 4;
+        todo.trip = t.id;
+        todo.todo = true;
+        todo.city = "Seville";
+        Trip.Line saved = Trip.addShot(app, todo);
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1)
+                .putBoolean("trip_reading", false).commit();
+        click(byDescription("Saved"));
+        idle();
+        click(tab("Trip"));
+        openTrip();
+        idle();
+        assertNotNull(find("To plan"));
+        assertNotNull(byDescription("Plan Giralda by hand"));
+        shot("13h-trip-to-plan");
+        click(byDescription("Plan Giralda by hand"));
+        idle();
+        assertEquals("the shot saved there takes its place", saved.id, prefs().getString("origin_shot", null));
+        assertTrue(stepBar(), stepBar().contains("The sun"));
+    }
+
     /** 4.23 (owner): a saved shot opened and changed asks Replace it or New shot, never saving a copy silently. */
     @Test public void changedSavedShotAsksReplaceOrNew() throws Exception {
         offline();
@@ -1273,8 +1302,13 @@ public class ScreensTest {
             assertNotNull("the plan has shots", save);
             int planned = Integer.parseInt(save.getText().toString().replaceAll("\\D+", ""));
             click(save);
-            java.util.List<Trip.Line> saved = Trip.loadLines(act);
+            java.util.List<Trip.Line> saved = new java.util.ArrayList<>(), kept = new java.util.ArrayList<>();
+            for (Trip.Line l : Trip.loadLines(act)) (l.todo ? kept : saved).add(l);
             assertEquals(planned, saved.size());
+            for (Trip.Line l : kept) {                            // 4.27: what was left out waits in the trip, to plan
+                assertEquals(0, l.timeMs);
+                assertNotNull(l.trip);
+            }
             assertTrue(planned >= 1);
             // 4.12: Save the trip makes a trip of its own, named by the city and its days, and shows it
             java.util.List<Trip.TripDef> trips = Trip.loadTrips(act);

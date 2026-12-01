@@ -53,6 +53,9 @@ final class Trip extends FrameLayout {
         /** 4.25 (audit: two trips on the same days showed each other's shots): the trip it belongs to; null: none named
          *  (a shot saved by itself, or before 4.25), shown by every trip whose days hold it, as before */
         String trip;
+        /** 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): a landmark kept in a
+         *  trip with no shot yet; the shot planned for it by hand takes its place (and its day in the plan) */
+        boolean todo;
 
         Line(String id, String name, double youLat, double youLon, double subLat, double subLon, int mode) {
             this.id = id;
@@ -115,6 +118,8 @@ final class Trip extends FrameLayout {
         void say(String words);
         /** 4.17: the AI planner again on this trip's city and days; its Save the trip replaces the trip's shots. */
         void replan(TripDef trip, String city);
+        /** 4.27: Find the spot on a landmark kept to plan; the shot saved there takes its place in the trip */
+        void planTodo(Line l);
     }
 
     private final Ui.Palette p;
@@ -297,6 +302,7 @@ final class Trip extends FrameLayout {
      * whose days hold its moment (a line with no moment: in every trip, as before).
      */
     static boolean holds(TripDef t, Line l) {
+        if (l.todo) return false;                      // 4.27: a landmark still to plan is not a shot of the trip
         if (l.trip != null) return l.trip.equals(t.id);
         return l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < t.start + t.days * 86_400_000L;
     }
@@ -371,6 +377,7 @@ final class Trip extends FrameLayout {
                 l.tool = o.optInt("tool", Flow.LINE);
                 l.city = o.has("city") ? o.optString("city", "") : null;
                 l.trip = o.has("trip") ? o.optString("trip", null) : null;
+                l.todo = o.optBoolean("todo", false);
                 out.add(l);
             }
         } catch (JSONException ignored) {
@@ -391,6 +398,7 @@ final class Trip extends FrameLayout {
                 if (l.tool != Flow.LINE) o.put("tool", l.tool);
                 if (l.city != null) o.put("city", l.city);
                 if (l.trip != null) o.put("trip", l.trip);
+                if (l.todo) o.put("todo", true);
                 a.put(o);
             }
         } catch (JSONException ignored) {
@@ -444,6 +452,7 @@ final class Trip extends FrameLayout {
         l.tool = from.tool;          // 4.2: it was set and dropped here, so every shot reopened in Line up a street
         l.city = from.city;
         l.trip = from.trip;          // 4.25: the trip it was saved into
+        l.todo = from.todo;          // 4.27: a landmark kept to plan
         all.add(l);
         saveLines(c, all);
         return l;
@@ -577,6 +586,7 @@ final class Trip extends FrameLayout {
         final List<Line> timed = new ArrayList<>(), open = new ArrayList<>();
         final TripDef shown = cur;
         for (Line l : lines) {
+            if (l.todo) continue;                                                        // 4.27: not a shot yet
             if (shown != null && l.trip != null && !l.trip.equals(shown.id)) continue;   // 4.25: another trip's shot
             (l.timeMs > 0 ? timed : open).add(l);
         }
@@ -676,7 +686,9 @@ final class Trip extends FrameLayout {
                 }
                 if (Covers.lastError != null && Covers.working.isEmpty()) note(Covers.lastError);
             }
-            java.util.LinkedHashMap<String, List<Line>> cities = byCity(lines);
+            List<Line> real = new ArrayList<>();
+            for (Line l : lines) if (!l.todo) real.add(l);               // 4.27: a landmark to plan lives in its trip
+            java.util.LinkedHashMap<String, List<Line>> cities = byCity(real);
             for (java.util.Map.Entry<String, List<Line>> e : cities.entrySet()) {
                 cityHeading(e.getKey(), e.getValue().size() == 1 ? "1 shot" : e.getValue().size() + " shots", e.getValue().get(0));
                 if (folded(e.getKey())) continue;          // 3.34: a city folds under its heading
@@ -801,6 +813,7 @@ final class Trip extends FrameLayout {
 
         if (lines.isEmpty() || n == 0) {
             note("No shot on these days yet: plan them, or save a shot from any tool.");
+            todoSection();
             return;
         }
         if (moments == null) {
@@ -852,6 +865,48 @@ final class Trip extends FrameLayout {
             }
         }
         for (Moment m : order) if (!shown.contains(m)) body.addView(guideCard(m, stopFor(all, m.line)), rowParams());
+        todoSection();
+    }
+
+    /**
+     * 4.27 (owner: "save the monument even if no spots were identified, for manual planning and saving the shot, so it
+     * updates the plan based on the shot time"): the landmarks the planner could not place, each with Plan it (Find the
+     * spot on it, the shot saved there takes this place and its day) and Remove.
+     */
+    private void todoSection() {
+        if (cur == null) return;
+        Context c = getContext();
+        List<Line> todo = new ArrayList<>();
+        for (Line l : lines) if (l.todo && cur.id.equals(l.trip)) todo.add(l);
+        if (todo.isEmpty()) return;
+        dayHeading("To plan");
+        for (Line l : todo) {
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
+            row.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            String name = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name;
+            words.addView(Ui.text(c, name, 16, 700, p.text));
+            TextView why = Ui.text(c, "No spot found yet: plan it by hand", 12.5f, 400, p.muted);
+            why.setSingleLine(true);
+            why.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(why);
+            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView go = Ui.smallButton(c, p, "Plan it");
+            go.setContentDescription("Plan " + name + " by hand");
+            go.setOnClickListener(v -> host.planTodo(l));
+            row.addView(go);
+            Ui.IconButton rm = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + name + " from the trip").small();
+            rm.setOnClickListener(v -> {
+                lines.remove(l);
+                save();
+                render();
+            });
+            row.addView(rm);
+            body.addView(row, rowParams());
+        }
     }
 
     /** The city a trip's shots are in (the first one named), else the trip's own name up to its first comma. */

@@ -579,6 +579,7 @@ final class PlannerScreen extends FrameLayout {
         if (!plan.leftOut.isEmpty()) {
             add(Ui.text(c, "Left out", 15, 700, p.text), 20);
             for (String[] lo : plan.leftOut) add(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + "."), 6);
+            add(Ui.note(c, p, Ui.Icon.TRIP, "Saving keeps them in the trip under To plan, to plan by hand."), 6);
         }
 
         add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
@@ -1736,6 +1737,29 @@ final class PlannerScreen extends FrameLayout {
             made.trip = into.id;
             Trip.Line l = Trip.addShot(c, made);
             ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
+        }
+        // 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): each landmark left out is
+        // kept in the trip under To plan (once; not when another shot of it is planned, nor when the trip has it already)
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (Planner.Shot sh : order) have.add(sh.idea.name.toLowerCase(Locale.ROOT));
+        for (Trip.Line l : Trip.loadLines(c))
+            if (into.id.equals(l.trip) && l.subjectName != null) have.add(l.subjectName.toLowerCase(Locale.ROOT));
+        int kept = 0;
+        for (Planner.Idea i : plan.leftOutIdeas) {
+            if (!have.add(i.name.toLowerCase(Locale.ROOT))) continue;
+            Trip.Line t = new Trip.Line("todo", i.name, i.lat, i.lon, i.lat, i.lon, i.behindYou ? 1 : 0);
+            t.height = i.height;
+            t.kind = i.kind;
+            t.moon = i.moon;
+            t.subjectName = i.name;
+            t.named = true;
+            t.tool = Flow.FIND;
+            t.city = cityName;
+            t.trip = into.id;
+            t.todo = true;
+            Trip.Line l = Trip.addShot(c, t);
+            ideas.putString("plan_idea_" + l.id, Planner.keep(i, request.tz));
+            kept++;
         }
         ideas.apply();
         if (old != null) {
