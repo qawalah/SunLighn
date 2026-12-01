@@ -1393,6 +1393,12 @@ final class PlannerScreen extends FrameLayout {
         add(Ui.text(c, "Edit the shot", 13, 600, p.muted), 6);
         add(Ui.text(c, d.name, 22, 700, p.text), 2);
 
+        // 4.24 (owner: "I don't see an option anywhere to change from moon to sun"): the body first
+        add(Ui.segmented(c, p, new String[]{"Sun", "Moon"}, d.moon ? 1 : 0, k -> {
+            d.moon = k == 1;
+            render();
+        }), 12);
+
         label("Where the " + (d.moon ? "moon" : "sun") + " is", 16);
         add(Ui.segmented(c, p, new String[]{"Behind the subject", "Behind you"}, d.behindYou ? 1 : 0, k -> {
             d.behindYou = k == 1;
@@ -1406,12 +1412,25 @@ final class PlannerScreen extends FrameLayout {
             }), 6);
         }
         boolean heights = d.behindYou || d.sits != Spots.HORIZON;
+        // 4.24 (owner: "the applicable ranges don't appear"): on each slider, what works with the other's choice; the
+        // heights from the horizon to the highest the body gets on the trip's days, kept to those the distances allow
+        double top = Planner.highest(d.moon, d.lat, d.lon, request.firstDay, request.days);
+        Spots.Ask range = Planner.ask(d, Planner.lenses(d, cam));
+        boolean setsD = range.heightSetsDistance();
+        java.util.List<Double> okH = new java.util.ArrayList<>(), okD = new java.util.ArrayList<>();
+        for (double h = 0; h <= Math.min(40, top); h += 0.25) {
+            double dist = setsD ? Spots.distanceFor(range.sits, d.height, h) : 0;
+            if (!setsD || dist >= range.dMin - 1e-6 && dist <= range.dMax + 1e-6) okH.add(h);
+            if (setsD && h >= d.lo - 1e-6 && h <= d.hi + 1e-6) okD.add(sliderAt(dist));
+        }
+        if (!setsD) for (double v = sliderAt(range.dMin); v <= sliderAt(range.dMax) + 1e-6; v += 0.5) okD.add(v);
         if (heights) {
             TextView hl = Ui.text(c, "", 14, 600, p.text);
             add(hl, 16);
             RangeBar hb = new RangeBar(c, p, 0, 40);
             hb.set(d.lo, d.hi);
             hb.setContentDescription((d.moon ? "Moon" : "Sun") + " height range");
+            hb.setAvailability(toArray(okH), -90);
             hl.setText(String.format(Locale.US, "%s height %.0f° to %.0f°", d.moon ? "Moon" : "Sun", d.lo, d.hi));
             hb.setListener((lo, hi, done) -> {
                 hl.setText(String.format(Locale.US, "%s height %.0f° to %.0f°", d.moon ? "Moon" : "Sun", lo, hi));
@@ -1421,6 +1440,10 @@ final class PlannerScreen extends FrameLayout {
                 render();
             });
             add(hb, 4);
+            add(Ui.note(c, p, Ui.Icon.CHART, okH.isEmpty()
+                    ? "No height works with these distances: widen the distance."
+                    : String.format(Locale.US, "Works: %.1f° to %.1f° (marked)", okH.get(0), okH.get(okH.size() - 1)))
+                    .color(okH.isEmpty() ? p.bad : p.muted), 2);
         }
         Spots.Ask now = Planner.ask(d, Planner.lenses(d, cam));
         TextView dlab = Ui.text(c, "", 14, 600, p.text);
@@ -1441,6 +1464,7 @@ final class PlannerScreen extends FrameLayout {
         RangeBar db = new RangeBar(c, p, 0, 100);
         db.set(sliderAt(now.dMin), sliderAt(now.dMax));
         db.setContentDescription("Distance range");
+        db.setAvailability(toArray(okD), -90);
         db.setListener((lo, hi, done) -> {
             dlab.setText("Distance " + Fmt.distance(distAt(lo)) + " to " + Fmt.distance(distAt(hi)));
             if (!done) return;
@@ -1449,6 +1473,11 @@ final class PlannerScreen extends FrameLayout {
             render();
         });
         add(db, 4);
+        if (setsD) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
+                ? "No distance works with these heights: widen the height."
+                : "Works: " + Fmt.distance(distAt(java.util.Collections.min(okD))) + " to "
+                + Fmt.distance(distAt(java.util.Collections.max(okD))) + " (marked)")
+                .color(okD.isEmpty() ? p.bad : p.muted), 2);
 
         LinearLayout hr = new LinearLayout(c);
         hr.setGravity(Gravity.CENTER_VERTICAL);
@@ -1547,6 +1576,12 @@ final class PlannerScreen extends FrameLayout {
             return;
         }
         host.say("That shot is no longer in the trip.");
+    }
+
+    private static double[] toArray(java.util.List<Double> l) {
+        double[] a = new double[l.size()];
+        for (int k = 0; k < a.length; k++) a[k] = l.get(k);
+        return a;
     }
 
     private void askDraftHeight() {

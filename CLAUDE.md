@@ -772,6 +772,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.24.0 (2026-12-01)
+Owner, with the edit page of a moon shot: "I don't see an option anywhere to change from moon to sun, the applicable ranges
+don't appear". Claude's calls (not yet confirmed):
+- The edit page starts with **Sun / Moon** (the shot's body; a moon shot keeps the half-lit rule).
+- **What works is marked on both sliders** (`RangeBar.setAvailability`, as When's Sun height): the heights from the horizon to
+  the highest the body gets on the trip's days (`Planner.highest`; the moon while half lit), kept to those the distances allow;
+  the distances the chosen heights give (or the whole range when the height does not set it). A note under each says
+  "Works: 0.5° to 12° (marked)", red when nothing does.
+
 ## Decisions for 4.23.0 (2026-11-30)
 Owner: "The edit options is confusing, cuz when editing in view finder saves as a new shot, so it should ask if new shot or
 overwrite". Claude's calls (not yet confirmed):

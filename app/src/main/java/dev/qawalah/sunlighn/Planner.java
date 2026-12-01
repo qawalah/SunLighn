@@ -538,11 +538,27 @@ final class Planner {
         return found;
     }
 
+    /**
+     * 4.24 (owner: "the applicable ranges don't appear"): the highest the body gets on the trip's days, every 15 minutes
+     * (the moon only while half lit or more, as the plan asks of it); every height from the horizon to it is reached on
+     * each side of the day.
+     */
+    static double highest(boolean moon, double lat, double lon, long from, int days) {
+        double top = -90;
+        for (long t = from; t < from + days * Spots.DAY; t += 15 * 60_000L) {
+            if (moon && Astro.moonLit(t) < 0.5) continue;
+            double alt = (moon ? Astro.moon(t, lat, lon) : Astro.sun(t, lat, lon))[1];
+            if (alt > top) top = alt;
+        }
+        return top;
+    }
+
     /** 4.21: an edited idea and the days it works become the shot's, on the day nearest the one it had. */
     static void apply(Shot s, Idea i, List<Spots.Spot> found, double[] camera) {
         long was = s.spot().timeMs;
         Idea o = s.idea;
         o.height = i.height; o.heightFrom = i.heightFrom; o.behindYou = i.behindYou; o.sits = i.sits; o.lo = i.lo; o.hi = i.hi;
+        o.moon = i.moon;
         o.fixedDist = i.fixedDist; o.distLo = i.distLo; o.distHi = i.distHi; o.lensLo = i.lensLo; o.lensHi = i.lensHi;
         s.days.clear();
         s.days.addAll(found);
