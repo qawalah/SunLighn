@@ -4674,32 +4674,83 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findCover = null;
         if (r == null || drone || subject == null) return;
         final int g = findGen;
-        final double la = r.first().lat, lo = r.first().lon;
+        final Spots.Spot shown = nextDay(r);
         final double sla = subject.getLatitude(), slo = subject.getLongitude(), h = heightNow();
         final int sits = findSitsNow() == Spots.HEIGHT ? Spots.HORIZON : findSitsNow();
-        final boolean near = r.first().dist <= 3000;
+        final Spots.Ask ask = findAsk();
+        final boolean moon = flow.moon;
+        final TimeZone zone = tz;
         new Thread(() -> {
-            int k0 = near ? Ground.at(la, lo, getPackageName()) : Ground.UNKNOWN;
-            // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
-            Buildings.Cover cv = null;
-            boolean in = false;
-            try {
-                Buildings.Area area = Buildings.loadNow(MainActivity.this, la, lo, sla, slo, true);
-                // 4.11.1 (owner: "you're making spots inside buildings"): the outlines, not only the map's colours
-                in = Buildings.standsIn(area, la, lo, 2);
-                if (Buildings.on(MainActivity.this)) cv = Buildings.cover(area, la, lo, sla, slo, h);
-            } catch (RuntimeException e) {
-                CrashLog.caught(MainActivity.this, "find cover", e);
+            Object[] got = spotProblem(shown, sla, slo, h, sits);
+            Spots.Spot clear = null;
+            // 4.28.3 (owner, a 9 m building 4 m from the spot hid the minaret: "yes", step clear by itself): a spot on
+            // water, inside a building or behind one tries others on the same line (nearer and farther; for On top and
+            // Middle the day's other heights), as the AI planner does, and takes the first clear one
+            if (bad((int) got[0], (Buildings.Cover) got[1])) {
+                Planner.Idea idea = new Planner.Idea();
+                idea.lat = sla;
+                idea.lon = slo;
+                idea.moon = moon;
+                idea.height = h;
+                idea.behindYou = ask.behindYou;
+                idea.sits = ask.sits;
+                idea.lo = ask.lo;
+                idea.hi = ask.hi;
+                try {
+                    for (Spots.Spot alt : Planner.alternates(idea, ask, shown, zone)) {
+                        Object[] o = spotProblem(alt, sla, slo, h, sits);
+                        if (!bad((int) o[0], (Buildings.Cover) o[1])) {
+                            clear = alt;
+                            got = o;
+                            break;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    CrashLog.caught(MainActivity.this, "find step clear", e);
+                }
             }
-            final int k = k0 != Ground.WATER && in ? Ground.BUILDING : k0;
-            final Buildings.Cover cover = Buildings.blocks(cv, h, sits) ? cv : null;
+            final int k = (int) got[0];
+            final Buildings.Cover cover = (Buildings.Cover) got[1];
+            final Spots.Spot moved = clear;
             runOnUiThread(() -> {
                 if (g != findGen || pickedRun() != r || isFinishing()) return;
+                if (moved != null) {
+                    int at = r.days.indexOf(shown);
+                    if (at >= 0) r.days.set(at, moved);
+                    double step = Astro.distance(shown.lat, shown.lon, moved.lat, moved.lon);
+                    say("Moved " + Fmt.distance(step) + " along the line to a clear spot"
+                            + (moved.timeMs != shown.timeMs ? ", at " + Fmt.time(this, moved.timeMs, tz) : "") + ".");
+                }
                 findGround = k;
                 findCover = cover;
-                if (flow.current() == Flow.SPOTS && ((k != Ground.UNKNOWN && k != Ground.LAND) || cover != null)) buildSheet();
+                if (flow.current() == Flow.SPOTS && (moved != null || (k != Ground.UNKNOWN && k != Ground.LAND) || cover != null)) {
+                    buildSheet();
+                    map.redraw();
+                }
             });
         }).start();
+    }
+
+    private static boolean bad(int ground, Buildings.Cover cover) {
+        return ground == Ground.WATER || ground == Ground.BUILDING || cover != null;
+    }
+
+    /** What is wrong with standing at a spot on foot: {the ground (Ground.*), the building hiding the subject or null}. */
+    private Object[] spotProblem(Spots.Spot sp, double sla, double slo, double h, int sits) {
+        int k0 = sp.dist <= 3000 ? Ground.at(sp.lat, sp.lon, getPackageName()) : Ground.UNKNOWN;
+        // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
+        Buildings.Cover cv = null;
+        boolean in = false;
+        try {
+            Buildings.Area area = Buildings.loadNow(MainActivity.this, sp.lat, sp.lon, sla, slo, true);
+            // 4.11.1 (owner: "you're making spots inside buildings"): the outlines, not only the map's colours
+            in = Buildings.standsIn(area, sp.lat, sp.lon, 2);
+            if (Buildings.on(MainActivity.this)) cv = Buildings.cover(area, sp.lat, sp.lon, sla, slo, h);
+        } catch (RuntimeException e) {
+            CrashLog.caught(MainActivity.this, "find cover", e);
+        }
+        int k = k0 != Ground.WATER && in ? Ground.BUILDING : k0;
+        return new Object[]{k, Buildings.blocks(cv, h, sits) ? cv : null};
     }
 
     /** The ring of spots in the map's room: the subject in the middle, the distance round it. */

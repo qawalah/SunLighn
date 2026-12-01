@@ -773,6 +773,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.28.3 (2026-12-01)
+Owner, after a 9 m building 4 m from a spot hid the Hassan II minaret (explained: that close, a 9 m wall rises to about 62°
+in the view, above the minaret's top at 25°), asked whether Find the spot should step clear by itself: "Yes". Claude's call
+(not yet confirmed): on foot, when the spot shown is on water, inside a building or behind one, Find the spot tries others on
+the same line, as the AI planner does (`Planner.alternates`: nearer and farther at the same moment; for On top and Middle the
+day's other heights, another distance and time), checks each the same way, and takes the first clear one; the bar says
+"Moved 90 m along the line to a clear spot" (and the new time when it changed). When none is clear, the red warning stays as
+before. This does 3.24.3's "not done" (a spot on water moved along its line to land).
+
 ## Decisions for 4.28.2 (2026-12-01)
 Owner, with Where to stand opened from a trip's To plan (the moon's spots for the whole year round the Hassan II minaret):
 "When I come from the planner with the dates defined, I expect the spots to be limited to the dates; the graph should also
