@@ -870,6 +870,31 @@ public class ScreensTest {
         idle();
         assertEquals("the shot saved there takes its place", saved.id, prefs().getString("origin_shot", null));
         assertTrue(stepBar(), stepBar().contains("The sun"));
+        // 4.27.1 (owner: "pressed back, it followed the process steps"): Back goes back to the trip's book, not Your subject
+        act.onBackPressed();
+        idle();
+        assertNotNull("back in the trip", find("To plan"));
+        assertNotNull(byDescription("Plan Giralda by hand"));
+        assertNull("the planning was let go", prefs().getString("origin_shot", null));
+    }
+
+    /** 4.27.1 (owner: "it only gave one subject in left out"): every idea left out is kept, two of one landmark included. */
+    @Test public void everyIdeaLeftOutIsKept() {
+        Planner.Plan plan = new Planner.Plan();
+        Planner.Idea set = new Planner.Idea();
+        set.name = "Giralda";
+        set.light = Spots.SETS;
+        Planner.Idea rise = set.copy();
+        rise.light = Spots.RISES;
+        Planner.Idea moon = set.copy();
+        moon.moon = true;
+        plan.leave(set, "a building hides it");
+        plan.leave(rise, "on water");
+        plan.leave(moon, "never half lit");
+        plan.leave(set.copy(), "again");
+        assertEquals(3, plan.leftOutIdeas.size());
+        assertEquals(3, plan.leftOutWhy.size());
+        assertEquals("Sunrise · on top", Planner.intent(rise));
     }
 
     /** 4.23 (owner): a saved shot opened and changed asks Replace it or New shot, never saving a copy silently. */

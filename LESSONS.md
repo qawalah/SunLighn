@@ -11,6 +11,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A Back rule covers every new way in: list the entry points and test Back from each in the same change.** The rule
+  "Back returns to where the screen was opened from" was written in 4.20 for the planner; 4.27 then added Plan it (a
+  trip's To plan opening Find the spot) and Back walked the tool's steps to Your subject instead of the trip. Each new
+  button that opens a screen gets its row in the Back table and a test that presses Back. (SunLighn, 2026-12-01) → DevStore
+- **Dedupe by the whole thing, not its name.** To plan kept one entry per landmark, so a sunrise and a moonrise of the
+  same tower became one and the owner saw a single subject. Two items are the same only when every field that makes
+  them differ matches. (SunLighn, 2026-12-01) → DevStore
 - **Never rebuild a page from inside a view's own touch callback: post it.** The edit page called removeAllViews()
   from its slider's ACTION_UP listener; on the phone Android's layout pass then walked a removed child and crashed
   (NullPointerException in dispatchCollectViewAttributes). Robolectric never showed it. (SunLighn, 2026-12-01) → DevStore

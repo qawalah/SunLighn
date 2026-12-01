@@ -91,13 +91,15 @@ public class PlannerAlongTest {
                 p.leftOut.isEmpty() || !p.leftOut.get(0)[1].contains("lenses"));
     }
 
-    @Test public void whatIsLeftOutIsKeptOnceForPlanningByHand() {
+    /** 4.27.1 (owner: "it only gave one subject in left out"): two shots of one landmark are two to plan. */
+    @Test public void everyShotLeftOutIsKeptForPlanningByHand() {
         List<Planner.Idea> ideas = new ArrayList<>();
         ideas.add(torre(Spots.HORIZON, false));
         ideas.add(torre(Spots.HORIZON, true));                    // the same landmark twice
         Planner.Plan p = Planner.assemble(ideas, FIRST, 3, A7C, SEVILLE, new ArrayList<>(), (idea, s) -> false);
         assertEquals(0, p.shots.size());
         assertEquals(2, p.leftOut.size());
-        assertEquals("one landmark, kept once", 1, p.leftOutIdeas.size());
+        assertEquals("both shots of the landmark kept", 2, p.leftOutIdeas.size());
+        assertEquals(2, p.leftOutWhy.size());
     }
 }

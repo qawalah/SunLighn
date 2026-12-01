@@ -339,6 +339,7 @@ other end.
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
 | AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. A shot's edit page: the plan, or the trip when opened from it, nothing changed (4.21). Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
+| Find the spot opened from a trip's To plan (Plan it, 4.27.1) | From How you want it (its first step), or from Your shot once saved or Closed: the trip's book; between the later steps, the step before |
 | Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
 | Sheet pulled to full | Goes back to half |
 | A tool, step 2 or later | The step before. Points and settings stay |
@@ -771,6 +772,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.27.1 (2026-12-01)
+Owner: "It only gave one subject in left out. And when I wanted to plan it and pressed back it followed the process steps,
+didn't get back where I came from". Claude's calls (not yet confirmed):
+- **Every idea left out is kept** under To plan (`Planner.sameShot`: only the same landmark with the same body, side, light
+  and place on the subject is one), even of a landmark with another shot planned. Each row says what it asked for and why
+  it was left out ("Sunset · on top · a building hides it…", `Planner.intent`, pref `todo_why_<id>`).
+- **Plan it opens How you want it set as the planner asked** (the side, where it sits, the light, the heights).
+- **Back from Plan it goes back to the trip's book** (`fromTodo`, pref `from_todo`): from How you want it, and from Your shot
+  once the shot is saved; Close does the same. LESSONS.md.
 
 ## Decisions for 4.27.0 (2026-12-01)
 Owner, with the Debug page of a Seville plan that kept two shots of eight ideas: "implement the counter measure and think of

@@ -157,13 +157,17 @@ final class Planner {
         final List<Shot> shots = new ArrayList<>();
         /** Ideas that do not work on these days, each with why: {name, reason}. */
         final List<String[]> leftOut = new ArrayList<>();
-        /** 4.27: the ideas left out, beside their words: kept in the trip to plan by hand (no two of one landmark) */
+        /** 4.27: the ideas left out, beside their words: kept in the trip to plan by hand. 4.27.1 (owner: "it only gave
+         *  one subject"): every idea, not one per landmark; only the same shot twice (landmark, body, side, light, where it
+         *  sits) is kept once. Each one's why is in {@link #leftOutWhy}, in the same order. */
         final List<Idea> leftOutIdeas = new ArrayList<>();
+        final List<String> leftOutWhy = new ArrayList<>();
 
         void leave(Idea i, String why) {
             leftOut.add(new String[]{i.name, why});
-            for (Idea o : leftOutIdeas) if (o.name.equalsIgnoreCase(i.name)) return;
+            for (Idea o : leftOutIdeas) if (sameShot(o, i)) return;
             leftOutIdeas.add(i);
+            leftOutWhy.add(why);
         }
         String note = "";
         /** 4.5: the times their plans take, {from, to} ms, and what each is */
@@ -466,6 +470,25 @@ final class Planner {
         s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
         s.lineId = l.id;
         return s;
+    }
+
+    /** 4.27.1: two ideas that ask for the same shot: one landmark, one body, the same side, light and place on the subject. */
+    static boolean sameShot(Idea a, Idea b) {
+        return a.name.equalsIgnoreCase(b.name) && a.moon == b.moon && a.behindYou == b.behindYou && a.light == b.light
+                && (a.behindYou || a.sits == b.sits);
+    }
+
+    /** 4.27.1: what an idea asks for, in a few words: "Sunset · the sun on top", "Moonrise · behind you". */
+    static String intent(Idea i) {
+        String body = i.moon ? "Moon" : "Sun";
+        String when = i.light == Spots.SETS ? body + "set" : i.light == Spots.RISES ? body + "rise" : body;
+        String where;
+        if (i.behindYou) where = "behind you";
+        else if (i.sits == Spots.HORIZON) where = "on the horizon";
+        else if (i.sits == Spots.MIDDLE) where = "behind the middle";
+        else if (i.sits == Spots.ON_TOP) where = "on top";
+        else where = Math.round(i.lo) + "° to " + Math.round(i.hi) + "° up";
+        return when + " · " + where;
     }
 
     /** 4.20: an idea as kept beside its saved shot (Claude's words for it, the time zone, where its height came from). */

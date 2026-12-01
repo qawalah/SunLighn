@@ -1738,15 +1738,22 @@ final class PlannerScreen extends FrameLayout {
             Trip.Line l = Trip.addShot(c, made);
             ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
         }
-        // 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): each landmark left out is
-        // kept in the trip under To plan (once; not when another shot of it is planned, nor when the trip has it already)
-        java.util.Set<String> have = new java.util.HashSet<>();
-        for (Planner.Shot sh : order) have.add(sh.idea.name.toLowerCase(Locale.ROOT));
+        // 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): each idea left out is
+        // kept in the trip under To plan. 4.27.1 (owner: "it only gave one subject"): every idea, even of a landmark with
+        // another shot planned (a sunrise left out beside a sunset kept); only one the trip already holds is not kept twice
+        java.util.List<Planner.Idea> have = new java.util.ArrayList<>();
         for (Trip.Line l : Trip.loadLines(c))
-            if (into.id.equals(l.trip) && l.subjectName != null) have.add(l.subjectName.toLowerCase(Locale.ROOT));
+            if (l.todo && into.id.equals(l.trip)) {
+                Planner.Idea k = Planner.kept(prefs.getString("plan_idea_" + l.id, null));
+                if (k != null) have.add(k);
+            }
         int kept = 0;
-        for (Planner.Idea i : plan.leftOutIdeas) {
-            if (!have.add(i.name.toLowerCase(Locale.ROOT))) continue;
+        for (int n = 0; n < plan.leftOutIdeas.size(); n++) {
+            Planner.Idea i = plan.leftOutIdeas.get(n);
+            boolean dup = false;
+            for (Planner.Idea h : have) if (Planner.sameShot(h, i)) dup = true;
+            if (dup) continue;
+            have.add(i);
             Trip.Line t = new Trip.Line("todo", i.name, i.lat, i.lon, i.lat, i.lon, i.behindYou ? 1 : 0);
             t.height = i.height;
             t.kind = i.kind;
@@ -1759,6 +1766,7 @@ final class PlannerScreen extends FrameLayout {
             t.todo = true;
             Trip.Line l = Trip.addShot(c, t);
             ideas.putString("plan_idea_" + l.id, Planner.keep(i, request.tz));
+            ideas.putString("todo_why_" + l.id, plan.leftOutWhy.get(n));
             kept++;
         }
         ideas.apply();

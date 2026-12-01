@@ -889,7 +889,13 @@ final class Trip extends FrameLayout {
             words.setOrientation(LinearLayout.VERTICAL);
             String name = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name;
             words.addView(Ui.text(c, name, 16, 700, p.text));
-            TextView why = Ui.text(c, "No spot found yet: plan it by hand", 12.5f, 400, p.muted);
+            // 4.27.1: what it asked for and why no spot was found ("Sunset · on top · a building hides it…")
+            android.content.SharedPreferences pr = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+            Planner.Idea idea = Planner.kept(pr.getString("plan_idea_" + l.id, null));
+            String whyWords = pr.getString("todo_why_" + l.id, "");
+            String sub = (idea != null ? Planner.intent(idea) : "No spot found yet")
+                    + (whyWords.isEmpty() ? ": plan it by hand" : " · " + whyWords);
+            TextView why = Ui.text(c, sub, 12.5f, 400, p.muted);
             why.setSingleLine(true);
             why.setEllipsize(android.text.TextUtils.TruncateAt.END);
             words.addView(why);

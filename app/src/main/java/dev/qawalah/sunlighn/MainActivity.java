@@ -191,6 +191,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             continueTool();
             // 3.23 (sweep S8, S9): a restart keeps where Back goes from a shot opened in Saved, and the viewfinder open
             fromSaved = savedInstanceState.getBoolean("from_saved") && flow.current() == Flow.SHOT;
+            fromTodo = prefs.getString("from_todo", null);         // 4.27.1: Back still goes to the trip of To plan
             if (savedInstanceState.getBoolean("frame")) {
                 final long at = savedInstanceState.getLong("frame_ms", 0);
                 root.post(() -> { if (flow.current() == Flow.SHOT) showFrame(at > 0 ? at : shotMs); });
@@ -3292,6 +3293,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable()) sheet.setStop(Sheet.HALF, true);
+        else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
+                || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
         else if (fromSaved && flow.current() == Flow.SHOT) {
             fromSaved = false;
             flow.tool = Flow.HOME;
@@ -3348,6 +3351,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         setOrigin(null);                           // 4.23: a tool started from Home makes a new shot
+        setFromTodo(null);
         if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
             prefs.edit().remove("plan_replace").apply();   // 4.17: from Home it makes a new trip
             showPlanner();
@@ -3445,9 +3449,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         prefs.edit().putBoolean("moon", l.moon).apply();
         p.setMoon(l.moon);
         findBehind = l.mode == 1 ? 1 : 0;
+        // 4.27.1: How you want it opens as the planner asked for it (the side of the day, where it sits, the heights)
+        Planner.Idea idea = Planner.kept(prefs.getString("plan_idea_" + l.id, null));
+        if (idea != null) {
+            findBehind = idea.behindYou ? 1 : 0;
+            if (idea.sits >= Spots.HORIZON && idea.sits <= Spots.ON_TOP) findSits = idea.sits;
+            findLight = idea.light;
+            findLo = (float) Math.max(0, Math.min(idea.lo, idea.hi));
+            findHi = (float) Math.min(40, Math.max(idea.lo, idea.hi));
+            findFixed = false;
+        }
         saveFind();
         setSavedShot(null);
         setOrigin(l.id);
+        setFromTodo(l.trip);
         flow.start(Flow.FIND);
         flow.go(Flow.SUN);
         findFit = true;
@@ -3994,6 +4009,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     /** Close on Your shot: the tool is done; Home, with Continue to come back (3.9). */
     private void closeTool() {
+        if (fromTodo != null) {                    // 4.27.1: a shot planned from a trip's To plan closes back into it
+            backToTodoTrip();
+            return;
+        }
         flow.tool = Flow.HOME;
         enterStep();
     }
@@ -4091,6 +4110,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Trip.Line from = originShot();
         if (from != null && from.todo) {               // 4.27: a landmark kept to plan: the shot takes its place, no question
             Trip.Line l = replaceShot(from);
+            fromSaved = true;                          // 4.27.1: it is the trip's shot now: Back goes to the trip
+            updateStepBar();
             if (tell && l != null) say("Saved in its trip: " + l.name);
             afterChoice();
             return l;
@@ -4280,6 +4301,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private boolean fromSaved;   // Your shot was opened from Saved
+    /** 4.27.1 (owner: "pressed back, it followed the process steps, didn't get back where I came from"): the trip whose To
+     *  plan opened Find the spot; Back from its first step (or from the shot once saved) goes back to that trip's book. */
+    private String fromTodo;
+
+    private void setFromTodo(String tripId) {
+        fromTodo = tripId;
+        if (tripId == null) prefs.edit().remove("from_todo").apply();
+        else prefs.edit().putString("from_todo", tripId).apply();
+    }
+
+    /** 4.27.1: back to the trip's book that Plan it was pressed in. */
+    private void backToTodoTrip() {
+        String id = fromTodo;
+        setFromTodo(null);
+        fromSaved = false;
+        setOrigin(null);
+        flow.tool = Flow.HOME;
+        enterStep();
+        prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).putString("trip_pick", id).apply();
+        if (trip != null) closeTrip();
+        showTrip();
+    }
 
     private void renderStep() {
         switch (flow.current()) {
