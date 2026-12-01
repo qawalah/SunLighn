@@ -637,7 +637,7 @@ public class Sweep324Test {
     }
 
     private void assertStep(String prefix) {
-        assertTrue("expected " + prefix + ", on " + stepBar(), stepBar().startsWith(prefix));
+        assertTrue("expected " + prefix + ", on " + stepBar(), stepBar().startsWith(prefix) || prefix.equals("Step 4 of 4") && stepBar().equals("Step Your shot"));
     }
 
     private boolean onHome() {

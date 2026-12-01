@@ -931,7 +931,8 @@ final class Trip extends FrameLayout {
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 12));
-        TextView title = Ui.text(c, t.name, 22, 700, ink);
+        // 4.25 (audit: "Qassim, Dec 2 to" then a lone "4"): the trip's days never break across lines
+        TextView title = Ui.text(c, t.name.replaceAll("(\\p{L}+) (\\d+) to (\\d+)$", "$1\u00A0$2\u00A0to\u00A0$3"), 22, 700, ink);
         title.setLineSpacing(0, 1.0f);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);

@@ -3534,8 +3534,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void updateStepBar() {
         if (flow.tool == Flow.HOME) return;
-        stepText.setText(flow.bar());
-        stepText.setContentDescription("Step " + flow.bar());
+        // 4.25 (audit: a shot opened from Saved or a trip said "4 of 4 · Your shot"): the count belongs to a tool's run
+        String bar = fromSaved && flow.current() == Flow.SHOT ? "Your shot" : flow.bar();
+        stepText.setText(bar);
+        stepText.setContentDescription("Step " + bar);
         boolean both = flow.tool == Flow.NOW && nowBoth;
         bodyText.setText(both ? "Both" : flow.moon ? "Moon" : "Sun");
         bodyIcon.setImageDrawable(Ui.icon(this, both ? Ui.Icon.BOTH : flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, p.accent));
@@ -4239,8 +4241,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             setSavedShot(l.id);
             setOrigin(l.id);
             setShotFraming(l.panDeg, l.pitch);   // framed as it was saved, before the sheet is drawn
-            goShot(l.timeMs, true);
-            fromSaved = true;      // Back goes back to Saved, where the shot was opened (audit 3.2.2)
+            fromSaved = true;      // Back goes back to Saved, where the shot was opened (audit 3.2.2); set first, so the
+            goShot(l.timeMs, true);   // step bar says "Your shot" (4.25)
         } else {
             sheet.setStop(Sheet.HALF, false);      // When opens with the map in sight (3.23, sweep S2: it was 66 px)
         }
@@ -5484,9 +5486,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         openLine(l);
         closeTrip();
         map.view().post(() -> fit(you, subject));
+        fromSaved = true;                          // Back from it returns to Saved (Ali, 3.3); first, for the step bar
         goShot(ms);
         setOrigin(l.id);
-        fromSaved = true;                          // Back from it returns to Saved (Ali, 3.3)
         showFrame(ms);
     }
 

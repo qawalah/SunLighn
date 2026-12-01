@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Never rebuild a page from inside a view's own touch callback: post it.** The edit page called removeAllViews()
+  from its slider's ACTION_UP listener; on the phone Android's layout pass then walked a removed child and crashed
+  (NullPointerException in dispatchCollectViewAttributes). Robolectric never showed it. (SunLighn, 2026-12-01) → DevStore
+- **Membership is a field, not a date range.** Trips found their shots by date, so two trips on the same days showed each
+  other's. Give the item the id of what it belongs to. (SunLighn, 2026-12-01) → DevStore
 - **An item opened to be changed is saved over itself, or the user is asked.** A saved shot opened from Saved and
   changed in the viewfinder was saved as a new shot without a word, so edits looked lost and copies piled up. Remember
   where it came from and ask: Replace it, or New shot. (SunLighn, 2026-11-30) → DevStore

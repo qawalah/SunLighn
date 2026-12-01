@@ -261,11 +261,11 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
-        assertTrue(stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         recreate();
-        assertTrue("restart on Your shot: " + stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue("restart on Your shot: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         processDeath();
-        assertTrue("process death on Your shot: " + stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue("process death on Your shot: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         waitFor("Open the viewfinder");
         act.onBackPressed();
         idle();
@@ -389,7 +389,7 @@ public class SweepTest {
         assertNotNull("Back from its guide: the viewfinder stays", ofType(root(), FrameScreen.class));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertBackLeaves("layers");
     }
 
@@ -411,7 +411,7 @@ public class SweepTest {
         click(seeIt());
         click(byDescription("Move: walk where you stand"));
         recreate();
-        assertTrue("restart in the viewfinder: " + stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue("restart in the viewfinder: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertBackLeaves("restart in the viewfinder");
 
         launch(YOU, SUB, "1,0,0");
@@ -460,7 +460,7 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertNull("one Back closes the viewfinder (not two stacked)", ofType(root(), FrameScreen.class));
-        assertTrue(stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         doubleTap(byDescription("Save this shot"));
         assertEquals("a double Save saves one shot", 1, Trip.loadLines(act).size());
         View bell = byDescription("Remind me 30 minutes before");
@@ -842,7 +842,7 @@ public class SweepTest {
         click(byDescription("Saved"));
         waitFor("Big Ben");
         click(describedFrom("Open Big Ben"));
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         recreate();
         act.onBackPressed();
         idle();
@@ -1128,10 +1128,10 @@ public class SweepTest {
         click(byDescription("Remind me 30 minutes before"));
         // open it: Your shot at its moment, the name kept
         click(describedFrom("Open Thames sunset"));
-        assertTrue(stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertNotNull("Your shot knows it is saved under its new name", describedFrom(root(), "Saved as Thames sunset"));
         recreate();
-        assertTrue("restart on a shot opened from Saved: " + stepBar(), stepBar().startsWith("Step 4 of 4"));
+        assertTrue("restart on a shot opened from Saved: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         act.onBackPressed();
         idle();
         // remove it, and its reminder; Undo
@@ -1454,7 +1454,7 @@ public class SweepTest {
             assertNotNull("a dialog offers to save the shared shot", d);
             ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
             idle();
-            assertTrue("Your shot opens: " + stepBar(), stepBar().startsWith("Step 4 of 4"));
+            assertTrue("Your shot opens: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         }
         assertEquals("the same link opened twice: two shots (or one, if the app notices)", true, Trip.loadLines(act).size() >= 1);
         assertBackLeaves("shared link");

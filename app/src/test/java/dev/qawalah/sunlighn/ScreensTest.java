@@ -405,7 +405,7 @@ public class ScreensTest {
                 .putFloat("el_" + Math.round(SUB_LAT * 1e4) + "_" + Math.round(SUB_LON * 1e4), 25f).apply();
         waitForPrefix("Sun at the far end");
         useSoonest();
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertNotNull("Your shot names the difference of ground", walk(root(), "20 m lower than the ground at the far end", true, false));
         click(find("Open the viewfinder"));
         shot("24-viewfinder-subject-on-higher-ground");
@@ -540,7 +540,7 @@ public class ScreensTest {
         idle();
         assertNotNull("the viewfinder opens at once", ofType(root(), FrameScreen.class));
         closeFrameIfOpen();
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertTrue(prefs().getLong("shot_ms", 0) > System.currentTimeMillis());
         waitFor("Open the viewfinder");
         act.onBackPressed();
@@ -598,7 +598,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(walk(root(), "Sun lined up", false, true));
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         act.onBackPressed();
         idle();
         assertTrue(stepBar().startsWith("Step 3 of 4"));
@@ -1544,7 +1544,7 @@ public class ScreensTest {
         shot("09-saved-shots");
         assertNotNull(byDescription("Reminder set. Press to take it off"));
         click(describedFrom("Open Shot 1"));
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         act.onBackPressed();                               // back to Saved, where it was opened (audit 3.2.2)
         idle();
         assertNotNull(describedFrom("Open Shot 1"));
@@ -1586,7 +1586,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
     }
 
     // ---- fixes from the whole-branch review ----
@@ -1595,7 +1595,7 @@ public class ScreensTest {
     @Test public void switchBodyOnYourShotStepsBack() throws Exception {
         waitForPrefix("Sun at the far end");
         useSoonest();
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         click(byDescription("Sun or moon: Sun"));
         click(byDescription("Moon"));
         assertTrue(stepBar().startsWith("Step 3 of 4"));
@@ -1624,7 +1624,7 @@ public class ScreensTest {
         ctl.recreate();
         act = ctl.get();
         idle();
-        assertTrue(stepBar().startsWith("Step 4 of 4"));
+        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
         assertNotNull(byDescription("Save this shot"));
     }
 

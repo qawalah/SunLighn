@@ -772,6 +772,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 4.25.0 (2026-12-01)
+The PC session's phone audit of 4.24.0 (tracker https://claude.ai/artifact/RCBcc84aBQ33YRkSBUP3rg, report in
+`Documents\SunLighn UX Review 2026-12-01\REVIEW.md`); owner: "It's done" (fix it). Claude's calls (not yet confirmed):
+- **Trips keep their own shots** (blocker: a new Amman plan on Dec 2 to 4 took the Qassim trip's shots, and Qassim showed
+  Amman's): a shot names its trip (`Trip.Line.trip`); a trip shows its own, and the shots that name no trip (saved by
+  themselves) whose day it holds, as before (`Trip.holds`). The planner makes the trip first and names every shot it saves
+  for it; Change the plan clears only the trip's own shots. Shots saved before 4.25 go once to the trip whose days hold
+  them, or of several to the one named after their city (`Trip.assignTrips`). Deleting a trip unnames its shots.
+- **The edit page's crash** (blocker: dragging the distance; `NullPointerException` on `View.mViewFlags` in
+  `dispatchCollectViewAttributes`): the page was rebuilt inside the slider's own touch event; it is rebuilt on the next
+  frame now, at the same scroll (`PlannerScreen.redrawEdit`). LESSONS.md.
+- **Sunsets when asked for** (major: "Citadel at sunset" led with a 07:30 sunrise): Claude is told their words come first
+  (sunsets: light "sunset", never "any"); mornings and evenings are spread only when they say nothing.
+- **Nothing under the phone's Back / Home bar** (major): the AI planner's page ends above it (the bar shows the page's
+  colour); a ? bubble opens above its key when there is no room below it (the Lens one).
+- Smaller: the day chart moves the time on a sideways drag or a tap, never on the press (a drag up jumped the time);
+  Debug's answers are plain text (no `**`); the planner's examples start "For example:"; the edit page names a high body
+  "Going down / Going up" as the cards do; a trip's cover keeps "Dec 2 to 4" on one line; a shot opened from Saved or a
+  trip says "Your shot" in the step bar, not "4 of 4"; the viewfinder's "Moon is 124° to the right" keeps clear of the
+  heights along the right edge, and the lens caption says "3.5x phone".
+- Not done: the day chart opening on Yesterday while the head says Today (not reproduced here); the checks the audit
+  could not make (no key, Line it up, a clean first start).
+
 ## Decisions for 4.24.0 (2026-12-01)
 Owner, with the edit page of a moon shot: "I don't see an option anywhere to change from moon to sun, the applicable ranges
 don't appear". Claude's calls (not yet confirmed):

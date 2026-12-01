@@ -316,7 +316,7 @@ final class PlannerScreen extends FrameLayout {
         }
 
         label("Where are you going?", 18);
-        EditText where = field("A city, like Lisbon", city, false);
+        EditText where = field("Type a city (for example, Lisbon)", city, false);
         where.addTextChangedListener(new Watch(s -> { city = s; saveForm(); }));
         add(withMic(where, "Say the city", false), 4);
 
@@ -424,13 +424,13 @@ final class PlannerScreen extends FrameLayout {
         }), 10);
 
         label("How do you want the shots?", 14);
-        EditText words = field("Silhouettes at sunset, a big moon over the old town, nothing before 7 am…", wishes, true);
+        EditText words = field("For example: silhouettes at sunset, nothing before 7 am…", wishes, true);
         words.addTextChangedListener(new Watch(s -> { wishes = s; saveForm(); }));
         add(withMic(words, "How do you want the shots?", true), 4);
 
         // 4.5 (owner: "gets more information if the user has a plan already for the attractions")
         label("Already planned? (optional)", 14);
-        EditText planned = field("The Louvre Tuesday morning, a boat tour Wednesday at 5 pm, dinner in Montmartre…", plans, true);
+        EditText planned = field("For example: a museum on Tuesday morning, a tour on Wednesday at 5 pm…", plans, true);
         planned.addTextChangedListener(new Watch(s -> { plans = s; saveForm(); }));
         add(withMic(planned, "What have you planned already?", true), 4);
         add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned. A planned place that can be photographed joins the plan on its day."), 6);
@@ -1403,19 +1403,19 @@ final class PlannerScreen extends FrameLayout {
         // 4.24 (owner: "I don't see an option anywhere to change from moon to sun"): the body first
         add(Ui.segmented(c, p, new String[]{"Sun", "Moon"}, d.moon ? 1 : 0, k -> {
             d.moon = k == 1;
-            render();
+            redrawEdit();
         }), 12);
 
         label("Where the " + (d.moon ? "moon" : "sun") + " is", 16);
         add(Ui.segmented(c, p, new String[]{"Behind the subject", "Behind you"}, d.behindYou ? 1 : 0, k -> {
             d.behindYou = k == 1;
-            render();
+            redrawEdit();
         }), 6);
         if (!d.behindYou) {
             label("Where it sits on the subject", 16);
             add(Ui.segmented(c, p, new String[]{"Horizon", "Middle", "On top", "Any"}, Math.min(3, d.sits), k -> {
                 d.sits = k;
-                render();
+                redrawEdit();
             }), 6);
         }
         boolean heights = d.behindYou || d.sits != Spots.HORIZON;
@@ -1444,7 +1444,7 @@ final class PlannerScreen extends FrameLayout {
                 if (!done) return;
                 d.lo = Math.round(lo * 2) / 2.0;
                 d.hi = Math.max(d.lo + 0.5, Math.round(hi * 2) / 2.0);
-                render();
+                redrawEdit();
             });
             add(hb, 4);
             add(Ui.note(c, p, Ui.Icon.CHART, okH.isEmpty()
@@ -1462,7 +1462,7 @@ final class PlannerScreen extends FrameLayout {
             auto.setContentDescription("Distance from the lens again");
             auto.setOnClickListener(v -> {
                 d.distLo = d.distHi = 0;
-                render();
+                redrawEdit();
             });
             drow.addView(auto);
         }
@@ -1477,7 +1477,7 @@ final class PlannerScreen extends FrameLayout {
             if (!done) return;
             d.distLo = distAt(lo);
             d.distHi = Math.max(d.distLo, distAt(hi));
-            render();
+            redrawEdit();
         });
         add(db, 4);
         if (setsD) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
@@ -1505,7 +1505,9 @@ final class PlannerScreen extends FrameLayout {
             Spots.Spot best = found.get(0);
             long was = shot.spot().timeMs;
             for (Spots.Spot sp : found) if (Math.abs(sp.timeMs - was) < Math.abs(best.timeMs - was)) best = sp;
-            TextView ans = Ui.text(c, Fmt.whenShort(c, best.timeMs, request.tz) + " · " + sideName, 17, 700, p.text);
+            // 4.25 (audit: "Going down" on the card, "Sunset" here for the same 16:54): named by the height, as everywhere
+            String named = best.alt > 6 ? (rises ? "Going up" : "Going down") : sideName;
+            TextView ans = Ui.text(c, Fmt.whenShort(c, best.timeMs, request.tz) + " · " + named, 17, 700, p.text);
             add(ans, 18);
             add(Ui.text(c, String.format(Locale.US, "Distance %s · %.1f° up · works on %d %s", Fmt.distance(best.dist), best.alt,
                     found.size(), found.size() == 1 ? "day" : "days"), 14, false, p.muted), 2);
@@ -1584,6 +1586,20 @@ final class PlannerScreen extends FrameLayout {
             return;
         }
         host.say("That shot is no longer in the trip.");
+    }
+
+    /**
+     * 4.25 (audit on the phone: dragging the distance crashed the app, a NullPointerException in Android's layout pass):
+     * the page was rebuilt inside the slider's own touch event, while Android still walked the old views. It is rebuilt
+     * on the next frame now, at the same scroll.
+     */
+    private void redrawEdit() {
+        main.post(() -> {
+            if (stage != EDIT) return;
+            int y = scroll.getScrollY();
+            render();
+            scroll.post(() -> scroll.scrollTo(0, y));
+        });
     }
 
     private static double[] toArray(java.util.List<Double> l) {

@@ -993,7 +993,7 @@ final class FrameView extends View {
             text.setTextSize(12 * sp);
             String s = name + " is below the horizon";
             float half = (text.measureText(s) + 20 * k) / 2;
-            pill(c, s, frame.right - 10 * k - half, frame.top + frame.height() * edgeY, 0xB30B1220, color);
+            pill(c, s, frame.right - 46 * k - half, frame.top + frame.height() * edgeY, 0xB30B1220, color);
             return;
         }
         boolean seen = q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight();
@@ -1016,7 +1016,8 @@ final class FrameView extends View {
                 : name + " is " + Math.round(Math.abs(off)) + "° to the " + (off < 0 ? "left" : "right");
         text.setTextSize(12 * sp);
         float half = (text.measureText(s) + 20 * k) / 2;
-        pill(c, s, off < 0 ? frame.left + 10 * k + half : frame.right - 10 * k - half,
+        // 4.25 (audit: "Moon is 124° to the right" covered the 6° label): clear of the heights along the right edge
+        pill(c, s, off < 0 ? frame.left + 10 * k + half : frame.right - 46 * k - half,
                 frame.top + frame.height() * edgeY, 0xB30B1220, color);
     }
 
