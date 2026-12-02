@@ -1650,6 +1650,26 @@ public class SweepTest {
     private void openTrip() throws Exception {
         View cover = null;                               // already open (it comes back open): nothing to do
         for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
+        if (cover == null && Trip.loadTrips(act).isEmpty()) {
+            // 4.29: no trip is made by itself any more: make one as a person would (New trip…), with the shots on its days
+            java.util.Calendar today = java.util.Calendar.getInstance();
+            today.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            today.set(java.util.Calendar.MINUTE, 0);
+            today.set(java.util.Calendar.SECOND, 0);
+            today.set(java.util.Calendar.MILLISECOND, 0);
+            long start = today.getTimeInMillis() - 86_400_000L;
+            Trip.TripDef t = Trip.addTrip(act, "Test trip", start, 14);
+            java.util.List<Trip.Line> all = Trip.loadLines(act);
+            for (Trip.Line l : all) if (l.trip == null && !l.todo && (l.timeMs == 0 || l.timeMs >= start && l.timeMs < start + 14 * 86_400_000L)) l.trip = t.id;
+            Trip.saveLines(act, all);
+            act.onBackPressed();
+            idle();
+            click(byDescription("Saved"));
+            idle();
+            click(tab("Trip"));
+            idle();
+            for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
+        }
         if (cover == null) return;
         click(cover);
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));

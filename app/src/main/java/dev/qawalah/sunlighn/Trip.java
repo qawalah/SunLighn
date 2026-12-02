@@ -337,7 +337,7 @@ final class Trip extends FrameLayout {
         for (Line l : lines) {
             if (l.trip != null || l.timeMs == 0) continue;
             List<TripDef> holding = new ArrayList<>();
-            for (TripDef t : trips) if (holds(t, l)) holding.add(t);
+            for (TripDef t : trips) if (l.timeMs >= t.start && l.timeMs < t.start + t.days * 86_400_000L) holding.add(t);
             TripDef pick = holding.size() == 1 ? holding.get(0) : null;
             if (holding.size() > 1 && l.city != null && !l.city.isEmpty()) {
                 for (TripDef t : holding)
