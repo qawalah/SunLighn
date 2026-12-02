@@ -1085,6 +1085,8 @@ public class ScreensTest {
         click(describedFrom("Edit "));
         idle();
         assertNotNull(find("Edit the shot"));
+        click(find("More choices ▾"));                  // 4.30: the sliders are folded under More choices
+        idle();
         RangeBar dist = (RangeBar) byDescription("Distance");
         assertNotNull(dist);
         shot("13f-trip-edit-shot");
@@ -1920,16 +1922,16 @@ public class ScreensTest {
         AlarmManager am = (AlarmManager) act.getSystemService(Context.ALARM_SERVICE);
         assertNotNull(shadowOf(am).getNextScheduledAlarm());
 
-        // Removing the shot takes its reminder with it; Undo brings both back.
+        // 4.30: in a trip, the shot is removed from its book (asked first), its reminder with it
+        click(byDescription("Remove Shot 1"));
+        idle();
+        android.app.AlertDialog ask = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        assertEquals(0, Reminders.all(act).size());
+        assertTrue(Trip.loadLines(act).isEmpty());
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf, its tabs come back
         idle();
-        click(tab("Shots"));
-        click(byDescription("Remove Shot 1"));
-        assertEquals(0, Reminders.all(act).size());
-        waitForPrefix("Removed Shot 1 and its reminder");
-        click(find("Undo"));
-        assertEquals(1, Reminders.all(act).size());
-        waitFor("Shot 1");
 
         // Back closes Saved (back on Home), then leaves the app.
         act.onBackPressed();

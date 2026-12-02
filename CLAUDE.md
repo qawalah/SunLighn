@@ -779,7 +779,8 @@ Owner, after asking what would make the app less difficult (five answers): "Keep
 might want multiple angles"; then "Go ahead with building, all recommendations and release". Claude's calls (not yet confirmed):
 - **A trip's shots live in its book**: Saved's Shots lists each trip as one row ("In your trips": its name, days and count,
   a tap opens its book), then only the shots of no trip ("Shots by themselves"). Replace / New shot stays; **New shot** of a
-  trip's shot joins the same trip and city (another angle).
+  trip's shot joins the same trip and city (another angle). A trip's shot card in its book has **Remove** (trash, asked
+  first: it goes with its reminder and photos), since Shots no longer lists it.
 - **The edit page leads with three plain choices**: Sunset / Sunrise, the **Day** (a dropdown of the days it works) and
   **Closer / Farther** (the distance by about a third, `setDistance`); the body, the side, where it sits, the sliders and
   the subject's height fold under **More choices** (`editMore`). The answer and Save to the trip follow as before

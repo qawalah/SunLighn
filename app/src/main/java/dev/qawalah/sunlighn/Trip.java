@@ -1230,6 +1230,18 @@ final class Trip extends FrameLayout {
             });
             keys.addView(edit);
         }
+        // 4.30: a trip's shots live in its book only, so they are removed here (asked first: there is no Undo row here)
+        Ui.IconButton rm = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + m.line.name).small();
+        rm.setOnClickListener(v -> new android.app.AlertDialog.Builder(c, p.night
+                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Remove " + m.line.name + "?")
+                .setMessage("It leaves the trip, with its reminder and photos.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (d, w) -> {
+                    remove(m.line);
+                    host.say("Removed " + m.line.name);
+                }).show());
+        keys.addView(rm);
         keys.addView(bell);
         LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
         bel.gravity = Gravity.END;
