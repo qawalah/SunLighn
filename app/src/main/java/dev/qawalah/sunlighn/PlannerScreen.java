@@ -209,6 +209,22 @@ final class PlannerScreen extends FrameLayout {
     /** Back: from the plan or a question, the form (kept); from the form, out. True when it stepped back here. */
     boolean back() {
         if (stage == FORM) return false;
+        // 4.28.4 (audit: Back while the plan was being made dropped it without a word): asked first
+        if (stage == WORKING) {
+            new android.app.AlertDialog.Builder(getContext(), p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                    : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                    .setTitle("Stop making the plan?")
+                    .setMessage("Claude is still working on it. Stopping drops it; your form stays as it is.")
+                    .setPositiveButton("Keep waiting", null)
+                    .setNegativeButton("Stop", (dl, i) -> {
+                        if (stage != WORKING) return;
+                        generation++;
+                        stage = editing && plan != null ? PLAN : FORM;
+                        render();
+                    })
+                    .show();
+            return true;
+        }
         if (stage == DEBUG) {                                   // 4.20: the debug page goes back to the plan
             stage = PLAN;
             render();
@@ -578,7 +594,10 @@ final class PlannerScreen extends FrameLayout {
         }
         if (!plan.leftOut.isEmpty()) {
             add(Ui.text(c, "Left out", 15, 700, p.text), 20);
-            for (String[] lo : plan.leftOut) add(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + "."), 6);
+            // 4.28.4 (audit: Left out said the Roman Theatre line three times): the same landmark for the same reason once
+            java.util.Set<String> said = new java.util.HashSet<>();
+            for (String[] lo : plan.leftOut)
+                if (said.add((lo[0] + "|" + lo[1]).toLowerCase(Locale.ROOT))) add(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + "."), 6);
             add(Ui.note(c, p, Ui.Icon.TRIP, "Saving keeps them in the trip under To plan, to plan by hand."), 6);
         }
 
@@ -599,9 +618,13 @@ final class PlannerScreen extends FrameLayout {
         });
         add(redo, 8);
         String saveWords = editing ? "Save the changes" : "Save the trip";
-        TextView save = Ui.button(c, p, plan.shots.isEmpty() ? saveWords : saveWords + " · " + plan.shots.size()
-                + (plan.shots.size() == 1 ? " shot" : " shots"), true);
-        save.setAlpha(plan.shots.isEmpty() ? 0.5f : 1f);
+        // 4.28.4 (audit: Save dimmed with no reason when no shot worked): with none, the landmarks can still be kept to plan
+        // by hand; with nothing at all the key says so when tapped
+        int toPlan = editing ? 0 : plan.leftOutIdeas.size();
+        String saveLabel = !plan.shots.isEmpty() ? saveWords + " · " + plan.shots.size() + (plan.shots.size() == 1 ? " shot" : " shots")
+                : toPlan > 0 ? saveWords + " · " + toPlan + " to plan by hand" : saveWords;
+        TextView save = Ui.button(c, p, saveLabel, true);
+        save.setAlpha(plan.shots.isEmpty() && toPlan == 0 ? 0.5f : 1f);
         save.setOnClickListener(v -> saveTrip());
         add(save, 18);
         add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like Find the spot. Open a saved shot to count the hills and buildings."), 10);
@@ -744,7 +767,7 @@ final class PlannerScreen extends FrameLayout {
         top.addView(remove);
         card.addView(top);
         String side = sp.rises ? (i.moon ? "Moonrise" : "Sunrise") : (i.moon ? "Moonset" : "Sunset");
-        if (sp.alt > 6) side = sp.rises ? "Morning, going up" : (i.moon ? "Going down" : "Afternoon, going down");
+        if (!Fmt.low(sp.alt)) side = sp.rises ? "Morning, going up" : (i.moon ? "Going down" : "Afternoon, going down");
         String sits = i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
                 ? "behind its middle" : i.sits == Spots.HEIGHT ? "behind it" : "just on top";
         // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
@@ -793,7 +816,7 @@ final class PlannerScreen extends FrameLayout {
         // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date
         double[] cam = request.range();
         // the sides named by the height, as everywhere (3.25, B-11): Sunset and Sunrise when low, else going down / up
-        String[] sideNames = sp.alt > 6 ? new String[]{"Going down", "Going up"}
+        String[] sideNames = !Fmt.low(sp.alt) ? new String[]{"Going down", "Going up"}
                 : i.moon ? new String[]{"Moonset", "Moonrise"} : new String[]{"Sunset", "Sunrise"};
         LinearLayout sides = Ui.segmented(c, p, sideNames,
                 sp.rises ? 1 : 0, k -> {
@@ -1404,6 +1427,48 @@ final class PlannerScreen extends FrameLayout {
     }
 
     /** 20 m to 10 km on a slider of 0 to 100, evenly in proportion. */
+    /** 4.28.4: the slider's distances (every 5 of its 100) at which the edited shot works, as the answer works it out. */
+    private java.util.List<Double> workingDistances(Planner.Idea d, boolean rises, double[] cam) {
+        String key = d.moon + "|" + d.sits + "|" + d.behindYou + "|" + d.height + "|" + rises + "|" + d.lensLo + "|" + d.lensHi
+                + "|" + request.firstDay + "|" + request.days + "|" + (Planner.now() / 600_000L);
+        if (key.equals(workKey) && workD != null) return workD;
+        java.util.List<Double> ok = new java.util.ArrayList<>();
+        for (double v = 0; v <= 100; v += 5) {
+            Planner.Idea t = d.copy();
+            setDistance(t, distAt(v));
+            if (!Planner.rework(t, rises, request.firstDay, request.days, cam).isEmpty()) {
+                for (double w = Math.max(0, v - 2.5); w <= Math.min(100, v + 2.5) + 1e-9; w += 0.5) {
+                    double r = Math.round(w * 2) / 2.0;
+                    if (!ok.contains(r)) ok.add(r);
+                }
+            }
+        }
+        java.util.Collections.sort(ok);
+        workKey = key;
+        workD = ok;
+        return ok;
+    }
+
+    private String workKey;
+    private java.util.List<Double> workD;
+
+    /** 4.28.4 (audit: "never gets that high" for a moon at 0.8° up): why nothing works, said as it is. */
+    private String noneWorks(Planner.Idea d, boolean rises, double top) {
+        String side = rises ? (d.moon ? "moonrise" : "sunrise") : (d.moon ? "moonset" : "sunset");
+        if (d.moon) {
+            double lo = 1, hi = 0;
+            for (long t = request.firstDay; t < request.firstDay + request.days * Spots.DAY; t += 3_600_000L) {
+                double l = Astro.moonLit(t);
+                lo = Math.min(lo, l);
+                hi = Math.max(hi, l);
+            }
+            if (hi < 0.5) return "The moon is only " + Math.round(lo * 100) + "% to " + Math.round(hi * 100)
+                    + "% lit on your days: half lit or more is needed.";
+        }
+        if (top < 0) return "The " + (d.moon ? "moon" : "sun") + " is not up on your days.";
+        return "Nothing works at " + side + " on your days: try the other side of the day, or where it sits.";
+    }
+
     private static double distAt(double v) { return 20 * Math.pow(500, v / 100); }
 
     private static double sliderAt(double metres) { return 100 * Math.log(Math.max(20, metres) / 20) / Math.log(500); }
@@ -1453,11 +1518,9 @@ final class PlannerScreen extends FrameLayout {
         boolean coupled = !d.behindYou && (d.sits == Spots.ON_TOP || d.sits == Spots.MIDDLE);
         double dist = Math.sqrt(Math.max(1, d.distLo) * Math.max(1, d.distHi));
         double alt = (d.lo + d.hi) / 2;
-        java.util.List<Double> okD = new java.util.ArrayList<>();
-        for (double v = 0; v <= 100; v += 0.5) {
-            double a = coupled ? FrameMath.targetAlt(d.sits, d.height, distAt(v), -FrameMath.EYE) : 0;
-            if (!coupled || a >= 0 && a <= Math.min(40, top)) okD.add(v);
-        }
+        // 4.28.4 (audit: "works 20 m to 10 km" above "Nothing works at sunset"): the marks come from the same working as
+        // the answer under them: the distances tried one by one on the trip's days and this side of the day
+        java.util.List<Double> okD = coupled ? workingDistances(d, rises, cam) : new java.util.ArrayList<>();
         TextView dlab = Ui.text(c, "", 14, 600, p.text);
         add(dlab, 16);
         java.util.function.DoubleFunction<String> distWords = m -> coupled
@@ -1484,7 +1547,7 @@ final class PlannerScreen extends FrameLayout {
         });
         add(db, 4);
         if (coupled) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
-                ? "The " + body + " never gets that high on your days."
+                ? noneWorks(d, rises, top)
                 : "Closer, higher " + body + " · works " + Fmt.distance(distAt(okD.get(0))) + " to "
                 + Fmt.distance(distAt(okD.get(okD.size() - 1))))
                 .color(okD.isEmpty() ? p.bad : p.muted), 2);
@@ -1506,7 +1569,8 @@ final class PlannerScreen extends FrameLayout {
                 redrawEdit();
             });
             add(hb, 4);
-            add(Ui.note(c, p, Ui.Icon.CHART, String.format(Locale.US, "Marked: the %s reaches up to %.0f° on your days.", body,
+            add(top < 0 ? Ui.note(c, p, Ui.Icon.WARNING, noneWorks(d, rises, top)).color(p.bad)
+                    : Ui.note(c, p, Ui.Icon.CHART, String.format(Locale.US, "Marked: the %s reaches up to %.0f° on your days.", body,
                     Math.min(40, top))), 2);
         }
 
@@ -1523,14 +1587,16 @@ final class PlannerScreen extends FrameLayout {
         java.util.List<Spots.Spot> found = Planner.rework(d, rises, request.firstDay, request.days, cam);
         String sideName = rises ? (d.moon ? "Moonrise" : "Sunrise") : (d.moon ? "Moonset" : "Sunset");
         if (found.isEmpty()) {
-            add(Ui.note(c, p, Ui.Icon.WARNING, "Nothing works at " + sideName.toLowerCase(Locale.ROOT)
-                    + " on your days: try another distance or height.").color(p.bad), 18);
+            add(Ui.note(c, p, Ui.Icon.WARNING, (coupled && !okD.isEmpty() ? "Not at this distance: pick one of the marked ones."
+                    : top < 0 || okD.isEmpty() && coupled ? noneWorks(d, rises, top)
+                    : "Nothing works at " + sideName.toLowerCase(Locale.ROOT) + " on your days: try another distance or height."))
+                    .color(p.bad), 18);
         } else {
             Spots.Spot best = found.get(0);
             long was = shot.spot().timeMs;
             for (Spots.Spot sp : found) if (Math.abs(sp.timeMs - was) < Math.abs(best.timeMs - was)) best = sp;
             // 4.25 (audit: "Going down" on the card, "Sunset" here for the same 16:54): named by the height, as everywhere
-            String named = best.alt > 6 ? (rises ? "Going up" : "Going down") : sideName;
+            String named = !Fmt.low(best.alt) ? (rises ? "Going up" : "Going down") : sideName;
             TextView ans = Ui.text(c, Fmt.whenShort(c, best.timeMs, request.tz) + " · " + named, 17, 700, p.text);
             add(ans, 18);
             add(Ui.text(c, String.format(Locale.US, "Distance %s · %.1f° up · works on %d %s", Fmt.distance(best.dist), best.alt,
@@ -1566,12 +1632,82 @@ final class PlannerScreen extends FrameLayout {
                 host.say("Say how it should change first.");
                 return;
             }
-            List<Planner.Idea> before = new ArrayList<>();
-            for (Planner.Shot sh : plan.shots) before.add(sh.idea);
-            editOnly = false;
-            start("Change only the shot of " + d.name + ": " + w + ". Keep every other idea as it is.", before);
+            askOne(d, w);
         });
         add(askK, 8);
+    }
+
+    /**
+     * 4.28.4 (audit: "make it a sunrise, closer" on one shot reopened "Changing Amman" and sent another saved shot to Left
+     * out): Claude is sent this one idea alone, and what comes back changes this page only; the rest of the trip is not
+     * touched, and nothing is saved until Save to the trip (or Done).
+     */
+    private void askOne(Planner.Idea d, String words) {
+        Context c = getContext();
+        if (!Covers.online(c) && Planner.fake == null) {
+            host.say("Asking Claude needs a network.");
+            return;
+        }
+        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
+            Covers.askKey(c, p, () -> askOne(d, words), false);
+            return;
+        }
+        Planner.Request r = new Planner.Request();
+        r.city = request.city;
+        r.lat = request.lat;
+        r.lon = request.lon;
+        r.firstDay = request.firstDay;
+        r.days = request.days;
+        r.tz = request.tz;
+        r.camera = request.camera;
+        r.cameras.addAll(request.cameras);
+        r.bodies = d.moon ? 1 : 0;
+        r.drone = request.drone;
+        r.wishes = "";
+        r.plans = "";
+        r.change = "This is one shot of a trip. Change only this shot of " + d.name + ": " + words
+                + ". Answer with this one idea alone, the same landmark.";
+        r.before = new ArrayList<>(java.util.Collections.singletonList(d));
+        String key = Covers.key(c, Covers.CLAUDE);
+        host.say("Asking Claude about " + d.name + "…");
+        double[] cam = request.range();
+        new Thread(() -> {
+            Planner.Idea got = null;
+            String fail = null;
+            try {
+                Planner.Answer a = Planner.ask(key, r);
+                for (Planner.Idea i : a.ideas) if (got == null || i.name.equalsIgnoreCase(d.name)) got = i;
+                if (got == null) fail = a.question.isEmpty() ? "Claude gave nothing back for this shot." : a.question;
+            } catch (Exception e) {
+                fail = "Claude could not be asked: " + e.getMessage();
+            }
+            final Planner.Idea idea = got;
+            final String why = fail;
+            main.post(() -> {
+                if (stage != EDIT || draft != d) return;
+                if (idea == null) {
+                    host.say(why);
+                    return;
+                }
+                d.moon = idea.moon;
+                d.behindYou = idea.behindYou;
+                d.sits = idea.sits;
+                d.light = idea.light;
+                d.lo = idea.lo;
+                d.hi = idea.hi;
+                d.lensLo = idea.lensLo;
+                d.lensHi = idea.lensHi;
+                if (!idea.why.isEmpty()) d.why = idea.why;
+                double keep = Math.sqrt(d.distLo * d.distHi);
+                d.distLo = d.distHi = 0;                 // the distances Claude's heights and lenses give, not the old one
+                d.fixedDist = 0;
+                double[] w = Planner.ask(d, Planner.lenses(d, cam)).works();
+                double dist = w[0] <= w[1] ? Math.sqrt(Math.max(Spots.NEAREST, w[0]) * Math.max(Spots.NEAREST, w[1])) : keep;
+                setDistance(d, Math.min(d.maxDist, dist));
+                redrawEdit();
+                host.say("Claude changed this shot: " + Planner.intent(d) + ". Save it when it looks right.");
+            });
+        }).start();
     }
 
     /** 4.21: the one shot edited from the trip goes back into it (the same id: its photos and reminder stay); nothing else moves. */
@@ -1677,7 +1813,7 @@ final class PlannerScreen extends FrameLayout {
 
     private void saveTrip() {
         Context c = getContext();
-        if (plan.shots.isEmpty()) {
+        if (plan.shots.isEmpty() && (editing || plan.leftOutIdeas.isEmpty())) {
             host.say("No shot to save: make the plan again with more days or other words.");
             return;
         }

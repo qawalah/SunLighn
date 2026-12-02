@@ -3139,6 +3139,39 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     @Override public void saveShot(long ms) {
         if (you == null || subject == null) return;
+        // 4.28.4 (audit: at 18:12 the viewfinder said "Sun is below the horizon" and Replace saved it all the same): a moment
+        // with the body down, or off the line (not Build the shot, which frames off it on purpose), is asked about first
+        if (ms != shotMs) {
+            String wrong = momentProblem(ms);
+            if (wrong != null) {
+                long lined = shotMs > 0 && momentProblem(shotMs) == null ? shotMs : 0;
+                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, p.night
+                        ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                        .setTitle("Save " + Fmt.time(this, ms, tz) + "?")
+                        .setMessage(wrong)
+                        .setNegativeButton("Cancel", null)
+                        .setNeutralButton("Save it anyway", (d, i) -> saveShotAt(ms));
+                if (lined > 0) b.setPositiveButton("Save " + Fmt.time(this, lined, tz) + " instead", (d, i) -> saveShotAt(lined));
+                b.show();
+                return;
+            }
+        }
+        saveShotAt(ms);
+    }
+
+    /** 4.28.4: what is wrong with a moment for this shot, in words, or null: the body below the horizon, or off the line. */
+    private String momentProblem(long ms) {
+        double[] pos = flow.moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
+        String body = flow.moon ? "moon" : "sun";
+        if (pos[1] < -0.5) return "The " + body + " is below the horizon then.";
+        if (flow.tool == Flow.BUILD) return null;
+        double off = Math.abs(FrameMath.diff(pos[0], lineBearing()));
+        if (off >= 1.5) return "The " + body + " is " + Math.round(off) + "° off the line then: it does not sit "
+                + where() + ".";
+        return null;
+    }
+
+    private void saveShotAt(long ms) {
         if (ms != shotMs) {
             shotMs = ms;
             prefs.edit().putLong("shot_ms", ms).apply();
@@ -3684,7 +3717,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double[] later = moon ? Astro.moon(ms + 600_000L, you.getLatitude(), you.getLongitude())
                 : Astro.sun(ms + 600_000L, you.getLatitude(), you.getLongitude());
         boolean rising = later[1] > pos[1];
-        String side = pos[1] <= 6 ? (moon ? (rising ? "Moonrise " : "Moonset ") : (rising ? "Sunrise " : "Sunset "))
+        String side = Fmt.low(pos[1]) ? (moon ? (rising ? "Moonrise " : "Moonset ") : (rising ? "Sunrise " : "Sunset "))
                 : (moon ? "Moon " : "Sun ") + (rising ? "going up " : "going down ");
         String sub = side + shotWhere(ms, moon) + " · " + up(h) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
         String wd = Fmt.weekday(this, ms, tz);    // the time is the answer: never cut for a long weekday (Ali, 3.3)
@@ -4789,7 +4822,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * when the body is low, else going down or up ("Sunset" over rows of "Daylight, 16° up" read wrong).
      */
     private String findSideName(boolean rises) {
-        if (findSitsNow() == Spots.HORIZON || findAlt() <= 6) return findLightName(rises);
+        if (findSitsNow() == Spots.HORIZON || Fmt.low(findAlt())) return findLightName(rises);
         if (flow.moon) return rises ? "Moon going up" : "Moon going down";
         return rises ? "Morning, going up" : "Afternoon, going down";
     }

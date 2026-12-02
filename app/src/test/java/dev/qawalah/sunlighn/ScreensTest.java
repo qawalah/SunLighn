@@ -142,6 +142,46 @@ public class ScreensTest {
         }
     }
 
+    /** 4.28.4 (audit): no trip made from one saved shot; a deleted trip's kept shots go into no other trip. */
+    @Test public void deletingATripSpreadsNothing() throws Exception {
+        fresh(null, null, null);
+        Context app = RuntimeEnvironment.getApplication();
+        Trip.Line one = new Trip.Line("Citadel", "Citadel", 31.95, 35.93, 31.954, 35.934, 0);
+        one.city = "Amman";
+        one.timeMs = System.currentTimeMillis() + 86_400_000L;
+        Trip.saveLines(app, new java.util.ArrayList<>(java.util.Collections.singletonList(one)));
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
+        click(byDescription("Saved"));
+        idle();
+        click(tab("Trip"));
+        idle();
+        assertNotNull("a phone with no trip shows none", find("No trip yet. Make one, or let the AI planner make one."));
+        assertTrue("no trip was made by itself", Trip.loadTrips(app).isEmpty());
+        act.onBackPressed();
+        idle();
+        long start = System.currentTimeMillis();
+        Trip.TripDef a = Trip.addTrip(app, "Amman, first", start, 3);
+        Trip.TripDef b = Trip.addTrip(app, "Amman, second", start, 3);
+        java.util.List<Trip.Line> all = Trip.loadLines(app);
+        for (Trip.Line l : all) l.trip = a.id;
+        Trip.saveLines(app, all);
+        click(byDescription("Saved"));
+        idle();
+        Trip trip = (Trip) ofType(root(), Trip.class);
+        java.lang.reflect.Method del = Trip.class.getDeclaredMethod("deleteTrip", Trip.TripDef.class, boolean.class);
+        del.setAccessible(true);
+        Trip.TripDef shown = null;
+        java.lang.reflect.Field tf = Trip.class.getDeclaredField("trips");
+        tf.setAccessible(true);
+        for (Object o : (java.util.List<?>) tf.get(trip)) if (((Trip.TripDef) o).id.equals(a.id)) shown = (Trip.TripDef) o;
+        del.invoke(trip, shown, false);
+        idle();
+        Trip.Line kept = Trip.loadLines(app).get(0);
+        assertNull("kept in Shots, in no trip", kept.trip);
+        assertFalse("the other trip on the same days does not take it", Trip.holds(b, kept));
+        assertEquals(1, Trip.loadTrips(app).size());
+    }
+
     /** 4.27.3 (owner, the Seville book: "title is not inline"): the trip's name sits in the cover, left of the skyline. */
     @Test public void tripTitleInItsCover() throws Exception {
         fresh(null, null, null);

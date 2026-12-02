@@ -115,4 +115,27 @@ public class PlannerAlongTest {
         assertEquals("both shots of the landmark kept", 2, p.leftOutIdeas.size());
         assertEquals(2, p.leftOutWhy.size());
     }
+
+    /** 4.28.4 (audit: at 15:04 the plan offered 07:30 and 09:18 today): nothing already past is offered. */
+    @Test public void nothingAlreadyPastIsOffered() {
+        long noon = FIRST + 12 * 3_600_000L;
+        Planner.clockForTests = noon;
+        try {
+            Planner.Idea i = torre(Spots.HORIZON, false);
+            i.light = Spots.ANY;
+            Planner.Plan p = Planner.assemble(Collections.singletonList(i), FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
+            for (Planner.Shot s : p.shots) for (Spots.Spot sp : s.days) assertTrue("not before now", sp.timeMs > noon);
+            assertEquals(1, p.shots.size());
+        } finally {
+            Planner.clockForTests = 0;
+        }
+    }
+
+    /** 4.28.4 (audit: one moment "Going up" on the card, "Sunrise" on the edit page): one rule, on the shown height. */
+    @Test public void sixDegreesIsLowEverywhere() {
+        assertTrue(Fmt.low(6.0));
+        assertTrue(Fmt.low(6.04));
+        assertTrue(Fmt.low(6.4));
+        assertTrue(!Fmt.low(6.6));
+    }
 }

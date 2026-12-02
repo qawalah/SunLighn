@@ -337,7 +337,7 @@ other end.
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
 | Find the spot, How you want it / Where to stand | One step back (Your subject / How you want it); the choices stay |
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
-| AI planner | From the plan or a question, the form (kept; a plan being worked out is dropped); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. A shot's edit page: the plan, or the trip when opened from it, nothing changed (4.21). Nothing is saved until Save the trip; a restart goes to Home |
+| AI planner | From the plan or a question, the form (kept); while a plan is being worked out, it asks first (Keep waiting / Stop, 4.29); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. A shot's edit page: the plan, or the trip when opened from it, nothing changed (4.21). Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
 | Find the spot opened from a trip's To plan (Plan it, 4.27.1) | From How you want it (its first step), or from Your shot once saved or Closed: the trip's book; between the later steps, the step before |
 | Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
@@ -772,6 +772,34 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.29.0 (2026-12-02)
+The PC session's phone audit of 4.28.3 (tracker https://claude.ai/artifact/RCBcc84aBQ33YRkSBUP3rg, 4.28.3 column; report in
+`Documents\SunLighn UX Review 2026-12-02\REVIEW.md`); owner: "fix the 4.28.3 audit findings … release when done". Claude's calls
+(not yet confirmed):
+- **A trip shows its own shots only** (blocker: deleting a trip spread its 5 shots into both other Amman trips, and into a plan
+  made later): 4.25's "shots that name no trip show in every trip holding their day" went (`Trip.holds`). A shot saved by itself
+  joins a trip once, when it is saved, if exactly one trip holds its day (`Trip.tripFor`); two trips on that day: neither.
+- **Delete trip asks** (`Trip.confirmDelete`): "Delete it and its shots" or "Keep the shots" (in Shots, in no trip), or Cancel;
+  the last trip can be deleted too. A landmark to plan goes with its trip.
+- **No trip nobody made**: Saved made a trip by itself when there was none (the 4.12 move of the one trip of before), so one saved
+  shot gave a shelf card. Only a phone that had a trip before 4.12 gets it; a new phone shows "No trip yet".
+- **Nothing already past**: the planner, Another day, the sides and the edit page never offer a moment less than ten minutes away
+  (`Planner.findAhead`). A trip's shot already past stays in its book, faded and marked "past", so the book and the shelf count
+  the same shots.
+- **Ask Claude on one shot changes that shot only** (`PlannerScreen.askOne`): Claude is sent that idea alone; what comes back
+  changes the edit page (where it is, where it sits, the light, the heights, the lenses, the distance they give), and nothing is
+  saved until Save to the trip or Done. It no longer reworks the trip.
+- **The moon plan says why**: "the moon is only 31% to 44% lit when it stands there on these days (half lit or more is needed)"
+  (`Planner.moonWhy`); Left out says a landmark's reason once; with no shot but landmarks left out, Save the trip keeps them to plan
+  by hand ("Save the trip · 3 to plan by hand"), and with nothing at all the key says why when tapped.
+- **The viewfinder asks before saving a wrong moment** (`MainActivity.momentProblem`): the body below the horizon, or (not Build
+  the shot) 1.5° or more off the line, offers "Save 17:23 instead" (the shot's lined-up moment), "Save it anyway" or Cancel.
+- **The edit page agrees with itself**: on the top or middle, the distance marks are the distances at which the answer below works,
+  tried one by one (`workingDistances`); with none, the reason (the moon not half lit, not up, or nothing on this side of the day).
+- **Smaller**: one rule for Sunset / Sunrise against going down / up, on the height as shown (`Fmt.low`: 6° rounded is low); the
+  first guide taps Moon and then Sun again, ending on Sun as the app opens; Back while a plan is made asks (Keep waiting / Stop).
+- Not checked here: the PC's REVIEW.md (not reachable from this session); the fixes follow the tracker's notes. Look on the phone.
 
 ## Decisions for 4.28.3 (2026-12-01)
 Owner, after a 9 m building 4 m from a spot hid the Hassan II minaret (explained: that close, a 9 m wall rises to about 62°

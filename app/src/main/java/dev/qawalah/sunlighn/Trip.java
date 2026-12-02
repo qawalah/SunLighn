@@ -56,6 +56,8 @@ final class Trip extends FrameLayout {
         /** 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): a landmark kept in a
          *  trip with no shot yet; the shot planned for it by hand takes its place (and its day in the plan) */
         boolean todo;
+        /** 4.28.4: a shot made to stay in no trip (kept when its trip was deleted, or saved as new from Shots): not given one */
+        transient boolean looseOnPurpose;
 
         Line(String id, String name, double youLat, double youLon, double subLat, double subLon, int mode) {
             this.id = id;
@@ -200,7 +202,10 @@ final class Trip extends FrameLayout {
         lines.addAll(loadLines(getContext()));
         trips.clear();
         trips.addAll(loadTrips(getContext()));
-        if (trips.isEmpty()) {                     // 4.12: the one trip of before becomes the first named one
+        // 4.28.4 (audit: "a trip nobody made": one saved shot gave a shelf card "Amman · Dec 2 to 4 · 1 shot"): only a phone
+        // that had the one trip of before 4.12 gets it as a named trip; a new phone starts with no trip
+        if (trips.isEmpty() && prefs.contains("trip_start") && !prefs.getBoolean("trips_named_once", false)) {
+            prefs.edit().putBoolean("trips_named_once", true).apply();
             Calendar today = midnight(System.currentTimeMillis());
             TripDef t = new TripDef();
             t.id = "t" + System.currentTimeMillis();
@@ -210,9 +215,10 @@ final class Trip extends FrameLayout {
             trips.add(t);
             saveTrips(getContext(), trips, t.id);
         }
+        prefs.edit().putBoolean("trips_named_once", true).apply();
         cur = picked(trips, prefs.getString("trip_pick", ""));
-        startDay = cur.start;
-        days = cur.days;
+        startDay = cur != null ? cur.start : midnight(System.currentTimeMillis()).getTimeInMillis();
+        days = cur != null ? cur.days : 3;
         if (!prefs.getBoolean("trips_assigned", false)) {          // 4.25: once
             if (assignTrips(lines, trips)) saveLines(getContext(), lines);
             prefs.edit().putBoolean("trips_assigned", true).apply();
@@ -303,8 +309,22 @@ final class Trip extends FrameLayout {
      */
     static boolean holds(TripDef t, Line l) {
         if (l.todo) return false;                      // 4.27: a landmark still to plan is not a shot of the trip
-        if (l.trip != null) return l.trip.equals(t.id);
-        return l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < t.start + t.days * 86_400_000L;
+        // 4.28.4 (audit: deleting a trip spread its shots into every trip on its days, trips made later too): a trip shows
+        // its own shots only. A shot saved by itself is given to a trip when it is saved (tripFor), never pulled in later
+        return l.trip != null && l.trip.equals(t.id);
+    }
+
+    /** 4.28.4: the trip a shot saved by itself joins: the one trip whose days hold its moment, else none. */
+    static String tripFor(Context c, Line l) {
+        if (l.todo || l.timeMs <= 0) return null;
+        String found = null;
+        for (TripDef t : loadTrips(c)) {
+            if (l.timeMs >= t.start && l.timeMs < t.start + t.days * 86_400_000L) {
+                if (found != null) return null;          // two trips hold that day: it is the user's to choose, not ours
+                found = t.id;
+            }
+        }
+        return found;
     }
 
     /**
@@ -452,6 +472,7 @@ final class Trip extends FrameLayout {
         l.tool = from.tool;          // 4.2: it was set and dropped here, so every shot reopened in Line up a street
         l.city = from.city;
         l.trip = from.trip;          // 4.25: the trip it was saved into
+        if (l.trip == null && !from.looseOnPurpose) l.trip = tripFor(c, l);   // 4.28.4: joins its trip once, when saved
         l.todo = from.todo;          // 4.27: a landmark kept to plan
         all.add(l);
         saveLines(c, all);
@@ -587,15 +608,18 @@ final class Trip extends FrameLayout {
         final TripDef shown = cur;
         for (Line l : lines) {
             if (l.todo) continue;                                                        // 4.27: not a shot yet
-            if (shown != null && l.trip != null && !l.trip.equals(shown.id)) continue;   // 4.25: another trip's shot
+            // 4.25: another trip's shot; 4.28.4: and a shot of no trip (a trip shows its own shots only)
+            if (shown != null && !shown.id.equals(l.trip)) continue;
             (l.timeMs > 0 ? timed : open).add(l);
         }
         final List<Line> snapshot = distinctLines(open);
         final long from = Math.max(startDay, System.currentTimeMillis()), to = endMs();
+        final long first = startDay;
         new Thread(() -> {
             List<Moment> out = new ArrayList<>();
             for (Line l : timed) {
-                if (l.timeMs < from || l.timeMs >= to) continue;          // outside the trip's days
+                // 4.28.4 (audit: the book of 5 next to a shelf count of 6): a shot already past today stays in its book, faded
+                if (l.timeMs < first || l.timeMs >= to) continue;         // outside the trip's days
                 double[] pos = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
                 out.add(new Moment(l, l.moon, new Astro.Hit(l.timeMs, pos[1], l.moon ? Astro.moonLit(l.timeMs) : 1)));
             }
@@ -733,8 +757,8 @@ final class Trip extends FrameLayout {
     private int shotsIn(TripDef t) {
         long end = t.start + t.days * 86_400_000L;
         int n = 0;
-        // as the book counts them: a shot on the trip's days, and a line saved with no time (it lines up any day)
-        for (Line l : lines) if (holds(t, l)) n++;
+        // 4.28.4: as the book shows them: its own shots on its days (past ones faded), and its lines saved with no time
+        for (Line l : lines) if (holds(t, l) && (l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < end)) n++;
         return n;
     }
 
@@ -1147,8 +1171,10 @@ final class Trip extends FrameLayout {
         TextView time = Ui.text(c, time(m), 26, 700, ink);
         time.setSingleLine(true);
         right.addView(time);
-        TextView side = Ui.text(c, side(m), 14, 700, bodyColour);
+        boolean past = m.hit.timeMs < System.currentTimeMillis();
+        TextView side = Ui.text(c, side(m) + (past ? " · past" : ""), 14, 700, bodyColour);
         right.addView(side);
+        if (past) card.setAlpha(0.55f);
         View rule = new View(c);
         rule.setBackgroundColor(ro ? p.readoutLine : p.line);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
@@ -1238,7 +1264,7 @@ final class Trip extends FrameLayout {
         double[] later = m.moon ? Astro.moon(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon)
                 : Astro.sun(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon);
         boolean rising = later[1] > m.hit.alt;
-        if (m.hit.alt <= 6) return m.moon ? (rising ? "Moonrise" : "Moonset") : (rising ? "Sunrise" : "Sunset");
+        if (Fmt.low(m.hit.alt)) return m.moon ? (rising ? "Moonrise" : "Moonset") : (rising ? "Sunrise" : "Sunset");
         return rising ? "Going up" : "Going down";
     }
 
@@ -1828,18 +1854,54 @@ final class Trip extends FrameLayout {
                     }
                 })
                 .setNegativeButton("Cancel", null);
-        if (t != null && trips.size() > 1) b.setNeutralButton("Delete trip", (d, i) -> {
-            trips.remove(t);
-            for (Line l : lines) if (t.id.equals(l.trip)) l.trip = null;   // 4.25: its shots belong to no trip now
-            reading = false;                             // 4.19: back on the shelf
-            prefs.edit().putBoolean("trip_reading", false).apply();
-            cur = trips.get(0);
+        if (t != null) b.setNeutralButton("Delete trip", (d, i) -> confirmDelete(t));
+        b.show();
+    }
+
+    /**
+     * 4.28.4 (audit: a trip was deleted at one tap, with no question and no Undo, and its shots spread into other trips):
+     * asked first, with its shots either gone with it or kept in Shots (in no trip; they never join another by themselves).
+     */
+    private void confirmDelete(TripDef t) {
+        int n = 0;
+        for (Line l : lines) if (t.id.equals(l.trip)) n++;
+        final int own = n;
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext(), p.night
+                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Delete " + t.name + "?")
+                .setNegativeButton("Cancel", null);
+        if (own == 0) {
+            b.setMessage("It has no shots.").setPositiveButton("Delete", (d, i) -> deleteTrip(t, false));
+        } else {
+            b.setMessage(own == 1 ? "It has 1 shot." : "It has " + own + " shots.")
+                    .setPositiveButton(own == 1 ? "Delete it and its shot" : "Delete it and its shots", (d, i) -> deleteTrip(t, true))
+                    .setNeutralButton("Keep the shots", (d, i) -> deleteTrip(t, false));
+        }
+        b.show();
+    }
+
+    private void deleteTrip(TripDef t, boolean withShots) {
+        trips.remove(t);
+        int gone = 0;
+        for (java.util.Iterator<Line> it = lines.iterator(); it.hasNext(); ) {
+            Line l = it.next();
+            if (!t.id.equals(l.trip)) continue;
+            if (withShots || l.todo) {
+                Reminders.removeLine(getContext(), l.id);
+                Photos.removeAll(getContext(), l.id);
+                it.remove();
+                gone++;
+            } else l.trip = null;                     // kept in Shots, in no trip
+        }
+        reading = false;                             // 4.19: back on the shelf
+        prefs.edit().putBoolean("trip_reading", false).apply();
+        cur = trips.isEmpty() ? null : trips.get(0);
+        if (cur != null) {
             startDay = cur.start;
             days = cur.days;
-            changed();
-            host.say("Trip deleted. Its shots stay in Shots.");
-        });
-        b.show();
+        }
+        changed();
+        host.say(withShots ? "Trip deleted, with its " + (gone == 1 ? "shot." : "shots.") : "Trip deleted. Its shots stay in Shots.");
     }
 
     private void changed() {

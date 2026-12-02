@@ -43,7 +43,24 @@ public class TripsOwnShotsTest {
         assertTrue(Trip.holds(amman, mine));
         assertFalse("another trip on the same days does not show it", Trip.holds(qassim, mine));
         Trip.Line loose = shot("loose", "Buraydah", START + DAY);
-        assertTrue("a shot named for no trip shows in every trip holding its day", Trip.holds(qassim, loose) && Trip.holds(amman, loose));
+        // 4.28.4 (audit: deleting a trip spread its shots into every trip on its days): a shot of no trip is in none
+        assertFalse("a shot named for no trip shows in no trip", Trip.holds(qassim, loose) || Trip.holds(amman, loose));
+    }
+
+    /** 4.28.4: a shot saved by itself joins the one trip holding its day, once; two trips on that day: neither. */
+    @Test public void aShotSavedByItselfJoinsItsOneTripWhenSaved() {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        Trip.TripDef a = Trip.addTrip(c, "Amman, Dec 2 to 4", START, 3);
+        Trip.Line l = Trip.addShot(c, shot("x", "Amman", START + DAY));
+        assertEquals(a.id, l.trip);
+        Trip.Line far = Trip.addShot(c, shot("y", "Amman", START + 20 * DAY));
+        assertNull("no trip holds its day", far.trip);
+        Trip.addTrip(c, "Qassim, Dec 2 to 4", START, 3);
+        Trip.Line both = Trip.addShot(c, shot("z", "Amman", START + DAY));
+        assertNull("two trips hold its day: it is not ours to choose", both.trip);
+        Trip.Line todo = shot("t", "Amman", START + DAY);
+        todo.todo = true;
+        assertNull(Trip.tripFor(c, todo));
     }
 
     @Test public void oldShotsGoToTheTripNamedAfterTheirCity() {

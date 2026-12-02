@@ -144,4 +144,10 @@ final class Fmt {
         long ma = (a + tz.getOffset(a)) % 86400000L, mb = (b + tz.getOffset(b)) % 86400000L;
         return ma <= mb ? new long[]{a, b} : new long[]{b, a};
     }
+
+    /**
+     * 4.28.4 (audit: at exactly 6° the card said "Going up" and the edit page "Sunrise"): one rule for every screen, on the
+     * height as it is shown (rounded): Sunset / Sunrise at 6° or less, going down / up above.
+     */
+    static boolean low(double alt) { return Math.round(alt) <= 6; }
 }

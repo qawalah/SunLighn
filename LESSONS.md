@@ -11,6 +11,14 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A fallback that adds items by date undoes a membership field.** 4.25 gave each shot its trip, but kept "a shot of no
+  trip shows in every trip on its days"; deleting a trip unnamed its shots, and they spread into every trip on those days,
+  later ones too. Belonging is decided once, when the item is made, and shown only from the field. (SunLighn, 2026-12-02) → DevStore
+- **Marks and answers come from one calculation.** The edit page marked distances from the body's highest point and answered from
+  the full search, so it said "works 20 m to 10 km" over "Nothing works". Derive the hints by running the same code the answer
+  runs. (SunLighn, 2026-12-02) → DevStore
+- **Never offer a time already past.** The planner searched from the first day's midnight, so at 15:04 it offered 07:30 today.
+  Every list of future moments starts from now. (SunLighn, 2026-12-02) → DevStore
 - **A Back rule covers every new way in: list the entry points and test Back from each in the same change.** The rule
   "Back returns to where the screen was opened from" was written in 4.20 for the planner; 4.27 then added Plan it (a
   trip's To plan opening Find the spot) and Back walked the tool's steps to Your subject instead of the trip. Each new

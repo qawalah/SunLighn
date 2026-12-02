@@ -518,7 +518,7 @@ final class Tutorial extends FrameLayout {
             anim.setInterpolator(null);    // linear: the parts below ease themselves
             anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
             // 3.11: a slow whole lets each part be seen; the gestures take longer, they have two halves
-            anim.setDuration(kind == A_SWITCH ? 2600 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS ? 3600 : 2800);
+            anim.setDuration(kind == A_SWITCH ? 3800 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS ? 3600 : 2800);
             anim.start();
         }
 
@@ -1246,32 +1246,49 @@ final class Tutorial extends FrameLayout {
             android.graphics.RectF box = new android.graphics.RectF(cx - half, cy - half * 0.8f, cx + half, cy + half * 0.8f);
             float trackY = box.top + 18 * k, trackH = 40 * k;
             android.graphics.RectF track = new android.graphics.RectF(box.left + 18 * k, trackY, box.right - 18 * k, trackY + trackH);
+            // 4.28.4 (audit: the first page rested on Moon while the app opens on Sun): Moon is tapped, then Sun again, so
+            // the picture ends as the app begins
             float tapX = track.centerX() + track.width() / 4f, tapY = track.centerY();
-            float open = ease(part(0.42f, 0.86f));
+            float backX = track.centerX() - track.width() / 4f;
+            float open = ease(part(0.24f, 0.52f)), close = ease(part(0.70f, 0.96f));
             float far = (float) Math.hypot(Math.max(tapX - box.left, box.right - tapX), box.bottom - tapY);
+            float farBack = (float) Math.hypot(Math.max(backX - box.left, box.right - backX), box.bottom - tapY);
 
             drawState(cv, box, track, false, k);
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(box, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
             if (open > 0f) {
                 cv.save();
                 android.graphics.Path hole = new android.graphics.Path();
                 hole.addCircle(tapX, tapY, far * open, android.graphics.Path.Direction.CW);
-                android.graphics.Path clip = new android.graphics.Path();
-                clip.addRoundRect(box, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
                 hole.op(clip, android.graphics.Path.Op.INTERSECT);
                 cv.clipPath(hole);
                 drawState(cv, box, track, true, k);
                 cv.restore();
             }
-            // the finger: a soft dot that presses and lets go
-            float press = part(0.26f, 0.42f), lift = part(0.48f, 0.62f);
+            if (close > 0f) {
+                cv.save();
+                android.graphics.Path hole = new android.graphics.Path();
+                hole.addCircle(backX, tapY, farBack * close, android.graphics.Path.Direction.CW);
+                hole.op(clip, android.graphics.Path.Op.INTERSECT);
+                cv.clipPath(hole);
+                drawState(cv, box, track, false, k);
+                cv.restore();
+            }
+            finger(cv, tapX, tapY, part(0.10f, 0.24f), part(0.28f, 0.40f), k);
+            finger(cv, backX, tapY, part(0.56f, 0.70f), part(0.74f, 0.86f), k);
+        }
+
+        /** A finger: a soft dot that presses and lets go. */
+        private void finger(Canvas cv, float x, float y, float press, float lift, float k) {
             if (press > 0f && lift < 1f) {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(Ui.withAlpha(p.text, (int) (60 * (1f - lift))));
-                cv.drawCircle(tapX, tapY, (14 + 8 * press) * k, paint);
+                cv.drawCircle(x, y, (14 + 8 * press) * k, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(1.5f * k);
                 paint.setColor(Ui.withAlpha(p.text, (int) (120 * (1f - lift))));
-                cv.drawCircle(tapX, tapY, (14 + 16 * lift) * k, paint);
+                cv.drawCircle(x, y, (14 + 16 * lift) * k, paint);
             }
         }
 

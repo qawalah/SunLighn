@@ -266,11 +266,11 @@ final class Planner {
         }
         double minLit = i.moon ? 0.5 : 0;
         List<Spots.Spot> all = new ArrayList<>();
-        if (i.light != Spots.RISES) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
-        if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        if (i.light != Spots.RISES) all.addAll(findAhead(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(findAhead(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         if (all.isEmpty()) {
-            r.why = i.moon ? "the moon is never that high and half lit on these days" : "the sun never stands that way on these days";
+            r.why = i.moon ? moonWhy(i, a, firstDay, days) : "the sun never stands that way on these days";
             return r;
         }
         int pick = -1;
@@ -409,7 +409,7 @@ final class Planner {
             one.lo = one.hi = h;
             one.dMin = a.dMin;
             one.dMax = a.dMax;
-            for (Spots.Spot o : Spots.find(i.moon, i.lat, i.lon, one, s.rises, day, 1, minLit)) {
+            for (Spots.Spot o : findAhead(i.moon, i.lat, i.lon, one, s.rises, day, 1, minLit)) {
                 if (Math.abs(o.timeMs - s.timeMs) < 6 * 3_600_000L) out.add(o);
             }
             if (out.size() >= ALONG_TRIES) break;
@@ -469,8 +469,8 @@ final class Planner {
         Spots.Ask a = ask(i, lens);
         double minLit = i.moon ? 0.5 : 0;
         List<Spots.Spot> all = new ArrayList<>();
-        if (i.light != Spots.RISES) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
-        if (i.light != Spots.SETS) all.addAll(Spots.find(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        if (i.light != Spots.RISES) all.addAll(findAhead(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(findAhead(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
         if (all.isEmpty()) return null;
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         Shot s = new Shot(i, all);
@@ -484,6 +484,42 @@ final class Planner {
     static boolean sameShot(Idea a, Idea b) {
         return a.name.equalsIgnoreCase(b.name) && a.moon == b.moon && a.behindYou == b.behindYou && a.light == b.light
                 && (a.behindYou || a.sits == b.sits);
+    }
+
+    /**
+     * 4.28.4 (audit: "Moon over the Roman Theatre" gave nothing, with no reason): why the moon gives no shot, said with
+     * numbers: thinner than half on the days it stands there, or never that way at those heights.
+     */
+    static String moonWhy(Idea i, Spots.Ask a, long firstDay, int days) {
+        List<Spots.Spot> any = new ArrayList<>();
+        if (i.light != Spots.RISES) any.addAll(findAhead(true, i.lat, i.lon, a, false, firstDay, days, 0));
+        if (i.light != Spots.SETS) any.addAll(findAhead(true, i.lat, i.lon, a, true, firstDay, days, 0));
+        if (any.isEmpty()) return "the moon never stands that way at those heights on these days";
+        double lo = 1, hi = 0;
+        for (Spots.Spot x : any) {
+            lo = Math.min(lo, x.lit);
+            hi = Math.max(hi, x.lit);
+        }
+        String lit = Math.round(lo * 100) == Math.round(hi * 100) ? Math.round(hi * 100) + "%"
+                : Math.round(lo * 100) + "% to " + Math.round(hi * 100) + "%";
+        return "the moon is only " + lit + " lit when it stands there on these days (half lit or more is needed)";
+    }
+
+    /** The clock the planner reads (a test can set it; 0: the phone's). */
+    static long clockForTests;
+
+    static long now() { return clockForTests > 0 ? clockForTests : System.currentTimeMillis(); }
+
+    /**
+     * 4.28.4 (audit: at 15:04 the plan offered 07:30 and 09:18 today): the spots of {@link Spots#find}, without those
+     * already past (or less than ten minutes away: too soon to get there).
+     */
+    static List<Spots.Spot> findAhead(boolean moon, double lat, double lon, Spots.Ask a, boolean rises, long from, int days,
+                                      double minLit) {
+        List<Spots.Spot> out = new ArrayList<>(Spots.find(moon, lat, lon, a, rises, from, days, minLit));
+        long soon = now() + 10 * 60_000L;
+        out.removeIf(x -> x.timeMs < soon);
+        return out;
     }
 
     /** 4.27.1: what an idea asks for, in a few words: "Sunset · the sun on top", "Moonrise · behind you". */
@@ -584,7 +620,7 @@ final class Planner {
      * changed) when that side never works then.
      */
     static boolean switchSide(Shot s, boolean rises, long from, int days, double[] camera) {
-        List<Spots.Spot> found = Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)), rises,
+        List<Spots.Spot> found = findAhead(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)), rises,
                 from, days, s.idea.moon ? 0.5 : 0);
         if (found.isEmpty()) return false;
         long was = s.spot().timeMs;
@@ -600,7 +636,7 @@ final class Planner {
      * picked; false when the body does not stand that way that day.
      */
     static boolean onDate(Shot s, long dayStart, double[] camera) {
-        List<Spots.Spot> found = Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)),
+        List<Spots.Spot> found = findAhead(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)),
                 s.spot().rises, dayStart, 1, s.idea.moon ? 0.5 : 0);
         if (found.isEmpty()) return false;
         Spots.Spot day = found.get(0);
@@ -634,7 +670,7 @@ final class Planner {
         Spots.Ask a = ask(s.idea, lenses(s.idea, camera));
         double minLit = s.idea.moon ? 0.5 : 0;
         boolean rises = s.spot().rises;
-        found.addAll(Spots.find(s.idea.moon, s.idea.lat, s.idea.lon, a, rises, from, days, minLit));
+        found.addAll(findAhead(s.idea.moon, s.idea.lat, s.idea.lon, a, rises, from, days, minLit));
         if (found.isEmpty()) return false;
         long was = s.spot().timeMs;
         s.days.clear();
@@ -649,7 +685,7 @@ final class Planner {
      */
     static List<Spots.Spot> rework(Idea i, boolean rises, long from, int days, double[] camera) {
         double minLit = i.moon ? 0.5 : 0;
-        List<Spots.Spot> found = new ArrayList<>(Spots.find(i.moon, i.lat, i.lon, ask(i, lenses(i, camera)), rises, from, days, minLit));
+        List<Spots.Spot> found = new ArrayList<>(findAhead(i.moon, i.lat, i.lon, ask(i, lenses(i, camera)), rises, from, days, minLit));
         found.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         return found;
     }
