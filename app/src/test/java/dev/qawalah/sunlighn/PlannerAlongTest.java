@@ -138,4 +138,21 @@ public class PlannerAlongTest {
         assertTrue(Fmt.low(6.4));
         assertTrue(!Fmt.low(6.6));
     }
+
+    /** 4.30 (owner: "all recommendations": a planner that never comes back empty): an idea asked too narrowly (the sun
+     *  60° up on the top in Seville's winter) gives nothing; widened, it gives a shot. */
+    @Test public void aNarrowIdeaWidenedGivesAShot() {
+        Planner.Idea i = torre(Spots.ON_TOP, false);
+        i.lo = 60;
+        i.hi = 62;
+        i.light = Spots.SETS;
+        Planner.Plan narrow = Planner.assemble(Collections.singletonList(i), FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
+        assertEquals(0, narrow.shots.size());
+        java.util.List<Planner.Idea> wide = Planner.widened(Collections.singletonList(i), A7C);
+        assertEquals(Spots.ANY, wide.get(0).light);
+        assertEquals(Spots.HEIGHT, wide.get(0).sits);
+        assertEquals(0, wide.get(0).lo, 0);
+        Planner.Plan p = Planner.assemble(wide, FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
+        assertTrue("widened gives a shot", p.shots.size() >= 1);
+    }
 }

@@ -707,7 +707,12 @@ final class Planner {
 
     /** 4.21: an edited idea and the days it works become the shot's, on the day nearest the one it had. */
     static void apply(Shot s, Idea i, List<Spots.Spot> found, double[] camera) {
-        long was = s.spot().timeMs;
+        apply(s, i, found, camera, s.spot().timeMs);
+    }
+
+    /** 4.30: the same, on the day nearest a moment chosen on the edit page. */
+    static void apply(Shot s, Idea i, List<Spots.Spot> found, double[] camera, long want) {
+        long was = want;
         Idea o = s.idea;
         o.height = i.height; o.heightFrom = i.heightFrom; o.behindYou = i.behindYou; o.sits = i.sits; o.lo = i.lo; o.hi = i.hi;
         o.moon = i.moon;
@@ -1107,10 +1112,44 @@ final class Planner {
             return problem(c, i, s) == null;
         };
         Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy, view);
+        if (p.shots.isEmpty() && !a.ideas.isEmpty()) {
+            // 4.30 (owner: "all recommendations": a planner that never comes back empty): nothing worked as asked, so the
+            // same ideas are tried again wider, and the plan says what was widened
+            progress.detail("Nothing worked as asked: trying any light, more heights and any distance");
+            Plan wide = assemble(widened(a.ideas, range), r.firstDay, r.days, range, r.tz, a.busy, view);
+            if (!wide.shots.isEmpty()) {
+                wide.note = WIDENED;
+                wide.trace.addAll(0, p.trace);
+                p = wide;
+            }
+        }
         progress.step("Sharing out the days");
         progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"
                 + (p.busy.isEmpty() ? "" : ", none in your plans") + (p.leftOut.isEmpty() ? "" : "; " + p.leftOut.size() + " left out"));
-        p.note = a.note;
+        p.note = p.note.isEmpty() ? a.note : a.note.isEmpty() ? p.note : p.note + " " + a.note;
         return p;
+    }
+
+    static final String WIDENED = "Nothing worked as asked, so the plan was widened: any light (sunset or sunrise), "
+            + "the sun or moon anywhere from the horizon to 20° up, and any distance your camera frames.";
+
+    /** 4.30: the ideas with the light, the heights, where the body sits and the distances let go (the body, the side
+     *  and the subject kept): the second try when nothing worked as asked. */
+    static List<Idea> widened(List<Idea> ideas, double[] camera) {
+        List<Idea> out = new ArrayList<>();
+        for (Idea i : ideas) {
+            Idea w = i.copy();
+            w.light = Spots.ANY;
+            w.lo = 0;
+            w.hi = Math.max(20, i.hi);
+            if (w.sits == Spots.ON_TOP || w.sits == Spots.MIDDLE) w.sits = Spots.HEIGHT;
+            w.lensLo = camera[0];
+            w.lensHi = camera[1];
+            w.distLo = 0;
+            w.distHi = 0;
+            w.fixedDist = 0;
+            out.add(w);
+        }
+        return out;
     }
 }

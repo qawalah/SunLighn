@@ -3717,9 +3717,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double[] later = moon ? Astro.moon(ms + 600_000L, you.getLatitude(), you.getLongitude())
                 : Astro.sun(ms + 600_000L, you.getLatitude(), you.getLongitude());
         boolean rising = later[1] > pos[1];
-        String side = Fmt.low(pos[1]) ? (moon ? (rising ? "Moonrise " : "Moonset ") : (rising ? "Sunrise " : "Sunset "))
-                : (moon ? "Moon " : "Sun ") + (rising ? "going up " : "going down ");
-        String sub = side + shotWhere(ms, moon) + " · " + up(h) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
+        double m0 = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
+        // 4.30: the same words as a plan's and a trip's card (Fmt.shotLine)
+        String sub = Fmt.shotLine(moon, rising, pos[1], lit, m0, " " + shotWhere(ms, moon));
         String wd = Fmt.weekday(this, ms, tz);    // the time is the answer: never cut for a long weekday (Ali, 3.3)
         double back = Astro.bearing(subject.getLatitude(), subject.getLongitude(), you.getLatitude(), you.getLongitude());
         double m = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
@@ -4162,8 +4162,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         afterChoice();
                     })
                     .setNeutralButton("New shot", (d, w) -> {
+                        // 4.30 (owner: "keep Replace or New, I might want multiple angles"): the new angle joins the same
+                        // trip as the shot it came from, so both sit side by side in its book
+                        newShotTrip = from.trip;
+                        newShotCity = from.city;
                         setOrigin(null);
                         saveShot(tell);
+                        newShotTrip = null;
+                        newShotCity = null;
                         afterChoice();
                     })
                     .setNegativeButton("Cancel", (d, w) -> afterSaveChoice = null)
@@ -4182,6 +4188,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         draft.panDeg = onMap.panDeg;             // as framed (3.3)
         draft.pitch = onMap.pitch;
         draft.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : Flow.LINE;
+        if (newShotTrip != null) draft.trip = newShotTrip;   // 4.30: a second angle of a trip's shot stays in that trip
+        if (newShotCity != null) draft.city = newShotCity;
         Trip.Line l = Trip.addShot(this, draft);
         mapLineIs(l);
         setSavedShot(l.id);
@@ -4197,6 +4205,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         buildSheet();
         return l;
     }
+
+    /** 4.30: while New shot saves a second angle: the trip and city of the shot it came from. */
+    private String newShotTrip, newShotCity;
 
     private void afterChoice() {
         Runnable r = afterSaveChoice;

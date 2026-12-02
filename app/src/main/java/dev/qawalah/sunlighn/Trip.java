@@ -710,8 +710,22 @@ final class Trip extends FrameLayout {
                 }
                 if (Covers.lastError != null && Covers.working.isEmpty()) note(Covers.lastError);
             }
+            // 4.30 (owner: "go ahead … all recommendations"): a trip's shots live in its book; here each trip is one row that
+            // opens it, and the list below holds only the shots of no trip
+            List<TripDef> order = new ArrayList<>(trips);
+            order.sort((a, b) -> Long.compare(a.start, b.start));
+            boolean anyTrip = false;
+            for (TripDef t : order) {
+                int n = 0;
+                for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) n++;
+                if (n == 0) continue;
+                if (!anyTrip) dayHeading("In your trips");
+                anyTrip = true;
+                body.addView(tripRow(t, n), rowParams());
+            }
             List<Line> real = new ArrayList<>();
-            for (Line l : lines) if (!l.todo) real.add(l);               // 4.27: a landmark to plan lives in its trip
+            for (Line l : lines) if (!l.todo && l.trip == null) real.add(l);   // 4.27: to plan lives in its trip; 4.30: so do its shots
+            if (anyTrip && !real.isEmpty()) dayHeading("Shots by themselves");
             java.util.LinkedHashMap<String, List<Line>> cities = byCity(real);
             for (java.util.Map.Entry<String, List<Line>> e : cities.entrySet()) {
                 cityHeading(e.getKey(), e.getValue().size() == 1 ? "1 shot" : e.getValue().size() + " shots", e.getValue().get(0));
@@ -1172,7 +1186,12 @@ final class Trip extends FrameLayout {
         time.setSingleLine(true);
         right.addView(time);
         boolean past = m.hit.timeMs < System.currentTimeMillis();
-        TextView side = Ui.text(c, side(m) + (past ? " · past" : ""), 14, 700, bodyColour);
+        double dist = Astro.distance(m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
+        // 4.30: the same words as Your shot and a plan's card (Fmt.shotLine)
+        TextView side = Ui.text(c, Fmt.shotLine(m.moon, rising(m), m.hit.alt, m.hit.lit, dist, "") + (past ? " · past" : ""),
+                13.5f, 700, bodyColour);
+        side.setMaxLines(2);
+        side.setEllipsize(android.text.TextUtils.TruncateAt.END);
         right.addView(side);
         if (past) card.setAlpha(0.55f);
         View rule = new View(c);
@@ -1185,13 +1204,6 @@ final class Trip extends FrameLayout {
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
         right.addView(what);
-        double dist = Astro.distance(m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
-        String alt = m.hit.alt < 0.5 ? "on the horizon" : Math.round(m.hit.alt) + "° up";
-        TextView more = Ui.text(c, "Distance " + Fmt.distance(dist) + " · " + alt + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "% lit" : ""),
-                12.5f, 400, soft);
-        more.setSingleLine(true);
-        more.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        right.addView(more);
         TextView where = Ui.text(c, (m.moon ? "Moon " : "Sun ") + m.line.whereAt(), 12.5f, 400, soft);
         where.setSingleLine(true);
         right.addView(where);
@@ -1260,12 +1272,12 @@ final class Trip extends FrameLayout {
     }
 
     /** Sunset, Sunrise (or the moon's) when low, else going down or up: the side of the day by the height (3.25, B-11). */
-    private String side(Moment m) {
+    private String side(Moment m) { return Fmt.side(m.moon, rising(m), m.hit.alt); }
+
+    private static boolean rising(Moment m) {
         double[] later = m.moon ? Astro.moon(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon)
                 : Astro.sun(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon);
-        boolean rising = later[1] > m.hit.alt;
-        if (Fmt.low(m.hit.alt)) return m.moon ? (rising ? "Moonrise" : "Moonset") : (rising ? "Sunrise" : "Sunset");
-        return rising ? "Going up" : "Going down";
+        return later[1] > m.hit.alt;
     }
 
 
@@ -1306,6 +1318,40 @@ final class Trip extends FrameLayout {
         sp.setSpan(new android.text.style.ForegroundColorSpan(moon ? p.violet : p.amber), at, at + w.length(), 0);
         sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + w.length(), 0);
         return sp;
+    }
+
+    /** 4.30: a trip in the Shots tab: its name, its days and how many shots; a tap opens its book. */
+    private View tripRow(TripDef t, int shots) {
+        Context c = getContext();
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12));
+        row.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(Ui.icon(c, Ui.Icon.TRIP, p.accent));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24));
+        il.setMarginEnd(Ui.dp(c, 12));
+        row.addView(ic, il);
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.text(c, t.name, 16, 700, p.text);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(name);
+        words.addView(Ui.text(c, dateRange(t.start, t.days) + " · " + (shots == 1 ? "1 shot" : shots + " shots"), 13, 400, p.muted));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.ImageView go = new android.widget.ImageView(c);
+        go.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_RIGHT, p.muted));
+        row.addView(go, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        row.setClickable(true);
+        Ui.pressable(row);
+        row.setContentDescription("Open the trip " + t.name + ", " + shots + (shots == 1 ? " shot" : " shots"));
+        row.setOnClickListener(v -> {
+            tab = 1;
+            prefs.edit().putInt("saved_tab3", 1).apply();
+            openBook(t, row);
+        });
+        return row;
     }
 
     private View shotRow(Line l) {

@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Say one thing in one set of words.** Your shot said "Sunset at Big Ben · 2° up", the plan card "Afternoon, going down ·
+  7.4° up" and the trip card "Distance 452 m · 7° up", so the same shot read as three. One formatter (`Fmt.shotLine`) for
+  every place that describes it. (SunLighn, 2026-12-02) → DevStore
+- **An empty answer is a failure of the asker, not the user.** The planner could return no shot at all when every idea was
+  asked too narrowly; widen what was asked by itself, and say what was widened. (SunLighn, 2026-12-02) → DevStore
 - **A fallback that adds items by date undoes a membership field.** 4.25 gave each shot its trip, but kept "a shot of no
   trip shows in every trip on its days"; deleting a trip unnamed its shots, and they spread into every trip on those days,
   later ones too. Belonging is decided once, when the item is made, and shown only from the field. (SunLighn, 2026-12-02) → DevStore

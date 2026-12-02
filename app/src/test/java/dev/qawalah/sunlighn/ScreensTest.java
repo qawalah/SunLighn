@@ -1461,6 +1461,59 @@ public class ScreensTest {
     }
 
     /**
+     * 4.30 (owner: "all recommendations": test the flow before each release): a sunset asked of the planner, saved as a
+     * trip, opened from its book and back, edited and back, and found in Saved's Shots under its trip, not loose.
+     */
+    @Test public void aSunsetPlannedEndsInItsTripBook() throws Exception {
+        fresh(null, null, null);
+        Planner.fake = r -> Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"ideas\":["
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,"
+                + "\"body\":\"sun\",\"sits\":\"horizon\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":0,"
+                + "\"height_high\":6,\"lens_low_mm\":24,\"lens_high_mm\":200,\"why\":\"The sun going down by the tower.\"}]}", r.bodies);
+        try {
+            prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
+            goHome();
+            click(byDescription("AI planner"));
+            click(find("Make the plan"));
+            waitForPrefix("Save the trip · ");
+            // one answer card: the plan's card says the shot in Fmt.shotLine's words
+            assertNotNull("the plan card says Sunset", walk(root(), "Sunset · ", true, false));
+            click(walk(root(), "Save the trip · ", true, false));
+            idle();
+            View card = describedFrom("Big Ben, Sunset");
+            assertNotNull("the trip's book shows the sunset", card);
+            assertNotNull("the trip's card says it the same way", walk(root(), "Sunset · ", true, false));
+            shot("45-flow-book");
+            click(card);
+            idle();
+            act.onBackPressed();                                  // Your shot: back to the book
+            idle();
+            assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
+            click(byDescription("Edit Big Ben"));
+            idle();
+            assertNotNull("the edit page leads with the plain choices", find("Closer"));
+            assertNotNull(find("More choices ▾"));
+            assertNull("the sliders are folded", findOrNull("Where it sits on the subject"));
+            shot("46-flow-edit");
+            click(find("More choices ▾"));
+            idle();
+            assertNotNull(find("Fewer choices ▴"));
+            act.onBackPressed();                                  // the edit page: back to the book, nothing changed
+            idle();
+            assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
+            act.onBackPressed();                                  // the book closes onto the shelf
+            idle();
+            click(tab("Shots"));
+            idle();
+            assertNotNull("the trip is a row in Shots", findOrNull("In your trips"));
+            assertNull("its shot is not repeated loose", findOrNull("Shots by themselves"));
+            shot("47-flow-shots");
+        } finally {
+            Planner.fake = null;
+        }
+    }
+
+    /**
      * 4.3 (owner: "in the trip view show a map showing all locations and numbering them in sequence"): the Trip tab has a
      * map of every place you stand, numbered in the list's order, and each moment row carries its place's number.
      */

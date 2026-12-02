@@ -766,15 +766,14 @@ final class PlannerScreen extends FrameLayout {
         top.addView(edit);
         top.addView(remove);
         card.addView(top);
-        String side = sp.rises ? (i.moon ? "Moonrise" : "Sunrise") : (i.moon ? "Moonset" : "Sunset");
-        if (!Fmt.low(sp.alt)) side = sp.rises ? "Morning, going up" : (i.moon ? "Going down" : "Afternoon, going down");
         String sits = i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
                 ? "behind its middle" : i.sits == Spots.HEIGHT ? "behind it" : "just on top";
         // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
         Cameras.Camera which = Cameras.forLens(request.cameras, shot.lens);
         String lens = which == null ? Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")" : which.say(shot.lens);
-        String detail = side + " · " + String.format(Locale.US, "%.1f° up", sp.alt) + " · " + sits
-                + (i.moon ? " · " + Math.round(sp.lit * 100) + "% lit" : "") + "\nDistance " + Fmt.distance(sp.dist) + " · " + lens;
+        // 4.30: the same words as Your shot and a trip's card (Fmt.shotLine), then how it is framed
+        String detail = Fmt.shotLine(i.moon, sp.rises, sp.alt, sp.lit, sp.dist, "") + "\n" + sits.substring(0, 1).toUpperCase(Locale.ROOT)
+                + sits.substring(1) + " · " + lens;
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
         // 4.7 (owner: "the tower is much shorter than what the AI assumed"): the height, where it came from, and a key
         LinearLayout hr = new LinearLayout(c);
@@ -1378,13 +1377,24 @@ final class PlannerScreen extends FrameLayout {
             for (Planner.Shot s : pl.shots) if (one.equals(s.lineId)) {
                 editShot = s;
                 draft = startDraft(s);
+                editRises = null;
+                editWant = 0;
+                editMore = false;
                 editOnly = true;
                 stage = EDIT;
             }
         }
     }
 
+    /** 4.30 (owner: "all recommendations": fewer knobs on the edit page): the side and day chosen, and the folded choices. */
+    private Boolean editRises;
+    private long editWant;
+    private boolean editMore;
+
     private void openEdit(Planner.Shot shot, boolean fromTrip) {
+        editRises = null;
+        editWant = 0;
+        editMore = false;
         editShot = shot;
         draft = startDraft(shot);
         editOnly = fromTrip;
@@ -1483,9 +1493,11 @@ final class PlannerScreen extends FrameLayout {
         Planner.Shot shot = editShot;
         Planner.Idea d = draft;
         double[] cam = request.range();
-        boolean rises = shot.spot().rises;
+        boolean rises = editRises != null ? editRises : shot.spot().rises;
+        long wantMs = editWant > 0 ? editWant : shot.spot().timeMs;
         add(Ui.text(c, "Edit the shot", 13, 600, p.muted), 6);
         add(Ui.text(c, d.name, 22, 700, p.text), 2);
+        final int simpleAt = body.getChildCount();          // 4.30: the three plain choices go here, the rest folds below
 
         // 4.24 (owner: "I don't see an option anywhere to change from moon to sun"): the body first
         add(Ui.segmented(c, p, new String[]{"Sun", "Moon"}, d.moon ? 1 : 0, k -> {
@@ -1582,9 +1594,64 @@ final class PlannerScreen extends FrameLayout {
         hk.setOnClickListener(v -> askDraftHeight());
         hr.addView(hk);
         add(hr, 16);
+        final int moreTo = this.body.getChildCount();
 
         // the answer, worked out from the choices above
         java.util.List<Spots.Spot> found = Planner.rework(d, rises, request.firstDay, request.days, cam);
+        // 4.30 (owner: "all recommendations": the edit page had too many knobs): three plain choices first (the day, the
+        // side of the day, closer or farther); everything else folds under More choices
+        for (int k = simpleAt; k < moreTo && !editMore; k++) this.body.getChildAt(k).setVisibility(View.GONE);
+        LinearLayout simple = new LinearLayout(c);
+        simple.setOrientation(LinearLayout.VERTICAL);
+        String body0 = d.moon ? "Moon" : "Sun";
+        simple.addView(Ui.segmented(c, p, new String[]{d.moon ? "Moonset" : "Sunset", d.moon ? "Moonrise" : "Sunrise"}, rises ? 1 : 0, k -> {
+            editRises = k == 1;
+            editWant = 0;
+            redrawEdit();
+        }));
+        if (!found.isEmpty()) {
+            String[] dayWords = new String[found.size()];
+            int pick = 0;
+            for (int k = 0; k < found.size(); k++) {
+                dayWords[k] = Fmt.dayShort(c, found.get(k).timeMs, request.tz) + " · " + Fmt.time(c, found.get(k).timeMs, request.tz);
+                if (Math.abs(found.get(k).timeMs - wantMs) < Math.abs(found.get(pick).timeMs - wantMs)) pick = k;
+            }
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.topMargin = Ui.dp(c, 12);
+            simple.addView(Ui.dropdown(c, p, "Day", dayWords, pick, k -> {
+                editWant = found.get(k).timeMs;
+                redrawEdit();
+            }), dl);
+        }
+        LinearLayout near = new LinearLayout(c);
+        TextView closer = Ui.button(c, p, "Closer", false), farther = Ui.button(c, p, "Farther", false);
+        closer.setContentDescription("Stand closer (a higher " + body0.toLowerCase(Locale.ROOT) + " when it sits on the subject)");
+        farther.setContentDescription("Stand farther");
+        java.util.function.DoubleConsumer step = f -> {
+            double now = Math.sqrt(Math.max(1, d.distLo) * Math.max(1, d.distHi));
+            setDistance(d, Math.max(Spots.NEAREST, Math.min(d.maxDist, now * f)));
+            redrawEdit();
+        };
+        closer.setOnClickListener(v -> step.accept(1 / 1.3));
+        farther.setOnClickListener(v -> step.accept(1.3));
+        near.addView(closer, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
+        fl.setMarginStart(Ui.dp(c, 8));
+        near.addView(farther, fl);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+        nl.topMargin = Ui.dp(c, 12);
+        simple.addView(near, nl);
+        TextView moreRow = Ui.text(c, (editMore ? "Fewer choices ▴" : "More choices ▾") , 14, 600, p.accent);
+        moreRow.setContentDescription(editMore ? "Fold the other choices" : "More choices: the body, where it is and sits, the sliders, the height");
+        moreRow.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 4));
+        moreRow.setOnClickListener(v -> {
+            editMore = !editMore;
+            redrawEdit();
+        });
+        simple.addView(moreRow);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.topMargin = Ui.dp(c, 14);
+        this.body.addView(simple, simpleAt, sl);
         String sideName = rises ? (d.moon ? "Moonrise" : "Sunrise") : (d.moon ? "Moonset" : "Sunset");
         if (found.isEmpty()) {
             add(Ui.note(c, p, Ui.Icon.WARNING, (coupled && !okD.isEmpty() ? "Not at this distance: pick one of the marked ones."
@@ -1593,7 +1660,7 @@ final class PlannerScreen extends FrameLayout {
                     .color(p.bad), 18);
         } else {
             Spots.Spot best = found.get(0);
-            long was = shot.spot().timeMs;
+            long was = wantMs;
             for (Spots.Spot sp : found) if (Math.abs(sp.timeMs - was) < Math.abs(best.timeMs - was)) best = sp;
             // 4.25 (audit: "Going down" on the card, "Sunset" here for the same 16:54): named by the height, as everywhere
             String named = !Fmt.low(best.alt) ? (rises ? "Going up" : "Going down") : sideName;
@@ -1611,7 +1678,7 @@ final class PlannerScreen extends FrameLayout {
                 return;
             }
             double wasDist = shot.spot().dist;
-            Planner.apply(shot, d, f, cam);
+            Planner.apply(shot, d, f, cam, wantMs);
             if (editOnly) {
                 saveOne(shot);
                 return;
