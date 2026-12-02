@@ -1184,7 +1184,8 @@ final class Trip extends FrameLayout {
         right.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 10));
         TextView time = Ui.text(c, time(m), 26, 700, ink);
         time.setSingleLine(true);
-        right.addView(time);
+        Ui.figures(c, time, 500);
+        right.addView(Ui.withMark(c, p, time, m.hit.alt, m.moon));
         boolean past = m.hit.timeMs < System.currentTimeMillis();
         double dist = Astro.distance(m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
         // 4.30: the same words as Your shot and a plan's card (Fmt.shotLine)

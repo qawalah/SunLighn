@@ -637,7 +637,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     0, 0.94f, 0, 0, 9,
                     0, 0, 0.91f, 0, 6,
                     0, 0, 0, 1, 0}));
-        } else if (p.readoutLike()) {
+        } else if (p.readoutLike() || p.design == Ui.ALMANAC) {
             cm.setSaturation(terrain ? 0.45f : 0.3f);       // grey, so the line and the keys lead
             cm.postConcat(new ColorMatrix(new float[]{
                     0.95f, 0, 0, 0, 9,
@@ -2121,7 +2121,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         big.setLetterSpacing(-0.02f);
         big.setFontFeatureSettings("tnum");
         big.setSingleLine(true);
-        row.addView(big, new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.figures(this, big, 500);
+        row.addView(Ui.withMark(this, p, big, first.alt, moon), new LinearLayout.LayoutParams(0, -2, 1f));
         View hair = new View(this);
         hair.setBackgroundColor(p.line);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(this, 1)), Ui.dp(this, 40));
@@ -4434,7 +4435,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : line ? "Next: where you stand." : flow.tool == Flow.BUILD
                 ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".") + " Drag the pin to move it.";
         sheet.head.addView(note(pt != null ? Ui.Icon.MOVE : Ui.Icon.INFO, how), top(6));
-        if (p.design == Ui.POCKET && (you != null || subject != null)) {
+        if (p.pocketLike() && (you != null || subject != null)) {
             // Pocket map (3.7): the map key names what is on the map.
             LinearLayout key = Ui.mapKey(this, p);
             if (you != null) Ui.keyRow(this, p, key, Ui.Swatch.YOU, "You", "on the map");

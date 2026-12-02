@@ -240,12 +240,16 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   `ic_tool_build` (a viewfinder, the sun just on top of the subject). (`ic_tool_stand` went with Where to stand.) The sun and moon
   pictures (`Ui.GlyphView`) and the pin (`Ui.drawPin`) are drawn in the same style. Font: IBM Plex Sans Arabic,
   bundled in `assets/fonts` (SIL OFL, licence beside it); weight carries the hierarchy, never a second typeface.
-- **Design** (3.7, `Ui.design`, Settings, a two-part switch since 4.13): **Pocket map** (the default: a printed city
+- **Design** (3.7, `Ui.design`, Settings, a two-part switch since 4.13, three parts since 4.31): **Pocket map** (the default: a printed city
   map, paper and map greys, the line in the body's colour, Home a booklet cover with the body as a quarter disc, a
   **map key** under the answer: `Ui.mapKey`/`keyRow`) and **Readout** (a handheld navigator: grey case, a graphite
   **readout** with the answer in large figures and three numbers under it, round keys: `Ui.readout`, `cells`,
   `roundKey`, `namedKey`). Mock-ups in `docs/design/redesign-2026-11-16.html`. **Classic** (3.6) and **Appliance** (3.19)
-  and their code went in 4.13 (owner); a phone left on either opens in Pocket map.
+  and their code went in 4.13 (owner); a phone left on either opens in Pocket map. **Almanac** (4.31, stored as 4,
+  `Ui.ALMANAC`, `Ui.almanac`): Pocket map's layouts on one graphite ramp; the accent only for the main key, the line and
+  the moment (`Palette.mark()`: selections in ink); sizes on 12/14/16/20/28/40 (`Ui.scaled`), weights up to 600, spacing
+  on a 4 dp grid (`Ui.dp`), times in IBM Plex Mono (`Ui.figures`), and the **horizon mark** (`Ui.horizonMark`,
+  `withMark`): the body at its height over a short horizon, beside a moment (When's soonest, a plan card, a trip's card).
 - `Ui.java` colours and shapes from the DevStore design language (`docs/design/DESIGN.md` in DevStore): navy night
   and pale day themes, one accent (rewritten in place when the body changes; never captured), flat bordered surfaces, drawn line icons, route green and blue for the line.
 - Map looks: `Map` (OpenStreetMap, tinted navy at night), `Terrain` (OpenTopoMap), `Clear streets` (Humanitarian
@@ -300,7 +304,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout, 4.13); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -394,7 +398,7 @@ weekday in full, never "Sun"), "Nov 22" where a line is short, ranges "Nov 18 to
 and **Trip** (the days away). **Moment** = one time the sun or moon sits on a line. **Reminder** = a shot's
 notification. **Where to stand** = no longer a tool (3.6): the words say where to stand, Build the shot finds it;
 its Light names stay: **Sunset, Sunrise** or **Moonset, Moonrise** (for the body chosen). **On foot /
-Drone** = whether spots are kept to land. **Design** (3.7) = the look chosen in Settings (Pocket map, Readout since 4.13); **map key** and **readout** name their
+Drone** = whether spots are kept to land. **Design** (3.7) = the look chosen in Settings (Pocket map, Readout since 4.13, Almanac since 4.31); **horizon mark** (in code) = Almanac's signature; **map key** and **readout** name their
 signature blocks in code only. **AR** (3.26, was "Compass", before that "Live") = the viewfinder follows the phone (with the
 camera behind it when allowed, 3.5). **3D map** (3.15) = the tilted map with the buildings standing up (the key and the setting). **Landmark** = anything you can see whose place you tap on the map, used
 to **Calibrate the compass**.
@@ -773,6 +777,25 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 4.31.0 (2026-12-02)
+Owner, with the unslop skill (by @heydamir) installed: "Make an alternative improved theme using the skill", then, of the
+proposal (an audit and a direction called Almanac), "Build Almanac and release". Claude's calls (not yet confirmed):
+- **The audit** (light slop): about 25 text sizes and weights 300 to 700, tracked capitals (Settings' card titles, Home's
+  Manual planner), spacing off a 4 dp grid (6, 10, 14, 22), the accent on every selection, and the system blue and green.
+- **Almanac is a third Design**, not a change to the other two: a printed sun-and-moon almanac and a photographer waiting
+  at dusk. Character: exact, patient, a little warm. Graphite surfaces day and night (`#F4F4F2` / `#141415`), hairlines,
+  You a toned blue, warnings a toned red. The accent (the body's amber or violet) is kept for the main key, the line and
+  the moment; tabs, switches and the tab bar mark the selection in ink. Capitals and tracking go (sentence case).
+- **Done centrally** in `Ui`, so every screen follows without its own code: `Ui.text` and notes snap sizes to the scale
+  (the nearest, the smaller on a tie, so nothing outgrows its room), `Ui.font` draws 700 as 600 and 600 as 500, `Ui.dp`
+  snaps whole values above 4 to the 4 dp grid (the smaller step). Text sized elsewhere by hand is not snapped.
+- **Mono figures**: IBM Plex Mono (SIL OFL, licence beside it in `assets/fonts`) for When's soonest time, a trip's and a
+  plan's card times, and the viewfinder's time. The APK grows by about 270 KB.
+- **The horizon mark** beside those moments; on a plan card it takes the place of the small sun or moon icon.
+- The map is graded grey (Readout's), so the line and the moments lead. The viewfinder's scene is unchanged (it is the
+  moment). The Home cover keeps its disc. Pocket map stays the default.
+- Not seen on a phone: the screen tests' pictures only (`ScreensTest.designs`, `30-almanac-*`).
 
 ## Decisions for 4.30.0 (2026-12-02)
 Owner, after asking what would make the app less difficult (five answers): "Keep the replace/or new, it is good for me cuz i

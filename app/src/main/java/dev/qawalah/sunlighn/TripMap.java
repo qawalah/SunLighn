@@ -133,10 +133,10 @@ final class TripMap extends FrameLayout {
             for (int i = 0; i < stops.size(); i++) {
                 Point a = at.get(i), b = m.getProjection().toPixels(new GeoPoint(stops.get(i).subLat, stops.get(i).subLon), null);
                 paint.setStrokeWidth(2.5f * k);
-                paint.setColor(Ui.withAlpha(Ui.ROUTE_GREEN, 170));
+                paint.setColor(Ui.withAlpha(Ui.routeGreen(), 170));
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.ROUTE_BLUE);
+                paint.setColor(Ui.routeBlue());
                 c.drawCircle(b.x, b.y, 4 * k, paint);
                 paint.setStyle(Paint.Style.STROKE);
             }

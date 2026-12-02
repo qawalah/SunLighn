@@ -215,8 +215,9 @@ public class ScreensTest {
 
     /** 3.7: the designs (Classic, Pocket map, Readout; Appliance since 3.19), day and night: Home, When and Your shot. */
     @Test public void designs() throws Exception {
-        String[] names = {"classic", "pocket", "readout"};   // 4.13: Appliance went too
+        String[] names = {"classic", "pocket", "readout", "appliance", "almanac"};   // 4.13: Appliance went; 4.31: Almanac (4)
         for (int d = 1; d < names.length; d++) {          // 4.10: Classic went
+            if (d == 3) continue;
             for (int theme = 1; theme <= 2; theme++) {
                 RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
                         .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putInt("design", d).putInt("theme", theme)

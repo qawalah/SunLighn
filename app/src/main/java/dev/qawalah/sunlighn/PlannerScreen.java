@@ -753,6 +753,15 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams wtl = new LinearLayout.LayoutParams(-2, -2);
         wtl.setMarginStart(Ui.dp(c, 6));
         when.addView(wt, wtl);
+        View mark = Ui.horizonMark(c, p, sp.alt, i.moon);   // 4.31 Almanac: the horizon mark in place of the body's icon
+        if (mark != null) {
+            bi.setVisibility(View.GONE);
+            wtl.setMarginStart(0);
+            Ui.figures(c, wt, 500);
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20));
+            ml.setMarginStart(Ui.dp(c, 8));
+            when.addView(mark, ml);
+        }
         words.addView(when);
         words.addView(Ui.text(c, i.name, 17, 700, p.text));
         top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));

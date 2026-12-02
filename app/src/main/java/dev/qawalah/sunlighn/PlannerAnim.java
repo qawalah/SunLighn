@@ -110,7 +110,7 @@ final class PlannerAnim extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFFFFFFFF);
             c.drawCircle(px, py - r, r + 1.8f * k, paint);
-            paint.setColor(step >= 3 ? body : Ui.ROUTE_BLUE);
+            paint.setColor(step >= 3 ? body : Ui.routeBlue());
             c.drawCircle(px, py - r, r, paint);
             if (step >= 3) c.drawText(String.valueOf(i + 1), px, py - r - (text.descent() + text.ascent()) / 2, text);
         }

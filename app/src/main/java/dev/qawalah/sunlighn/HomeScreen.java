@@ -50,10 +50,10 @@ final class HomeScreen extends FrameLayout {
         // (the name) stays put in the paper's colour, and the disc lies over everything, so the page slides under both
         head = new FrameLayout(c);
         head.setBackgroundColor(p.bg);
-        title = Ui.text(c, "SunWhere", p.design == Ui.POCKET ? 20 : 26, 700, p.text);
+        title = Ui.text(c, "SunWhere", p.pocketLike() ? 20 : 26, 700, p.text);
         head.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
         addView(head, new LayoutParams(-1, -2, Gravity.TOP));
-        if (p.design == Ui.POCKET) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+        if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
     }
 
     private final FrameLayout head;
@@ -80,7 +80,7 @@ final class HomeScreen extends FrameLayout {
         Context c = getContext();
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
         content.removeAllViews();
-        int pad = Ui.dp(c, p.design == Ui.POCKET ? 20 : 16);
+        int pad = Ui.dp(c, p.pocketLike() ? 20 : 16);
         content.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 24));
         head.setPadding(pad, insetTop + Ui.dp(c, 12), pad, Ui.dp(c, 4));
         head.getLayoutParams().height = headHeight();
@@ -89,7 +89,7 @@ final class HomeScreen extends FrameLayout {
 
         // 4.0: Saved, People and Settings left the head (crowded over the cover's disc); 4.1: they are tabs, with Plan
         // and Now, in the bar MainActivity puts at the foot. The head is the name alone.
-        boolean pocket = p.design == Ui.POCKET;
+        boolean pocket = p.pocketLike();
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
         if (pocket) {
@@ -122,8 +122,8 @@ final class HomeScreen extends FrameLayout {
         // three tools under their own heading. (4.1: Now is a tab of its own.)
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
         TextView manual = Ui.text(getContext(), "Manual planner", 13, 700, p.muted);
-        manual.setLetterSpacing(0.04f);
-        manual.setAllCaps(true);
+        manual.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.04f);
+        manual.setAllCaps(p.design != Ui.ALMANAC);
         content.addView(manual, top(tight ? 6 : 20));
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 2 : 4);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
@@ -269,7 +269,7 @@ final class HomeScreen extends FrameLayout {
         if (tool == Flow.LINE || tool == Flow.PLAN) firstRule = true;   // 4.8: the AI planner, then the manual tools
         if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
             View rule = new View(c);
-            boolean firm = p.design == Ui.POCKET;
+            boolean firm = p.pocketLike();
             rule.setBackgroundColor(firm ? p.text : p.line);
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1,
                     firm ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1)));
@@ -497,7 +497,7 @@ final class HomeScreen extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(c, 14), Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14));
-        card.setBackground(Ui.shape(c, p.panel, p.line, p.design == Ui.POCKET ? 14 : 16, false));
+        card.setBackground(Ui.shape(c, p.panel, p.line, p.pocketLike() ? 14 : 16, false));
         card.setClickable(true);
         Ui.pressable(card);
         if (number != null) {

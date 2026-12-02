@@ -92,8 +92,8 @@ final class SettingsSheet extends FrameLayout {
         card.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 16));
         card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
         TextView t = Ui.text(c, title, 13, 700, p.muted);
-        t.setAllCaps(true);
-        t.setLetterSpacing(0.05f);
+        t.setAllCaps(p.design != Ui.ALMANAC);     // 4.31 Almanac: sentence case, no tracking
+        t.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.05f);
         card.addView(t);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
         l.topMargin = Ui.dp(c, 14);
@@ -144,7 +144,7 @@ final class SettingsSheet extends FrameLayout {
         card("Look");
         // 4.13: two designs left, so an either/or switch (the Controls table), not a dropdown
         named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
-                Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.design(c) - 1, i -> listener.onDesign(i + 1)));
+                Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.designIndex(Ui.design(c)), i -> listener.onDesign(Ui.DESIGN_VALUES[i])));
         int theme = Ui.theme(c);
         row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
                 "Light or dark. System follows the phone, so the app turns dark when the phone does.");

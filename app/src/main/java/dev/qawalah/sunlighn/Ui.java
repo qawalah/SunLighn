@@ -79,14 +79,32 @@ final class Ui {
      */
     static final int POCKET = 1, READOUT = 2;
     /**
+     * 4.31 (owner: "make an alternative improved theme" with the unslop skill): Almanac, a printed sun-and-moon almanac
+     * and a photographer waiting at dusk. Quiet graphite surfaces, the colour kept for the moment (the body, the line, the
+     * viewfinder, the photos), figures in IBM Plex Mono, sizes on one scale, spacing on a 4 dp grid, and one signature:
+     * a horizon mark with the body at its height beside each moment. Stored as 4 (3 was Appliance). Pocket map's layouts.
+     */
+    static final int ALMANAC = 4;
+    /**
      * 4.13 (owner: "delete the standard theme and appliance theme"): two designs are left. The stored numbers stay
      * (1 and 2), so a phone left on Classic (0) or Appliance (3) opens in Pocket map.
      */
-    static final String[] DESIGN_CHOICES = {"Pocket map", "Readout"};
+    static final String[] DESIGN_CHOICES = {"Pocket map", "Readout", "Almanac"};
+    static final int[] DESIGN_VALUES = {POCKET, READOUT, ALMANAC};
     static int design(Context c) {
         int d = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("design", POCKET);
-        return d == READOUT ? READOUT : POCKET;
+        return d == READOUT ? READOUT : d == ALMANAC ? ALMANAC : POCKET;
     }
+    /** The place of a design in {@link #DESIGN_CHOICES}. */
+    static int designIndex(int design) {
+        for (int i = 0; i < DESIGN_VALUES.length; i++) if (DESIGN_VALUES[i] == design) return i;
+        return 0;
+    }
+    /**
+     * Almanac in use: read by {@link #dp}, {@link #text} and {@link #font}, which have no palette. Set by every Palette
+     * (each screen makes one before it draws), so it is never stale for the screen being drawn.
+     */
+    static volatile boolean almanac;
     /**
      * The viewfinder's layout (3.16, owner: "both, in the settings switchable"): 0 Answer band (the moment in a band of
      * the body's colour, the picture under it, a tuning scale for time), 1 Camera (the picture fills the screen, the time
@@ -134,7 +152,15 @@ final class Ui {
             accentSetting = accentIndex(c);
             boolean moon = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("moon", false);
             design = design(c);
-            if (design == POCKET) {             // paper by day, the navy night edition by night
+            almanac = design == ALMANAC;
+            if (design == ALMANAC) {            // one graphite ramp; the colour belongs to the moments
+                bg = night ? 0xFF141415 : 0xFFF4F4F2;
+                panel = night ? 0xFF1C1C1E : 0xFFFBFBFA;
+                raised = night ? 0xFF252527 : 0xFFEAEAE7;
+                line = night ? 0xFF2C2C2E : 0xFFDEDEDB;     // the text at about 10% over the page
+                text = night ? 0xFFEDEDEB : 0xFF18181A;
+                muted = night ? 0xFF9A9A9E : 0xFF6B6B6F;
+            } else if (design == POCKET) {      // paper by day, the navy night edition by night
                 bg = night ? 0xFF121722 : 0xFFECEBE7;
                 panel = night ? 0xFF1A2030 : 0xFFF8F7F4;
                 raised = night ? 0xFF222A3C : 0xFFE3E1DC;
@@ -153,11 +179,11 @@ final class Ui {
             readoutText = 0xFFF2F0EA;
             readoutMuted = 0xFFA3A09A;
             readoutLine = 0xFF3A3936;
-            you = night ? 0xFF5B95FF : 0xFF1F5FD1;
+            you = design == ALMANAC ? (night ? 0xFF86A8D6 : 0xFF3B6EA8) : night ? 0xFF5B95FF : 0xFF1F5FD1;
             setMoon(moon);
             amber = night ? BRAUN_SUN_NIGHT : BRAUN_SUN_DAY;
             violet = night ? BRAUN_MOON_NIGHT : BRAUN_MOON_DAY;
-            bad = night ? 0xFFF87171 : 0xFFDC2626;
+            bad = design == ALMANAC ? (night ? 0xFFE8806E : 0xFFC2412D) : night ? 0xFFF87171 : 0xFFDC2626;
         }
 
         /** The body chosen. With the accent on Sun and moon, the accent turns amber or violet. */
@@ -180,7 +206,16 @@ final class Ui {
         int accentOnInverse() { return accentColor(accentSetting, moonNow, !night, design); }
 
         /** The corner of buttons and fields: round keys in Readout. */
-        float keyRadius() { return readoutLike() ? 99 : 12; }
+        float keyRadius() { return readoutLike() ? 99 : design == ALMANAC ? 10 : 12; }
+
+        /** Pocket map's layouts: Pocket map itself and Almanac, which is built on them. */
+        boolean pocketLike() { return design == POCKET || design == ALMANAC; }
+
+        /**
+         * The colour of a selection mark (the open tab, the lit part of a switch). The accent, except in Almanac,
+         * where the accent is kept for the main key, the line and the moment, and a selection is ink.
+         */
+        int mark() { return design == ALMANAC ? text : accent; }
 
         /** Readout: the answer on a readout panel, round keys with their names under them. */
         boolean readoutLike() { return design == READOUT; }
@@ -189,8 +224,11 @@ final class Ui {
     // ---- type: IBM Plex Sans Arabic, one family, weight carries the hierarchy (400, 500, 600, 700) ----
 
     private static final Typeface[] FONTS = new Typeface[4];
+    private static final Typeface[] MONO = new Typeface[2];
 
     static Typeface font(Context c, int weight) {
+        // Almanac: hierarchy from size and colour, so 700 reads as 600 and 600 as 500 (no heavy headings)
+        if (almanac) weight = weight >= 700 ? 600 : weight >= 600 ? 500 : weight;
         int i = weight >= 700 ? 3 : weight >= 600 ? 2 : weight >= 500 ? 1 : 0;
         if (FONTS[i] == null) {
             String[] names = {"Regular", "Medium", "SemiBold", "Bold"};
@@ -201,6 +239,83 @@ final class Ui {
             }
         }
         return FONTS[i];
+    }
+
+    /** IBM Plex Mono (4.31, Almanac's figures): 400 or 500. */
+    static Typeface mono(Context c, int weight) {
+        int i = weight >= 500 ? 1 : 0;
+        if (MONO[i] == null) {
+            try {
+                MONO[i] = Typeface.createFromAsset(c.getAssets(), "fonts/IBMPlexMono-" + (i == 1 ? "Medium" : "Regular") + ".ttf");
+            } catch (RuntimeException e) {
+                MONO[i] = Typeface.MONOSPACE;
+            }
+        }
+        return MONO[i];
+    }
+
+    /** Almanac: a time, a height or a distance set in the mono, figures of one width, no tracking. Else nothing. */
+    static TextView figures(Context c, TextView t, int weight) {
+        if (!almanac) return t;
+        t.setTypeface(mono(c, weight));
+        t.setLetterSpacing(0);
+        return t;
+    }
+
+    /**
+     * Almanac's sizes: 12, 14, 16, 20, 28, 40 sp. Anything else goes to the nearest, the smaller on a tie, so text
+     * never grows out of the room it was given.
+     */
+    private static final float[] SCALE = {12, 14, 16, 20, 28, 40};
+    static float scaled(float sp) {
+        if (!almanac || sp < 10) return sp;
+        float best = SCALE[0];
+        for (float s : SCALE) if (Math.abs(s - sp) < Math.abs(best - sp)) best = s;
+        return best;
+    }
+
+    /**
+     * The signature of Almanac (4.31): a short horizon with the sun or moon at its height above it (0° on the line,
+     * 30° and up at the top; below the horizon half under it), drawn beside a moment. Null in the other designs.
+     */
+    static View horizonMark(Context c, Palette p, double alt, boolean moon) {
+        if (p.design != ALMANAC) return null;
+        final int body = moon ? p.violet : p.amber;
+        View v = new View(c) {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas cv) {
+                float w = getWidth(), h = getHeight(), r = dp(c, 3);
+                float base = h - dp(c, 4);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(p.muted);
+                cv.drawRect(0, base, w, base + Math.max(1, dp(c, 1)), paint);
+                float k = (float) Math.max(-0.5, Math.min(1, alt / 30.0));
+                float y = base - r - k * (base - 2 * r) + (alt < 0 ? r : 0);
+                paint.setColor(body);
+                cv.save();
+                if (alt < 0) cv.clipRect(0, 0, w, base);
+                cv.drawCircle(w / 2f, Math.min(y, base), r, paint);
+                cv.restore();
+            }
+        };
+        v.setContentDescription(Math.round(alt) + "° up");
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
+        return v;
+    }
+
+    /** A moment's time with the horizon mark after it (Almanac), or the time alone. */
+    static View withMark(Context c, Palette p, TextView time, double alt, boolean moon) {
+        View mark = horizonMark(c, p, alt, moon);
+        if (mark == null) return time;
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.view.ViewGroup.LayoutParams tl = time.getLayoutParams();
+        row.addView(time, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20));
+        ml.setMarginStart(dp(c, 8));
+        row.addView(mark, ml);
+        if (tl != null) row.setLayoutParams(tl);
+        return row;
     }
 
     /** Presses scale a control to 0.97 (CrossPaths); it never blocks the click. */
@@ -222,8 +337,14 @@ final class Ui {
 
     static final int ROUTE_BLUE = 0xFF0A84FF;
     static final int ROUTE_GREEN = 0xFF34C759;
+    /** The subject's blue and the line's green on the small maps: toned into the palette in Almanac (4.31). */
+    static int routeBlue() { return almanac ? 0xFF4F7FBF : ROUTE_BLUE; }
+    static int routeGreen() { return almanac ? 0xFF5E9470 : ROUTE_GREEN; }
 
     static int dp(Context c, float v) {
+        // Almanac: whole steps of 4 dp from 4 up (the smaller step on a tie: nothing grows out of its room);
+        // hairlines, fractions and small nudges inside controls stay as they are
+        if (almanac && v > 4 && v == Math.rint(v) && v % 4 != 0) v = 4 * (float) Math.floor((v + 1) / 4);
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
@@ -245,7 +366,7 @@ final class Ui {
     static TextView text(Context c, String s, float sp, int weight, int color) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(scaled(sp));
         t.setTextColor(color);
         t.setTypeface(font(c, weight));
         t.setIncludeFontPadding(false);
@@ -299,6 +420,7 @@ final class Ui {
 
         /** The words' size and weight; the icon follows the size, centred on the first line. */
         Note size(float sp, int weight) {
+            sp = scaled(sp);
             text.setTextSize(sp);
             text.setTypeface(font(c, weight));
             int side = dp(c, sp + 3.5f);
@@ -429,7 +551,7 @@ final class Ui {
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinHeight(dp(c, 40));
         b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
-        b.setBackground(shape(c, p.design == POCKET ? p.panel : p.raised, p.line, p.keyRadius(), false));
+        b.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.keyRadius(), false));
         b.setClickable(true);
         pressable(b);
         return b;
@@ -449,7 +571,7 @@ final class Ui {
                                                  java.util.function.IntConsumer pick) {
         android.widget.LinearLayout track = new android.widget.LinearLayout(c);
         boolean ro = p.readoutLike(), lcd = p.design == READOUT;    // Appliance: a raised face in a sunk track
-        track.setBackground(shape(c, p.raised, ro ? 0 : p.line, ro ? 99 : 12, false));
+        track.setBackground(shape(c, p.raised, ro ? 0 : p.line, ro ? 99 : p.design == ALMANAC ? 10 : 12, false));
         int pad = dp(c, 3);
         track.setPadding(pad, pad, pad, pad);
         final int[] cur = {selected};
@@ -477,7 +599,7 @@ final class Ui {
                     if (part instanceof TextView) part.setBackground(lit ? segOn(c, p) : null);
                     else {
                         part.setBackground(lit ? segOn(c, p) : null);
-                        android.graphics.drawable.Drawable d = icon(c, icons[j], lit ? p.accent : p.muted);
+                        android.graphics.drawable.Drawable d = icon(c, icons[j], lit ? p.mark() : p.muted);
                         int sz = dp(c, 20);
                         d.setBounds(0, 0, sz, sz);
                         tv.setCompoundDrawables(d, null, null, null);
@@ -492,7 +614,7 @@ final class Ui {
                 continue;
             }
             // With an icon: icon and word sit together in the middle of their part.
-            android.graphics.drawable.Drawable d = icon(c, icons[i], on ? p.accent : p.muted);
+            android.graphics.drawable.Drawable d = icon(c, icons[i], on ? p.mark() : p.muted);
             int s = dp(c, 20);
             d.setBounds(0, 0, s, s);
             t.setCompoundDrawables(d, null, null, null);
@@ -516,7 +638,7 @@ final class Ui {
     /** The raised part of a segmented switch: paper, or the graphite of the readout in Readout. */
     private static android.graphics.drawable.Drawable segOn(Context c, Palette p) {
         if (p.design == READOUT) return shape(c, p.night ? p.readoutLine : p.readout, 0, 99, false);
-        return shape(c, p.panel, p.line, 9, false);
+        return shape(c, p.panel, p.line, p.design == ALMANAC ? 6 : 9, false);
     }
 
     /** Tabs: plain words with a line under the one that is open. They switch what is shown below, nothing else. */
@@ -532,7 +654,7 @@ final class Ui {
             tab.setPadding(dp(c, 2), 0, dp(c, 2), 0);
             if (on) {   // the line under the open tab, as wide as its word
                 android.graphics.drawable.LayerDrawable under = new android.graphics.drawable.LayerDrawable(
-                        new android.graphics.drawable.Drawable[]{shape(c, p.accent, 0, 2, false)});
+                        new android.graphics.drawable.Drawable[]{shape(c, p.mark(), 0, 2, false)});
                 under.setLayerGravity(0, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
                 under.setLayerHeight(0, dp(c, 3));
                 tab.setBackground(under);
@@ -564,14 +686,14 @@ final class Ui {
             tab.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             tab.setPadding(0, dp(c, 8), 0, 0);
             android.widget.ImageView ic = new android.widget.ImageView(c);
-            ic.setImageDrawable(icon(c, icons[i], on ? p.accent : p.muted));
+            ic.setImageDrawable(icon(c, icons[i], on ? p.mark() : p.muted));
             tab.addView(ic, new android.widget.LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
             TextView t = text(c, labels[i], 14.5f, on ? 700 : 500, on ? p.text : p.muted);
             android.widget.LinearLayout.LayoutParams tl = new android.widget.LinearLayout.LayoutParams(-2, -2);
             tl.topMargin = dp(c, 4);
             tab.addView(t, tl);
             View bar = new View(c);
-            bar.setBackground(on ? shape(c, p.accent, 0, 2, false) : null);
+            bar.setBackground(on ? shape(c, p.mark(), 0, 2, false) : null);
             android.widget.LinearLayout.LayoutParams bl = new android.widget.LinearLayout.LayoutParams(-1, dp(c, 3));
             bl.topMargin = dp(c, 8);
             tab.addView(bar, bl);
@@ -683,7 +805,7 @@ final class Ui {
         android.widget.LinearLayout field = new android.widget.LinearLayout(c);
         field.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         field.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        field.setBackground(shape(c, p.design == POCKET ? p.panel : p.raised, p.line, p.design == READOUT ? 18 : 12, false));
+        field.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.design == READOUT ? 18 : 12, false));
         field.setPadding(dp(c, p.readoutLike() ? 18 : 14), dp(c, 8), dp(c, 12), dp(c, 8));
         field.setMinimumHeight(dp(c, 52));
         android.widget.LinearLayout col = new android.widget.LinearLayout(c);
@@ -817,7 +939,7 @@ final class Ui {
             this.drawable = tinted();
             setContentDescription(description);
             setClickable(true);
-            setBackground(shape(c, p.panel, p.line, p.design == POCKET ? 14 : 24, false));
+            setBackground(shape(c, p.panel, p.line, p.pocketLike() ? 14 : 24, false));
             pressable(this);
         }
 
@@ -838,7 +960,7 @@ final class Ui {
                 GradientDrawable g = shape(getContext(), 0x40000000, 0x66FFFFFF, 99, false);
                 g.setStroke(Math.max(1, dp(getContext(), 1.5f)), 0x66FFFFFF);
                 setBackground(g);
-            } else if (p.design == POCKET) {
+            } else if (p.pocketLike()) {
                 setBackground(shape(getContext(), 0x99121722, 0x33FFFFFF, 12, false));
             } else {
                 setBackground(shape(getContext(), 0xA60B1220, 0x33FFFFFF, 24, false));
