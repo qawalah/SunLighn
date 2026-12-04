@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Undo beats "are you sure?".** Remove and Delete trip asked first, so every removal cost two taps and a reading; acting
+  at once with Undo in the bar is as safe and quicker. Keep a question only where both answers are wanted (Replace / New
+  shot). (SunLighn, 2026-12-04) → DevStore
+- **A new field on a full screen pushes the last row off it.** Home's ask box sent Continue under the tab bar; a layout
+  test that measures the last row against the bar caught it. Give way elsewhere (the tagline) when the screen is fullest.
+  (SunLighn, 2026-12-04)
 - **Say one thing in one set of words.** Your shot said "Sunset at Big Ben · 2° up", the plan card "Afternoon, going down ·
   7.4° up" and the trip card "Distance 452 m · 7° up", so the same shot read as three. One formatter (`Fmt.shotLine`) for
   every place that describes it. (SunLighn, 2026-12-02) → DevStore

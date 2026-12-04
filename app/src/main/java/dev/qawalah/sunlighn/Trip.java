@@ -118,6 +118,8 @@ final class Trip extends FrameLayout {
         void styleMap(org.osmdroid.views.MapView m);
         /** What just happened, in the bar (4.4: a shot rescheduled). */
         void say(String words);
+        /** 5.0: what just happened, with Undo (and a second key when {@code keep} is not null: Keep the shots). */
+        void sayUndo(String words, Runnable undo, Runnable keep);
         /** 4.17: the AI planner again on this trip's city and days; its Save the trip replaces the trip's shots. */
         void replan(TripDef trip, String city);
         /** 4.27: Find the spot on a landmark kept to plan; the shot saved there takes its place in the trip */
@@ -1230,17 +1232,12 @@ final class Trip extends FrameLayout {
             });
             keys.addView(edit);
         }
-        // 4.30: a trip's shots live in its book only, so they are removed here (asked first: there is no Undo row here)
+        // 4.30: a trip's shots live in its book only, so they are removed here; 5.0: at once, with Undo in the bar
         Ui.IconButton rm = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + m.line.name).small();
-        rm.setOnClickListener(v -> new android.app.AlertDialog.Builder(c, p.night
-                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                .setTitle("Remove " + m.line.name + "?")
-                .setMessage("It leaves the trip, with its reminder and photos.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Remove", (d, w) -> {
-                    remove(m.line);
-                    host.say("Removed " + m.line.name);
-                }).show());
+        rm.setOnClickListener(v -> {
+            remove(m.line);
+            host.sayUndo("Removed " + m.line.name + ".", this::undoRemove, null);
+        });
         keys.addView(rm);
         keys.addView(bell);
         LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
@@ -1917,36 +1914,63 @@ final class Trip extends FrameLayout {
     }
 
     /**
-     * 4.28.4 (audit: a trip was deleted at one tap, with no question and no Undo, and its shots spread into other trips):
-     * asked first, with its shots either gone with it or kept in Shots (in no trip; they never join another by themselves).
+     * 4.28.4 asked before a trip was deleted (the audit: one tap, no question, no Undo). 5.0 (owner: "implement all":
+     * Undo instead of are-you-sure): it goes at once with its shots, and the bar offers **Undo** and **Keep the shots**
+     * (the trip goes, its shots stay in Shots). Their photos are deleted only once the bar has gone.
      */
     private void confirmDelete(TripDef t) {
-        int n = 0;
-        for (Line l : lines) if (t.id.equals(l.trip)) n++;
-        final int own = n;
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext(), p.night
-                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                .setTitle("Delete " + t.name + "?")
-                .setNegativeButton("Cancel", null);
-        if (own == 0) {
-            b.setMessage("It has no shots.").setPositiveButton("Delete", (d, i) -> deleteTrip(t, false));
-        } else {
-            b.setMessage(own == 1 ? "It has 1 shot." : "It has " + own + " shots.")
-                    .setPositiveButton(own == 1 ? "Delete it and its shot" : "Delete it and its shots", (d, i) -> deleteTrip(t, true))
-                    .setNeutralButton("Keep the shots", (d, i) -> deleteTrip(t, false));
+        final int at = trips.indexOf(t);
+        final List<Line> was = new ArrayList<>(lines);
+        final java.util.Map<String, String> tripOf = new java.util.HashMap<>();
+        for (Line l : lines) tripOf.put(l.id, l.trip);
+        final List<Reminders.Item> reminders = new ArrayList<>();
+        int own = 0;
+        for (Line l : lines) if (t.id.equals(l.trip)) {
+            own++;
+            reminders.addAll(Reminders.removeLine(getContext(), l.id));
         }
-        b.show();
+        final int n = own;
+        final boolean keepPhotos[] = {false};
+        deleteTrip(t, true, false);
+        Runnable undo = () -> {
+            keepPhotos[0] = true;
+            if (!trips.contains(t)) trips.add(Math.max(0, Math.min(at, trips.size())), t);
+            lines.clear();
+            lines.addAll(was);
+            for (Line l : lines) l.trip = tripOf.get(l.id);
+            long now = System.currentTimeMillis();
+            for (Reminders.Item i : reminders) if (i.timeMs > now) Reminders.add(getContext(), i);
+            cur = t;
+            startDay = t.start;
+            days = t.days;
+            changed();
+        };
+        Runnable keep = () -> {
+            undo.run();
+            deleteTrip(t, false, true);
+        };
+        host.sayUndo(n == 0 ? "Deleted " + t.name + "." : "Deleted " + t.name + " and its " + (n == 1 ? "shot." : n + " shots."),
+                undo, n == 0 ? null : keep);
+        postDelayed(() -> {
+            if (keepPhotos[0]) return;
+            for (Line l : was) if (t.id.equals(tripOf.get(l.id))) Photos.removeAll(getContext(), l.id);
+        }, 12_000);
     }
 
-    private void deleteTrip(TripDef t, boolean withShots) {
+    private void deleteTrip(TripDef t, boolean withShots) { deleteTrip(t, withShots, true); }
+
+    /** {@code now}: the reminders and photos go at once (5.0: else the caller keeps them for Undo). */
+    private void deleteTrip(TripDef t, boolean withShots, boolean now) {
         trips.remove(t);
         int gone = 0;
         for (java.util.Iterator<Line> it = lines.iterator(); it.hasNext(); ) {
             Line l = it.next();
             if (!t.id.equals(l.trip)) continue;
             if (withShots || l.todo) {
-                Reminders.removeLine(getContext(), l.id);
-                Photos.removeAll(getContext(), l.id);
+                if (now) {
+                    Reminders.removeLine(getContext(), l.id);
+                    Photos.removeAll(getContext(), l.id);
+                }
                 it.remove();
                 gone++;
             } else l.trip = null;                     // kept in Shots, in no trip
@@ -1959,7 +1983,7 @@ final class Trip extends FrameLayout {
             days = cur.days;
         }
         changed();
-        host.say(withShots ? "Trip deleted, with its " + (gone == 1 ? "shot." : "shots.") : "Trip deleted. Its shots stay in Shots.");
+        if (now) host.say(withShots ? "Trip deleted, with its " + (gone == 1 ? "shot." : "shots.") : "Trip deleted. Its shots stay in Shots.");
     }
 
     private void changed() {

@@ -1123,11 +1123,59 @@ final class Planner {
                 p = wide;
             }
         }
+        if (fake == null && !p.shots.isEmpty()) {
+            progress.detail("Looking at the forecast for each day");
+            String w = preferWeather(p, (s, t) -> {
+                Weather.Forecast f = Weather.blocking(c, s.idea.lat, s.idea.lon);
+                return f == null ? null : f.at(t);
+            }, range, r.tz);
+            if (!w.isEmpty()) p.note = p.note.isEmpty() ? w : p.note + " " + w;
+        }
         progress.step("Sharing out the days");
         progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"
                 + (p.busy.isEmpty() ? "" : ", none in your plans") + (p.leftOut.isEmpty() ? "" : "; " + p.leftOut.size() + " left out"));
         p.note = p.note.isEmpty() ? a.note : a.note.isEmpty() ? p.note : p.note + " " + a.note;
         return p;
+    }
+
+    /**
+     * 5.0 (owner: "implement all": weather picks the day): each shot with other days that work moves to the one with the
+     * better sky (a clear sky or glowing high clouds over a spoiling one), keeping 90 minutes from every other shot and
+     * out of the busy times. {@code sky} gives the forecast hour at a shot's moment, or null (beyond the forecast,
+     * offline). Returns the words for the plan's note ("" when nothing moved); each moved shot's day is said in it.
+     */
+    static String preferWeather(Plan plan, java.util.function.BiFunction<Shot, Long, Weather.Hour> sky, double[] camera, TimeZone tz) {
+        List<String> moved = new ArrayList<>();
+        for (Shot s : plan.shots) {
+            if (s.days.size() < 2) continue;
+            Weather.Hour now = sky.apply(s, s.spot().timeMs);
+            if (now == null) continue;
+            int was = Weather.verdict(now, s.idea.moon).kind;
+            if (was >= 1) continue;
+            int best = -1, bestKind = was;
+            for (int k = 0; k < s.days.size(); k++) {
+                if (k == s.pick) continue;
+                long t = s.days.get(k).timeMs;
+                boolean clash = false;
+                for (Shot o : plan.shots) if (o != s && Math.abs(o.spot().timeMs - t) < APART) clash = true;
+                for (long[] b : plan.busy) if (t > b[0] - BUSY_MARGIN && t < b[1] + BUSY_MARGIN) clash = true;
+                if (clash) continue;
+                Weather.Hour h = sky.apply(s, t);
+                if (h == null) continue;
+                int kind = Weather.verdict(h, s.idea.moon).kind;
+                if (kind > bestKind) {
+                    bestKind = kind;
+                    best = k;
+                }
+            }
+            if (best < 0) continue;
+            String from = date(s.spot().timeMs, tz);
+            pickDay(s, best, camera);
+            moved.add(s.idea.name + " to " + date(s.spot().timeMs, tz) + " (" + from + " looked " + (was < 0 ? "bad" : "cloudy") + ")");
+            plan.trace.add(s.idea.name + ": moved for the weather from " + from + " to " + date(s.spot().timeMs, tz));
+        }
+        if (moved.isEmpty()) return "";
+        return "Moved for a better sky: " + String.join("; ", moved) + ".";
     }
 
     static final String WIDENED = "Nothing worked as asked, so the plan was widened: any light (sunset or sunrise), "

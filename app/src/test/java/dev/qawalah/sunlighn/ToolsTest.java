@@ -155,6 +155,11 @@ public class ToolsTest {
         assertNotNull(find("How do you want the sun?"));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
+        // 5.0: ready-made choices first ("Sun on top", "Silhouette"…), the rest under More choices
+        assertNotNull(byDescription("Sun on top"));
+        click(find("More choices ▾"));
+        ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
+        idle();
         // nothing folded: every choice is on the page
         assertNull("no folded settings", describedFrom(root(), "Settings: "));
         for (String t : new String[]{"Where the sun is", "Where it sits on the subject", "Sun height", "Distance from the subject",
@@ -258,17 +263,20 @@ public class ToolsTest {
         // the first mode: its own cards, then the map's
         click(byDescription("Line up a street"));
         idle();
+        // 5.0: the first mode says a tip in the bar; How it works opens its cards, the map's with them
+        assertNull(ofType(root(), Tutorial.class));
+        click(find("How it works"));
+        idle();
         assertNotNull(find("Pick a street"));
-        assertNotNull("the map's card comes with the first mode", find("Using the map"));
+        assertNotNull("the map's card comes with the mode's guide", find("Using the map"));
         back();
         assertTrue(read().getBoolean("guide_map", false));
         back();                                                    // Home
-        // the second mode: its own cards only
+        // the second mode: a tip of its own, no guide over the map
         click(byDescription("Find the spot"));
         idle();
-        assertNotNull(find("How you want it"));
-        assertNull("the map is not explained again", findOrNull("Using the map"));
-        back();
+        assertNull(ofType(root(), Tutorial.class));
+        assertNotNull(walk(root(), "Tip: tap or search your subject", true, false));
         back();
         // Your shot's guide, once
         open(prefs().putBoolean("guide_shot", false).putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
@@ -276,8 +284,7 @@ public class ToolsTest {
         click(describedFrom("Continue"));
         idle();
         idle();
-        assertNotNull("Your shot explained the first time", findOrNull("Every mode ends here: the moment, and the photo it makes."));
-        back();
+        assertNotNull("Your shot's tip the first time", walk(root(), "Tip: this is your shot", true, false));
         assertTrue(read().getBoolean("guide_shot", false));
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
@@ -294,6 +301,11 @@ public class ToolsTest {
     @Test public void findTheSpotGuide() throws Exception {
         open(prefs().putBoolean("guide_find", false));
         click(byDescription("Find the spot"));
+        idle();
+        // 5.0: a tip in the bar, and How it works opens the guide
+        assertNull(ofType(root(), Tutorial.class));
+        assertTrue(read().getBoolean("guide_find", false));
+        click(find("How it works"));
         idle();
         assertNotNull(ofType(root(), Tutorial.class));
         shot("48-find-guide");

@@ -23,6 +23,8 @@ final class HomeScreen extends FrameLayout {
         void showSettings();
         void showHelp();
         void showChooser();
+        /** 5.0: "What do you want to shoot?" in your own words. */
+        void ask(String words);
     }
 
     private final Ui.Palette p;
@@ -92,7 +94,11 @@ final class HomeScreen extends FrameLayout {
         boolean pocket = p.design == Ui.POCKET;
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
-        if (pocket) {
+        int pickerTop = pocket ? (compact ? 8 : 16) : 12;
+        if (pocket && compact) {
+            // 5.0: with Continue showing, the ask box says what to do and the tagline gives way, so all fits one screen
+            pickerTop = Math.max(Ui.dp(c, 20), Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4));
+        } else if (pocket) {
             // 3.13.2 (owner): "sun" (or "moon") and "where" bold and in colour, the rest smaller, on two lines only
             TextView cover = Ui.text(c, "", 19, 500, p.text);
             cover.setText(coverWords(c));
@@ -107,7 +113,10 @@ final class HomeScreen extends FrameLayout {
         } else {
             content.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
         }
-        content.addView(bodyPicker(), top(pocket ? (compact ? 8 : 16) : 12));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+        pl.topMargin = pocket && compact ? pickerTop : Ui.dp(c, pickerTop);
+        content.addView(bodyPicker(), pl);
+        content.addView(askBox(), top(compact ? 8 : 16));
 
         String b = body();
         // 3.24 (owner, 2026-11-22): three tools, simplest first, each starting from something else: a line, a subject
@@ -320,6 +329,58 @@ final class HomeScreen extends FrameLayout {
      * Sun or moon as in the owner's rendering (3.8): two large drawn bodies side by side, a hairline between, the
      * chosen one in its colour with a bar under its name; the other quiet.
      */
+    /**
+     * 5.0 (owner: "implement all": one question instead of four cards): what you want to shoot, in your words; the app
+     * picks the mode ({@link Ask}): a landmark, a street, a city with its days, or now. The cards stay under it.
+     */
+    private View askBox() {
+        Context c = getContext();
+        LinearLayout bar = new LinearLayout(c);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.shape(c, p.panel, p.accent, 16, false));
+        bar.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 4), 0);
+        android.widget.EditText field = new android.widget.EditText(c);
+        field.setBackground(null);
+        field.setSingleLine(true);
+        field.setHint("What do you want to shoot?");
+        field.setHintTextColor(p.muted);
+        field.setTextColor(p.text);
+        field.setTextSize(16);
+        field.setTypeface(Ui.font(c, 500));
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        field.setContentDescription("What do you want to shoot? A landmark, a street, a city and your days, or now");
+        Runnable go = () -> {
+            String w = field.getText().toString().trim();
+            if (w.isEmpty()) {
+                field.setHint("For example: Big Ben at sunset");
+                return;
+            }
+            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                    c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            host.ask(w);
+        };
+        field.setOnEditorActionListener((v, a, e) -> {
+            go.run();
+            return true;
+        });
+        bar.addView(field, new LinearLayout.LayoutParams(0, Ui.dp(c, compact ? 44 : 52), 1f));
+        Ui.IconButton key = new Ui.IconButton(c, p, Ui.Icon.SEARCH, "Go: find it").bare();
+        key.setOnClickListener(v -> go.run());
+        bar.addView(key);
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        if (compact) return box;            // with Continue showing the hint goes (it stays in the field's own hint)
+        TextView hint = Ui.text(c, "A landmark, a street, a city and your days, or \u201cnow\u201d.", 12.5f, 400, p.muted);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
+        hl.topMargin = Ui.dp(c, 4);
+        hl.setMarginStart(Ui.dp(c, 4));
+        box.addView(hint, hl);
+        return box;
+    }
+
     private View bodyPicker() {
         Context c = getContext();
         LinearLayout row = new LinearLayout(c);

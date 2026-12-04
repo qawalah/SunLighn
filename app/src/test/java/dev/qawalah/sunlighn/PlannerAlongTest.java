@@ -155,4 +155,30 @@ public class PlannerAlongTest {
         Planner.Plan p = Planner.assemble(wide, FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
         assertTrue("widened gives a shot", p.shots.size() >= 1);
     }
+
+    /** 5.0 (owner: "implement all": weather picks the day): a shot on a rainy day moves to a clear one it also works on. */
+    @Test public void aRainyDayGivesWayToAClearOne() {
+        Planner.Idea i = torre(Spots.HORIZON, false);
+        i.light = Spots.SETS;
+        Planner.Plan p = Planner.assemble(Collections.singletonList(i), FIRST, 4, A7C, SEVILLE, new ArrayList<>(), null);
+        assertEquals(1, p.shots.size());
+        Planner.Shot s = p.shots.get(0);
+        assertTrue("works on several days", s.days.size() >= 2);
+        final long rainy = s.spot().timeMs;
+        String said = Planner.preferWeather(p, (shot, t) -> {
+            Weather.Hour h = new Weather.Hour();
+            h.timeMs = t;
+            h.temp = 15;
+            if (t == rainy) h.rain = 80; else h.cloud = 5;
+            return h;
+        }, A7C, SEVILLE);
+        assertTrue("moved off the rainy day", s.spot().timeMs != rainy);
+        assertTrue(said, said.startsWith("Moved for a better sky"));
+        // a good day stays
+        assertEquals("", Planner.preferWeather(p, (shot, t) -> {
+            Weather.Hour h = new Weather.Hour();
+            h.timeMs = t;
+            return h;
+        }, A7C, SEVILLE));
+    }
 }

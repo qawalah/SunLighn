@@ -169,6 +169,24 @@ final class Weather {
         });
     }
 
+    /**
+     * 5.0 (the planner picks the day with the better sky): the place's forecast on the caller's thread (a worker), from
+     * memory, the cache folder or the network; null when Weather is hidden, in the tests, or with no answer.
+     */
+    static Forecast blocking(Context c, double lat, double lon) {
+        if (!enabled || !on(c)) return null;
+        Forecast have = now(lat, lon);
+        if (have != null) return have;
+        String k = key(lat, lon);
+        try {
+            Forecast f = load(c.getApplicationContext(), k, lat, lon);
+            synchronized (MEMORY) { MEMORY.put(k, f); }
+            return f;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private static Forecast load(Context c, String k, double lat, double lon) throws Exception {
         java.io.File file = new java.io.File(c.getCacheDir(), "weather-" + k + ".json");
         if (file.isFile() && System.currentTimeMillis() - file.lastModified() < FRESH) {

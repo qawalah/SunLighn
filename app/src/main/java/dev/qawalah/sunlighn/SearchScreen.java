@@ -146,6 +146,13 @@ final class SearchScreen extends FrameLayout {
         });
     }
 
+    /** 5.0: Home's question, searched at once (the person picks the right one of the results). */
+    void ask(String words) {
+        field.setText(words);
+        field.setSelection(words.length());
+        search();
+    }
+
     /** For tests and for the host: the results as they came. */
     void show(List<Places.Place> places) {
         Context c = getContext();

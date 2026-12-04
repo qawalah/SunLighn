@@ -298,7 +298,7 @@ public class ScreensTest {
         assertEquals(4, prefs().getInt("line_sits", 0));
         assertEquals(2f, prefs().getFloat("line_lo", 0), 0.01);
         assertEquals(5f, prefs().getFloat("line_hi", 0), 0.01);
-        assertNotNull(walk(root(), "2.0° to 5.0° up", true, false));
+        assertNotNull(walk(root(), "Low · 2° to 5°", true, false));   // 5.0: heights in words
         shot("31c-line-up-angle");
         click(byDescription("Any height: every time it lines up"));
         assertEquals(0, prefs().getInt("line_sits", 0));
@@ -362,6 +362,29 @@ public class ScreensTest {
      * Each tool is a row: its name and words on the left, its icon on the right; with Continue showing, all three
      * fit the screen without scrolling (owner's sketch, 2026-11-15).
      */
+    /** 5.0: Home's one question. "now" opens Now; a city with days opens the AI planner, filled in. */
+    @Test public void homeAsksWhatToShoot() throws Exception {
+        goHome();
+        android.widget.EditText field = firstField(root());
+        assertNotNull("the ask box on Home", field);
+        assertEquals("What do you want to shoot?", field.getHint().toString());
+        shot("01d-home-ask");
+        field.setText("3 days in Amman");
+        click(byDescription("Go: find it"));
+        idle();
+        assertNotNull("the AI planner opened", ofType(root(), PlannerScreen.class));
+        assertEquals("Amman", prefs().getString("plan_city", ""));
+        assertEquals(3, prefs().getInt("plan_days", 0));
+        shot("01e-home-ask-planner");
+        act.onBackPressed();
+        idle();
+        field = firstField(root());
+        field.setText("now");
+        click(byDescription("Go: find it"));
+        idle();
+        assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
+    }
+
     @Test public void toolCardsAreRowsAndFit() throws Exception {
         goHome();
         assertNotNull(describedFrom("Continue"));
@@ -1198,6 +1221,7 @@ public class ScreensTest {
     }
 
     private android.widget.EditText firstField(View v) {
+        if (!v.isShown()) return null;   // 5.0: Home's ask box lies hidden under the tabs' pages
         if (v instanceof android.widget.EditText) return (android.widget.EditText) v;
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
@@ -1925,9 +1949,7 @@ public class ScreensTest {
         // 4.30: in a trip, the shot is removed from its book (asked first), its reminder with it
         click(byDescription("Remove Shot 1"));
         idle();
-        android.app.AlertDialog ask = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-        idle();
+        assertNotNull("5.0: removed at once, with Undo", find("Undo"));
         assertEquals(0, Reminders.all(act).size());
         assertTrue(Trip.loadLines(act).isEmpty());
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf, its tabs come back
@@ -2690,24 +2712,28 @@ public class ScreensTest {
         prefs().edit().remove("guide_line").remove("guide_build").remove("guide_frame").apply();
         click(byDescription("Line up a street"));
         idle();
+        // 5.0: a tool's guide is a tip in the bar the first time, with How it works for the whole guide
+        waitForPrefix("Tip: tap the far end of the street");
+        assertTrue(prefs().getBoolean("guide_line", false));
+        click(find("How it works"));
+        idle();
         waitFor("Pick a street");
         assertNotNull(find("Skip"));
         shot("26a-guide-line-first-card");
         act.onBackPressed();
         idle();
         assertNull("Back closes the guide", findOrNull("Skip"));
-        assertTrue(prefs().getBoolean("guide_line", false));
         assertTrue("the tool is still open", stepBar().startsWith("Step 1 of 4"));
         act.onBackPressed();   // Home
         idle();
         click(byDescription("Line up a street"));
         idle();
-        assertNull("seen once: not again", findOrNull("Skip"));
+        assertNull("seen once: not again", walk(root(), "Tip: tap the far end", true, false));
         act.onBackPressed();
         idle();
         click(byDescription("Build the shot"));
         idle();
-        waitFor("Place the sun");
+        waitForPrefix("Tip: put your subject on the map");
         act.onBackPressed();
         idle();
         assertTrue(prefs().getBoolean("guide_build", false));

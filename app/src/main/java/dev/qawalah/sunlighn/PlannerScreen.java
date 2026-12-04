@@ -32,7 +32,8 @@ final class PlannerScreen extends FrameLayout {
         void closePlanner();
         void say(String words);
         /** The plan was saved: open Saved on the Trip. */
-        void plannerSaved(int shots);
+        /** 5.0: {@code reminded}: how many of them got their reminder by themselves */
+        void plannerSaved(int shots, int reminded);
         /** 4.5: speech to text through the phone's own voice typing; {@code heard} gets the words (main thread). */
         void listen(String prompt, java.util.function.Consumer<String> heard);
     }
@@ -1382,7 +1383,14 @@ final class PlannerScreen extends FrameLayout {
                 editMore = false;
                 editOnly = true;
                 stage = EDIT;
+                // 5.0: words typed on Your shot ("Make it later…") are asked of Claude as the page opens
+                String ask = prefs.getString("plan_edit_ask", null);
+                if (ask != null) {
+                    final Planner.Idea d = draft;
+                    main.post(() -> askOne(d, ask));
+                }
             }
+            prefs.edit().remove("plan_edit_ask").apply();
         }
     }
 
@@ -1935,11 +1943,22 @@ final class PlannerScreen extends FrameLayout {
             ideas.putString("plan_idea_" + o.id, Planner.keep(s.idea, request.tz));
         }
         Trip.saveLines(c, all);
+        int reminded = 0;
         for (Planner.Shot s : fresh) {
             Trip.Line made = Planner.line(s, cityName);
             made.trip = into.id;
             Trip.Line l = Trip.addShot(c, made);
             ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
+            // 5.0 (owner: "implement all": one tap fewer per shot): a saved trip's shots are reminded, 30 minutes before
+            if (l.timeMs > System.currentTimeMillis()) {
+                String key = Reminders.key(l.id, l.moon, l.timeMs);
+                if (!Reminders.has(c, key)) {
+                    Reminders.add(c, new Reminders.Item(key, l.timeMs,
+                            (l.moon ? "Moon " : "Sun ") + l.whereAt() + " at " + Fmt.time(c, l.timeMs, request.tz), l.name));
+                    Shoots.put(c, key, l.timeMs, l, s.lens, true);
+                    reminded++;
+                }
+            }
         }
         // 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): each idea left out is
         // kept in the trip under To plan. 4.27.1 (owner: "it only gave one subject"): every idea, even of a landmark with
@@ -1987,7 +2006,7 @@ final class PlannerScreen extends FrameLayout {
             Trip.saveTrips(c, Trip.loadTrips(c), into.id);
         }
         prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();   // 4.19: the trip opens as its book
-        host.plannerSaved(order.size());
+        host.plannerSaved(order.size(), reminded);
     }
 
     /** A text watcher in one line. */

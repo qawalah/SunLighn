@@ -270,20 +270,20 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
-| How you want it (Find the spot) | Next | Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
+| How you want it (Find the spot) | Next | a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
-| Your shot | Open the viewfinder (or tap the picture), Close (Home); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
+| Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Both (4.10: the other body too, in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
-| Saved | a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
+| Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -355,6 +355,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.0.0: **What do you want to shoot?** = Home's question (the ask box); **More choices** = what folds under
+the ready-made choices; **Low / Medium / High** = the body's height in words; **Tip** = a guide's one line in the bar.
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
 arrow are gone from the screens.
 Added in 4.12.0: **Trip** = a named stretch of days and the shots on them (several; the Trip dropdown); **New trip…**,
@@ -773,6 +775,33 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.0.0 (2026-12-04)
+Owner, after "What other can be implemented to reduce difficulties?" (seven proposals): "Implement all except hiding people
+tab, Make it version 5 for me to test". Claude's calls (not yet confirmed):
+- **One question on Home** (`Ask.java`, tested `AskTest`; `HomeScreen.askBox`): "What do you want to shoot?" under Sun / Moon.
+  "now" opens Now; a city with dates or days ("Seville, Dec 20 to 23", "3 days in Amman", "trip to Lisbon") opens the AI
+  planner filled in (a date already past is next year's); a street word opens Line up a street and anything else Find the
+  spot, each with the search run on the place; "at sunset", "the moon over…" set the body and the light and are left out of
+  the search. The cards stay under it. With Continue showing (Pocket map) the tagline gives way so all fits above the tabs.
+- **Ready-made choices on How you want it** (`MainActivity.findPresets`): four pictures, Sun on top, Silhouette, Sunset
+  behind, Lit by low sun (moon: Moon on top, Moonset behind, Moonlit); the one matching the choices is ringed. Every other
+  choice folds under **More choices ▾** (a summary line when folded).
+- **Heights in words** (`Fmt.heightWord`, `Fmt.heights`): "low, 2° up", "Low to medium · 3° to 15°": on the horizon, low (6°
+  or less), medium (to 20°), high.
+- **Undo, not "are you sure?"**: Remove (a trip's shot) and Delete trip act at once; the bar offers Undo (and, for a trip,
+  Keep the shots). A trip's photos go 12 s later unless undone. Replace / New shot stays a question (owner: several angles).
+- **Saving a trip turns its reminders on** (30 minutes before each shot); the bar says so with **No reminders**; Android's
+  notification permission is asked once.
+- **Weather picks the day** (`Planner.preferWeather`, `Weather.blocking`): a planned shot whose forecast looks bad or cloudy
+  moves to a day of its run with a better sky, keeping 90 minutes from the others and clear of your plans; the plan's note
+  says which moved and why.
+- **Guides are tips** (`MainActivity.tipOnce`): the first time a mode starts, or Your shot shows, one line in the bar says what
+  to do there, with **How it works** (the whole guide) and, on a tool's first map, **Use my location**. The viewfinder keeps
+  its guide; the decks stay in Help, Settings and Home.
+- **Change it by asking on Your shot** (`addAskClaude`): a shot in a trip has "Make it later, earlier, closer…"; the words open
+  the AI planner's edit page for that shot and are asked of Claude there (`askOne`); nothing changes until Save to the trip.
+- Not done: the People tab stays (owner); asking on a shot that is in no trip.
 
 ## Decisions for 4.30.0 (2026-12-02)
 Owner, after asking what would make the app less difficult (five answers): "Keep the replace/or new, it is good for me cuz i

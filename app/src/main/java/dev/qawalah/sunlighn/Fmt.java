@@ -158,8 +158,27 @@ final class Fmt {
         return (moon ? "Moon" : "Sun") + (rising ? " going up" : " going down");
     }
 
-    /** 4.30: "2° up", or "on the horizon" under half a degree. */
-    static String up(double alt) { return alt < 0.5 ? "on the horizon" : Math.round(alt) + "° up"; }
+    /** 4.30: "2° up", or "on the horizon" under half a degree. 5.0: with the height in a word first ("low, 2° up"). */
+    static String up(double alt) { return alt < 0.5 ? "on the horizon" : heightWord(alt) + ", " + Math.round(alt) + "° up"; }
+
+    /**
+     * 5.0 (owner: "implement all": heights in plain words): low (golden light, up to 6° as {@link #low}), medium (to 20°),
+     * high; the degrees stay beside them, small.
+     */
+    static String heightWord(double alt) {
+        if (alt < 0.5) return "on the horizon";
+        if (low(alt)) return "low";
+        return Math.round(alt) <= 20 ? "medium" : "high";
+    }
+
+    /** 5.0: a range of heights: "Low · 3° to 6°", "Low to medium · 3° to 15°", "Medium · 12°". */
+    static String heights(double lo, double hi) {
+        String a = heightWord(lo), b = heightWord(hi);
+        String word = a.equals(b) ? a : a + " to " + b;
+        word = Character.toUpperCase(word.charAt(0)) + word.substring(1);
+        long l = Math.round(lo), h = Math.round(hi);
+        return word + " · " + (l == h ? l + "°" : l + "° to " + h + "°");
+    }
 
     /** 4.30: one shot in one line, the same words everywhere: "Sunset at Big Ben · 2° up · Distance 452 m · 44% lit"
      *  (at: " at Big Ben", or ""; dist 0: not said). */
