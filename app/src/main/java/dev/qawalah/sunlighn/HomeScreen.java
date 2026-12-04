@@ -43,19 +43,60 @@ final class HomeScreen extends FrameLayout {
         setClickable(true);
         // Pocket map (3.7): Home is a map booklet's cover, the sun as a quarter disc in its corner (the moon a crescent).
         disc = new CoverDisc(c);
-        ScrollView scroll = new ScrollView(c);
+        scroll = new ScrollView(c);
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
-        addView(scroll, new LayoutParams(-1, -1));
         // 4.28.1 (owner, Home slid up: the name went with it and the orange "where" ran over the orange disc): the head
         // (the name) stays put in the paper's colour, and the disc lies over everything, so the page slides under both
         head = new FrameLayout(c);
         head.setBackgroundColor(p.bg);
         title = Ui.text(c, "SunWhere", p.pocketLike() ? 20 : 26, 700, p.text);
         head.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
-        addView(head, new LayoutParams(-1, -2, Gravity.TOP));
-        if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+        // 5.1 (landscape): the cover (the name, the disc, the words and Sun / Moon) on the left, the rest on the right
+        leadScroll = new ScrollView(c);
+        leadCol = new LinearLayout(c);
+        leadCol.setOrientation(LinearLayout.VERTICAL);
+        leadScroll.addView(leadCol);
+        arrange();
+    }
+
+    private final ScrollView scroll, leadScroll;
+    private final LinearLayout leadCol;
+    private boolean wide;
+
+    /** Upright: one column under the head. Wide (5.1): the cover in a pane of its own beside the list. */
+    private void arrange() {
+        Context c = getContext();
+        wide = Ui.wide(c);
+        for (View v : new View[]{scroll, head, disc, leadScroll}) {
+            if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        }
+        removeAllViews();
+        if (!wide) {
+            addView(scroll, new LayoutParams(-1, -1));
+            addView(head, new LayoutParams(-1, -2, Gravity.TOP));
+            if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+            return;
+        }
+        LinearLayout panes = new LinearLayout(c);
+        FrameLayout lead = new FrameLayout(c);
+        lead.addView(leadScroll, new LayoutParams(-1, -1));
+        lead.addView(head, new LayoutParams(-1, -2, Gravity.TOP));
+        if (p.pocketLike()) lead.addView(disc, new LayoutParams(Ui.dp(c, 124), Ui.dp(c, 124), Gravity.TOP | Gravity.END));
+        panes.addView(lead, new LinearLayout.LayoutParams(0, -1, 0.42f));
+        View hair = new View(c);
+        hair.setBackgroundColor(p.line);
+        panes.addView(hair, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), -1));
+        panes.addView(scroll, new LinearLayout.LayoutParams(0, -1, 0.58f));
+        addView(panes, new LayoutParams(-1, -1));
+    }
+
+    /** The phone turned (5.1): laid out again for its new shape, with the same words. */
+    void relayout() {
+        if (wide == Ui.wide(getContext())) return;
+        arrange();
+        build();
     }
 
     private final FrameLayout head;
@@ -82,8 +123,14 @@ final class HomeScreen extends FrameLayout {
         Context c = getContext();
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
         content.removeAllViews();
+        leadCol.removeAllViews();
         int pad = Ui.dp(c, p.pocketLike() ? 20 : 16);
-        content.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 24));
+        // 5.1: wide, the cover's words and Sun / Moon go in the left pane (lead), the rest in the list on the right
+        LinearLayout lead = wide ? leadCol : content;
+        if (wide) {
+            leadCol.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 16));
+            content.setPadding(pad, insetTop + Ui.dp(c, 16), pad, insetBottom + Ui.dp(c, 24));
+        } else content.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 24));
         head.setPadding(pad, insetTop + Ui.dp(c, 12), pad, Ui.dp(c, 4));
         head.getLayoutParams().height = headHeight();
         head.requestLayout();
@@ -95,7 +142,7 @@ final class HomeScreen extends FrameLayout {
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
         int pickerTop = pocket ? (compact ? 8 : 16) : 12;
-        if (pocket && compact) {
+        if (pocket && compact && !wide) {
             // 5.0: with Continue showing, the ask box says what to do and the tagline gives way, so all fits one screen
             pickerTop = Math.max(Ui.dp(c, 20), Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4));
         } else if (pocket) {
@@ -104,19 +151,19 @@ final class HomeScreen extends FrameLayout {
             cover.setText(coverWords(c));
             cover.setLetterSpacing(-0.02f);
             cover.setLineSpacing(0, 1.05f);
-            cover.setMaxLines(2);
+            cover.setMaxLines(wide ? 4 : 2);                 // 5.1: the narrower lead pane takes more lines
             // clear of the corner disc (150 dp from the top of the screen), whatever the status bar's height
-            int clear = Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4);
+            int clear = Ui.dp(c, wide ? 132 : 160) - headHeight() - Ui.dp(c, 4);
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
             cl.topMargin = Math.max(Ui.dp(c, 20), clear);
-            content.addView(cover, cl);
+            lead.addView(cover, cl);
         } else {
-            content.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
+            lead.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
         }
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = pocket && compact ? pickerTop : Ui.dp(c, pickerTop);
-        content.addView(bodyPicker(), pl);
-        content.addView(askBox(), top(compact ? 8 : 16));
+        pl.topMargin = pocket && compact && !wide ? pickerTop : Ui.dp(c, pickerTop);
+        lead.addView(bodyPicker(), pl);
+        content.addView(askBox(), wide ? top(0) : top(compact ? 8 : 16));
 
         String b = body();
         // 3.24 (owner, 2026-11-22): three tools, simplest first, each starting from something else: a line, a subject
@@ -192,7 +239,7 @@ final class HomeScreen extends FrameLayout {
         int at = b.length();
         b.append(word);
         int end = b.length();
-        b.setSpan(new android.text.style.AbsoluteSizeSpan(28, true), at, end, 0);
+        b.setSpan(new android.text.style.AbsoluteSizeSpan(wide ? 24 : 28, true), at, end, 0);
         b.setSpan(new android.text.style.ForegroundColorSpan(moon ? p.violet : p.amber), at, end, 0);
         b.setSpan(new FontSpan(Ui.font(c, 700)), at, end, 0);
     }

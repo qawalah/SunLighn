@@ -341,6 +341,20 @@ final class Ui {
     static int routeBlue() { return almanac ? 0xFF4F7FBF : ROUTE_BLUE; }
     static int routeGreen() { return almanac ? 0xFF5E9470 : ROUTE_GREEN; }
 
+    /**
+     * 5.1 (owner: "a landscape mode, a proper one"): the screen is wider than it is tall, so the screens lay out side by
+     * side (a panel beside the map, the tabs as a rail, the viewfinder's controls beside the picture).
+     */
+    static boolean wide(Context c) {
+        android.content.res.Configuration cf = c.getResources().getConfiguration();
+        if (cf.screenWidthDp > 0 && cf.screenHeightDp > 0) return cf.screenWidthDp > cf.screenHeightDp;
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return m.widthPixels > m.heightPixels;
+    }
+
+    /** The widest a page's column of text and cards grows to on a wide screen: wider is harder to read. */
+    static final int PAGE_MAX_DP = 640;
+
     static int dp(Context c, float v) {
         // Almanac: whole steps of 4 dp from 4 up (the smaller step on a tie: nothing grows out of its room);
         // hairlines, fractions and small nudges inside controls stay as they are

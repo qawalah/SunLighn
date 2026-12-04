@@ -234,10 +234,24 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             View save = topBar.findViewWithTag("save");
             if (save != null) ((View) save.getParent()).setVisibility(GONE);
         }
+        keysRow = keys;
         if (layout == Ui.VF_BAND) buildBand(c, keys); else buildCamera(c, keys);
 
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
         if (topBlock != null) topBlock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
+        side = new android.widget.ScrollView(c);
+        side.setVerticalScrollBarEnabled(false);
+        side.setFillViewport(true);
+        sideCol = new LinearLayout(c);
+        sideCol.setOrientation(LinearLayout.VERTICAL);
+        side.addView(sideCol, new android.widget.ScrollView.LayoutParams(-1, -2));
+        sideBox = new LinearLayout(c);
+        sideBox.setOrientation(LinearLayout.VERTICAL);
+        sideBox.addView(side, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (Ui.wide(c)) {
+            arrange();
+            this.portrait = false;                   // 5.1: the phone on its side is the camera on its side
+        }
         applyInsets();
         update();
         askGround();
@@ -480,13 +494,112 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         applyInsets();
     }
 
+    // ---- landscape (5.1) ----
+
+    private android.widget.ScrollView side;
+    private LinearLayout sideCol;
+    /** The side column (wide): the words and scales scroll, the keys stay at its foot, always in reach. */
+    private LinearLayout sideBox;
+    private LinearLayout keysRow;
+    private boolean wide;
+
+    /** The column of controls beside the picture, on a wide screen. */
+    private int sideW() {
+        Context c = getContext();
+        int w = getWidth() > 0 ? getWidth() : c.getResources().getDisplayMetrics().widthPixels;
+        return Math.max(Math.min(Ui.dp(c, 340), w / 2), Math.min(Ui.dp(c, 420), Math.round(w * 0.42f)));
+    }
+
+    private static void detach(View v) {
+        if (v != null && v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
+    }
+
+    /**
+     * Upright: the picture with the words and keys over and under it. Wide (5.1): the picture on the left, its whole
+     * height, and every word and key in a column on the right (scrolling when the screen is short), as a camera held on
+     * its side keeps its controls at one end.
+     */
+    private void arrange() {
+        Context c = getContext();
+        wide = Ui.wide(c);
+        int sw = sideW();
+        sideCol.removeAllViews();
+        detach(sideBox);
+        detach(keysRow);
+        if (wide) {
+            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+            kl.topMargin = Ui.dp(c, 4);
+            kl.bottomMargin = insetBottom + Ui.dp(c, 6);
+            sideBox.addView(keysRow, kl);
+        } else {
+            panel.addView(keysRow, pad(layout == Ui.VF_BAND ? 8 : 4));
+        }
+        if (layout == Ui.VF_BAND) {
+            for (View v : new View[]{topBar, band, sceneBox, panel}) detach(v);
+            column.removeAllViews();
+            if (wide) {
+                column.setOrientation(LinearLayout.HORIZONTAL);
+                column.addView(sceneBox, new LinearLayout.LayoutParams(0, -1, 1f));
+                sideCol.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
+                sideCol.addView(band, new LinearLayout.LayoutParams(-1, -2));
+                sideCol.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+                sideBox.setBackgroundColor(CASE);
+                column.addView(sideBox, new LinearLayout.LayoutParams(sw, -1));
+            } else {
+                column.setOrientation(LinearLayout.VERTICAL);
+                column.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
+                column.addView(band, new LinearLayout.LayoutParams(-1, -2));
+                column.addView(sceneBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+                column.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+            }
+        } else {
+            for (View v : new View[]{sceneBox, topBlock, panel}) detach(v);
+            if (wide) {
+                LayoutParams sl = new LayoutParams(-1, -1);
+                sl.rightMargin = sw;
+                addView(sceneBox, 0, sl);
+                topBlock.setBackground(null);
+                panel.setBackground(null);
+                sideCol.addView(topBlock, new LinearLayout.LayoutParams(-1, -2));
+                sideCol.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+                sideBox.setBackgroundColor(0xFF05070D);
+                addView(sideBox, new LayoutParams(sw, -1, Gravity.END));
+            } else {
+                addView(sceneBox, 0, new LayoutParams(-1, -1));
+                topBlock.setBackground(new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xA60D1420, 0x660D1420, 0x000D1420}));
+                panel.setBackground(new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{0x00000000, 0xB3000000, 0xEB000000, 0xF5000000}));
+                addView(topBlock, new LayoutParams(-1, -2, Gravity.TOP));
+                addView(panel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+            }
+        }
+    }
+
+    /**
+     * The phone turned (5.1): the screen is laid out again, and the picture turns with it (the phone is the camera:
+     * on its side it takes a landscape picture). Walking and the compass's setting close first; the time stays.
+     */
+    void relayout() {
+        boolean nowWide = Ui.wide(getContext());
+        if (nowWide == wide) return;
+        closeWalk();
+        closeCalibrate();
+        arrange();
+        portrait = !nowWide;
+        manualPitch = Double.NaN;
+        applyInsets();
+        update();
+    }
+
     private void applyInsets() {
         Context c = getContext();
         topBar.setPadding(Ui.dp(c, 4), insetTop + Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 6));
         if (layout == Ui.VF_BAND) {
             panel.setPadding(0, 0, 0, insetBottom + Ui.dp(c, 6));
         } else {
-            panel.setPadding(0, Ui.dp(c, 36), 0, insetBottom + Ui.dp(c, 8));
+            panel.setPadding(0, Ui.dp(c, wide ? 8 : 36), 0, insetBottom + Ui.dp(c, 8));
         }
         place();
     }
@@ -494,6 +607,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** Where the picture may sit: the Answer band gives it its own part; the Camera keeps it clear of the words. */
     private void place() {
         if (walkPanel != null) return;               // walking: the map and the stick hold the lower part
+        if (wide) {                                  // 5.1: the picture has its own part of the screen, its whole height
+            view.setInsets(insetTop, insetBottom);
+            return;
+        }
         if (layout == Ui.VF_BAND) {
             view.setInsets(0, -Ui.dp(getContext(), 12));
         } else {
@@ -965,7 +1082,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             update();
         });
         sceneBox.addView(camera, 0, new LayoutParams(-1, -1));   // behind the picture, in its own part of the screen
-        portrait = true;                                // the phone held upright
+        portrait = !wide;                               // the phone held upright, or on its side (5.1)
         view.setAr(true);
         lensBar.setVisibility(GONE);                    // the camera's lens is the lens; and the cross stays in sight
         update();
@@ -1072,8 +1189,19 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
         rl.topMargin = Ui.dp(c, 10);
         col.addView(row, rl);
-        calPanel.addView(col, new LayoutParams(-1, -2));
-        addView(calPanel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (wide) {
+            // 5.1: in the controls' column, scrolling; the cross stays in sight on the picture
+            android.widget.ScrollView cs = new android.widget.ScrollView(c);
+            cs.setFillViewport(true);
+            col.setBackground(Ui.shape(c, p.panel, 0x40FFFFFF, 0, false));
+            col.setPadding(Ui.dp(c, 14), insetTop + Ui.dp(c, 12), Ui.dp(c, 14), insetBottom + Ui.dp(c, 12));
+            cs.addView(col, new android.widget.ScrollView.LayoutParams(-1, -2));
+            calPanel.addView(cs, new LayoutParams(-1, -1));
+            addView(calPanel, new LayoutParams(sideW(), -1, Gravity.END));
+        } else {
+            calPanel.addView(col, new LayoutParams(-1, -2));
+            addView(calPanel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+        }
         // Where you are, when the phone already may say it (never asked here: only "Where I am" asks)
         calFromHere = host.mayLocate();
         if (calFromHere) host.myLocation(false, g -> { if (g != null && calPanel != null) hereIs(g[0], g[1]); });
@@ -1478,7 +1606,24 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         lp.bottomMargin = insetBottom + Ui.dp(c, 12);
         lensBar.setVisibility(GONE);
         panel.setVisibility(GONE);
-        if (layout == Ui.VF_BAND) {
+        keysRow.setVisibility(GONE);
+        if (wide) {
+            // 5.1: the map over the stick, in the controls' column; the picture keeps the rest of the screen
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.removeAllViews();
+            LinearLayout.LayoutParams wm = new LinearLayout.LayoutParams(-1, 0, 1f);
+            wm.bottomMargin = Ui.dp(c, 8);
+            row.addView(walkMap, wm);
+            row.addView(col, new LinearLayout.LayoutParams(-1, -2));
+            col.setOrientation(LinearLayout.HORIZONTAL);
+            col.setGravity(Gravity.CENTER);
+            lp = new LayoutParams(sideW() - Ui.dp(c, 24), -1, Gravity.END);
+            lp.rightMargin = Ui.dp(c, 12);
+            lp.topMargin = insetTop + Ui.dp(c, 12);
+            lp.bottomMargin = insetBottom + Ui.dp(c, 12);
+            walkPanel.setBackground(Ui.shape(c, 0xF20B1220, 0x26FFFFFF, 20, false));
+            walkPanel.setPadding(Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
+        } else if (layout == Ui.VF_BAND) {
             column.setPadding(0, 0, 0, walkH + insetBottom + Ui.dp(c, 24));   // the picture sits above, whole
             view.setInsets(0, -Ui.dp(c, 12));
         } else {
@@ -1494,6 +1639,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         walkMap = null;
         lensBar.setVisibility(VISIBLE);
         panel.setVisibility(VISIBLE);
+        keysRow.setVisibility(VISIBLE);
         if (column != null) column.setPadding(0, 0, 0, 0);
         removeView(walkPanel);
         walkPanel = null;

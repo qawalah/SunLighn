@@ -181,6 +181,14 @@ final class Trip extends FrameLayout {
         compute();
     }
 
+    /** The page's width inside its sides (5.1: a wide screen centres the page in a column). */
+    private int innerW() {
+        int w = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int side = getPaddingLeft() + getPaddingRight();
+        if (getWidth() == 0 && Ui.wide(getContext())) side = Math.max(side, w - Ui.dp(getContext(), Ui.PAGE_MAX_DP));
+        return w - side;
+    }
+
     void setInsets(int top, int bottom) {
         insetTop = top;
         insetBottom = bottom;
@@ -1037,7 +1045,7 @@ final class Trip extends FrameLayout {
         title.setLineSpacing(0, 1.0f);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(title, new LinearLayout.LayoutParams(Math.round(getResources().getDisplayMetrics().widthPixels * 0.50f), -2));
+        words.addView(title, new LinearLayout.LayoutParams(Math.round(innerW() * 0.50f), -2));
         words.addView(Ui.text(c, "Trip guide", 14, 500, ink));
         TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days")
                 + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 12.5f, 500, soft);
@@ -1129,7 +1137,7 @@ final class Trip extends FrameLayout {
             cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
             int pad = Ui.dp(c, 14);
             names.setPadding(Ui.dp(c, 16), pad, Ui.dp(c, 4), pad);
-            int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int bw = innerW() - Ui.dp(c, 32);
             cover.addView(names, new FrameLayout.LayoutParams((int) (bw * 0.56f), -2));   // the paper left of the skyline
             body.addView(cover, rowParams());
         }
@@ -1700,7 +1708,7 @@ final class Trip extends FrameLayout {
             }
             words.addView(name);
             words.addView(n);
-            int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int bw = innerW() - Ui.dp(c, 32);
             banner.addView(words, new FrameLayout.LayoutParams(paper ? (int) (bw * 0.42f) : -1, -1));   // clear of the skyline
             // 4.12 (owner: "why are you repeating the app name in every city"): no "SunWhere" on each cover
             if (making) {                                  // 4.19.1: said small, inside the cover, under its ruled line
@@ -1718,7 +1726,7 @@ final class Trip extends FrameLayout {
             round.setCornerRadius(Ui.dp(c, 14));
             round.setStroke(Math.max(1, Ui.dp(c, 1)), p.night ? 0x33FFFFFF : 0x22000000);   // the cover stands off the page
             banner.setBackground(round);
-            int width = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int width = innerW() - Ui.dp(c, 32);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Math.max(Ui.dp(c, 96), width / 3));
             bl.topMargin = Ui.dp(c, 20);
             body.addView(banner, bl);

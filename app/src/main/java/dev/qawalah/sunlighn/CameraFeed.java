@@ -133,15 +133,47 @@ final class CameraFeed extends TextureView implements TextureView.SurfaceTexture
     private void fit(int w, int h) {
         if (preview == null || w == 0 || h == 0) return;
         float pw = Math.min(preview.getWidth(), preview.getHeight()), ph = Math.max(preview.getWidth(), preview.getHeight());
+        int rotation = rotation();
+        if (rotation == android.view.Surface.ROTATION_90 || rotation == android.view.Surface.ROTATION_270) {
+            // 5.1: the phone on its side. The camera's picture comes upright for a portrait screen; turn it back by the
+            // screen's turn, and centre-crop it: the sensor's long side now runs across the screen.
+            Matrix m = new Matrix();
+            android.graphics.RectF view = new android.graphics.RectF(0, 0, w, h);
+            android.graphics.RectF buffer = new android.graphics.RectF(0, 0, pw, ph);
+            float cx = view.centerX(), cy = view.centerY();
+            buffer.offset(cx - buffer.centerX(), cy - buffer.centerY());
+            m.setRectToRect(view, buffer, Matrix.ScaleToFit.FILL);
+            float scale = Math.max(w / ph, h / pw);
+            m.postScale(scale, scale, cx, cy);
+            m.postRotate(90 * (rotation - 2), cx, cy);
+            setTransform(m);
+            double shownWidth = w / (ph * scale);            // the share of the sensor's long side across the screen
+            // on its side the viewfinder is 36 mm wide in full-frame terms, the camera's long side
+            if (listener != null) listener.onLens(eqFocal / Math.max(0.2, shownWidth));
+            return;
+        }
         float scale = Math.max(w / pw, h / ph);
         Matrix m = new Matrix();
         // TextureView stretches the buffer to the view; undo that and centre-crop instead
         m.setScale(pw * scale / w, ph * scale / h, w / 2f, h / 2f);
+        if (rotation == android.view.Surface.ROTATION_180) m.postRotate(180, w / 2f, h / 2f);
         setTransform(m);
         double shownWidth = w / (pw * scale);                // the share of the picture's width on screen
         // The viewfinder held upright is 24 mm wide in full-frame terms; the camera's short side is 36 x pw/ph mm
         double upright = eqFocal * 24.0 / (36.0 * pw / ph);
         if (listener != null) listener.onLens(upright / Math.max(0.2, shownWidth));
+    }
+
+    /** How the screen is turned from the phone's natural (upright) way. */
+    private int rotation() {
+        android.view.WindowManager wm = (android.view.WindowManager) getContext().getSystemService(android.content.Context.WINDOW_SERVICE);
+        return wm == null ? android.view.Surface.ROTATION_0 : wm.getDefaultDisplay().getRotation();
+    }
+
+    /** The screen turned (5.1): fit the picture again. */
+    @Override protected void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        post(() -> fit(getWidth(), getHeight()));
     }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { fit(w, h); }

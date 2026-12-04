@@ -304,7 +304,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -351,6 +351,7 @@ other end.
 | A tool, step 1 | Home |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
+| Turning the phone (5.1) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
@@ -359,6 +360,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.1.0: **Screen** = the setting that lets the app turn with the phone (Turns / Upright); **rail** (in code) = the tabs
+down the left side when the phone is on its side.
 Added in 5.0.0: **What do you want to shoot?** = Home's question (the ask box); **More choices** = what folds under
 the ready-made choices; **Low / Medium / High** = the body's height in words; **Tip** = a guide's one line in the bar.
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
@@ -779,6 +782,31 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.1.0 (2026-12-04)
+Owner: "I want a landscape mode, think thoroughly and make a proper one". Claude's calls (not yet confirmed):
+- **The app turns with the phone** (`screenOrientation="fullUser"`: the phone's rotation lock is obeyed). This reverses
+  3.23's "Portrait only" (B-06). The activity keeps `configChanges`, so a turn never restarts it: `onConfigurationChanged`
+  lays the same views out again (the step, the sheet, the viewfinder's time, a guide's page all stay). Settings, Look,
+  **Screen: Turns / Upright** (`portrait_only`) keeps it upright for those who want that.
+- **Wide** (`Ui.wide`: wider than tall) changes the shape, not the screens:
+  - The **tabs are a rail** on the left (`TabBar.setRail`, 80 dp), the same five, the shown one marked the same way.
+  - **Map steps**: the step bar and the sheet are a **column on the left** (46% of the room, 340 to 460 dp; `Sheet.setSide`:
+    no pulling, the whole sheet scrolls), the map takes the rest at full height, its keys on its right. The bar that says
+    what happened sits at the map's foot.
+  - **Home** is two panes: the cover (name, disc, words, Sun / Moon) on the left, the ask box and the cards on the right.
+  - **Pages** (Saved, People, Settings, the AI planner, search) keep a column no wider than 640 dp (`Ui.PAGE_MAX_DP`),
+    centred beside the rail. A **guide** puts its picture beside its words, the dots and keys in one row under them.
+  - **Build the shot**: the picture on the left, the settings and the answer (When, Stand here) together in a scrolling
+    column on the right: nothing folds, since there is room for both.
+  - **The viewfinder**: the picture on the left at the screen's full height, every word and scale in a column on the right
+    (scrolling when short), its keys pinned at the column's foot. The phone on its side is the camera on its side: the
+    picture turns to a landscape frame (Turn still swaps it). Walking and Calibrate open in that column. In AR the camera's
+    picture is turned for the screen's rotation (`CameraFeed.fit`).
+  - Dropdown lists and the map look open as a centred card, not across the whole width.
+- The system bars beside the screen (a phone's navigation bar on its side) are kept clear (`insetLeft`, `insetRight`).
+- Tests: `LandscapeTest` (eight: turning, Home, the map column, Your shot and the viewfinder, Build the shot, the pages, a
+  guide, a turn mid-tool and back). Not seen on a phone: the camera's turned picture in AR.
 
 ## Decisions for 5.0.0 (2026-12-04)
 Owner, after "What other can be implemented to reduce difficulties?" (seven proposals): "Implement all except hiding people

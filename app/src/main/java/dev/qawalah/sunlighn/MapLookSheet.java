@@ -55,7 +55,14 @@ final class MapLookSheet extends FrameLayout {
         content.setBackground(Ui.shape(c, p.panel, p.line, 22, true));
         content.setClickable(true);
         content.setElevation(Ui.dp(c, 8));
-        addView(content, new LayoutParams(-1, -2, Gravity.BOTTOM));
+        // 5.1: on a wide screen the card stands at the foot of the map (the right), no wider than a card, and scrolls
+        android.widget.ScrollView sc = new android.widget.ScrollView(c);
+        sc.setVerticalScrollBarEnabled(false);
+        sc.addView(content, new android.widget.ScrollView.LayoutParams(-1, -2));
+        boolean wide = Ui.wide(c);
+        LayoutParams cl = new LayoutParams(wide ? Ui.dp(c, 460) : -1, -2, Gravity.BOTTOM | (wide ? Gravity.END : 0));
+        if (wide) cl.topMargin = Ui.dp(c, 24);
+        addView(sc, cl);
         build();
     }
 

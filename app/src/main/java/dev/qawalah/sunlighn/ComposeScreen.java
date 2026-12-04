@@ -339,6 +339,7 @@ final class ComposeScreen extends FrameLayout {
         buildFoot();
         // 3.22: the answer is hidden while the settings are open; Done folds them and shows it again
         TextView done = Ui.button(c, p, "Done", false);
+        doneKey = done;
         done.setContentDescription("Done: show the answer");
         done.setOnClickListener(v -> {
             settingsOpen = false;
@@ -373,7 +374,12 @@ final class ComposeScreen extends FrameLayout {
         answer.addView(runsRow, rl);
         answer.addView(reason, pad(8));
         panel.addView(answer, new LinearLayout.LayoutParams(-1, -2));
-        addView(panel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+        this.grabZone = grabZone;
+        sceneArea = new FrameLayout(c);
+        panelScroll = new android.widget.ScrollView(c);
+        panelScroll.setVerticalScrollBarEnabled(false);
+        panelScroll.setFillViewport(true);
+        arrange();
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
 
         applyInsets();
@@ -391,6 +397,7 @@ final class ComposeScreen extends FrameLayout {
         private final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
         Card(Context c) { super(c); }
         @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            if (wide) return false;                  // 5.1: beside the picture the column scrolls; nothing is pulled
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downX = e.getRawX();
@@ -412,6 +419,7 @@ final class ComposeScreen extends FrameLayout {
             return false;
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (wide) return super.onTouchEvent(e);
             // A drag that started on the card's own ground (not on a key) moves it as well.
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
                 downX = e.getRawX();
@@ -433,6 +441,72 @@ final class ComposeScreen extends FrameLayout {
             v.getLocationOnScreen(at);
             return e.getRawY() >= at[1] && e.getRawY() <= at[1] + v.getHeight();
         }
+    }
+
+    // ---- landscape (5.1) ----
+
+    private View grabZone, doneKey;
+    private FrameLayout sceneArea;
+    private android.widget.ScrollView panelScroll;
+    private boolean wide;
+
+    /**
+     * Upright: the picture with the card at its foot, pulled up for the settings. Wide (5.1): the picture on the left
+     * and the card as a column on the right, its settings and answer scrolling; nothing is pulled.
+     */
+    private void arrange() {
+        Context c = getContext();
+        wide = Ui.wide(c);
+        for (View v : new View[]{view, topBar, lensBar, panel, sceneArea, panelScroll}) {
+            if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        }
+        grabZone.setVisibility(wide ? GONE : VISIBLE);
+        // wide: the answer on top, then the settings, all open (no row to fold them, no Done)
+        settingsRow.setVisibility(wide ? GONE : VISIBLE);
+        if (doneKey != null) doneKey.setVisibility(wide ? GONE : VISIBLE);
+        if (answer != null && answer.getParent() == panel) {
+            panel.removeView(answer);
+            if (wide) panel.addView(answer, 1, new LinearLayout.LayoutParams(-1, -2));
+            else panel.addView(answer, new LinearLayout.LayoutParams(-1, -2));
+        }
+        if (!wide) {
+            panel.setBackground(Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
+            addView(view, new LayoutParams(-1, -1));
+            addView(topBar, new LayoutParams(-1, -2, Gravity.TOP));
+            addView(lensBar, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            addView(panel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+            return;
+        }
+        int w = getWidth() > 0 ? getWidth() : c.getResources().getDisplayMetrics().widthPixels;
+        int pw = Math.max(Math.min(Ui.dp(c, 320), w / 2), Math.min(Ui.dp(c, 420), Math.round(w * 0.42f)));
+        panel.setBackgroundColor(p.panel);
+        sceneArea.addView(view, new LayoutParams(-1, -1));
+        sceneArea.addView(topBar, new LayoutParams(-1, -2, Gravity.TOP));
+        sceneArea.addView(lensBar, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        LayoutParams al = new LayoutParams(-1, -1);
+        al.rightMargin = pw;
+        addView(sceneArea, al);
+        panelScroll.setBackgroundColor(p.panel);
+        panelScroll.addView(panel, new android.widget.ScrollView.LayoutParams(-1, -2));
+        addView(panelScroll, new LayoutParams(pw, -1, Gravity.END));
+        // the settings and the answer both show beside the picture: there is room for them side by side
+        if (!settingsOpen) {
+            settingsOpen = true;
+            showSettings();
+        }
+        if (answer != null) answer.setVisibility(VISIBLE);
+        if (lensBar != null) lensBar.setVisibility(VISIBLE);
+    }
+
+    /** The phone turned (5.1): laid out again for its new shape; the picture and the choices stay. */
+    void relayout() {
+        if (wide == Ui.wide(getContext())) return;
+        arrange();
+        if (!wide && settingsOpen) {
+            settingsOpen = false;
+            showSettings();
+        }
+        applyInsets();
     }
 
     private Ui.IconButton key(Ui.Icon icon, String label, String description) {
@@ -469,11 +543,22 @@ final class ComposeScreen extends FrameLayout {
     private void applyInsets() {
         int s = Ui.dp(getContext(), 12);
         topBar.setPadding(s, insetTop + s, s, 0);
-        panel.setPadding(0, Ui.dp(getContext(), 2), 0, insetBottom + Ui.dp(getContext(), 14));
+        if (wide) panel.setPadding(0, insetTop + Ui.dp(getContext(), 8), 0, insetBottom + Ui.dp(getContext(), 14));
+        else panel.setPadding(0, Ui.dp(getContext(), 2), 0, insetBottom + Ui.dp(getContext(), 14));
         place();
     }
 
     private void place() {
+        if (wide) {
+            LayoutParams l = (LayoutParams) lensBar.getLayoutParams();
+            int want = insetBottom + Ui.dp(getContext(), 12);
+            if (l.bottomMargin != want) {
+                l.bottomMargin = want;
+                lensBar.setLayoutParams(l);
+            }
+            view.setInsets(insetTop, want + Ui.dp(getContext(), 52));
+            return;
+        }
         int ph = panel.getHeight();
         LayoutParams l = (LayoutParams) lensBar.getLayoutParams();
         int want = ph + Ui.dp(getContext(), 12);
@@ -514,8 +599,8 @@ final class ComposeScreen extends FrameLayout {
     private void showSettings() {
         Context c = getContext();
         if (panelBody != null) panelBody.setVisibility(settingsOpen ? VISIBLE : GONE);
-        if (answer != null) answer.setVisibility(settingsOpen ? GONE : VISIBLE);
-        if (lensBar != null) lensBar.setVisibility(settingsOpen ? GONE : VISIBLE);   // it covered the sun (3.23, B-14)
+        if (answer != null) answer.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // 5.1: wide, both show
+        if (lensBar != null) lensBar.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // it covered the sun (3.23, B-14)
         String lights = (moonBody ? MOON_LIGHTS : SUN_LIGHTS)[light];
         // 3.22: plain words ("75 m away", not "Distance 75 m"); open, the row is just a heading
         String summary = lights + (moonBody ? " · " + (moonFull == 0 ? "Any phase" : FULL[moonFull]) : "") + " · "

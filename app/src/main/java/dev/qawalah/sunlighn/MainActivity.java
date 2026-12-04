@@ -82,6 +82,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private SearchScreen search;
     private ComposeScreen compose;
     private int insetTop, insetBottom;
+    private int insetLeft, insetRight;           // 5.1: the navigation bar beside the screen when the phone lies on its side
+    private boolean wide;                        // 5.1: landscape: the panel beside the map, the tabs a rail
     private HomeScreen home;
     private TabBar tabs;                         // 4.1: Plan, Now, Saved, People, Settings at the foot
     private boolean tabsShown;
@@ -175,6 +177,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         cfg.setOsmdroidBasePath(base);
         cfg.setOsmdroidTileCache(new File(base, "tiles"));
 
+        applyTurning();                           // 5.1: turns with the phone, unless Settings keeps it upright
         setupWindow();
         root = new FrameLayout(this);
         root.setBackgroundColor(p.bg);
@@ -220,6 +223,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             insetTop = insets.getSystemWindowInsetTop();
             insetBottom = insets.getSystemWindowInsetBottom();
+            insetLeft = insets.getSystemWindowInsetLeft();
+            insetRight = insets.getSystemWindowInsetRight();
             applyInsets();
             return insets;
         });
@@ -456,13 +461,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void applyInsets() {
         int s = Ui.dp(this, 12);
-        FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
-        tp.topMargin = insetTop + s;
-        topBar.setLayoutParams(tp);
+        wide = Ui.wide(this);
+        // 5.1: the navigation bar (and a camera cut-out) beside the screen in landscape: nothing goes under it
+        if (root.getPaddingLeft() != insetLeft || root.getPaddingRight() != insetRight)
+            root.setPadding(insetLeft, 0, insetRight, 0);
+        applyShape();
         int below = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105));
         FrameLayout.LayoutParams sk = (FrameLayout.LayoutParams) sideKeys.getLayoutParams();
-        if (sk.topMargin != below + Ui.dp(this, 12)) {
-            sk.topMargin = below + Ui.dp(this, 12);
+        int keysTop = wide ? insetTop + s : below + s;    // landscape: the step bar is over the panel, not the map
+        if (sk.topMargin != keysTop) {
+            sk.topMargin = keysTop;
             sideKeys.setLayoutParams(sk);
         }
         // 3.9: the credit and the scale sit at the foot of the map, above the sheet (they crowded the top, "messy").
@@ -476,6 +484,138 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (frame != null) frame.setInsets(insetTop, insetBottom);
         if (search != null) search.setInsets(insetTop, insetBottom);
         if (compose != null) compose.setInsets(insetTop, insetBottom);
+        fitPages();
+    }
+
+    // ---- landscape (5.1) ----
+
+    /**
+     * 5.1 (owner: "I want a landscape mode, a proper one"): the phone turned on its side. Nothing is restarted (the map,
+     * a plan being made and what is typed stay); the same views are laid out again for the new shape.
+     */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (root == null) return;
+        boolean was = wide;
+        wide = Ui.wide(this);
+        applyInsets();
+        if (home != null && was != wide) home.relayout();
+        if (frame != null) frame.relayout();
+        if (compose != null) compose.relayout();
+        if (keptCompose != null && keptCompose != compose) keptCompose.relayout();
+        if (tutorial != null) tutorial.relayout();
+        if (trip != null && was != wide) root.post(() -> { if (trip != null) trip.reload(); });   // its covers fit the width
+        root.post(() -> {
+            squeezeMap();
+            refitMap();
+            placeSnack();
+        });
+    }
+
+    /** The screen as the user chose in Settings: turning with the phone (its rotation lock), or upright. */
+    void applyTurning() {
+        boolean upright = prefs.getBoolean("portrait_only", false);
+        setRequestedOrientation(upright ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+    }
+
+    /** The rail's width: the tabs down the left edge, in landscape while they show. */
+    private int railW() { return wide && tabsShown ? Ui.dp(this, TabBar.RAIL_DP) : 0; }
+
+    /** The room across the screen, inside the navigation bar. */
+    private int roomW() {
+        int w = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        return w - root.getPaddingLeft() - root.getPaddingRight();
+    }
+
+    /** Landscape: the width of the column on the left (the step bar over the panel); the map takes the rest. */
+    private int panelW() {
+        int w = roomW() - railW();
+        int lo = Ui.dp(this, 340), hi = Ui.dp(this, 460);
+        return Math.max(Math.min(lo, w / 2), Math.min(hi, Math.round(w * 0.46f)));
+    }
+
+    /** Where the bar, the sheet, the tabs and the map sit, for the screen's shape. */
+    private void applyShape() {
+        if (topBar == null || sheet == null) return;
+        int s = Ui.dp(this, 12), rail = railW();
+        if (tabs != null) {
+            FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) tabs.getLayoutParams();
+            int w = wide ? Ui.dp(this, TabBar.RAIL_DP) : -1, h = wide ? -1 : -2, g = wide ? Gravity.START | Gravity.TOP : Gravity.BOTTOM;
+            if (tl.width != w || tl.height != h || tl.gravity != g) {
+                tl.width = w;
+                tl.height = h;
+                tl.gravity = g;
+                tabs.setLayoutParams(tl);
+            }
+            tabs.setRail(wide, insetTop);
+        }
+        FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+        int tw = wide ? panelW() - 2 * s : -1, tg = wide ? Gravity.TOP | Gravity.START : Gravity.TOP;
+        int tStart = wide ? rail + s : s;
+        if (tp.width != tw || tp.gravity != tg || tp.leftMargin != tStart || tp.topMargin != insetTop + s) {
+            tp.width = tw;
+            tp.gravity = tg;
+            tp.setMargins(tStart, insetTop + s, s, 0);
+            tp.setMarginStart(tStart);
+            topBar.setLayoutParams(tp);
+        }
+        FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) sheet.getLayoutParams();
+        if (wide) {
+            int top = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105)) + Ui.dp(this, 8);
+            sheet.setSide(true);
+            if (sl.width != panelW() - 2 * s || sl.height != -1 || sl.topMargin != top || sl.leftMargin != rail + s
+                    || sl.bottomMargin != insetBottom + s) {
+                sl.width = panelW() - 2 * s;
+                sl.height = -1;
+                sl.gravity = Gravity.TOP | Gravity.START;
+                sl.setMargins(rail + s, top, 0, insetBottom + s);
+                sl.setMarginStart(rail + s);
+                sheet.setLayoutParams(sl);
+            }
+        } else if (sheet.isSide() || sl.width != -1) {
+            sl.width = -1;
+            sl.height = -2;
+            sl.gravity = Gravity.BOTTOM;
+            sl.setMargins(0, 0, 0, 0);
+            sl.setMarginStart(0);
+            sheet.setLayoutParams(sl);
+            sheet.setSide(false);
+        }
+        squeezeMap();
+    }
+
+    /**
+     * Landscape: each page (Saved, People, Settings, the AI planner, search, a guide) stands beside the rail and keeps
+     * its words and cards in a column of a readable width, in the middle of the screen.
+     */
+    private void fitPages() {
+        if (root == null) return;
+        int rail = railW();
+        for (View page : new View[]{trip, people, settings}) {
+            if (page == null) continue;
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) page.getLayoutParams();
+            if (l != null && l.leftMargin != rail) {
+                l.leftMargin = rail;
+                page.setLayoutParams(l);
+            }
+            centre(page, roomW() - rail);
+        }
+        if (home != null) {
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) home.getLayoutParams();
+            if (l != null && l.leftMargin != rail) {
+                l.leftMargin = rail;
+                home.setLayoutParams(l);
+            }
+        }
+        for (View page : new View[]{planner, search, tutorial}) if (page != null) centre(page, roomW());
+    }
+
+    /** Padding either side, so the page's column is at most {@link Ui#PAGE_MAX_DP} wide (none upright). */
+    private void centre(View page, int w) {
+        int side = wide ? Math.max(0, (w - Ui.dp(this, Ui.PAGE_MAX_DP)) / 2) : 0;
+        if (page.getPaddingLeft() != side || page.getPaddingRight() != side)
+            page.setPadding(side, page.getPaddingTop(), side, page.getPaddingBottom());
     }
 
     // ---- map ----
@@ -1099,6 +1239,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (root.getChildAt(root.getChildCount() - 1) != tabs) tabs.bringToFront();
         }
         tabsShown = show;
+        applyShape();
+        fitPages();
         applyBottoms();
         hideUnderPages();
     }
@@ -1149,7 +1291,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     int navBottomForTest() { return navBottom(); }
 
     private int navBottom() {
-        return insetBottom + (tabsShown ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);
+        return insetBottom + (tabsShown && !wide ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);   // 5.1: a rail takes no height
     }
 
     private void applyBottoms() {
@@ -1158,6 +1300,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (settings != null) settings.setInsets(insetTop, b);
         if (trip != null) trip.setInsets(insetTop, b);
         if (people != null) people.setInsets(insetTop, b);
+        if (wide) b = 0;                           // 5.1: the panel's own margin keeps it above the navigation bar
         if (b != sheetBottom) {
             sheetBottom = b;
             sheet.setInsets(insetTop, b);
@@ -1240,6 +1383,30 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
+        if (wide) {
+            // 5.1: landscape: at the foot of the map, beside the panel (or of the page, beside the rail), never too wide
+            boolean besidePanel = overMap && home == null && people == null && settings == null && planner == null
+                    && tutorial == null;
+            int start = (besidePanel ? railW() + panelW() : railW()) + Ui.dp(this, 12);
+            int w = Math.min(roomW() - start - Ui.dp(this, 12), Ui.dp(this, 560));
+            int bottom = insetBottom + Ui.dp(this, 12);
+            if (l.width != w || l.leftMargin != start || l.bottomMargin != bottom || l.gravity != (Gravity.BOTTOM | Gravity.START)) {
+                l.width = w;
+                l.gravity = Gravity.BOTTOM | Gravity.START;
+                l.setMargins(start, 0, 0, bottom);
+                l.setMarginStart(start);
+                snack.setLayoutParams(l);
+            }
+            return;
+        }
+        if (l.width != -1 || l.gravity != Gravity.BOTTOM) {
+            l.width = -1;
+            l.gravity = Gravity.BOTTOM;
+            l.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), l.bottomMargin);
+            l.setMarginStart(Ui.dp(this, 12));
+            l.setMarginEnd(Ui.dp(this, 12));
+            snack.setLayoutParams(l);
+        }
         int want = (overMap ? Math.max(sheet.getHeight(), navBottom()) : navBottom()) + Ui.dp(this, 12);
         // 4.13 (audit: on Now the tall sheet pushed the bar over the step bar and its Back): never above the step bar
         if (overMap && topBar != null && topBar.getVisibility() == View.VISIBLE && root.getHeight() > 0) {
@@ -1534,9 +1701,40 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void squeezeMap() {
         if (map == null || sheet == null) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) map.view().getLayoutParams();
+        if (l == null) return;
+        if (wide) {
+            // 5.1: landscape: the map takes the screen right of the panel, its whole height
+            int start = railW() + panelW();
+            if (l.leftMargin != start || l.bottomMargin != 0) {
+                l.leftMargin = start;
+                l.bottomMargin = 0;
+                map.view().setLayoutParams(l);
+            }
+            if (credit != null) {
+                FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+                if (cr.leftMargin != start + Ui.dp(this, 12) || cr.bottomMargin != insetBottom + Ui.dp(this, 12)) {
+                    cr.setMarginStart(start + Ui.dp(this, 12));
+                    cr.leftMargin = start + Ui.dp(this, 12);
+                    cr.bottomMargin = insetBottom + Ui.dp(this, 12);
+                    credit.setLayoutParams(cr);
+                }
+            }
+            if (sideKeys != null) sideKeys.setVisibility(View.VISIBLE);
+            return;
+        }
         int h = sheet.getLayoutParams() != null && sheet.getLayoutParams().height > 0 ? sheet.getLayoutParams().height : sheet.getHeight();
         int want = sheet.getVisibility() == View.VISIBLE ? Math.max(0, h - Ui.dp(this, 22)) : 0;
-        if (l == null || l.bottomMargin == want) return;
+        if (l.leftMargin != 0) {
+            l.leftMargin = 0;
+            map.view().setLayoutParams(l);
+            if (credit != null) {
+                FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+                cr.setMarginStart(Ui.dp(this, 12));
+                cr.leftMargin = Ui.dp(this, 12);
+                credit.setLayoutParams(cr);
+            }
+        }
+        if (l.bottomMargin == want) return;
         l.bottomMargin = want;
         map.view().setLayoutParams(l);
         // The credit follows the foot of the map; the map keys step aside when the map is too short for them (3.9).

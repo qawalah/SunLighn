@@ -319,6 +319,52 @@ final class Tutorial extends FrameLayout {
         pager.setOverScrollMode(OVER_SCROLL_NEVER);
         PageRow row = new PageRow(c);
         pager.addView(row, new HorizontalScrollView.LayoutParams(-2, -1));
+        pageRow = row;
+        fillCards(c);
+        addView(pager, new LayoutParams(-1, -1));
+
+        LinearLayout bottom = new LinearLayout(c);
+        bottomBar = bottom;
+        bottom.setBackgroundColor(p.bg);    // the card's words scroll under it, not through it
+        dotRow = new LinearLayout(c);
+        dotRow.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < n; i++) {
+            View d = new View(c);
+            dots[i] = d;
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 8), Ui.dp(c, 8));
+            dl.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
+            dotRow.addView(d, dl);
+        }
+        LinearLayout buttons = new LinearLayout(c);
+        buttonRow = buttons;
+        skip = Ui.button(c, p, "Skip", false);
+        next = Ui.button(c, p, "Next", true);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
+        sl.rightMargin = Ui.dp(c, 8);
+        buttons.addView(skip, sl);
+        buttons.addView(next, new LinearLayout.LayoutParams(0, -2, 2f));
+        arrangeBottom();
+        LayoutParams bp = new LayoutParams(-1, -2);
+        bp.gravity = Gravity.BOTTOM;
+        addView(bottom, bp);
+
+        skip.setOnClickListener(v -> listener.onClosed());
+        next.setOnClickListener(v -> {
+            if (page >= pages.length - 1) listener.onClosed();
+            else pager.goTo(page + 1);
+        });
+        pager.onPage = this::showPage;
+        showPage(0);
+    }
+
+    private PageRow pageRow;
+    private LinearLayout bottomBar, dotRow, buttonRow;
+
+    /** The cards, for the screen's shape (5.1: side by side on a wide screen). */
+    private void fillCards(Context c) {
+        int n = pages.length;
+        pageRow.removeAllViews();
+        boolean wide = Ui.wide(c);
         int artH = Math.max(Ui.dp(c, 140), Math.min(Ui.dp(c, 290),
                 Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.34f)));
         for (int i = 0; i < n; i++) {
@@ -334,7 +380,16 @@ final class Tutorial extends FrameLayout {
             arts[i] = new Art(c, pg);
             final Art art = arts[i];
             art.setOnClickListener(v -> art.play());   // a tap plays the picture again
-            card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
+            LinearLayout split = null;
+            if (wide) {
+                // 5.1 (landscape): the picture on the left, the words beside it, scrolling on their own
+                split = new LinearLayout(c);
+                split.setGravity(Gravity.CENTER_VERTICAL);
+                split.setPadding(Ui.dp(c, 24), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 76));
+                split.addView(arts[i], new LinearLayout.LayoutParams(0, -1, 1f));
+                card.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 12));
+                card.setGravity(Gravity.CENTER_VERTICAL);
+            } else card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
             if (pg.tool != null) {   // the tool's icon, as on its Home card
                 FrameLayout disc = new FrameLayout(c);
                 disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
@@ -362,52 +417,47 @@ final class Tutorial extends FrameLayout {
                         .icon(pg.noteIcons[k], p.accent), nl);
             }
             scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
-            row.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
+            if (split != null) {
+                split.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1.15f));
+                pageRow.addView(split, new LinearLayout.LayoutParams(0, -1));
+            } else pageRow.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
         }
-        addView(pager, new LayoutParams(-1, -1));
+    }
 
-        LinearLayout bottom = new LinearLayout(c);
-        bottom.setOrientation(LinearLayout.VERTICAL);
-        bottom.setGravity(Gravity.CENTER_HORIZONTAL);
-        bottom.setPadding(Ui.dp(c, 20), Ui.dp(c, 12), Ui.dp(c, 20), Ui.dp(c, 24));
-        bottom.setBackgroundColor(p.bg);    // the card's words scroll under it, not through it
-        LinearLayout dotRow = new LinearLayout(c);
-        for (int i = 0; i < n; i++) {
-            View d = new View(c);
-            dots[i] = d;
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 8), Ui.dp(c, 8));
-            dl.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
-            dotRow.addView(d, dl);
+    /** The phone turned (5.1): the cards and the foot are laid out again, on the same card. */
+    void relayout() {
+        int at = Math.max(page, 0);
+        fillCards(getContext());
+        arrangeBottom();
+        page = -1;
+        showPage(at);
+        pager.post(() -> pager.scrollTo(at * pager.getWidth(), 0));
+    }
+
+    /** Upright: the dots over Skip and Next. Wide (5.1): one row, the dots on the left, the keys on the right. */
+    private void arrangeBottom() {
+        Context c = getContext();
+        boolean wide = Ui.wide(c);
+        bottomBar.removeAllViews();
+        bottomBar.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        bottomBar.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL);
+        bottomBar.setPadding(Ui.dp(c, 20), Ui.dp(c, wide ? 8 : 12), Ui.dp(c, 20), Ui.dp(c, wide ? 10 : 24));
+        if (wide) {
+            bottomBar.addView(dotRow, new LinearLayout.LayoutParams(0, -2, 1f));
+            bottomBar.addView(buttonRow, new LinearLayout.LayoutParams(Ui.dp(c, 340), -2));
+        } else {
+            bottomBar.addView(dotRow, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+            bl.topMargin = Ui.dp(c, 16);
+            bottomBar.addView(buttonRow, bl);
         }
-        bottom.addView(dotRow, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout buttons = new LinearLayout(c);
-        skip = Ui.button(c, p, "Skip", false);
-        next = Ui.button(c, p, "Next", true);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
-        sl.rightMargin = Ui.dp(c, 8);
-        buttons.addView(skip, sl);
-        buttons.addView(next, new LinearLayout.LayoutParams(0, -2, 2f));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, 16);
-        bottom.addView(buttons, bl);
-        LayoutParams bp = new LayoutParams(-1, -2);
-        bp.gravity = Gravity.BOTTOM;
-        addView(bottom, bp);
-
-        skip.setOnClickListener(v -> listener.onClosed());
-        next.setOnClickListener(v -> {
-            if (page >= pages.length - 1) listener.onClosed();
-            else pager.goTo(page + 1);
-        });
-        pager.onPage = this::showPage;
-        showPage(0);
     }
 
     Kind kind() { return kind; }
 
     /** Keep the buttons clear of the system bars. */
     void setInsets(int top, int bottomInset) {
-        setPadding(0, top, 0, bottomInset);
+        setPadding(getPaddingLeft(), top, getPaddingRight(), bottomInset);   // 5.1: the sides centre the guide
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
