@@ -485,13 +485,19 @@ final class Ui {
         return q;
     }
 
-    /** A label with its ? beside it, on one row. */
+    /** A label with its ? just after it, on one row (5.1.1: never a ? at the far end, away from its words). */
     static android.widget.LinearLayout withInfo(Context c, Palette p, TextView label, String words) {
         android.widget.LinearLayout r = new android.widget.LinearLayout(c);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        r.addView(label, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(label);
         r.addView(infoKey(c, p, label.getText().toString(), words));
         return r;
+    }
+
+    /** 5.1.1: a value that takes the rest of its row and sits at its end (a slider's value after its name and ?). */
+    static android.widget.LinearLayout.LayoutParams fillEnd(TextView v) {
+        v.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        return new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
     }
 
     static final String SITS_INFO = "Horizon: on the skyline beside the subject's foot. Middle: behind its middle. On top: "
@@ -596,7 +602,10 @@ final class Ui {
             TextView t = text(c, labels[i], 13.5f, on ? 700 : 500, on ? onText : p.muted);
             t.setGravity(android.view.Gravity.CENTER);
             t.setMinHeight(dp(c, 38));
-            t.setPadding(dp(c, 12), 0, dp(c, 12), 0);
+            t.setPadding(dp(c, 8), 0, dp(c, 8), 0);
+            t.setMaxLines(1);                       // 5.1.1: "Pocket map" wrapped and was cut; one line, smaller if need be
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                t.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             if (on) t.setBackground(segOn(c, p));
             // 4.8 (owner: "it is not clear it switched", in a dialog nobody rebuilds): the parts restyle themselves at once
             View.OnClickListener click = v -> {
@@ -811,6 +820,14 @@ final class Ui {
     static android.widget.LinearLayout dropdown(Context c, Palette p, String label, String[] options, int selected,
                                                 java.util.function.IntConsumer pick) {
         return dropdown(c, p, label, options, null, selected, pick);
+    }
+
+    /** 5.1.1: a dropdown whose name is said above it (Settings): its own small label hidden, kept for TalkBack and the list. */
+    static android.widget.LinearLayout unlabelled(android.widget.LinearLayout field) {
+        View col = field.getChildCount() > 0 ? field.getChildAt(0) : null;
+        if (col instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) col).getChildCount() > 1)
+            ((android.widget.LinearLayout) col).getChildAt(0).setVisibility(View.GONE);
+        return field;
     }
 
     /** A dropdown whose rows show a colour (the accent). */

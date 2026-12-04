@@ -304,7 +304,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -323,7 +323,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
-| A ? key beside a setting (4.9) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings |
+| A ? key right after a setting's name (4.9; after the name since 5.1.1) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings; Sun height, Distance, Lens, Where it sits |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20); one line since 4.14 (a red warning two), what does not fit ends in "…" and a tap opens it whole in a small bubble | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
 **No pills** (owner, 2026-11-15): a pick from a list is always a dropdown; `NoPillsTest` keeps `Ui.chip` out.
@@ -782,6 +782,25 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.1.1 (2026-12-04)
+Owner, with three phone screenshots of 5.1.0 on its side: the ? keys in Settings "a lot of bad alignments, even in portrait";
+Home "a very lazy implementation, remove the 3rd pane, make a better alternative"; the trip book "also lazy, a 3 pane can be
+good looking like a booklet, think of better ways for the landscape mode". Claude's calls (not yet confirmed):
+- **The ? follows its words** (`SettingsSheet.named`, `nameLine`; `Ui.withInfo`): every setting is its name with the ? right
+  after it, then its control across the whole card; a dropdown's own small label is hidden there (`Ui.unlabelled`: the name is
+  said above it, the label kept for TalkBack and the list). The same in Line up a street's and Find the spot's slider heads
+  (Sun height, Distance, Lens: the name, its ?, the value at the row's end, `Ui.fillEnd`). A switch's part stays on one line
+  (it shrinks; "Pocket map" was cut).
+- **Home on its side is one page beside the rail** (`HomeScreen.buildWide`): a masthead (the name, the cover's words, a small
+  Sun / Moon, the disc in its corner) over one rule, then the contents in two columns, as a booklet's contents page: what you
+  want to shoot and the AI planner (How it works, Which mode? under it) on the left, the manual planner's three tools and
+  Continue on the right. All of it shows without scrolling. 5.1.0's cover pane went.
+- **An open trip on its side is an open booklet** (`Trip.setSpread`): two pages on a desk with a fold between. The left page
+  (42%): Back, Share and ⋯, the trip's name and days (or its cover with the skyline), Change the plan and the maps. The right
+  page: the days and their shots, To plan. Each page scrolls on its own; opening a trip turns the right page in from the fold.
+  The shelf and Shots stay one column. (`MainActivity.fitPages` lets the trip spread across the room: `Trip.fit`.)
+- Not done: Saved's shelf as a grid, Settings in two columns on its side.
 
 ## Decisions for 5.1.0 (2026-12-04)
 Owner: "I want a landscape mode, think thoroughly and make a proper one". Claude's calls (not yet confirmed):

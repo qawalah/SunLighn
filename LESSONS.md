@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Landscape is a new layout, not the portrait column stretched or split.** 5.1 put Home's cover in a pane of its own
+  (three panes with the rail) and stretched the trip book's column, and the owner called both lazy. Ask what the wider shape
+  is for: Home's contents in two columns under one masthead, an open trip as an open booklet's two pages. (SunLighn, 2026-12-04) → DevStore
+- **A help key sits by the words it explains, never in a column beside a control.** Settings put each ? at the right end of
+  its row, so it met the edge of a full-width switch on one row and a narrower dropdown on the next, unaligned even upright.
+  The ? now follows the setting's name, and every control spans the card. (SunLighn, 2026-12-04) → DevStore
 - **Undo beats "are you sure?".** Remove and Delete trip asked first, so every removal cost two taps and a reading; acting
   at once with Undo in the bar is as safe and quicker. Keep a question only where both answers are wanted (Replace / New
   shot). (SunLighn, 2026-12-04) → DevStore

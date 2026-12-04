@@ -599,7 +599,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 l.leftMargin = rail;
                 page.setLayoutParams(l);
             }
-            centre(page, roomW() - rail);
+            if (page == trip) trip.fit(wide ? roomW() - rail : 0);   // 5.1.1: an open trip spreads as a booklet
+            else centre(page, roomW() - rail);
         }
         if (home != null) {
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) home.getLayoutParams();
@@ -2369,12 +2370,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double sliderTop = highest > 19 ? Math.min(90, Math.ceil(highest + 1)) : 20;
         LinearLayout aHead = new LinearLayout(this);
         aHead.setGravity(Gravity.CENTER_VERTICAL);
-        aHead.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 15, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        aHead.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 15, 700, p.text));   // 5.1.1: the ? right after the name
         aHead.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         boolean any = lineSits != 4;
         double showLo = any ? 0 : Math.max(0, sitsWindow(4)[0]), showHi = any ? sliderTop : Math.min(sliderTop, sitsWindow(4)[1]);
         TextView aValue = Ui.text(this, any ? "Any height" : Fmt.heights(lineLo, lineHi), 14, 700, p.text);
-        aHead.addView(aValue);
+        aHead.addView(aValue, Ui.fillEnd(aValue));
         if (!any) {
             TextView all = Ui.smallButton(this, p, "Any height");
             all.setContentDescription("Any height: every time it lines up");
@@ -5570,10 +5571,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text));
         head.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         TextView value = Ui.text(this, heightRange(ask.lo, ask.hi), 14, 700, p.text);
-        head.addView(value);
+        head.addView(value, Ui.fillEnd(value));
         sb.addView(head, top(14));
         if (!ask.behindYou && findSits == Spots.HORIZON) {
             sb.addView(note(Ui.Icon.HEIGHT, "On the horizon: just clear of it, at any distance in the range."), top(2));
@@ -5611,11 +5612,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text));
         head.addView(Ui.infoKey(this, p, "distance", "How far you stand from the subject. Closer makes the subject bigger in "
                 + "the picture; farther makes the " + (flow.moon ? "moon" : "sun") + " bigger beside it."));
         TextView value = Ui.text(this, findDistances(), 14, 700, p.text);
-        head.addView(value);
+        head.addView(value, Ui.fillEnd(value));
         sb.addView(head, top(14));
         sb.addView(Ui.segmented(this, p, new String[]{"Auto", "Fixed"}, findFixed ? 1 : 0, i -> {
             if (i == 1 && !findFixed) {            // start from what Auto gives, so the change is seen
@@ -5654,11 +5655,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void addFindLens(LinearLayout sb) {
         LinearLayout lh = new LinearLayout(this);
         lh.setGravity(Gravity.CENTER_VERTICAL);
-        lh.addView(Ui.text(this, "Lens", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        lh.addView(Ui.text(this, "Lens", 14, 600, p.text));
         lh.addView(Ui.infoKey(this, p, "lens", "The zoom, in millimetres. A phone's main camera (1x) is about 24 mm, 3x about "
                 + "72 mm. Longer makes the subject and the " + (flow.moon ? "moon" : "sun") + " bigger."));
         TextView lv = Ui.text(this, lensRangeWords(), 14, 700, p.text);
-        lh.addView(lv);
+        lh.addView(lv, Ui.fillEnd(lv));
         sb.addView(lh, top(14));
         RangeBar lens = new RangeBar(this, p, 0, Spots.STOPS.length - 1);
         lens.set(stopIndex(findLensLo), stopIndex(findLensHi));

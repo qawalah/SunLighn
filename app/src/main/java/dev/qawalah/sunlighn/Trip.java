@@ -137,9 +137,20 @@ final class Trip extends FrameLayout {
     private final List<TripDef> trips = new ArrayList<>();
     private TripDef cur;
 
-    private final LinearLayout body;
+    /** Where the page is being written: the one column, or (wide, an open trip) the left or right page. */
+    private LinearLayout body;
+    private final LinearLayout pageBody;
     private int insetTop, insetBottom;
     private final ScrollView scroll;
+    /**
+     * 5.1.1 (owner, the trip in landscape: "lazy implementation, a 3 pane can be good looking like a booklet"): an open
+     * trip on a wide screen is an open booklet. The left page holds the cover, Change the plan and the map; the right
+     * page the days and their shots; a gutter between them. Each page scrolls on its own.
+     */
+    private boolean spread;
+    private LinearLayout spreadView, leftCol, rightCol;
+    private ScrollView leftScroll, rightScroll;
+    private int roomW;
 
     private int generation;
     private List<Moment> moments; // null while working
@@ -172,7 +183,7 @@ final class Trip extends FrameLayout {
 
         scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
-        body = new LinearLayout(c);
+        body = pageBody = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body);
         addView(scroll, new LayoutParams(-1, -1));
@@ -181,8 +192,13 @@ final class Trip extends FrameLayout {
         compute();
     }
 
-    /** The page's width inside its sides (5.1: a wide screen centres the page in a column). */
+    /** The page's width inside its sides (5.1: a wide screen centres the page in a column; 5.1.1: or a booklet's page). */
     private int innerW() {
+        if (spread) {
+            int total = (roomW > 0 ? roomW : getResources().getDisplayMetrics().widthPixels) - 2 * Ui.dp(getContext(), 16);
+            int left = Math.round(total * LEFT_PAGE);
+            return (body == rightCol ? total - left : left);
+        }
         int w = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
         int side = getPaddingLeft() + getPaddingRight();
         if (getWidth() == 0 && Ui.wide(getContext())) side = Math.max(side, w - Ui.dp(getContext(), Ui.PAGE_MAX_DP));
@@ -193,6 +209,69 @@ final class Trip extends FrameLayout {
         insetTop = top;
         insetBottom = bottom;
         applyPadding();
+    }
+
+    private static final float LEFT_PAGE = 0.42f;
+
+    /** 5.1.1: the room beside the rail; the page centres its column in it, or spreads the open booklet across it. */
+    void fit(int w) {
+        roomW = w;
+        applySide();
+    }
+
+    private void applySide() {
+        int side = !Ui.wide(getContext()) || spread || roomW == 0 ? 0
+                : Math.max(0, (roomW - Ui.dp(getContext(), Ui.PAGE_MAX_DP)) / 2);
+        if (getPaddingLeft() != side || getPaddingRight() != side) setPadding(side, getPaddingTop(), side, getPaddingBottom());
+    }
+
+    /** Lays the page out as one column, or as the open booklet's two pages. */
+    private void setSpread(boolean on) {
+        Context c = getContext();
+        if (on && spreadView == null) {
+            spreadView = new LinearLayout(c);
+            int desk = Ui.withAlpha(p.text, p.night ? 0 : 10);
+            spreadView.setBackgroundColor(desk);
+            LinearLayout book = new LinearLayout(c);
+            book.setBackground(Ui.shape(c, p.bg, p.line, 16, false));
+            book.setClipToOutline(true);
+            book.setElevation(Ui.dp(c, 2));
+            leftScroll = new ScrollView(c);
+            rightScroll = new ScrollView(c);
+            leftScroll.setVerticalScrollBarEnabled(false);
+            rightScroll.setVerticalScrollBarEnabled(false);
+            leftCol = new LinearLayout(c);
+            rightCol = new LinearLayout(c);
+            leftCol.setOrientation(LinearLayout.VERTICAL);
+            rightCol.setOrientation(LinearLayout.VERTICAL);
+            leftScroll.addView(leftCol);
+            rightScroll.addView(rightCol);
+            book.addView(leftScroll, new LinearLayout.LayoutParams(0, -1, LEFT_PAGE));
+            View gutter = new View(c);           // the fold: a soft shade either side of a hairline
+            gutter.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Ui.withAlpha(p.text, 0), Ui.withAlpha(p.text, p.night ? 40 : 22), p.line,
+                            Ui.withAlpha(p.text, p.night ? 40 : 22), Ui.withAlpha(p.text, 0)}));
+            book.addView(gutter, new LinearLayout.LayoutParams(Ui.dp(c, 14), -1));
+            book.addView(rightScroll, new LinearLayout.LayoutParams(0, -1, 1f - LEFT_PAGE));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -1);
+            spreadView.addView(book, bl);
+        }
+        if (on != spread) {
+            removeAllViews();
+            addView(on ? spreadView : scroll, new LayoutParams(-1, -1));
+            spread = on;
+            applySide();
+        }
+        if (on) {
+            int s = Ui.dp(c, 16);
+            spreadView.setPadding(s, insetTop + Ui.dp(c, 10), s, insetBottom + Ui.dp(c, 10));
+            leftCol.setPadding(Ui.dp(c, 18), Ui.dp(c, 4), Ui.dp(c, 14), Ui.dp(c, 20));
+            rightCol.setPadding(Ui.dp(c, 14), Ui.dp(c, 4), Ui.dp(c, 18), Ui.dp(c, 20));
+            leftCol.removeAllViews();
+            rightCol.removeAllViews();
+            body = leftCol;
+        } else body = pageBody;
     }
 
     private void applyPadding() {
@@ -657,6 +736,7 @@ final class Trip extends FrameLayout {
     private void render() {
         Context c = getContext();
         releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
+        setSpread(tab == 1 && reading && cur != null && Ui.wide(c));
         body.removeAllViews();
         // 4.19 (owner: "let each trip be saved and show at the same time; when I open one it opens in a new page with a
         // book animation and shows me the plan and everything inside"): an open trip is a page of its own
@@ -796,13 +876,14 @@ final class Trip extends FrameLayout {
             days = t.days;
             changed();
             scroll.scrollTo(0, 0);
+            View turn = spread ? rightScroll : body;   // 5.1.1: wide, the right page turns in from the fold
             if (motion()) {
-                body.setPivotX(0);
-                body.setPivotY(body.getHeight() / 3f);
-                body.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
-                body.setRotationY(28);
-                body.setAlpha(0f);
-                body.animate().rotationY(0).alpha(1f).setDuration(320)
+                turn.setPivotX(0);
+                turn.setPivotY(turn.getHeight() / 3f);
+                turn.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
+                turn.setRotationY(28);
+                turn.setAlpha(0f);
+                turn.animate().rotationY(0).alpha(1f).setDuration(320)
                         .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             }
         };
@@ -893,7 +974,8 @@ final class Trip extends FrameLayout {
             }
             showMap(here, e.getValue(), false);
         }
-        // the days, each with its shots as cards; a day with none says so
+        // the days, each with its shots as cards; a day with none says so (5.1.1: wide, on the right page)
+        if (spread) body = rightCol;
         java.util.Set<Moment> shown = new java.util.HashSet<>();
         for (int d = 0; d < days; d++) {
             int key = dateKey(startDay + d * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
@@ -1102,7 +1184,8 @@ final class Trip extends FrameLayout {
         dates.setContentDescription("The trip's days: " + dateRange(startDay, days) + ". Change them");
         dates.setOnClickListener(v -> pickDates());
         names.addView(dates);
-        if (inCover) head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        boolean under = !inCover && spread;            // 5.1.1: the booklet's left page is narrow: the name under the keys
+        if (inCover || under) head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         else {
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
             nl.setMarginStart(Ui.dp(c, 12));
@@ -1125,6 +1208,12 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams hl = rowParams();
         hl.topMargin = Ui.dp(c, 8);
         body.addView(head, hl);
+        if (under) {
+            title.setTextSize(24);
+            LinearLayout.LayoutParams nl = rowParams();
+            nl.topMargin = Ui.dp(c, 10);
+            body.addView(names, nl);
+        }
         if (inCover) {
             FrameLayout cover = new FrameLayout(c);
             cover.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));

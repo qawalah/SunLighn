@@ -91,11 +91,16 @@ public class LandscapeTest {
         assertTrue("the tabs are a rail", tabs.isRail());
         assertEquals(Ui.dp(act, TabBar.RAIL_DP), tabs.getWidth());
         assertTrue("the rail runs down the screen", tabs.getHeight() > root().getHeight() / 2);
-        View name = find("SunWhere"), planner = byDescription("AI planner");
-        int[] a = at(name), b = at(planner);
-        assertTrue("the cover on the left, the list on the right", b[0] > a[0] + Ui.dp(act, 200));
-        assertTrue("the planner shows without scrolling", b[1] + planner.getHeight() < root().getHeight());
+        // 5.1.1 (owner: "remove the 3rd pane"): one page beside the rail, the masthead over two columns
         shot("L01-home");
+        View name = find("SunWhere"), planner = byDescription("AI planner"), street = byDescription("Line up a street");
+        int[] a = at(name), b = at(planner), s = at(street);
+        assertTrue("the masthead over the contents", b[1] > a[1] + name.getHeight());
+        assertTrue("the manual planner in a column beside the AI planner", s[0] > b[0] + Ui.dp(act, 200));
+        assertTrue("the planner shows without scrolling", b[1] + planner.getHeight() < root().getHeight());
+        assertTrue("the tools show without scrolling", s[1] + street.getHeight() < root().getHeight());
+        View build = byDescription("Build the shot");
+        assertTrue("all three tools show", at(build)[1] + build.getHeight() <= root().getHeight());
         click(find("Moon"));
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         Reveal.finishAll();
@@ -185,6 +190,12 @@ public class LandscapeTest {
         assertNotNull(title);
         assertTrue("Settings is centred", at(title)[0] > Ui.dp(act, TabBar.RAIL_DP) + Ui.dp(act, 24));
         assertNotNull(find("Screen"));
+        // 5.1.1 (owner: the ? keys badly aligned, even upright): each ? right after its setting's name
+        View theme = walk(page, "Theme", false);
+        View q = byDescription("What Theme does");
+        assertNotNull(theme);
+        assertTrue("the ? just after the name", at(q)[0] >= at(theme)[0] + theme.getWidth()
+                && at(q)[0] < at(theme)[0] + theme.getWidth() + Ui.dp(act, 12));
         shot("L08-settings");
         click(byDescription("Saved"));
         shot("L09-saved");
@@ -198,6 +209,48 @@ public class LandscapeTest {
         idle();
         click(byDescription("Now, the light where you are"));
         shot("L11-now");
+    }
+
+    /** 5.1.1 (owner: "a 3 pane can be good looking like a booklet"): an open trip is an open booklet, two pages. */
+    @Test public void anOpenTripIsABooklet() throws Exception {
+        open(false);
+        Context app = RuntimeEnvironment.getApplication();
+        java.util.Calendar today = java.util.Calendar.getInstance();
+        today.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        today.set(java.util.Calendar.MINUTE, 0);
+        today.set(java.util.Calendar.SECOND, 0);
+        today.set(java.util.Calendar.MILLISECOND, 0);
+        Trip.TripDef t = Trip.addTrip(app, "London, three days", today.getTimeInMillis(), 3);
+        java.util.List<Trip.Line> ls = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Trip.Line l = new Trip.Line("Big Ben " + (i + 1), "Big Ben", YOU_LAT + i * 0.001, YOU_LON, SUB_LAT, SUB_LON, 0);
+            l.city = "London";
+            l.trip = t.id;
+            l.timeMs = today.getTimeInMillis() + (i + 1) * 86_400_000L / 2 + 17 * 3_600_000L;
+            ls.add(l);
+        }
+        Trip.saveLines(app, ls);
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1)
+                .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
+        click(byDescription("Saved"));
+        idle();
+        if (find("Day 1 · ", true) == null) click(describedFrom("Open the trip "));
+        idle();
+        for (int i = 0; i < 20 && find("Day 1 · ", true) == null; i++) {
+            Thread.sleep(100);
+            idle();
+        }
+        shot("L09b-trip-booklet");
+        View title = find("London, three days"), day = find("Day 1 · ", true), replan = find("Change the plan");
+        assertNotNull(title);
+        assertNotNull(day);
+        assertTrue("the days on the right page", at(day)[0] > at(title)[0] + Ui.dp(act, 200));
+        assertTrue("the days start at the top, beside the cover", at(day)[1] < root().getHeight() / 2);
+        assertTrue("Change the plan on the left page", at(replan)[0] < at(day)[0]);
+        act.onBackPressed();
+        idle();
+        org.junit.Assert.assertNull("Back closes the book onto the shelf", find("Day 1 · ", true));
+        shot("L09c-trip-shelf");
     }
 
     @Test public void aGuideLaysItsPictureBesideItsWords() throws Exception {
@@ -273,6 +326,22 @@ public class LandscapeTest {
     }
 
     private View findOrNull(String text) { return walk(root(), text, false); }
+
+    /** A text starting with {@code start}, or null. */
+    private View find(String start, boolean prefix) { return startsWith(root(), start); }
+
+    private static View startsWith(View v, String s) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(s)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = startsWith(g.getChildAt(i), s);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
 
     private View byDescription(String d) {
         View v = walk(root(), d, true);

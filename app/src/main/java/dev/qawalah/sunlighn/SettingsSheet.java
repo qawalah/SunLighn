@@ -100,31 +100,39 @@ final class SettingsSheet extends FrameLayout {
         content.addView(card, l);
     }
 
-    /** A setting whose control names itself (a dropdown, a key): the control, and its ? beside it. */
+    /**
+     * 5.1.1 (owner: "a lot of bad alignments for the info bubble, even in portrait"): every setting has one shape. Its
+     * name on a line, the ? right after the name (never in a column of its own beside a control, where it met the
+     * control's edge), then the control across the whole card. A control with no name (Remove the key) is the control.
+     */
     private void row(android.view.View control, String name, String info) {
-        Context c = getContext();
-        LinearLayout r = new LinearLayout(c);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(control, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (info != null) r.addView(infoKey(name, info));
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 10);
-        card.addView(r, l);
+        if (info == null) {
+            card.addView(control, full(10));
+            return;
+        }
+        named(name, info, control);
     }
 
-    /** A setting with a name over its control (a switch): the name and its ?, then the control. */
+    /** A setting: its name and ?, then its control. */
     private void named(String name, String info, android.view.View control) {
         Context c = getContext();
-        LinearLayout r = new LinearLayout(c);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(Ui.text(c, name, 15, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
-        if (info != null) r.addView(infoKey(name, info));
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 14);
-        card.addView(r, l);
+        card.addView(nameLine(name, info), full(14));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.topMargin = Ui.dp(c, 6);
         card.addView(control, cl);
+    }
+
+    /** A name with its ? just after it. */
+    private LinearLayout nameLine(String name, String info) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.text(c, name, 15, 600, p.text));
+        if (info != null) {
+            android.view.View q = infoKey(name, info);
+            r.addView(q);
+        }
+        return r;
     }
 
     /** The ? key: what the setting does, in a bubble beside it. */
@@ -146,7 +154,7 @@ final class SettingsSheet extends FrameLayout {
         named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
                 Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.designIndex(Ui.design(c)), i -> listener.onDesign(Ui.DESIGN_VALUES[i])));
         int theme = Ui.theme(c);
-        row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme)), "Theme",
                 "Light or dark. System follows the phone, so the app turns dark when the phone does.");
         boolean moon = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("moon", false);
         String[] names = new String[Ui.ACCENT_NAMES.length + 1];
@@ -157,13 +165,13 @@ final class SettingsSheet extends FrameLayout {
             names[i + 1] = Ui.ACCENT_NAMES[i];
             colours[i + 1] = Ui.accentColor(i, p.night);
         }
-        row(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1)), "Accent",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1))), "Accent",
                 "The one colour for the main key, what is chosen and what is happening. Sun and moon: amber for the sun, "
                         + "violet for the moon.");
-        row(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
             c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("viewfinder", i).apply();
             build();
-        }), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
+        })), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
                 + "picture on the whole screen, one Lined up key. Seen the next time the viewfinder opens.");
         // 5.1 (owner: "a landscape mode"): the screen turns with the phone, or stays upright
         boolean upright = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("portrait_only", false);
@@ -176,10 +184,10 @@ final class SettingsSheet extends FrameLayout {
 
         // ---- Map ----
         card("Map");
-        row(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle), "Map look",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle)), "Map look",
                 "The map's pictures: Map, Terrain, Clear streets or Satellite. The layers key on the map changes it too.");
         int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
-        row(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours), "Map colours",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours)), "Map colours",
                 "How the map's colours are graded: Soft (the design's own), Natural, Paper, Grey or Dark.");
         if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
             named("3D map", "On: the map tilts with two fingers or the 3D key, turns, and stands the buildings up. Off: the "
@@ -266,7 +274,7 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout who = new LinearLayout(c);
         who.setGravity(Gravity.CENTER_VERTICAL);
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
-                new LinearLayout.LayoutParams(0, -2, 1f));
+                new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
         who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
                 + "publish waits on this phone and goes up when there is a network. An account is a name, no email."));
         card.addView(who, full(10));
