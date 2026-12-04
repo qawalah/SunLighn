@@ -5275,8 +5275,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sb.addView(Ui.text(this, findSummary(), 13, 400, p.muted), top(4));
             return;
         }
-        // See it: the picture the choice makes (the subject, the lens, the sun where it sits)
-        sb.addView(findPicture(), pictureParams(4));
+        // 5.0.1 (owner: "no need for viewfinder views"): the ready-made pictures say it; no viewfinder here
         // Where the sun is: behind the subject or behind you
         sb.addView(Ui.text(this, "Where the " + bn + " is", 14, 600, p.text), top(14));
         sb.addView(Ui.segmented(this, p, new String[]{"Behind subject", "Behind you"}, findBehind, i -> {
@@ -5354,10 +5353,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 6));
             tile.setBackground(Ui.shape(this, p.panel, k == on ? p.accent : p.line, 16, false));
-            FrameView pic = presetPicture(k);
-            pic.setClickable(false);
+            View pic = presetPicture(k);
             pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            tile.addView(pic, new LinearLayout.LayoutParams(-1, Ui.dp(this, 76)));
+            tile.addView(pic, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
             TextView name = Ui.text(this, names[k], 13.5f, k == on ? 700 : 500, k == on ? p.text : p.muted);
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(true);
@@ -5384,44 +5382,61 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return grid;
     }
 
-    /** A preset's picture: this subject, the body where the preset puts it. */
-    private FrameView presetPicture(int k) {
-        FrameView v = stillPicture(presetNames(bodyWord())[k]);
-        int[] c = PRESET_SITS[k];
-        boolean behind = c[0] == 1;
-        double d = findMidDistance();
-        double f = Spots.lens(findLensLo, findLensHi, heightNow(), d, portrait);
-        double alt = behind ? 6 : c[1] == Spots.HORIZON ? 0.6 : FrameMath.targetAlt(c[1], heightNow(), d, -FrameMath.EYE);
-        double bodyAz = behind ? 180 : c[1] == Spots.HORIZON ? 4 : 0;
-        v.setLens(f, portrait);
-        v.setSubject(0, d, heightNow(), subjectKind, behind ? 180 : 0, behind, -FrameMath.EYE);
-        if (flow.moon) v.setBodies(0, -30, bodyAz, alt, 1, true);
-        else v.setBodies(bodyAz, alt, 0, -30, 1, true);
-        v.setAim(0, FrameMath.aimPitch(FrameMath.fovV(f, portrait), Math.max(behind ? -1 : alt, FrameMath.topAngle(heightNow(), d))), false);
-        return v;
+    /**
+     * A preset's picture (5.0.1, owner: "make the graphics much simpler, no viewfinder views", the Lined up tag took the
+     * room): a plain drawing, a horizon, the subject and the body where the preset puts it.
+     */
+    private View presetPicture(int k) {
+        final int ink = p.text, line = p.line, body = p.accent, bg = p.panel;
+        final boolean moon = flow.moon;
+        return new View(this) {
+            final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas cv) {
+                float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
+                float ground = h * 0.78f, cx = w / 2f;
+                float tw = 12 * d, th = h * 0.42f;                         // the subject: a slim tower
+                float r = 9 * d;                                           // the body
+                float bx = cx, by;
+                switch (k) {
+                    case 0: by = ground - th - r; break;                   // on top
+                    case 1: by = ground - th * 0.5f; r = 14 * d; break;    // behind the middle: a silhouette
+                    case 2: bx = cx + 30 * d; by = ground; break;          // setting on the horizon, beside it
+                    default: bx = 14 * d; by = ground - 6 * d; break;      // low, behind you: it lights the subject
+                }
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setColor(body);
+                if (k == 2) {
+                    cv.save();
+                    cv.clipRect(0, 0, w, ground);
+                    cv.drawCircle(bx, by, r * 1.2f, paint);
+                    cv.restore();
+                } else if (k == 3) {
+                    paint.setStrokeWidth(1.5f * d);
+                    paint.setStyle(android.graphics.Paint.Style.STROKE);
+                    cv.drawLine(bx + r + 3 * d, by - 2 * d, cx - tw / 2 - 4 * d, ground - th * 0.6f, paint);
+                    paint.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(bx, by, r * 0.8f, paint);
+                } else cv.drawCircle(bx, by, r, paint);
+                if (moon && k != 3) {                                     // the moon: a crescent's bite
+                    paint.setColor(bg);
+                    if (k == 2) { cv.save(); cv.clipRect(0, 0, w, ground); }
+                    cv.drawCircle(bx + r * 0.55f, by - r * 0.35f, r * (k == 2 ? 1.0f : 0.85f), paint);
+                    if (k == 2) cv.restore();
+                }
+                // the subject: lit in the body's colour when the light comes from behind you
+                paint.setColor(k == 3 ? body : ink);
+                cv.drawRect(cx - tw / 2, ground - th, cx + tw / 2, ground, paint);
+                paint.setColor(line);
+                paint.setStrokeWidth(Math.max(1, d));
+                cv.drawLine(8 * d, ground, w - 8 * d, ground, paint);
+            }
+        };
     }
 
     private LinearLayout.LayoutParams pictureParams(int topDp) {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 120));
         pl.topMargin = Ui.dp(this, topDp);
         return pl;
-    }
-
-    /** The picture of the choice: the subject in the middle of the distances, the lens for it, the body mid-range. */
-    private FrameView findPicture() {
-        FrameView v = stillPicture("The picture this makes");
-        Spots.Ask ask = findAsk();
-        double d = findMidDistance();
-        double f = Spots.lens(findLensLo, findLensHi, heightNow(), d, portrait);
-        double alt = ask.heightSetsDistance() ? FrameMath.targetAlt(findSits, heightNow(), d, -FrameMath.EYE) : (ask.lo + ask.hi) / 2;
-        boolean behind = ask.behindYou;
-        double bodyAz = behind ? 180 : 0;
-        v.setLens(f, portrait);
-        v.setSubject(0, d, heightNow(), subjectKind, behind ? 180 : 0, behind, -FrameMath.EYE);
-        if (flow.moon) v.setBodies(0, -30, bodyAz, alt, 1, true);
-        else v.setBodies(bodyAz, alt, 0, -30, 1, true);
-        v.setAim(0, FrameMath.aimPitch(FrameMath.fovV(f, portrait), Math.max(behind ? -1 : alt, FrameMath.topAngle(heightNow(), d))), false);
-        return v;
     }
 
     /** Where to stand: the answer for the picked days in the head, the picture, what was asked, then every run of days. */
