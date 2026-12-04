@@ -780,6 +780,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.0.1 (2026-12-04)
+Owner, with How you want it on the phone (the four choices as viewfinder pictures, "Lined up" tags over them): "Make the
+graphics much simpler, no need for viewfinder views, and you're showing lined up pill that is taking a lot of space".
+Claude's calls (not yet confirmed): each ready-made choice is a plain drawing (`presetPicture`: a horizon, the subject as a
+slim block, the body in its colour where the choice puts it; Lit by low sun draws the subject lit and the light coming in),
+56 dp tall, no labels. The viewfinder picture under More choices went too; the summary line says the choice.
+
 ## Decisions for 5.0.0 (2026-12-04)
 Owner, after "What other can be implemented to reduce difficulties?" (seven proposals): "Implement all except hiding people
 tab, Make it version 5 for me to test". Claude's calls (not yet confirmed):

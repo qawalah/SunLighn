@@ -157,7 +157,7 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
         // 5.0: ready-made choices first ("Sun on top", "Silhouette"…), the rest under More choices
-        assertNotNull(byDescription("Sun on top"));
+        assertNotNull(describedFrom("Sun on top"));
         click(find("More choices ▾"));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
