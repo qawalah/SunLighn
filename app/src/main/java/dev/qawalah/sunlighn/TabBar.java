@@ -74,12 +74,12 @@ final class TabBar extends LinearLayout {
         k.setOrientation(VERTICAL);
         k.setGravity(Gravity.CENTER_HORIZONTAL);
         View line = new View(c);
-        line.setBackground(Ui.shape(c, on ? p.accent : 0, 0, 2, false));
+        line.setBackground(Ui.shape(c, on ? p.mark() : 0, 0, 2, false));
         LayoutParams ll = new LayoutParams(Ui.dp(c, 28), Ui.dp(c, 3));
         ll.bottomMargin = Ui.dp(c, 8);
         k.addView(line, ll);
         ImageView ic = new ImageView(c);
-        ic.setImageDrawable(Ui.icon(c, ICONS[i], on ? p.accent : p.muted));
+        ic.setImageDrawable(Ui.icon(c, ICONS[i], on ? p.mark() : p.muted));
         k.addView(ic, new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
         TextView t = Ui.text(c, NAMES[i], 12, on ? 700 : 500, on ? p.text : p.muted);
         t.setSingleLine(true);

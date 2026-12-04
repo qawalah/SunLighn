@@ -74,8 +74,9 @@ public class ToolsTest {
 
     /** Home: the three tools, simplest first, and Continue, above the tabs (4.1: Now is a tab), in every design. */
     @Test public void homeHasThreeToolsAndNow() throws Exception {
-        String[] names = {"classic", "pocket", "readout"};   // 4.13: Appliance went too
+        String[] names = {"classic", "pocket", "readout", "appliance", "almanac"};   // 4.13: Appliance went; 4.31: Almanac
         for (int d = 1; d < names.length; d++) {          // 4.10: Classic went
+            if (d == 3) continue;                          // Appliance went (4.13)
             // with Continue showing: the fullest Home
             open(prefs().putInt("design", d).putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                     .putString("subject_name", "Big Ben").putString("flow", "1,0,1"));

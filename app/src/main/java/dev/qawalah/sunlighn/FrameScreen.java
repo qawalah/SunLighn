@@ -267,6 +267,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         band.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
         band.setOnClickListener(v -> { long t = nearestHit(); if (t > 0) jump(t); });
         bandTime = Ui.text(c, "", 30, 700, ink);
+        Ui.figures(c, bandTime, 500);
         bandTime.setLetterSpacing(-0.02f);
         bandTime.setFontFeatureSettings("tnum");
         bandTime.setIncludeFontPadding(false);
@@ -376,6 +377,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         topBlock.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
         // 3.19.6 (owner: "too much space, make it much smaller"): the time and "Lined up" share a row, the rest is small
         headline = Ui.text(c, "", 34, 300, 0xFFF7F4EE);
+        Ui.figures(c, headline, 400);
         headline.setLetterSpacing(-0.02f);
         headline.setFontFeatureSettings("tnum");
         headline.setIncludeFontPadding(false);
@@ -1239,7 +1241,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 paint.setStyle(Paint.Style.FILL);
                 c.drawCircle(b.x, b.y, 7 * k, paint);
             }
-            paint.setColor(Ui.ROUTE_BLUE);
+            paint.setColor(Ui.routeBlue());
             c.drawCircle(a.x, a.y, 6 * k, paint);
         }
     }
@@ -1536,10 +1538,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(3 * k);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(Ui.ROUTE_GREEN);
+            paint.setColor(Ui.routeGreen());
             c.drawLine(a.x, a.y, b.x, b.y, paint);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.ROUTE_BLUE);
+            paint.setColor(Ui.routeBlue());
             c.drawCircle(b.x, b.y, 5 * k, paint);
             paint.setColor(0xFFFFFFFF);
             c.drawCircle(a.x, a.y, 7 * k, paint);
