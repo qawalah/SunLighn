@@ -461,14 +461,16 @@ final class ComposeScreen extends FrameLayout {
             if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
         }
         grabZone.setVisibility(wide ? GONE : VISIBLE);
-        // wide: the answer on top, then the settings, all open (no row to fold them, no Done)
-        settingsRow.setVisibility(wide ? GONE : VISIBLE);
-        if (doneKey != null) doneKey.setVisibility(wide ? GONE : VISIBLE);
-        if (answer != null && answer.getParent() == panel) {
-            panel.removeView(answer);
-            if (wide) panel.addView(answer, 1, new LinearLayout.LayoutParams(-1, -2));
-            else panel.addView(answer, new LinearLayout.LayoutParams(-1, -2));
-        }
+        // 5.1.5 (critique: on its side every setting showed unfolded and When was cut): the settings fold behind their
+        // row with Done as on the phone; beside the picture When takes the column's width and Stand here sits under it
+        settingsRow.setVisibility(VISIBLE);
+        if (doneKey != null) doneKey.setVisibility(VISIBLE);
+        runsRow.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        whenHolder.setLayoutParams(wide ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1.4f));
+        LinearLayout.LayoutParams stl = wide ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1f);
+        if (wide) stl.topMargin = Ui.dp(c, 8);
+        else stl.setMarginStart(Ui.dp(c, 8));
+        stand.setLayoutParams(stl);
         if (!wide) {
             panel.setBackground(Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
             addView(view, new LayoutParams(-1, -1));
@@ -489,23 +491,14 @@ final class ComposeScreen extends FrameLayout {
         panelScroll.setBackgroundColor(p.panel);
         panelScroll.addView(panel, new android.widget.ScrollView.LayoutParams(-1, -2));
         addView(panelScroll, new LayoutParams(pw, -1, Gravity.END));
-        // the settings and the answer both show beside the picture: there is room for them side by side
-        if (!settingsOpen) {
-            settingsOpen = true;
-            showSettings();
-        }
-        if (answer != null) answer.setVisibility(VISIBLE);
-        if (lensBar != null) lensBar.setVisibility(VISIBLE);
+        showSettings();
     }
 
     /** The phone turned (5.1): laid out again for its new shape; the picture and the choices stay. */
     void relayout() {
         if (wide == Ui.sideways(getContext())) return;
         arrange();
-        if (!wide && settingsOpen) {
-            settingsOpen = false;
-            showSettings();
-        }
+        showSettings();
         applyInsets();
     }
 
@@ -599,8 +592,8 @@ final class ComposeScreen extends FrameLayout {
     private void showSettings() {
         Context c = getContext();
         if (panelBody != null) panelBody.setVisibility(settingsOpen ? VISIBLE : GONE);
-        if (answer != null) answer.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // 5.1: wide, both show
-        if (lensBar != null) lensBar.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // it covered the sun (3.23, B-14)
+        if (answer != null) answer.setVisibility(settingsOpen ? GONE : VISIBLE);   // 5.1.5: wide too (the critique)
+        if (lensBar != null) lensBar.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // wide: it is on the picture, clear of the column   // it covered the sun (3.23, B-14)
         String lights = (moonBody ? MOON_LIGHTS : SUN_LIGHTS)[light];
         // 3.22: plain words ("75 m away", not "Distance 75 m"); open, the row is just a heading
         String summary = lights + (moonBody ? " · " + (moonFull == 0 ? "Any phase" : FULL[moonFull]) : "") + " · "

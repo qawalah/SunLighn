@@ -758,7 +758,10 @@ final class FrameView extends View {
             // No hour under the keys or over the compass along the picture's top (they ran into "Back", audit 3.2.2)
             boolean clear = q[1] - 8 * k > Math.max(topInset + headroomDp * k, frame.top + 30 * k)    // below the compass strip
                     && !(q[0] > frame.right - 64 * k && q[0] < frame.right + 40 * k);           // and off the height scale
-            if (labels && clear && (now == null || Math.hypot(q[0] - now[0], q[1] - now[1]) > 56 * k)) {
+            // 5.1.5 (critique: "1:00 PM" cut at the picture's edge, "3:00 PM" under the "Lined up" tag): whole or none
+            float half = text.measureText(pLabels[i]) / 2 + 4 * k;
+            clear = clear && q[0] - half > frame.left && q[0] + half < frame.right;
+            if (labels && clear && (now == null || Math.hypot(q[0] - now[0], q[1] - now[1]) > 84 * k)) {
                 label(c, pLabels[i], q[0], q[1] - 8 * k, Ui.withAlpha(color, 240), 11);
             }
         }

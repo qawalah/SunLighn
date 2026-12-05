@@ -301,7 +301,9 @@ final class HomeScreen extends FrameLayout {
             LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
             r2.topMargin = Ui.dp(c, 20);
             content.addView(rule2, r2);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, 0, 1f);
+            // 5.1.5 (critique: the chart filled the rest of an upright tablet, a sun path to read where Home should answer):
+            // Today takes its own height, the answer first, the chart a picture under it
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
             tl.topMargin = Ui.dp(c, 12);
             content.addView(new TodayPanel(c, p, () -> host.startTool(Flow.NOW)), tl);
         }

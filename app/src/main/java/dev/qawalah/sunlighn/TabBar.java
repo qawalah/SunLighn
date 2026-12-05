@@ -61,8 +61,10 @@ final class TabBar extends LinearLayout {
         rail = on;
         setOrientation(on ? HORIZONTAL : VERTICAL);
         row.setOrientation(on ? VERTICAL : HORIZONTAL);
-        row.setGravity(on ? android.view.Gravity.CENTER : android.view.Gravity.NO_GRAVITY);
-        row.setPadding(on ? 0 : Ui.dp(getContext(), 4), 0, on ? 0 : Ui.dp(getContext(), 4), 0);
+        // 5.1.5 (critique: on a tablet the rail's tabs floated half way down, apart from the page): at the top, under the
+        // status bar, as the page's title is; a phone on its side is short enough that it reads the same
+        row.setGravity(on ? android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL : android.view.Gravity.NO_GRAVITY);
+        row.setPadding(on ? 0 : Ui.dp(getContext(), 4), on ? Ui.dp(getContext(), 12) : 0, on ? 0 : Ui.dp(getContext(), 4), 0);
         // the rule stands between the tabs and the screen: over the bar, or beside the rail
         View rule = findViewWithTag("rule");
         removeView(rule);

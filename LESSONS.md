@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **The extra room of a big screen must not undo what the phone folds, nor lead with a chart where the app answers.**
+  5.1 opened every Build the shot setting beside the picture "since there is room", which cut When to "Tomorrow to De…" and
+  lost the answer among choices; the tablet viewfinder pinned its keys 600 dp under the lens; tablet Home's largest thing was
+  a sun-path chart. Keep the phone's folding, keep related controls together whatever the height, and put the answer in words
+  above any chart. (SunLighn, 2026-12-05) → DevStore
 - **On a big screen, fill the room with what the product is for, never with the phone's screen made wider.** Home on a
   tablet on its side was the phone's contents in a wide page, the lower half empty; the owner marked it. The fix was
   content that belongs there (Today: the day's light where the map is, the answer first), shown only where the window is

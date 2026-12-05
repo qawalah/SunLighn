@@ -1399,14 +1399,16 @@ final class Tutorial extends FrameLayout {
             big.setBounds((int) (box.centerX() - r * 0.8f), (int) (gy - r * 0.8f), (int) (box.centerX() + r * 0.8f), (int) (gy + r * 0.8f));
             big.draw(cv);
             // the main key, in the accent with its ink
-            android.graphics.RectF key = new android.graphics.RectF(box.left + 18 * k, box.bottom - 58 * k, box.right - 18 * k, box.bottom - 18 * k);
+            // 5.1.5 (critique: a drawn "Next" over the real Next read as a second key): the app's own main key, smaller
+            float kw = (box.right - box.left) * 0.30f;
+            android.graphics.RectF key = new android.graphics.RectF(box.centerX() - kw, box.bottom - 54 * k, box.centerX() + kw, box.bottom - 22 * k);
             paint.setColor(accent);
             cv.drawRoundRect(key, 12 * k, 12 * k, paint);
             int ink = p.night ? (moon ? 0xFF1E1147 : 0xFF2A1B02) : 0xFFFFFFFF;
             if (Ui.accentIndex(getContext()) != Ui.ACCENT_FOLLOW) ink = p.ink;
             paint.setColor(ink);
             paint.setTypeface(Ui.font(getContext(), 700));
-            String label = "Next";
+            String label = "Stand here";
             cv.drawText(label, key.centerX() - paint.measureText(label) / 2f, key.centerY() + paint.getTextSize() * 0.35f, paint);
         }
     }

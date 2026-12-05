@@ -2439,7 +2439,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (int i = 0; i < ticks.length; i++) ticks[i] = real.get(i);
         bar.setAvailability(ticks, hideTo > 0.05 ? hideTo : -90);
         body.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-        if (real.isEmpty()) {
+        if (fnd == null) {
+            // 5.1.5 (critique: "Working it out…" over "No time in the coming year…"): nothing is said before the answer
+        } else if (real.isEmpty()) {
             body.addView(note(Ui.Icon.CHART, "No time in the coming year puts the " + bn + " on this line above the horizon.")
                     .color(p.text).size(12.5f, 500), top(4));
         } else {

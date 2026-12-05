@@ -183,8 +183,8 @@ are never in one list. Saved and Settings are on Home.
   lead is not a photo; JPEG photos only; cut to 16:9 a
   little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
   (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
-- `TodayPanel.java` (5.1.3) Home's foot on a tall wide window: today's sun and moon across the hours and the day's times; a
-  tap opens Now.
+- `TodayPanel.java` (5.1.3) Home's foot on a tall wide window: one line that answers first ("Sunrise tomorrow at 7:50 AM",
+  5.1.5), the day's times, then today's sun and moon across the hours (140 to 260 dp tall); a tap opens Now.
 - `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
@@ -276,7 +276,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (opens Now, 5.1.3) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -786,6 +786,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.1.5 (2026-12-05)
+Owner: "Run the full impeccable critique on 5.1.4 and fix". The critique ran as the skill's full protocol: two separate
+assessments (A, a design review of the screen tests' pictures, phone, phone on its side and tablet; B, the detector and
+measurements: the detector reads only web markup, so on this Java app it found nothing, and the browser step does not apply).
+Score 25/40. Claude's calls (not yet confirmed):
+- **Today answers before it charts** (P1: the biggest thing on tablet Home was a chart): one line first ("Sunrise tomorrow
+  at 7:50 AM", "Golden hour from 2:53 PM", "Golden hour now · sunset in 40 min"), then the times, then the chart, no taller
+  than 260 dp; Today no longer stretches to the screen's foot (it scrolls when it is longer). "Where the map is" reads "For
+  the place on your map".
+- **Build the shot on its side folds as on the phone** (P1: every setting was open beside the picture and When was cut,
+  "Tomorrow to De…"): the Settings row and Done are back; open, the settings take the answer's place. Beside the picture
+  When takes the column's width and Stand here sits under it. This replaces 5.1.0's "nothing folds".
+- **The viewfinder's keys follow the lens in a tall side column** (P1: about 600 dp of nothing between them on a tablet):
+  from 640 dp tall (`FrameScreen.TALL_SIDE_DP`) they sit under the lens; a phone on its side still pins them to the foot.
+- **The rail's tabs start at the top** (P2: they floated in the middle of a tall rail).
+- **An hour on the viewfinder's path is drawn whole or not at all** (P2: "1:00 PM" cut at the picture's edge), and further
+  from the body (its "Lined up" tag).
+- **Smaller**: When says nothing about "no time in the coming year" while it is still working it out; the Sun-or-moon
+  guide's drawn key reads "Stand here" (it looked like a second Next over the real one).
+- Not done: small touch targets (the 36 dp three dots, 40 dp small keys), the trailing " ·" in a few lines, Build the shot
+  on an upright tablet (dark bands round the picture), Today's chart cut at the foot of a short tablet window (it scrolls),
+  "MANUAL PLANNER" in capitals. Not seen on a real tablet.
 
 ## Decisions for 5.1.4 (2026-12-05)
 Owner: "Do the not done and release" (5.1.3's: Settings and the other pages in two columns on a tablet; 5.1.1's: Saved's

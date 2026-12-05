@@ -520,7 +520,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      */
     /** Shorter than this, upright (a split screen), the controls under the picture scroll (5.1.2). */
     static final int SHORT_DP = 560;
-    private boolean shortWin;
+    /** 5.1.5: a side column at least this tall keeps its keys under the lens, not at its foot. */
+    static final int TALL_SIDE_DP = 640;
+    private boolean shortWin, keysFollowing;
     private android.widget.ScrollView panelScroll;
 
     private void arrange() {
@@ -532,11 +534,15 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // (wide below is Ui.sideways since 5.1.2)
         detach(sideBox);
         detach(keysRow);
+        // 5.1.5 (critique: a tablet's column had ~600 dp of nothing between the lens and the keys at its foot): in a
+        // tall window the keys follow the lens; only a short one (a phone on its side) pins them to the foot
+        boolean keysFollow = wide && Ui.windowDp(c)[1] >= TALL_SIDE_DP;
+        keysFollowing = keysFollow;
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+        kl.topMargin = Ui.dp(c, keysFollow ? 16 : 4);
+        kl.bottomMargin = insetBottom + Ui.dp(c, 6);
         if (wide) {
-            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
-            kl.topMargin = Ui.dp(c, 4);
-            kl.bottomMargin = insetBottom + Ui.dp(c, 6);
-            sideBox.addView(keysRow, kl);
+            if (!keysFollow) sideBox.addView(keysRow, kl);
         } else {
             panel.addView(keysRow, pad(layout == Ui.VF_BAND ? 8 : 4));
         }
@@ -593,6 +599,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 addView(panel, new LayoutParams(-1, -2, Gravity.BOTTOM));
             }
         }
+        if (keysFollow) sideCol.addView(keysRow, kl);
     }
 
     /**
@@ -602,10 +609,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     void relayout() {
         boolean nowWide = Ui.sideways(getContext()), nowPortrait = !Ui.landscape(getContext());
         boolean nowShort = !nowWide && Ui.windowDp(getContext())[1] < SHORT_DP;
-        if (nowWide == wide && nowPortrait == portrait && nowShort == shortWin) return;   // 5.1.2: resized within its shape
+        boolean nowFollow = nowWide && Ui.windowDp(getContext())[1] >= TALL_SIDE_DP;
+        if (nowWide == wide && nowPortrait == portrait && nowShort == shortWin && nowFollow == keysFollowing) return;   // 5.1.2: resized within its shape
         closeWalk();
         closeCalibrate();
-        if (nowWide != wide || nowShort != shortWin) arrange();
+        if (nowWide != wide || nowShort != shortWin || nowFollow != keysFollowing) arrange();
         portrait = nowPortrait;
         manualPitch = Double.NaN;
         applyInsets();

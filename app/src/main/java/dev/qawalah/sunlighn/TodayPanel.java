@@ -53,18 +53,12 @@ final class TodayPanel extends LinearLayout {
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(VERTICAL);
         words.addView(Ui.text(c, "Today", 20, 700, p.text));
-        words.addView(Ui.text(c, mine ? "Where you were last on Now" : "Where the map is", 13, 400, p.muted));
+        words.addView(Ui.text(c, mine ? "Where you were last on Now" : "For the place on your map", 13, 400, p.muted));
         head.addView(words, new LayoutParams(0, -2, 1f));
         TextView go = Ui.text(c, "Open Now ›", 15, 600, p.accent);
         go.setPadding(Ui.dp(c, 12), Ui.dp(c, 12), 0, Ui.dp(c, 12));
         head.addView(go);
         addView(head, new LayoutParams(-1, -2));
-
-        // the day, drawn
-        Arc arc = new Arc(c);
-        LayoutParams al = new LayoutParams(-1, 0, 1f);
-        al.topMargin = Ui.dp(c, 8);
-        addView(arc, al);
 
         // the times
         LinearLayout cells = new LinearLayout(c);
@@ -82,14 +76,41 @@ final class TodayPanel extends LinearLayout {
         cells.addView(cell(c, (moonUp ? "Moonset" : "Moonrise") + moonWhen,
                 moonEvent <= 0 ? "None" : Fmt.time(c, moonEvent, tz), true), cellLp(c, true));
         cells.addView(cell(c, "Moon", lit, true), cellLp(c, true));
+        // 5.1.5: the answer first, in words: what comes next in the light, and when
+        TextView answer = Ui.text(c, answer(c, rise, golden, set), 22, 600, p.text);
+        LayoutParams anl = new LayoutParams(-1, -2);
+        anl.topMargin = Ui.dp(c, 12);
+        addView(answer, anl);
         LayoutParams cl = new LayoutParams(-1, -2);
-        cl.topMargin = Ui.dp(c, 12);
+        cl.topMargin = Ui.dp(c, 16);
         addView(cells, cl);
+
+        // the day, drawn: a picture under the answer, never the page's largest thing
+        Arc arc = new Arc(c);
+        LayoutParams al = new LayoutParams(-1, -2);
+        al.topMargin = Ui.dp(c, 16);
+        addView(arc, al);
 
         setClickable(true);
         setOnClickListener(v -> open.run());
-        setContentDescription("Today: sunrise " + today(rise) + ", golden hour " + today(golden) + ", sunset "
+        setContentDescription("Today: " + answer.getText() + ". Sunrise " + today(rise) + ", golden hour " + today(golden) + ", sunset "
                 + today(set) + ". Opens Now");
+    }
+
+    /** What comes next in the light today, said as an answer ("Golden hour from 2:53 PM · in 1 h"). */
+    private String answer(Context c, long rise, long golden, long set) {
+        if (rise > 0 && now < rise && sameDay(rise)) return "Sunrise at " + Fmt.time(c, rise, tz) + " · " + Fmt.until(rise, now);
+        if (golden > 0 && now < golden && sameDay(golden))
+            return "Golden hour from " + Fmt.time(c, golden, tz) + " · " + Fmt.until(golden, now);
+        if (set > 0 && now < set && sameDay(set)) return "Golden hour now · sunset " + Fmt.until(set, now);
+        long next = Astro.bodyPasses(false, lat, lon, -0.83, false, now);
+        if (next <= 0) return "No sunrise or sunset here today";
+        String day = Fmt.dayShort(c, next, tz);
+        return "Sunrise " + ("Tomorrow".equals(day) ? "tomorrow" : day) + " at " + Fmt.time(c, next, tz);
+    }
+
+    private boolean sameDay(long t) {
+        return Fmt.midnight(t, tz) == Fmt.midnight(now, tz);
     }
 
     private String today(long t) {
@@ -145,11 +166,10 @@ final class TodayPanel extends LinearLayout {
         }
 
         @Override protected void onMeasure(int ws, int hs) {
-            super.onMeasure(ws, hs);
-            // a picture, not a poster: never taller than its width allows
-            int w = getMeasuredWidth(), h = getMeasuredHeight();
-            int cap = Math.max(getMinimumHeight(), Math.round(w * MAX_RATIO));
-            if (MeasureSpec.getMode(hs) != MeasureSpec.EXACTLY && h > cap) setMeasuredDimension(w, cap);
+            // 5.1.5: a picture, not a poster: a third of its width, 140 to 260 dp
+            int w = MeasureSpec.getSize(ws);
+            int h = Math.max(Ui.dp(getContext(), 140), Math.min(Ui.dp(getContext(), 260), Math.round(w * 0.32f)));
+            setMeasuredDimension(w, h);
         }
 
         private float y(double alt, float h0, float h1) {

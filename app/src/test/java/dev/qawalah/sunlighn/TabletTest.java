@@ -126,7 +126,12 @@ public class TabletTest {
         // 5.1.3 (owner: half of Home empty): Today takes the rest of the page, to the screen's foot
         View today = ofType(root(), TodayPanel.class);
         assertNotNull("Today on a tablet's Home", today);
-        assertTrue("Home reaches the foot", at(today)[1] + today.getHeight() > root().getHeight() - Ui.dp(act, 80));
+        // 5.1.5 (critique: the chart led Home): Today answers in words first, its chart no taller than 260 dp
+        assertNotNull("Today answers in words", ofType(today, TextView.class));
+        View arc = null;
+        for (View v : all(today)) if (v.getClass().getSimpleName().equals("Arc")) arc = v;
+        assertNotNull(arc);
+        assertTrue("Today's chart capped: " + arc.getHeight(), arc.getHeight() <= Ui.dp(act, 260));
         shot("T06-tablet-wide-home");
         click(byDescription("Settings"));
         SettingsSheet settings = (SettingsSheet) ofType(root(), SettingsSheet.class);
