@@ -228,6 +228,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             applyInsets();
             return insets;
         });
+        // 5.1.2: the panel, the pages and Home are sized from the root's width, which is the old one while a resized
+        // window (split screen dragged, a fold opened) is still being laid out: size them again once it has changed
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol && or - ol > 0) v.post(() -> {
+                applyInsets();
+                squeezeMap();
+                refitMap();
+            });
+        });
 
         if (GeoMap.fellBack(this)) {
             say("The 3D map could not start on this phone: the flat map is back. Settings, 3D map, to try again.");

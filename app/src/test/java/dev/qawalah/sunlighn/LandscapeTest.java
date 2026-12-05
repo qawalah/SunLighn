@@ -93,6 +93,7 @@ public class LandscapeTest {
         assertTrue("the rail runs down the screen", tabs.getHeight() > root().getHeight() / 2);
         // 5.1.1 (owner: "remove the 3rd pane"): one page beside the rail, the masthead over two columns
         shot("L01-home");
+        org.junit.Assert.assertNull("no room for Today on a phone on its side", ofType(root(), TodayPanel.class));
         View name = find("SunWhere"), planner = byDescription("AI planner"), street = byDescription("Line up a street");
         int[] a = at(name), b = at(planner), s = at(street);
         assertTrue("the masthead over the contents", b[1] > a[1] + name.getHeight());

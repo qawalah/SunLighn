@@ -183,6 +183,8 @@ are never in one list. Saved and Settings are on Home.
   lead is not a photo; JPEG photos only; cut to 16:9 a
   little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
   (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
+- `TodayPanel.java` (5.1.3) Home's foot on a tall wide window: today's sun and moon across the hours and the day's times; a
+  tap opens Now.
 - `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
@@ -274,7 +276,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (opens Now, 5.1.3) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -360,6 +362,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.1.3: **Today** = Home's day panel on a tablet (the day's light where the map is).
 Added in 5.1.2 (in code): **wide** = the window has room for the side layouts; **sideways** = wide and wider than tall.
 Added in 5.1.0: **Screen** = the setting that lets the app turn with the phone (Turns / Upright); **rail** (in code) = the tabs
 down the left side when the phone is on its side.
@@ -783,6 +786,22 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.1.3 (2026-12-05)
+Owner, with Home on a tablet on its side (the lower half marked empty): "Be unbiased and criticise this, use impeccable
+critique for the landscape mode and tablet and improve". The critique (one pass, in this session): Home on a tablet was the
+phone's contents in a booklet's width, half the page empty and the two columns uneven; the guide on a tablet was a phone's
+card in a big window; Settings and the other pages are a 640 dp column (kept). Claude's calls (not yet confirmed):
+- **Today on a tall Home** (`TodayPanel.java`, `HomeScreen.TALL_DP` = 560): when the wide Home has a window at least 560 dp
+  tall (a tablet either way; never a phone on its side), the page takes the screen's height and its foot is **Today** where
+  the map is (or where you were last on Now): the sun's and the moon's day across the hours over the horizon, golden and blue
+  hour marked along it, now; and Sunrise, Golden hour, Sunset, Moonrise or Moonset (", tomorrow" when not today) and the
+  moon's % lit, in the phone's time. A tap opens Now. It answers first, as Home should, instead of padding.
+- **A guide on a big upright window** is a centred 560 dp column, the picture up to 42% of the window's height, the words
+  larger, all of it in the middle of the screen.
+- **A resized window** (split screen dragged, a fold) fits the map and the sheet again on the root's own layout pass, not
+  only on the configuration change (which can come before the new size).
+- Not done: Settings and the other pages in two columns on a tablet; not seen on a real tablet.
 
 ## Decisions for 5.1.2 (2026-12-05)
 Owner: "Make sure the app is compatible with tablets as well and multiscreen situations". Claude's calls (not yet confirmed):

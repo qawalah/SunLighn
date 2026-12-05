@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **On a big screen, fill the room with what the product is for, never with the phone's screen made wider.** Home on a
+  tablet on its side was the phone's contents in a wide page, the lower half empty; the owner marked it. The fix was
+  content that belongs there (Today: the day's light where the map is, the answer first), shown only where the window is
+  tall enough. And a Robolectric qualifier change does not resize the decor view: judge resize pictures with that in mind,
+  and test a resized window by its layout pass, not its picture. (SunLighn, 2026-12-05) → DevStore
 - **Landscape is a new layout, not the portrait column stretched or split.** 5.1 put Home's cover in a pane of its own
   (three panes with the rail) and stretched the trip book's column, and the owner called both lazy. Ask what the wider shape
   is for: Home's contents in two columns under one masthead, an open trip as an open booklet's two pages. (SunLighn, 2026-12-04) → DevStore

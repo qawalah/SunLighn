@@ -74,6 +74,8 @@ final class HomeScreen extends FrameLayout {
         removeAllViews();
         if (mast.getParent() != null) ((android.view.ViewGroup) mast.getParent()).removeView(mast);
         if (!wide) {
+            tall = false;
+            scroll.setFillViewport(false);
             if (content.getParent() != scroll) {
                 if (content.getParent() != null) ((android.view.ViewGroup) content.getParent()).removeView(content);
                 scroll.removeAllViews();
@@ -99,18 +101,25 @@ final class HomeScreen extends FrameLayout {
         };
         pageCol.setOrientation(LinearLayout.VERTICAL);
         pageCol.addView(mast, new LinearLayout.LayoutParams(-1, -2));
-        pageCol.addView(content, new LinearLayout.LayoutParams(-1, -2));
+        // 5.1.3: with the height for it (a tablet), the page reaches the screen's foot: Today takes what is left
+        tall = Ui.windowDp(c)[1] >= TALL_DP;
+        scroll.setFillViewport(tall);
+        pageCol.addView(content, new LinearLayout.LayoutParams(-1, tall ? 0 : -2, tall ? 1f : 0f));
         scroll.removeAllViews();
         scroll.addView(pageCol, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
         addView(scroll, new LayoutParams(-1, -1));
     }
+
+    /** 5.1.3: a window this tall (a tablet) has room under the contents for Today. */
+    static final int TALL_DP = 560;
+    private boolean tall;
 
     /** The widest Home's wide page grows (5.1.2, tablets). */
     static final int WIDE_MAX_DP = 1040;
 
     /** The phone turned (5.1): laid out again for its new shape, with the same words. */
     void relayout() {
-        if (wide == Ui.wide(getContext())) return;
+        if (wide == Ui.wide(getContext()) && (!wide || tall == Ui.windowDp(getContext())[1] >= TALL_DP)) return;
         arrange();
         build();
     }
@@ -285,6 +294,17 @@ final class HomeScreen extends FrameLayout {
         addContinue(true);
         target = content;
         wideOneLine = false;
+        if (tall) {
+            // 5.1.3 (owner: half of Home empty on a tablet): today's light where the map is, to the page's foot
+            View rule2 = new View(c);
+            rule2.setBackgroundColor(pocket ? p.text : p.line);
+            LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+            r2.topMargin = Ui.dp(c, 20);
+            content.addView(rule2, r2);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, 0, 1f);
+            tl.topMargin = Ui.dp(c, 12);
+            content.addView(new TodayPanel(c, p, () -> host.startTool(Flow.NOW)), tl);
+        }
     }
 
     /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */

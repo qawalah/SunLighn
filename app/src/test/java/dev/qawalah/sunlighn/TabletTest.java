@@ -123,6 +123,10 @@ public class TabletTest {
         int left = at(planner)[0] - Ui.dp(act, TabBar.RAIL_DP);
         int right = root().getWidth() - (at(build)[0] + build.getWidth());
         assertTrue("Home centred: " + left + " / " + right, Math.abs(left - right) < Ui.dp(act, 120));
+        // 5.1.3 (owner: half of Home empty): Today takes the rest of the page, to the screen's foot
+        View today = ofType(root(), TodayPanel.class);
+        assertNotNull("Today on a tablet's Home", today);
+        assertTrue("Home reaches the foot", at(today)[1] + today.getHeight() > root().getHeight() - Ui.dp(act, 80));
         shot("T06-tablet-wide-home");
         click(byDescription("Settings"));
         View title = walk(ofType(root(), SettingsSheet.class), "Settings", false);

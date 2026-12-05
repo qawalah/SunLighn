@@ -367,6 +367,15 @@ final class Tutorial extends FrameLayout {
         boolean wide = Ui.sideways(c);   // 5.1.2: a tablet upright keeps the picture over the words
         int artH = Math.max(Ui.dp(c, 140), Math.min(Ui.dp(c, 290),
                 Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.34f)));
+        // 5.1.3 (critique: on an upright tablet the guide was a phone's card lost in the middle of the page): a tablet
+        // upright gets a bigger picture and words, in a column of a readable width
+        boolean big = !wide && Ui.wide(c);
+        int side = 0;
+        if (big) {
+            int[] win = Ui.windowDp(c);
+            artH = Ui.dp(c, Math.min(520, Math.round(win[1] * 0.42f)));
+            side = Math.max(0, Ui.dp(c, (win[0] - 560) / 2f));
+        }
         for (int i = 0; i < n; i++) {
             Page pg = pages[i];
             ScrollView scroll = new ScrollView(c);
@@ -376,7 +385,8 @@ final class Tutorial extends FrameLayout {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             int pad = Ui.dp(c, 28);
-            card.setPadding(pad, Ui.dp(c, 40), pad, Ui.dp(c, 150));
+            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 40), pad + side, Ui.dp(c, 150));
+            if (big) card.setGravity(Gravity.CENTER);   // the picture and words in the middle of the page
             arts[i] = new Art(c, pg);
             final Art art = arts[i];
             art.setOnClickListener(v -> art.play());   // a tap plays the picture again
@@ -400,12 +410,12 @@ final class Tutorial extends FrameLayout {
                 dl.topMargin = Ui.dp(c, 14);
                 card.addView(disc, dl);
             }
-            TextView title = Ui.text(c, pg.title, kind == Kind.INTRO ? 28 : 26, true, p.text);
+            TextView title = Ui.text(c, pg.title, (kind == Kind.INTRO ? 28 : 26) + (big ? 6 : 0), true, p.text);
             title.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
             tl.topMargin = Ui.dp(c, 12);
             card.addView(title, tl);
-            TextView body = Ui.text(c, pg.body, 15, false, p.muted);
+            TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
             body.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
             bl.topMargin = Ui.dp(c, 8);
@@ -413,7 +423,7 @@ final class Tutorial extends FrameLayout {
             for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
                 LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
                 nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
-                card.addView(Ui.note(c, p, pg.noteIcons[k], pg.notes[k]).size(14, 400).color(p.text)
+                card.addView(Ui.note(c, p, pg.noteIcons[k], pg.notes[k]).size(big ? 16 : 14, 400).color(p.text)
                         .icon(pg.noteIcons[k], p.accent), nl);
             }
             scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
