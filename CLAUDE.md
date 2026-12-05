@@ -797,11 +797,13 @@ and pictures of monuments, fall back is online fetching". Server 0.4 (`server/..
   online for two minutes. The flat map picks the address per tile; the 3D map when the look is applied (it is applied
   again when the server starts or stops serving them). The other looks are unchanged (their hosts are free and fast).
 - **City covers**: before Claude draws a city, the server is asked for it (`/api/covers/slug`): a city drawn on any phone is
-  drawn for all, with no Claude request. A cover drawn here is sent up when signed in (Sharing online). The first sender
-  keeps it; Redraw skips the server and replaces it only when this account sent it. Covers still need City covers on.
+  drawn for all, with no Claude request; a cover drawn here is sent up. The first one sent is the city's for good (owner:
+  "users can't change cover, it's built by the app as far as they know"): later ones are ignored, and **Redraw went** from
+  Saved (press and hold a city renames it). The admin page removes a bad one; the next phone draws it again. Covers still
+  need City covers on.
 - **Landmark photos**: the server first (`/api/landmarks/key`, the app's key, the photo as cut and graded, its credit in
-  `X-Credit`), then Wikipedia and Commons as before; a photo found here is sent up when signed in. The first is kept.
-- Sending needs an account (a ban stops it); reading needs none. The admin page shows the tiles fetched and served today,
+  `X-Credit`), then Wikipedia and Commons as before; a photo found here is sent up. The first is kept.
+- **No account** to send or read (owner); sending is limited to 200 a day per address. The admin page shows the tiles fetched and served today,
   the cache's size, and the covers and photos kept, and removes a cover or photo.
 - Not done: the planner through the server (the key on the phone, ROADMAP); the server fetching photos itself (only phones
   find them); offline map packs. Not built here: no Android SDK in the session (the server's tests ran); look on the phone.

@@ -102,8 +102,9 @@ The phone asks the server first and fetches online when the server is away or ha
 |---|---|
 | `GET /api/mirror` | `{satellite, covers, landmarks}`: what the server serves now (the phones ask every ten minutes) |
 | `GET /tiles/sat/{z}/{x}/{y}.jpg` | a satellite tile: from the volume, else fetched from MapTiler once and kept (needs `MAPTILER_KEY`) |
-| `GET /api/covers/{slug}` | a city's cover (PNG, the banner Claude drew on a phone); `PUT` with an account sends one; the first sender keeps it (409 for others), and only they redraw it |
-| `GET /api/landmarks/{key}` | a landmark's photo (JPEG, cut and graded by the app), its credit URL-encoded in `X-Credit`; `PUT` with an account and `X-Credit` sends one; the first is kept |
+| `GET /api/covers/{slug}` | a city's cover (PNG, the banner Claude drew on a phone); `PUT` sends one (no account); the first is the city's for good, later ones are ignored |
+| `GET /api/landmarks/{key}` | a landmark's photo (JPEG, cut and graded by the app), its credit URL-encoded in `X-Credit`; `PUT` with `X-Credit` sends one (no account); the first is kept |
+| Sending | no account; 200 a day per address |
 | `DELETE /api/admin/covers/{slug}`, `/api/admin/landmarks/{key}` | with `X-Admin-Token` (also on `/admin`) |
 
 On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. Give the volume room for the tile cache (`fly volumes

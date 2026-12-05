@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
  *   <li><b>landmark photos</b> as the app cuts and grades them, with their credit ({@code /api/landmarks/key}).</li>
  * </ul>
  * The server is asked first; when it is down, slow, or has nothing, the phone fetches online as before, and a cover or photo
- * it made is sent up for the others (only with an account: Settings, Sharing online). Whether the server serves tiles is
+ * it made is sent up for the others (no account needed; the first sent is kept for good). Whether the server serves tiles is
  * asked at start and every ten minutes ({@code /api/mirror}); until it answers, tiles come from MapTiler.
  */
 final class Mirror {
@@ -115,12 +115,11 @@ final class Mirror {
         }
     }
 
-    /** Sends a cover drawn here up for the others (with an account; a cover someone else sent stays theirs). */
+    /** Sends a cover drawn here up for the others (no account needed; the first one sent is kept for good). */
     static void putCover(Context c, String slug, byte[] png) {
-        String token = Social.token(c);
-        if (token.isEmpty() || !reachable()) return;
+        if (!reachable()) return;
         try {
-            call(c, "PUT", "/api/covers/" + enc(slug), token, png, null, 15000);
+            call(c, "PUT", "/api/covers/" + enc(slug), null, png, null, 15000);
         } catch (IOException e) {
             away();
         }
@@ -153,12 +152,11 @@ final class Mirror {
         }
     }
 
-    /** Sends a photo found here up for the others (with an account; the first one sent is kept). */
+    /** Sends a photo found here up for the others (no account needed; the first one sent is kept). */
     static void putLandmark(Context c, String key, byte[] jpeg, String credit) {
-        String token = Social.token(c);
-        if (token.isEmpty() || credit == null || credit.isEmpty() || !reachable()) return;
+        if (credit == null || credit.isEmpty() || !reachable()) return;
         try {
-            call(c, "PUT", "/api/landmarks/" + enc(key), token, jpeg, URLEncoder.encode(credit, "UTF-8"), 15000);
+            call(c, "PUT", "/api/landmarks/" + enc(key), null, jpeg, URLEncoder.encode(credit, "UTF-8"), 15000);
         } catch (IOException e) {
             away();
         }

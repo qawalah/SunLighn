@@ -96,41 +96,40 @@ class MirrorTest extends ServerTest {
     }
 
     @Test
-    void aCityCoverIsSharedAndKeptByWhoSentIt() throws Exception {
+    void theFirstCityCoverIsKeptForGood() throws Exception {
         assertEquals(404, call("GET", "/api/covers/riyadh", null, null).status());
-        assertEquals(401, call("PUT", "/api/covers/riyadh", null, png()).status());
-        String t = signUp("Cover Maker");
-        assertEquals(204, call("PUT", "/api/covers/riyadh", t, png()).status());
+        byte[] first = png(), second = png();
+        second[11] = 7;
+        assertEquals(204, call("PUT", "/api/covers/riyadh", null, first).status());     // no account needed
+        assertEquals(204, call("PUT", "/api/covers/riyadh", "any-token-at-all-here", second).status());
         R got = call("GET", "/api/covers/riyadh", null, null);
         assertEquals(200, got.status());
-        assertArrayEquals(png(), got.bytes());
-        assertEquals(204, call("PUT", "/api/covers/riyadh", t, png()).status());        // redrawn by the same
-        String other = signUp("Someone Else");
-        assertEquals(409, call("PUT", "/api/covers/riyadh", other, png()).status());
-        assertEquals(400, call("PUT", "/api/covers/dubai", other, jpeg()).status());
-        assertEquals(204, call("PUT", "/api/covers/" + URLEncoder.encode("الرياض", StandardCharsets.UTF_8), other, png()).status());
+        assertArrayEquals(first, got.bytes());                                         // nobody changes it
+        assertEquals(400, call("PUT", "/api/covers/dubai", null, jpeg()).status());
+        assertEquals(204, call("PUT", "/api/covers/" + URLEncoder.encode("الرياض", StandardCharsets.UTF_8), null, png()).status());
+        assertEquals(200, call("GET", "/api/covers/" + URLEncoder.encode("الرياض", StandardCharsets.UTF_8), null, null).status());
         assertEquals(404, call("GET", "/api/covers/..", null, null).status());
         HttpRequest del = HttpRequest.newBuilder(URI.create(base + "/api/admin/covers/riyadh")).header("X-Admin-Token", "admin-secret").DELETE().build();
         assertEquals(204, http.send(del, HttpResponse.BodyHandlers.discarding()).statusCode());
         assertEquals(404, call("GET", "/api/covers/riyadh", null, null).status());
-        assertEquals(2L, ((Number) app.mirror.stats().get("covers")).longValue() + 1);
+        assertEquals(204, call("PUT", "/api/covers/riyadh", null, second).status());    // removed: the next phone's is kept
+        assertArrayEquals(second, call("GET", "/api/covers/riyadh", null, null).bytes());
     }
 
     @Test
     void aLandmarkPhotoComesWithItsCredit() throws Exception {
         String key = "big-ben_51501_-125";
         assertEquals(404, call("GET", "/api/landmarks/" + key, null, null).status());
-        String t = signUp("Photo Finder");
         String credit = "Photo: Jane Doe · CC BY-SA 4.0 · Wikimedia Commons";
         HttpRequest put = HttpRequest.newBuilder(URI.create(base + "/api/landmarks/" + key))
-                .header("Authorization", "Bearer " + t).header("X-Credit", URLEncoder.encode(credit, StandardCharsets.UTF_8))
+                .header("X-Credit", URLEncoder.encode(credit, StandardCharsets.UTF_8))
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(jpeg())).build();
         assertEquals(204, http.send(put, HttpResponse.BodyHandlers.discarding()).statusCode());
         R got = call("GET", "/api/landmarks/" + key, null, null);
         assertEquals(200, got.status());
         assertArrayEquals(jpeg(), got.bytes());
         assertEquals(credit, java.net.URLDecoder.decode(got.headers().firstValue("X-Credit").orElse(""), StandardCharsets.UTF_8));
-        assertEquals(400, call("PUT", "/api/landmarks/" + key.replace("big", "tall"), t, jpeg()).status());   // no credit
+        assertEquals(400, call("PUT", "/api/landmarks/" + key.replace("big", "tall"), null, jpeg()).status());   // no credit
         assertEquals(404, call("GET", "/api/landmarks/not-a-key", null, null).status());
         assertEquals(1L, ((Number) app.mirror.stats().get("landmark_photos")).longValue());
     }

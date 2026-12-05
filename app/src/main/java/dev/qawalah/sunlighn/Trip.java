@@ -1684,22 +1684,10 @@ final class Trip extends FrameLayout {
         render();
     }
 
-    /** Press and hold a city: Rename it, or Redraw its cover (3.34; the tap folds it now). */
+    /** Press and hold a city: rename it (3.34; the tap folds it). 5.2 (owner): no Redraw: a cover is the app's, drawn once
+     *  for everyone and kept on the server. */
     private void cityMenu(String city, Line any, boolean hasCover) {
-        Context c = getContext();
-        String[] items = hasCover ? new String[]{"Rename this city", "Redraw the cover"} : new String[]{"Rename this city"};
-        new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
-                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                .setTitle(city)
-                .setItems(items, (d, w) -> {
-                    if (w == 0) askCityName(city);
-                    else {
-                        Covers.lastError = null;
-                        Covers.redo(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
-                        render();
-                    }
-                })
-                .show();
+        askCityName(city);
     }
 
     /** Press and hold a city's heading (3.33, owner: "the names should be editable"): rename it for all its shots. */
@@ -1807,7 +1795,7 @@ final class Trip extends FrameLayout {
                 banner.addView(w, wl);
             }
             if (paper) banner.setElevation(Ui.dp(c, 3));
-            // 3.34: a tap folds or opens the city; press and hold offers Rename and Redraw the cover
+            // 3.34: a tap folds or opens the city; press and hold renames it
             banner.setOnClickListener(v -> toggleFold(city));
             banner.setOnLongClickListener(v -> { cityMenu(city, any, !making); return true; });
             banner.setClipToOutline(true);

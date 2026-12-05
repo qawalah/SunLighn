@@ -125,16 +125,10 @@ final class Covers {
      * Makes the city's cover if it has none yet: once per run, only with the setting on (and its key) and a network.
      * The answer comes on the main thread; nothing comes when it fails (the reason is in {@link #lastError}).
      */
+    // 5.2: the SunWhere server is asked first (a city drawn on any phone is drawn for all); only when it has none does
+    // Claude draw it here, and the cover is sent up. The first cover sent is the city's for good (owner: users cannot
+    // change it; Redraw went; the admin page removes a bad one).
     static void make(Context c, String city, double lat, double lon, boolean online, Done done) {
-        make(c, city, lat, lon, online, false, done);
-    }
-
-    /**
-     * 5.2: the SunWhere server is asked first (a city drawn on any phone is drawn for all); only when it has none does
-     * Claude draw it here, and the cover is sent up. {@code fresh} (Redraw) skips the server and replaces what this account
-     * sent there.
-     */
-    private static void make(Context c, String city, double lat, double lon, boolean online, boolean fresh, Done done) {
         int s = source(c);
         if (s == OFF || city == null || city.isEmpty() || !online || cached(c, city) != null) return;
         if (needsKey(s) && key(c, s).isEmpty()) return;
@@ -146,7 +140,7 @@ final class Covers {
         new Thread(() -> {
             Bitmap b = null;
             boolean shared = false;
-            if (!fresh) {
+            {
                 byte[] got = Mirror.cover(app, slug(city));
                 if (got != null) {
                     b = BitmapFactory.decodeByteArray(got, 0, got.length);
@@ -186,17 +180,6 @@ final class Covers {
                 done.cover(done1);
             });
         }).start();
-    }
-
-    /** Draws this city's cover again (3.32, owner: "make it possible to regenerate"): the old one goes first. */
-    static void redo(Context c, String city, double lat, double lon, boolean online, Done done) {
-        int s = source(c);
-        if (s == OFF || city == null || working.contains(city)) return;
-        //noinspection ResultOfMethodCallIgnored
-        file(c, city, s).delete();
-        memory.remove(s + ":" + city);
-        asked.remove(s + ":" + city);
-        make(c, city, lat, lon, online, true, done);
     }
 
     /** A city renamed in Saved keeps its cover (3.33). */

@@ -36,12 +36,12 @@ import java.util.stream.Stream;
  *   server's key), kept on the volume and served from there; the cache is held under {@code TILE_CACHE_MB}, the oldest
  *   first. Misses are capped a day ({@code TILE_UPSTREAM_DAY}) to stay under the key's monthly quota; past it the server
  *   says so in {@code /api/mirror} and the phones go to MapTiler themselves.</li>
- *   <li><b>City covers</b>: the cover Claude drew on one phone (a PNG), for every phone. The first to send it keeps it;
- *   only that account (or the admin) replaces it.</li>
+ *   <li><b>City covers</b>: the cover Claude drew on one phone (a PNG), for every phone. The first sent is the city's
+ *   for good: nobody replaces it (the admin can remove it, and the next phone draws it again).</li>
  *   <li><b>Landmark photos</b>: the photo a phone found (Wikipedia, Commons), cut and graded, with its credit, by the
  *   app's landmark key. The first kept; the admin can remove one.</li>
  * </ul>
- * Reading needs no account; sending needs one. Everything here is a cache: the phone works without it.
+ * Neither reading nor sending needs an account; sending is limited per address. Everything here is a cache: the phone works without it.
  */
 final class Mirror {
     static final Pattern COVER = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}-]{0,79}");
@@ -111,15 +111,12 @@ final class Mirror {
             ctx.contentType("image/png").header("Cache-Control", "public, max-age=3600").result(Files.readAllBytes(p));
         });
         web.put("/api/covers/{slug}", ctx -> {
-            Store.Account a = app.account(ctx);
             String slug = coverSlug(ctx);
-            limit(a);
+            limit(ctx);
             byte[] b = ctx.bodyAsBytes();
             if (b.length > COVER_BYTES || !App.isPng(b)) throw ApiError.bad("A cover must be a PNG of at most 1.5 MB.");
-            Path p = covers.resolve(slug + ".png"), who = covers.resolve(slug + ".who");
-            if (Files.isRegularFile(p) && !a.id.equals(read(who))) throw new ApiError(409, "This city's cover was sent by someone else.");
-            App.write(p, b);
-            App.write(who, a.id.getBytes(StandardCharsets.UTF_8));
+            Path p = covers.resolve(slug + ".png");
+            if (!Files.isRegularFile(p)) App.write(p, b);   // the first is the city's for good (owner: nobody changes it)
             ctx.status(204);
         });
 
@@ -132,9 +129,8 @@ final class Mirror {
                     .result(Files.readAllBytes(p));
         });
         web.put("/api/landmarks/{key}", ctx -> {
-            Store.Account a = app.account(ctx);
             String key = landmarkKey(ctx);
-            limit(a);
+            limit(ctx);
             byte[] b = ctx.bodyAsBytes();
             if (b.length > LANDMARK_BYTES || !App.isJpeg(b)) throw ApiError.bad("A landmark photo must be a JPEG of at most 1 MB.");
             String credit = URLDecoder.decode(String.valueOf(ctx.header("X-Credit")), StandardCharsets.UTF_8).trim();
@@ -146,7 +142,6 @@ final class Mirror {
                 return;
             }
             App.write(landmarks.resolve(key + ".txt"), credit.getBytes(StandardCharsets.UTF_8));
-            App.write(landmarks.resolve(key + ".who"), a.id.getBytes(StandardCharsets.UTF_8));
             App.write(p, b);
             ctx.status(204);
         });
@@ -155,7 +150,6 @@ final class Mirror {
             app.requireAdmin(ctx);
             String slug = coverSlug(ctx);
             if (!Files.deleteIfExists(covers.resolve(slug + ".png"))) throw ApiError.notFound();
-            Files.deleteIfExists(covers.resolve(slug + ".who"));
             ctx.status(204);
         });
         web.delete("/api/admin/landmarks/{key}", ctx -> {
@@ -163,13 +157,13 @@ final class Mirror {
             String key = landmarkKey(ctx);
             if (!Files.deleteIfExists(landmarks.resolve(key + ".jpg"))) throw ApiError.notFound();
             Files.deleteIfExists(landmarks.resolve(key + ".txt"));
-            Files.deleteIfExists(landmarks.resolve(key + ".who"));
             ctx.status(204);
         });
     }
 
-    private void limit(Store.Account a) {
-        if (!app.limits.allow("mirror:" + a.id, 400, App.DAY)) throw ApiError.tooMany();
+    /** Sending needs no account (owner): limited per address instead. */
+    private void limit(Context ctx) {
+        if (!app.limits.allow("mirror:" + app.ip(ctx), 200, App.DAY)) throw ApiError.tooMany();
     }
 
     private static String coverSlug(Context ctx) {
