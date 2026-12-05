@@ -176,7 +176,7 @@ final class SettingsSheet extends FrameLayout {
         // 5.1 (owner: "a landscape mode"): the screen turns with the phone, or stays upright
         boolean upright = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("portrait_only", false);
         named("Screen", "Turns: the app lies on its side with the phone (unless the phone's rotation is locked); the map "
-                + "and its panel sit side by side, the viewfinder's picture goes wide. Upright: always portrait.",
+                + "and its panel sit side by side, the viewfinder's picture goes wide. Upright: always portrait, on a phone (a tablet, an opened fold or a split screen follows its own shape).",
                 Ui.segmented(c, p, new String[]{"Turns", "Upright"}, upright ? 1 : 0, i -> {
                     c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("portrait_only", i == 1).apply();
                     if (c instanceof MainActivity) ((MainActivity) c).applyTurning();

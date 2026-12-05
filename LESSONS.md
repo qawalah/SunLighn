@@ -335,3 +335,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A list that the app draws in its own screen opens behind a dialog.** Inside a dialog use a system list (an AlertDialog
   with single-choice items), and make an either/or switch restyle itself at the tap, since nothing rebuilds a dialog
   (owner: the sensor list "appears beneath", the switch "not clear it switched", 2026-11-29). (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **Choose a layout by the window's size, not by the phone's turn or "landscape".** 5.1 keyed every side layout on "wider
+  than tall": a phone's split screen (400 dp) got a side panel with no room for the map, and an upright tablet (800 dp) got the
+  phone's sheet stretched across it. Use the window's dp (`Configuration.screenWidthDp`) with minimums, and a camera's picture
+  turned from the device's natural way (on most tablets that is on its side). (SunLighn, 2026-12-05) → DevStore

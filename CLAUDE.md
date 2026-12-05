@@ -351,7 +351,7 @@ other end.
 | A tool, step 1 | Home |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
-| Turning the phone (5.1) | Nothing: the same screen, laid out for its shape; Back does what it did |
+| Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
@@ -360,6 +360,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.1.2 (in code): **wide** = the window has room for the side layouts; **sideways** = wide and wider than tall.
 Added in 5.1.0: **Screen** = the setting that lets the app turn with the phone (Turns / Upright); **rail** (in code) = the tabs
 down the left side when the phone is on its side.
 Added in 5.0.0: **What do you want to shoot?** = Home's question (the ask box); **More choices** = what folds under
@@ -782,6 +783,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.1.2 (2026-12-05)
+Owner: "Make sure the app is compatible with tablets as well and multiscreen situations". Claude's calls (not yet confirmed):
+- **The layouts follow the window, not the phone** (`Ui.windowDp`). **Wide** (`Ui.wide`) = the window at least 560 dp across
+  and either wider than tall or at least 640 dp across: the rail, the map's side panel, the pages' column, Home's two columns
+  and the trip's booklet. So an upright tablet has them, and a phone's split screen (about 400 dp) keeps the phone's layout.
+  **Sideways** (`Ui.sideways`) = wide and wider than tall: only then do the viewfinder, Build the shot and a guide put the
+  picture beside their controls (an upright tablet keeps the picture over them). The viewfinder's picture is landscape when
+  the window is (`Ui.landscape`), whatever the phone's turn.
+- **Measures on big screens**: Home's wide page is at most 1040 dp, centred (`HomeScreen.WIDE_MAX_DP`); the open booklet
+  at most 1120 dp (`Trip.SPREAD_MAX_DP`); pages stay 640 dp.
+- **A short window** (a split screen under 560 dp tall, upright layout): the viewfinder's picture keeps its share and the
+  controls under it scroll (`FrameScreen.SHORT_DP`).
+- **Resizing** (split screen dragged, a freeform window, a fold opened) lays the screen out again without a restart, as
+  turning does; Home and the trip book also when only the width changed. The manifest is resizeable, with a 320 dp floor,
+  and `keyboard|navigation` join `configChanges` (a keyboard or mouse plugged into a tablet restarts nothing).
+- **Settings, Screen: Upright** holds on phones only (`Ui.tablet`: smallest width 600 dp): Android ignores a fixed
+  orientation on large screens and in split screen anyway.
+- **Devices without GPS, a compass or a touch screen** can install it (`uses-feature required=false`): location, the
+  compass and the camera were already optional in the code.
+- **The camera in AR on a tablet**: its picture comes upright for the device's natural way, which is on its side on most
+  tablets; `CameraFeed.fit` now works from that natural way (it assumed a phone). Not seen on a tablet.
+- Tests: `TabletTest` (an upright tablet, a tablet on its side, a split screen, a window resized). Not seen on a real tablet.
 
 ## Decisions for 5.1.1 (2026-12-04)
 Owner, with three phone screenshots of 5.1.0 on its side: the ? keys in Settings "a lot of bad alignments, even in portrait";

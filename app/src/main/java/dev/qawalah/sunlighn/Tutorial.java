@@ -364,7 +364,7 @@ final class Tutorial extends FrameLayout {
     private void fillCards(Context c) {
         int n = pages.length;
         pageRow.removeAllViews();
-        boolean wide = Ui.wide(c);
+        boolean wide = Ui.sideways(c);   // 5.1.2: a tablet upright keeps the picture over the words
         int artH = Math.max(Ui.dp(c, 140), Math.min(Ui.dp(c, 290),
                 Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.34f)));
         for (int i = 0; i < n; i++) {
@@ -437,7 +437,7 @@ final class Tutorial extends FrameLayout {
     /** Upright: the dots over Skip and Next. Wide (5.1): one row, the dots on the left, the keys on the right. */
     private void arrangeBottom() {
         Context c = getContext();
-        boolean wide = Ui.wide(c);
+        boolean wide = Ui.sideways(c);   // 5.1.2: a tablet upright keeps the picture over the words
         bottomBar.removeAllViews();
         bottomBar.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         bottomBar.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL);

@@ -498,13 +498,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (root == null) return;
         boolean was = wide;
         wide = Ui.wide(this);
+        // 5.1.2: a window resized (split screen, a freeform window, a fold opened) can change its size without its shape
+        boolean resized = c.screenWidthDp != lastWidthDp;
+        lastWidthDp = c.screenWidthDp;
         applyInsets();
-        if (home != null && was != wide) home.relayout();
+        if (home != null && (was != wide || resized)) home.relayout();
         if (frame != null) frame.relayout();
         if (compose != null) compose.relayout();
         if (keptCompose != null && keptCompose != compose) keptCompose.relayout();
         if (tutorial != null) tutorial.relayout();
-        if (trip != null && was != wide) root.post(() -> { if (trip != null) trip.reload(); });   // its covers fit the width
+        if (trip != null && (was != wide || resized)) root.post(() -> { if (trip != null) trip.reload(); });   // its covers fit the width
         root.post(() -> {
             squeezeMap();
             refitMap();
@@ -512,9 +515,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         });
     }
 
-    /** The screen as the user chose in Settings: turning with the phone (its rotation lock), or upright. */
+    private int lastWidthDp;
+
+    /**
+     * The screen as the user chose in Settings: turning with the phone (its rotation lock), or upright. 5.1.2: upright
+     * only on a phone; a tablet, a fold opened or a window shared with another app always follows its own shape.
+     */
     void applyTurning() {
-        boolean upright = prefs.getBoolean("portrait_only", false);
+        boolean upright = prefs.getBoolean("portrait_only", false) && !Ui.tablet(this);
         setRequestedOrientation(upright ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
     }

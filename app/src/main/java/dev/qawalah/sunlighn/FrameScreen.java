@@ -248,10 +248,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         sideBox = new LinearLayout(c);
         sideBox.setOrientation(LinearLayout.VERTICAL);
         sideBox.addView(side, new LinearLayout.LayoutParams(-1, 0, 1f));
-        if (Ui.wide(c)) {
-            arrange();
-            this.portrait = false;                   // 5.1: the phone on its side is the camera on its side
-        }
+        if (Ui.sideways(c) || Ui.windowDp(c)[1] < SHORT_DP) arrange();
+        // 5.1: the phone on its side is the camera on its side; 5.1.2: the window's own shape (split screen, a tablet)
+        this.portrait = !Ui.landscape(c);
         applyInsets();
         update();
         askGround();
@@ -519,11 +518,18 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      * height, and every word and key in a column on the right (scrolling when the screen is short), as a camera held on
      * its side keeps its controls at one end.
      */
+    /** Shorter than this, upright (a split screen), the controls under the picture scroll (5.1.2). */
+    static final int SHORT_DP = 560;
+    private boolean shortWin;
+    private android.widget.ScrollView panelScroll;
+
     private void arrange() {
         Context c = getContext();
-        wide = Ui.wide(c);
+        wide = Ui.sideways(c);
+        shortWin = !wide && Ui.windowDp(c)[1] < SHORT_DP;
         int sw = sideW();
         sideCol.removeAllViews();
+        // (wide below is Ui.sideways since 5.1.2)
         detach(sideBox);
         detach(keysRow);
         if (wide) {
@@ -536,6 +542,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         if (layout == Ui.VF_BAND) {
             for (View v : new View[]{topBar, band, sceneBox, panel}) detach(v);
+            if (panelScroll != null) detach(panelScroll);
             column.removeAllViews();
             if (wide) {
                 column.setOrientation(LinearLayout.HORIZONTAL);
@@ -550,7 +557,18 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 column.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
                 column.addView(band, new LinearLayout.LayoutParams(-1, -2));
                 column.addView(sceneBox, new LinearLayout.LayoutParams(-1, 0, 1f));
-                column.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+                if (shortWin) {
+                    // 5.1.2: a short window (a split screen): the picture keeps its share, the controls under it scroll
+                    if (panelScroll == null) {
+                        panelScroll = new android.widget.ScrollView(c);
+                        panelScroll.setFillViewport(true);
+                        panelScroll.setVerticalScrollBarEnabled(false);
+                    }
+                    panelScroll.addView(panel, new LayoutParams(-1, -2));
+                    column.addView(panelScroll, new LinearLayout.LayoutParams(-1, 0, 0.8f));
+                } else {
+                    column.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+                }
             }
         } else {
             for (View v : new View[]{sceneBox, topBlock, panel}) detach(v);
@@ -582,12 +600,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      * on its side it takes a landscape picture). Walking and the compass's setting close first; the time stays.
      */
     void relayout() {
-        boolean nowWide = Ui.wide(getContext());
-        if (nowWide == wide) return;
+        boolean nowWide = Ui.sideways(getContext()), nowPortrait = !Ui.landscape(getContext());
+        boolean nowShort = !nowWide && Ui.windowDp(getContext())[1] < SHORT_DP;
+        if (nowWide == wide && nowPortrait == portrait && nowShort == shortWin) return;   // 5.1.2: resized within its shape
         closeWalk();
         closeCalibrate();
-        arrange();
-        portrait = !nowWide;
+        if (nowWide != wide || nowShort != shortWin) arrange();
+        portrait = nowPortrait;
         manualPitch = Double.NaN;
         applyInsets();
         update();
@@ -1006,7 +1025,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             sensors = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
             Sensor rot = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
             if (rot == null) {
-                host.say("This phone has no compass to follow.");
+                host.say("This device has no compass to follow.");
                 return;
             }
             declination = new GeomagneticField((float) line.youLat, (float) line.youLon, 0, System.currentTimeMillis())
@@ -1082,7 +1101,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             update();
         });
         sceneBox.addView(camera, 0, new LayoutParams(-1, -1));   // behind the picture, in its own part of the screen
-        portrait = !wide;                               // the phone held upright, or on its side (5.1)
+        portrait = !Ui.landscape(getContext());         // the window upright, or on its side (5.1, 5.1.2)
         view.setAr(true);
         lensBar.setVisibility(GONE);                    // the camera's lens is the lens; and the cross stays in sight
         update();

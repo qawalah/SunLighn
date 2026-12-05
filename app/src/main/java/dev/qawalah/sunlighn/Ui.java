@@ -345,11 +345,47 @@ final class Ui {
      * 5.1 (owner: "a landscape mode, a proper one"): the screen is wider than it is tall, so the screens lay out side by
      * side (a panel beside the map, the tabs as a rail, the viewfinder's controls beside the picture).
      */
+    /**
+     * 5.1.2 (owner: "compatible with tablets as well and multiscreen situations"): the window has room for things side by
+     * side: the tabs as a rail, a map step's panel beside the map, pages in a column, Home's two columns, a trip as a
+     * booklet. A phone on its side; a tablet or an unfolded phone either way up; never a window too narrow for it (a phone
+     * on its side split in two is laid out upright). It reads the window, not the screen, so split screen, freeform windows
+     * and a second display follow it.
+     */
     static boolean wide(Context c) {
+        int[] s = windowDp(c);
+        return s[0] >= WIDE_MIN_DP && (s[0] > s[1] || s[0] >= WIDE_UPRIGHT_DP);
+    }
+
+    /** 5.1.2: the narrowest window laid out wide (rail 80 + a panel + a map), and the narrowest wide one stood upright. */
+    static final int WIDE_MIN_DP = 560, WIDE_UPRIGHT_DP = 640;
+
+    /**
+     * 5.1.2: wide and on its side (wider than tall): the screens that put a picture beside its controls (the viewfinder,
+     * Build the shot, a guide). A tablet upright keeps their upright layout: a tall narrow picture would waste it.
+     */
+    static boolean sideways(Context c) {
+        int[] s = windowDp(c);
+        return wide(c) && s[0] > s[1];
+    }
+
+    /** 5.1.2: the window wider than tall (the picture is a landscape frame), whatever its size. */
+    static boolean landscape(Context c) {
+        int[] s = windowDp(c);
+        return s[0] > s[1];
+    }
+
+    /** The window's width and height in dp. */
+    static int[] windowDp(Context c) {
         android.content.res.Configuration cf = c.getResources().getConfiguration();
-        if (cf.screenWidthDp > 0 && cf.screenHeightDp > 0) return cf.screenWidthDp > cf.screenHeightDp;
+        if (cf.screenWidthDp > 0 && cf.screenHeightDp > 0) return new int[]{cf.screenWidthDp, cf.screenHeightDp};
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
-        return m.widthPixels > m.heightPixels;
+        return new int[]{Math.round(m.widthPixels / m.density), Math.round(m.heightPixels / m.density)};
+    }
+
+    /** 5.1.2: a tablet or an unfolded phone (its shortest side 600 dp or more), whatever the window. */
+    static boolean tablet(Context c) {
+        return c.getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }
 
     /** The widest a page's column of text and cards grows to on a wide screen: wider is harder to read. */

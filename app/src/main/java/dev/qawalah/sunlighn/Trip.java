@@ -214,14 +214,19 @@ final class Trip extends FrameLayout {
     private static final float LEFT_PAGE = 0.42f;
 
     /** 5.1.1: the room beside the rail; the page centres its column in it, or spreads the open booklet across it. */
+    /** The widest the open booklet grows (5.1.2). */
+    static final int SPREAD_MAX_DP = 1120;
+
     void fit(int w) {
         roomW = w;
         applySide();
     }
 
     private void applySide() {
-        int side = !Ui.wide(getContext()) || spread || roomW == 0 ? 0
-                : Math.max(0, (roomW - Ui.dp(getContext(), Ui.PAGE_MAX_DP)) / 2);
+        // 5.1.2: the open booklet keeps a booklet's width on a tablet, centred on the desk
+        int max = spread ? SPREAD_MAX_DP : Ui.PAGE_MAX_DP;
+        int side = !Ui.wide(getContext()) || roomW == 0 ? 0
+                : Math.max(0, (roomW - Ui.dp(getContext(), max)) / 2);
         if (getPaddingLeft() != side || getPaddingRight() != side) setPadding(side, getPaddingTop(), side, getPaddingBottom());
     }
 

@@ -456,7 +456,7 @@ final class ComposeScreen extends FrameLayout {
      */
     private void arrange() {
         Context c = getContext();
-        wide = Ui.wide(c);
+        wide = Ui.sideways(c);              // 5.1.2: a tablet upright keeps the picture over the card
         for (View v : new View[]{view, topBar, lensBar, panel, sceneArea, panelScroll}) {
             if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
         }
@@ -500,7 +500,7 @@ final class ComposeScreen extends FrameLayout {
 
     /** The phone turned (5.1): laid out again for its new shape; the picture and the choices stay. */
     void relayout() {
-        if (wide == Ui.wide(getContext())) return;
+        if (wide == Ui.sideways(getContext())) return;
         arrange();
         if (!wide && settingsOpen) {
             settingsOpen = false;

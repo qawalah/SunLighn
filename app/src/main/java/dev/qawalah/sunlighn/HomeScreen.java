@@ -88,14 +88,25 @@ final class HomeScreen extends FrameLayout {
         // and a list pane. A masthead across the top (the name, the words, Sun / Moon, the disc in its corner), then the
         // contents in two columns under one rule, as a booklet's contents page.
         if (content.getParent() != null) ((android.view.ViewGroup) content.getParent()).removeView(content);
-        LinearLayout pageCol = new LinearLayout(c);
+        // 5.1.2: on a tablet's wide screen the page keeps a booklet's width, centred, not stretched across it
+        final int maxW = Ui.dp(c, WIDE_MAX_DP);
+        LinearLayout pageCol = new LinearLayout(c) {
+            @Override protected void onMeasure(int ws, int hs) {
+                int w = MeasureSpec.getSize(ws);
+                if (w > maxW) ws = MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.EXACTLY);
+                super.onMeasure(ws, hs);
+            }
+        };
         pageCol.setOrientation(LinearLayout.VERTICAL);
         pageCol.addView(mast, new LinearLayout.LayoutParams(-1, -2));
         pageCol.addView(content, new LinearLayout.LayoutParams(-1, -2));
         scroll.removeAllViews();
-        scroll.addView(pageCol);
+        scroll.addView(pageCol, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
         addView(scroll, new LayoutParams(-1, -1));
     }
+
+    /** The widest Home's wide page grows (5.1.2, tablets). */
+    static final int WIDE_MAX_DP = 1040;
 
     /** The phone turned (5.1): laid out again for its new shape, with the same words. */
     void relayout() {
