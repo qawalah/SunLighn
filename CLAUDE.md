@@ -790,11 +790,14 @@ Owner: "Make the server store cities generated graphics, and be the server for t
 and pictures of monuments, fall back is online fetching". Server 0.4 (`server/.../Mirror.java`, `MirrorTest`; README's
 "Shared cache"). Claude's calls (not yet confirmed):
 - **Satellite tiles through the server**: `/tiles/sat/z/x/y.jpg`, fetched from MapTiler once with the server's own key
-  (`MAPTILER_KEY`, a Fly secret; without it the tiles stay off) and kept on the volume (`TILE_CACHE_MB`, the oldest go
-  first). Fetches from MapTiler are capped a day (`TILE_UPSTREAM_DAY`, 3000: under the free plan's 100k a month); past the
+  (`MAPTILER_KEY`, a Fly secret; without it the tiles stay off) and kept on the volume. Fetches from MapTiler are capped a day (`TILE_UPSTREAM_DAY`, 3000: under the free plan's 100k a month); past the
   cap, or with the server away, the phone fetches from MapTiler itself as before. The phone asks `/api/mirror` at start,
   on resume (at most every ten minutes) and when a network comes back; a request to the server that fails sends everything
-  online for two minutes. The flat map picks the address per tile; the 3D map when the look is applied (it is applied
+  online for two minutes. **The daily fill** (owner: "fetch the daily limit daily"): from 22:00 UTC the fetches the phones
+  left unused that day go to tiles nobody asked for: round every landmark photo kept (zoom 12 to 17), then the world a zoom
+  level at a time (to 12), resuming; **no size cap** (owner: "don't cap the size yet"); the machine stays awake for it
+  (`min_machines_running = 1`). The whole world: to zoom 10 about 20 GB, 12 about 330 GB, 14 about 5 TB, 20 about 20 PB.
+  The flat map picks the address per tile; the 3D map when the look is applied (it is applied
   again when the server starts or stops serving them). The other looks are unchanged (their hosts are free and fast).
 - **City covers**: before Claude draws a city, the server is asked for it (`/api/covers/slug`): a city drawn on any phone is
   drawn for all, with no Claude request; a cover drawn here is sent up. The first one sent is the city's for good (owner:

@@ -22,8 +22,12 @@ public final class Config {
     /** Where a satellite tile comes from; {z} {x} {y} {key} are filled in. */
     public String tileUpstream = "https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key={key}";
     /** The tile cache's cap on the volume, and the tiles fetched from MapTiler a day (under the key's monthly quota). */
-    public long tileCacheMb = 3000;
+    public long tileCacheMb = 0;           // 0: no cap (owner, 2026-12-05: "don't cap the size yet")
     public int tileUpstreamDay = 3000;
+    /** Each day from this hour (UTC) the fetches the phones left unused fill the cache; the world to this zoom. */
+    public boolean seed = true;
+    public int seedHour = 22;
+    public int seedMaxZoom = 12;
 
     public static Config fromEnv() {
         Config c = new Config();
@@ -38,6 +42,9 @@ public final class Config {
         c.tileUpstream = env("TILE_UPSTREAM", c.tileUpstream);
         c.tileCacheMb = intEnv("TILE_CACHE_MB", (int) c.tileCacheMb);
         c.tileUpstreamDay = intEnv("TILE_UPSTREAM_DAY", c.tileUpstreamDay);
+        c.seed = !"false".equalsIgnoreCase(env("SEED", "true"));
+        c.seedHour = intEnv("SEED_HOUR", c.seedHour);
+        c.seedMaxZoom = Math.max(0, Math.min(20, intEnv("SEED_MAX_ZOOM", c.seedMaxZoom)));
         return c;
     }
 

@@ -261,7 +261,7 @@ final class Mirror {
         try {
             App.write(p, b);
             long now = cacheBytes.get() < 0 ? -1 : cacheBytes.addAndGet(b.length);
-            if (now > cfg.tileCacheMb * 1_048_576L) pruneLater();
+            if (cfg.tileCacheMb > 0 && now > cfg.tileCacheMb * 1_048_576L) pruneLater();
         } catch (IOException e) {
             System.err.println("tile not kept: " + e);
         }
@@ -271,7 +271,7 @@ final class Mirror {
     void countCache() {
         try (Stream<Path> s = Files.walk(tiles)) {
             cacheBytes.set(s.filter(Files::isRegularFile).mapToLong(Mirror::size).sum());
-            if (cacheBytes.get() > cfg.tileCacheMb * 1_048_576L) prune();
+            if (cfg.tileCacheMb > 0 && cacheBytes.get() > cfg.tileCacheMb * 1_048_576L) prune();
         } catch (IOException e) {
             System.err.println("tile cache not counted: " + e);
         }
@@ -290,8 +290,9 @@ final class Mirror {
         t.start();
     }
 
-    /** The oldest tiles go until the cache is at 90% of its cap. */
+    /** The oldest tiles go until the cache is at 90% of its cap (no cap: nothing goes). */
     void prune() {
+        if (cfg.tileCacheMb <= 0) return;
         long cap = cfg.tileCacheMb * 1_048_576L, target = cap * 9 / 10;
         List<Path> all;
         try (Stream<Path> s = Files.walk(tiles)) {
@@ -329,6 +330,125 @@ final class Mirror {
         }
     }
 
+    // ------------------------------------------------------------------ seeding (owner: "fetch the daily limit daily")
+
+    private volatile LocalDate seededOn;
+    private final AtomicBoolean seeding = new AtomicBoolean();
+    /** Tiles fetched by the last seeding, and where the world walk stands (for the admin page). */
+    volatile int seededLast;
+
+    /**
+     * Called every few minutes: from {@code SEED_HOUR} (UTC) on, once a day, the day's fetches the phones left unused go to
+     * tiles nobody has asked for yet, so the phones find them kept. The phones come first in the day; what is left is not
+     * lost at midnight.
+     */
+    void seedIfDue() {
+        if (cfg.mapTilerKey.isEmpty() || !cfg.seed) return;
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        if (today.equals(seededOn) || java.time.LocalTime.now(ZoneOffset.UTC).getHour() < cfg.seedHour) return;
+        if (!seeding.compareAndSet(false, true)) return;
+        try {
+            seededOn = today;
+            seededLast = seed(Integer.MAX_VALUE);
+        } finally {
+            seeding.set(false);
+        }
+    }
+
+    /**
+     * Fetches up to {@code max} tiles not yet kept, until the day's cap: first round every landmark photo kept (the places
+     * people plan; zoom 12 to 17, the tile and its eight neighbours), then the whole world a zoom level at a time from 0 to
+     * {@code SEED_MAX_ZOOM}, resuming where the last day stopped. Returns how many were fetched.
+     */
+    int seed(int max) {
+        int[] n = {0};
+        try {
+            for (double[] ll : landmarkPlaces()) {
+                for (int z = 12; z <= 17; z++) {
+                    int cx = tileX(ll[1], z), cy = tileY(ll[0], z), last = (1 << z) - 1;
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dy = -1; dy <= 1; dy++) {
+                            int x = cx + dx, y = cy + dy;
+                            if (x < 0 || y < 0 || x > last || y > last) continue;
+                            if (!seedOne(z, x, y, n, max)) return n[0];
+                        }
+                }
+            }
+            Path cursor = tiles.getParent().resolve("seed-cursor.txt");
+            long[] at = readCursor(cursor);                       // {zoom, index within the zoom}
+            for (int z = (int) at[0]; z <= cfg.seedMaxZoom; z++) {
+                long side = 1L << z, all = side * side;
+                for (long i = z == at[0] ? at[1] : 0; i < all; i++) {
+                    if (!seedOne(z, (int) (i % side), (int) (i / side), n, max)) {
+                        App.write(cursor, (z + " " + i).getBytes(StandardCharsets.UTF_8));
+                        return n[0];
+                    }
+                }
+                App.write(cursor, ((z + 1) + " 0").getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException e) {
+            System.err.println("seeding stopped: " + e);
+        }
+        return n[0];
+    }
+
+    /** One tile: true to go on (kept already, or fetched), false to stop (the cap, the count, or MapTiler failing). */
+    private boolean seedOne(int z, int x, int y, int[] n, int max) {
+        Path p = tiles.resolve(String.valueOf(z)).resolve(String.valueOf(x)).resolve(y + ".jpg");
+        if (Files.isRegularFile(p)) return true;
+        if (n[0] >= max) return false;
+        try {
+            byte[] b = fetchTile(z, x, y);
+            if (b == null) return false;                          // MapTiler failing: another day
+            store(p, b);
+            n[0]++;
+            return true;
+        } catch (ApiError e) {
+            return e.status == 404;                               // no tile there goes on; the cap stops
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static long[] readCursor(Path p) {
+        try {
+            String[] s = new String(Files.readAllBytes(p), StandardCharsets.UTF_8).trim().split(" ");
+            return new long[]{Long.parseLong(s[0]), Long.parseLong(s[1])};
+        } catch (Exception e) {
+            return new long[]{0, 0};
+        }
+    }
+
+    /** The places of the landmark photos kept (their key ends in _lat*1000_lon*1000). */
+    private List<double[]> landmarkPlaces() throws IOException {
+        List<double[]> out = new ArrayList<>();
+        java.util.regex.Pattern end = java.util.regex.Pattern.compile("_(-?\\d{1,6})_(-?\\d{1,6})\\.txt$");
+        try (Stream<Path> s = Files.list(landmarks)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                String f = p.getFileName().toString();
+                if (f.startsWith("u-")) f = unhex(f.substring(2, f.length() - 4)) + ".txt";
+                java.util.regex.Matcher m = end.matcher(f);
+                if (m.find()) out.add(new double[]{Integer.parseInt(m.group(1)) / 1000.0, Integer.parseInt(m.group(2)) / 1000.0});
+            }
+        }
+        return out;
+    }
+
+    private static String unhex(String h) {
+        byte[] b = new byte[h.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);
+        return new String(b, StandardCharsets.UTF_8);
+    }
+
+    static int tileX(double lon, int z) {
+        return (int) Math.max(0, Math.min((1 << z) - 1, Math.floor((lon + 180) / 360 * (1 << z))));
+    }
+
+    static int tileY(double lat, int z) {
+        double r = Math.toRadians(Math.max(-85.0511, Math.min(85.0511, lat)));
+        return (int) Math.max(0, Math.min((1 << z) - 1, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * (1 << z))));
+    }
+
     /** For the admin page. */
     Map<String, Object> stats() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -341,6 +461,9 @@ final class Mirror {
         m.put("tile_cache_mb", Math.max(0, cacheBytes.get()) / 1_048_576L);
         m.put("covers", count(covers, ".png"));
         m.put("landmark_photos", count(landmarks, ".jpg"));
+        m.put("seeded_last_night", seededLast);
+        long[] at = readCursor(tiles.getParent().resolve("seed-cursor.txt"));
+        m.put("world_seeded_to", "zoom " + at[0] + ", " + at[1] + " of " + (1L << (2 * Math.min(at[0], 30))));
         return m;
     }
 

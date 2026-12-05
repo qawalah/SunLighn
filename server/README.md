@@ -25,7 +25,8 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `TRUST_PROXY` | false | true behind Fly or any proxy: the client's address comes from `Fly-Client-IP` / `X-Forwarded-For` |
 | `HOLD_SECONDS` | 600 | a new account's listed guides show in city pages after this long |
 | `MAPTILER_KEY` | empty (tiles off) | 0.4: the key the server fetches satellite tiles with; MapTiler must accept the User-Agent `SunWhere-server` (restrict the key to "SunWhere") |
-| `TILE_CACHE_MB` | 3000 | the satellite tiles kept on the volume; the oldest go past it |
+| `TILE_CACHE_MB` | 0 (no cap) | a cap on the satellite tiles kept on the volume; the oldest go past it |
+| `SEED` | true | each day from `SEED_HOUR` (UTC, 22) the fetches the phones left unused fill the cache: round every landmark photo kept (zoom 12 to 17), then the world a zoom level at a time to `SEED_MAX_ZOOM` (12), resuming where it stopped |
 | `TILE_UPSTREAM_DAY` | 3000 | tiles fetched from MapTiler a day (3000 x 30 stays under the free plan's 100k a month); past it the phones fetch them themselves |
 | `TILE_UPSTREAM` | MapTiler's satellite, 256 px | where a tile comes from, `{z}` `{x}` `{y}` `{key}` filled in |
 
@@ -107,6 +108,8 @@ The phone asks the server first and fetches online when the server is away or ha
 | Sending | no account; 200 a day per address |
 | `DELETE /api/admin/covers/{slug}`, `/api/admin/landmarks/{key}` | with `X-Admin-Token` (also on `/admin`) |
 
-On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. Give the volume room for the tile cache (`fly volumes
-extend`, or lower `TILE_CACHE_MB`). The admin page shows the tiles fetched and served today, the cache's size, and the
+On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. The daily fill adds about 75 MB a day (2 GB a month):
+`fly volumes extend <id> --size 10` before the 1 GB volume fills. The whole world to zoom 8 is about a month of fills
+(87k tiles, about 1.5 GB); to zoom 10 about 16 months (1.4M tiles, about 20 GB). The fill needs the machine awake
+(`min_machines_running = 1`). The admin page shows the tiles fetched and served today, the cache's size, and the
 covers and photos kept.
