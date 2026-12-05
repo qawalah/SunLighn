@@ -59,8 +59,6 @@ public final class App {
     public App start() {
         web.start(cfg.port);
         chores.scheduleAtFixedRate(limits::sweep, 1, 1, TimeUnit.HOURS);
-        chores.execute(mirror::countCache);
-        if (cfg.backups) chores.scheduleAtFixedRate(mirror::seedIfDue, 5, 10, TimeUnit.MINUTES);   // 0.4: the daily fill
         if (cfg.backups) chores.scheduleAtFixedRate(this::backup, 1, 24, TimeUnit.HOURS);
         return this;
     }

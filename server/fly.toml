@@ -11,7 +11,7 @@ primary_region = "fra"           # the nearest to the Gulf with volumes; `fly pl
   DATA_DIR = "/data"
   TRUST_PROXY = "true"
   PUBLIC_URL = "https://sunwhere.fly.dev"   # your custom domain once `fly certs add` is done
-  # 0.4: satellite tiles are kept with no cap (about 75 MB a day at 3000 tiles): `fly volumes extend` the volume as it fills
+  # 0.4: satellite tiles are passed through, never kept on the volume
   # MAPTILER_KEY is a secret: `fly secrets set MAPTILER_KEY=...` turns the satellite tiles on
 
 [mounts]
@@ -23,7 +23,7 @@ primary_region = "fra"           # the nearest to the Gulf with volumes; `fly pl
   force_https = true
   auto_stop_machines = "stop"    # costs nothing while nobody visits; the app works without the server
   auto_start_machines = true
-  min_machines_running = 1       # 0.4: awake at 22:00 UTC for the daily fill of satellite tiles (about $2 a month)
+  min_machines_running = 0
   [http_service.checks]
     [http_service.checks.health]
       grace_period = "20s"

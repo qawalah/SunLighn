@@ -25,9 +25,7 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `TRUST_PROXY` | false | true behind Fly or any proxy: the client's address comes from `Fly-Client-IP` / `X-Forwarded-For` |
 | `HOLD_SECONDS` | 600 | a new account's listed guides show in city pages after this long |
 | `MAPTILER_KEY` | empty (tiles off) | 0.4: the key the server fetches satellite tiles with; MapTiler must accept the User-Agent `SunWhere-server` (restrict the key to "SunWhere") |
-| `TILE_CACHE_MB` | 0 (no cap) | a cap on the satellite tiles kept on the volume; the oldest go past it |
-| `SEED` | true | each day from `SEED_HOUR` (UTC, 22) the fetches the phones left unused fill the cache: round every landmark photo kept (zoom 12 to 17), then the world a zoom level at a time to `SEED_MAX_ZOOM` (12), resuming where it stopped |
-| `TILE_UPSTREAM_DAY` | 3000 | tiles fetched from MapTiler a day (3000 x 30 stays under the free plan's 100k a month); past it the phones fetch them themselves |
+| `TILE_UPSTREAM_DAY` | 3000 | tiles passed through from MapTiler a day (3000 x 30 stays under the free plan's 100k a month); past it the phones fetch them themselves |
 | `TILE_UPSTREAM` | MapTiler's satellite, 256 px | where a tile comes from, `{z}` `{x}` `{y}` `{key}` filled in |
 
 ## Any machine
@@ -96,20 +94,17 @@ A 0.1 database is migrated when 0.2 starts (handles are made from the names; `li
 
 ## Shared cache (server 0.4)
 
-The server stands in front of three things each phone used to fetch by itself, and keeps them under `/data/mirror/`.
+The server stands in front of three things each phone used to fetch by itself, and keeps the covers and photos under `/data/mirror/` (the tiles pass through).
 The phone asks the server first and fetches online when the server is away or has nothing (app 5.2.0).
 
 | | |
 |---|---|
 | `GET /api/mirror` | `{satellite, covers, landmarks}`: what the server serves now (the phones ask every ten minutes) |
-| `GET /tiles/sat/{z}/{x}/{y}.jpg` | a satellite tile: from the volume, else fetched from MapTiler once and kept (needs `MAPTILER_KEY`) |
+| `GET /tiles/sat/{z}/{x}/{y}.jpg` | a satellite tile fetched from MapTiler and passed on, never kept (needs `MAPTILER_KEY`) |
 | `GET /api/covers/{slug}` | a city's cover (PNG, the banner Claude drew on a phone); `PUT` sends one (no account); the first is the city's for good, later ones are ignored |
 | `GET /api/landmarks/{key}` | a landmark's photo (JPEG, cut and graded by the app), its credit URL-encoded in `X-Credit`; `PUT` with `X-Credit` sends one (no account); the first is kept |
 | Sending | no account; 200 a day per address |
 | `DELETE /api/admin/covers/{slug}`, `/api/admin/landmarks/{key}` | with `X-Admin-Token` (also on `/admin`) |
 
-On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. The daily fill adds about 75 MB a day (2 GB a month):
-`fly volumes extend <id> --size 10` before the 1 GB volume fills. The whole world to zoom 8 is about a month of fills
-(87k tiles, about 1.5 GB); to zoom 10 about 16 months (1.4M tiles, about 20 GB). The fill needs the machine awake
-(`min_machines_running = 1`). The admin page shows the tiles fetched and served today, the cache's size, and the
+On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. The admin page shows the tiles passed on today, and the
 covers and photos kept.

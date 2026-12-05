@@ -49,7 +49,7 @@ class MirrorTest extends ServerTest {
     }
 
     @Test
-    void aTileIsFetchedOnceThenServedFromTheVolume() throws Exception {
+    void aTileIsPassedThroughNeverKept() throws Exception {
         tilesFrom(200);
         assertTrue(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
         R a = call("GET", "/tiles/sat/3/2/1.jpg", null, null);
@@ -58,7 +58,8 @@ class MirrorTest extends ServerTest {
         assertEquals("image/jpeg", a.headers().firstValue("Content-Type").orElse(""));
         assertTrue(seenAgent.contains("SunWhere"), "MapTiler's key wants SunWhere in the User-Agent");
         assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
-        assertEquals(1, fetched.get());
+        assertEquals(2, fetched.get());                                                  // not kept: fetched again
+        assertFalse(java.nio.file.Files.exists(dir.resolve("mirror").resolve("tiles")));
         assertEquals(404, call("GET", "/tiles/sat/3/9/1.jpg", null, null).status());   // outside zoom 3's grid
         assertEquals(404, call("GET", "/tiles/sat/21/0/0.jpg", null, null).status());
         assertEquals(404, call("GET", "/tiles/sat/3/2/..%2F1.jpg", null, null).status());
@@ -70,36 +71,6 @@ class MirrorTest extends ServerTest {
         tilesFrom(200);
         assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
         assertEquals(503, call("GET", "/tiles/sat/3/2/2.jpg", null, null).status());
-        assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());   // kept ones still served
-        assertFalse(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
-    }
-
-    @Test
-    void seedingFillsTheLandmarksThenTheWorldAndResumes() throws Exception {
-        cfg.seedMaxZoom = 2;
-        tilesFrom(200);
-        HttpRequest put = HttpRequest.newBuilder(URI.create(base + "/api/landmarks/big-ben_51501_-125"))
-                .header("X-Credit", "Photo: x").PUT(HttpRequest.BodyPublishers.ofByteArray(jpeg())).build();
-        assertEquals(204, http.send(put, HttpResponse.BodyHandlers.discarding()).statusCode());
-        assertEquals(54, app.mirror.seed(54));                          // 6 zooms x 9 tiles round Big Ben first
-        int z17x = Mirror.tileX(-0.125, 17), z17y = Mirror.tileY(51.501, 17);
-        assertEquals(200, call("GET", "/tiles/sat/17/" + z17x + "/" + z17y + ".jpg", null, null).status());
-        assertEquals(54, fetched.get());                                // served from the volume
-        assertEquals(3, app.mirror.seed(3));                            // the world: zoom 0, then 1...
-        assertEquals(2, app.mirror.seed(2));
-        assertEquals(59, fetched.get());
-        assertEquals(16, app.mirror.seed(100));                         // zoom 1 was done: zoom 2's 16, resumed
-        assertEquals(0, app.mirror.seed(100));                           // all of zoom 0 to 2 kept
-        assertEquals(200, call("GET", "/tiles/sat/2/3/3.jpg", null, null).status());
-        assertEquals(75, fetched.get());
-    }
-
-    @Test
-    void seedingStopsAtTheDaysCap() throws Exception {
-        cfg.tileUpstreamDay = 4;
-        tilesFrom(200);
-        assertEquals(200, call("GET", "/tiles/sat/5/1/1.jpg", null, null).status());   // a phone first
-        assertEquals(3, app.mirror.seed(1000));
         assertFalse(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
     }
 
@@ -109,15 +80,6 @@ class MirrorTest extends ServerTest {
         assertEquals(502, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
         assertEquals(502, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
         assertEquals(2, fetched.get());
-    }
-
-    @Test
-    void withNoCapNothingIsPruned() throws Exception {
-        tilesFrom(200);
-        for (int y = 0; y < 8; y++) assertEquals(200, call("GET", "/tiles/sat/3/1/" + y + ".jpg", null, null).status());
-        app.mirror.prune();
-        for (int y = 0; y < 8; y++) assertEquals(200, call("GET", "/tiles/sat/3/1/" + y + ".jpg", null, null).status());
-        assertEquals(8, fetched.get());
     }
 
     @Test
