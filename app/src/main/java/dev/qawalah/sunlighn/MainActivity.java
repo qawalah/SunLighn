@@ -617,6 +617,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 page.setLayoutParams(l);
             }
             if (page == trip) trip.fit(wide ? roomW() - rail : 0);   // 5.1.1: an open trip spreads as a booklet
+            else if (page == settings) {                            // 5.1.4: two columns of cards on a tablet on its side
+                boolean two = wide && roomW() - rail >= Ui.dp(this, SettingsSheet.TWO_COLUMNS_DP);
+                settings.setTwoColumns(two);
+                centre(page, roomW() - rail, two ? SettingsSheet.TWO_MAX_DP : Ui.PAGE_MAX_DP);
+            }
             else centre(page, roomW() - rail);
         }
         if (home != null) {
@@ -631,7 +636,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** Padding either side, so the page's column is at most {@link Ui#PAGE_MAX_DP} wide (none upright). */
     private void centre(View page, int w) {
-        int side = wide ? Math.max(0, (w - Ui.dp(this, Ui.PAGE_MAX_DP)) / 2) : 0;
+        centre(page, w, Ui.PAGE_MAX_DP);
+    }
+
+    private void centre(View page, int w, int maxDp) {
+        int side = wide ? Math.max(0, (w - Ui.dp(this, maxDp)) / 2) : 0;
         if (page.getPaddingLeft() != side || page.getPaddingRight() != side)
             page.setPadding(side, page.getPaddingTop(), side, page.getPaddingBottom());
     }

@@ -34,6 +34,17 @@ final class SettingsSheet extends FrameLayout {
     private int insetTop, insetBottom;
     /** The card being filled. */
     private LinearLayout card;
+    /**
+     * 5.1.4 (owner: "do the not done"): on a tablet on its side the cards stand in two columns, the look and the map on
+     * the left, Claude, sharing and the guides on the right, so the page is not one narrow strip in a wide window.
+     */
+    private boolean two;
+    /** The column the next card goes into (the page itself, with one column). */
+    private LinearLayout target;
+    /** Two columns from this much room beside the rail. */
+    static final int TWO_COLUMNS_DP = 840;
+    /** The widest the page grows with two columns. */
+    static final int TWO_MAX_DP = 1040;
 
     SettingsSheet(Context c, Ui.Palette p, String[] mapStyles, int mapStyle, Listener listener) {
         super(c);
@@ -97,7 +108,23 @@ final class SettingsSheet extends FrameLayout {
         card.addView(t);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
         l.topMargin = Ui.dp(c, 14);
-        content.addView(card, l);
+        (target != null ? target : content).addView(card, l);
+    }
+
+    /** Two columns of cards or one; the page is built again when it changes. */
+    void setTwoColumns(boolean on) {
+        if (two == on) return;
+        two = on;
+        build();
+    }
+
+    boolean twoColumns() { return two; }
+
+    /** With two columns: the next cards go into the right one. */
+    private void nextColumn() {
+        if (!two || target == null) return;
+        LinearLayout cols = (LinearLayout) target.getParent();
+        target = (LinearLayout) cols.getChildAt(1);
     }
 
     /**
@@ -147,6 +174,19 @@ final class SettingsSheet extends FrameLayout {
         content.removeAllViews();
 
         content.addView(Ui.pageTitle(c, p, "Settings"));   // 4.13: a tab's page has its title only, as Saved and People
+        target = null;
+        if (two) {
+            LinearLayout cols = new LinearLayout(c);
+            for (int i = 0; i < 2; i++) {
+                LinearLayout col = new LinearLayout(c);
+                col.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (i == 1) l.setMarginStart(Ui.dp(c, 16));
+                cols.addView(col, l);
+            }
+            content.addView(cols, new LinearLayout.LayoutParams(-1, -2));
+            target = (LinearLayout) cols.getChildAt(0);
+        }
 
         // ---- Look ----
         card("Look");
@@ -236,6 +276,7 @@ final class SettingsSheet extends FrameLayout {
      * of its credit, and a cover is made once and kept.
      */
     private void addCovers(Context c) {
+        nextColumn();
         card("Claude");
         boolean has = !Covers.key(c, Covers.CLAUDE).isEmpty();
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
@@ -420,7 +461,7 @@ final class SettingsSheet extends FrameLayout {
     }
 
     private void section(String title) {
-        content.addView(Ui.text(getContext(), title, 16, 700, p.text), below(20));
+        (target != null ? target : content).addView(Ui.text(getContext(), title, 16, 700, p.text), below(20));
     }
 
     private LinearLayout.LayoutParams below(int dp) {

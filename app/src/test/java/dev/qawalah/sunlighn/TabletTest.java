@@ -129,8 +129,12 @@ public class TabletTest {
         assertTrue("Home reaches the foot", at(today)[1] + today.getHeight() > root().getHeight() - Ui.dp(act, 80));
         shot("T06-tablet-wide-home");
         click(byDescription("Settings"));
-        View title = walk(ofType(root(), SettingsSheet.class), "Settings", false);
-        assertTrue("Settings in a centred column", at(title)[0] > root().getWidth() / 4);
+        SettingsSheet settings = (SettingsSheet) ofType(root(), SettingsSheet.class);
+        // 5.1.4: the cards in two columns, Claude's at the top of the right one, beside Look
+        assertTrue("Settings in two columns", settings.twoColumns());
+        View look = topmost(settings, "Look"), claude = topmost(settings, "Claude");
+        assertTrue("Claude beside Look", at(claude)[0] > at(look)[0] + root().getWidth() / 4
+                && Math.abs(at(claude)[1] - at(look)[1]) < Ui.dp(act, 8));
         shot("T07-tablet-wide-settings");
         click(byDescription("Plan"));
         click(describedFrom("Continue"));
@@ -139,6 +143,21 @@ public class TabletTest {
         FrameView scene = (FrameView) ofType(ofType(root(), FrameScreen.class), FrameView.class);
         assertTrue("the picture beside the controls", scene.getWidth() < root().getWidth() * 0.8);
         shot("T08-tablet-wide-viewfinder");
+        act.onBackPressed();
+        idle();
+        backHome();
+        // 5.1.4: Saved's shelf of trips as a grid, two covers to a row
+        Context app = RuntimeEnvironment.getApplication();
+        long start = System.currentTimeMillis();
+        Trip.addTrip(app, "Amman", start, 3);
+        Trip.addTrip(app, "Seville", start + 10 * 86_400_000L, 4);
+        Trip.addTrip(app, "Lisbon", start + 20 * 86_400_000L, 2);
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
+        click(byDescription("Saved"));
+        View amman = walk(ofType(root(), Trip.class), "Amman", false), seville = walk(ofType(root(), Trip.class), "Seville", false);
+        assertTrue("two covers side by side", at(seville)[0] > at(amman)[0] + root().getWidth() / 4
+                && Math.abs(at(seville)[1] - at(amman)[1]) < Ui.dp(act, 8));
+        shot("T14-tablet-wide-shelf");
     }
 
     /** A phone sharing its screen with another app: too narrow for the side layouts, so the phone's own, all reachable. */
@@ -285,6 +304,21 @@ public class TabletTest {
             }
         }
         return null;
+    }
+
+    /** The highest view showing these words (a card's title, not a choice further down that says the same). */
+    private static View topmost(View v, String s) {
+        View best = null;
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(v);
+        while (!q.isEmpty()) {
+            View x = q.poll();
+            if (x.getVisibility() != View.VISIBLE) continue;
+            if (x instanceof TextView && ((TextView) x).getText().toString().equals(s)
+                    && (best == null || at(x)[1] < at(best)[1])) best = x;
+            if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) q.add(((ViewGroup) x).getChildAt(i));
+        }
+        return best;
     }
 
     private static View walk(View v, String s, boolean description) {

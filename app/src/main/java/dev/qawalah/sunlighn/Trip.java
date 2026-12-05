@@ -218,13 +218,27 @@ final class Trip extends FrameLayout {
     static final int SPREAD_MAX_DP = 1120;
 
     void fit(int w) {
+        boolean was = grid();
         roomW = w;
         applySide();
+        if (grid() != was) render();
+    }
+
+    /** 5.1.4: the shelf's covers in a grid from this much room (a tablet on its side). */
+    static final int GRID_DP = 840;
+    /** The widest the shelf grows as a grid. */
+    static final int GRID_MAX_DP = 1040;
+    /** The share of the page one cover takes (its title's room follows it). */
+    private float coverShare = 1f;
+
+    /** The shelf shows its covers side by side: the Trip tab, no book open, room for two. */
+    private boolean grid() {
+        return tab == 1 && !reading && Ui.wide(getContext()) && roomW >= Ui.dp(getContext(), GRID_DP);
     }
 
     private void applySide() {
         // 5.1.2: the open booklet keeps a booklet's width on a tablet, centred on the desk
-        int max = spread ? SPREAD_MAX_DP : Ui.PAGE_MAX_DP;
+        int max = spread ? SPREAD_MAX_DP : grid() ? GRID_MAX_DP : Ui.PAGE_MAX_DP;
         int side = !Ui.wide(getContext()) || roomW == 0 ? 0
                 : Math.max(0, (roomW - Ui.dp(getContext(), max)) / 2);
         if (getPaddingLeft() != side || getPaddingRight() != side) setPadding(side, getPaddingTop(), side, getPaddingBottom());
@@ -742,6 +756,7 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
         setSpread(tab == 1 && reading && cur != null && Ui.wide(c));
+        applySide();
         body.removeAllViews();
         // 4.19 (owner: "let each trip be saved and show at the same time; when I open one it opens in a new page with a
         // book animation and shows me the plan and everything inside"): an open trip is a page of its own
@@ -852,11 +867,33 @@ final class Trip extends FrameLayout {
         }
         List<TripDef> order = new ArrayList<>(trips);
         order.sort((a, b) -> Long.compare(a.start, b.start));
-        for (TripDef t : order) {
+        // 5.1.4: on a tablet on its side the covers stand two to a row, as booklets on a shelf
+        int per = grid() ? 2 : 1;
+        coverShare = 1f / per;
+        LinearLayout shelfRow = null;
+        for (int i = 0; i < order.size(); i++) {
+            TripDef t = order.get(i);
             View v = cover(t, shotsIn(t));
             v.setOnClickListener(x -> openBook(t, x));
-            body.addView(v);
+            if (per == 1) {
+                body.addView(v);
+                continue;
+            }
+            if (i % per == 0) {
+                shelfRow = new LinearLayout(c);
+                shelfRow.setBaselineAligned(false);
+                body.addView(shelfRow, rowParams());
+            }
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i % per != 0) l.setMarginStart(Ui.dp(c, 16));
+            shelfRow.addView(v, l);
         }
+        if (shelfRow != null && order.size() % per != 0) {          // an odd last cover keeps its width
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, 1, per - order.size() % per);
+            l.setMarginStart(Ui.dp(c, 16));
+            shelfRow.addView(new View(c), l);
+        }
+        coverShare = 1f;
         TextView add = Ui.button(c, p, "New trip…", false);
         add.setContentDescription("Make a new trip");
         add.setOnClickListener(v -> askName(null));
@@ -1132,7 +1169,7 @@ final class Trip extends FrameLayout {
         title.setLineSpacing(0, 1.0f);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(title, new LinearLayout.LayoutParams(Math.round(innerW() * 0.50f), -2));
+        words.addView(title, new LinearLayout.LayoutParams(Math.round(innerW() * 0.50f * coverShare), -2));
         words.addView(Ui.text(c, "Trip guide", 14, 500, ink));
         TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days")
                 + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 12.5f, 500, soft);

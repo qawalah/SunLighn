@@ -787,6 +787,18 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.1.4 (2026-12-05)
+Owner: "Do the not done and release" (5.1.3's: Settings and the other pages in two columns on a tablet; 5.1.1's: Saved's
+shelf as a grid). Claude's calls (not yet confirmed):
+- **Settings in two columns** when the room beside the rail is at least 840 dp (`SettingsSheet.TWO_COLUMNS_DP`: a tablet on
+  its side; an upright tablet and a phone on its side keep one column): Look, Map, Buildings and Weather on the left; Claude,
+  Sharing online and Guides on the right; the page up to 1040 dp, centred (`TWO_MAX_DP`).
+- **Saved's shelf as a grid** from the same room (`Trip.GRID_DP`): the trips' covers two to a row, an odd last one keeping
+  its width, the shelf up to 1040 dp; New trip… under them across the page. An open trip is the booklet as before.
+- **Kept one column**: Saved's Shots, People and the AI planner: lists and forms read down, and a second column would split
+  what belongs together.
+- `TabletTest` checks both (Claude's card beside Look; two covers side by side). Not seen on a real tablet.
+
 ## Decisions for 5.1.3 (2026-12-05)
 Owner, with Home on a tablet on its side (the lower half marked empty): "Be unbiased and criticise this, use impeccable
 critique for the landscape mode and tablet and improve". The critique (one pass, in this session): Home on a tablet was the
@@ -801,7 +813,7 @@ card in a big window; Settings and the other pages are a 640 dp column (kept). C
   larger, all of it in the middle of the screen.
 - **A resized window** (split screen dragged, a fold) fits the map and the sheet again on the root's own layout pass, not
   only on the configuration change (which can come before the new size).
-- Not done: Settings and the other pages in two columns on a tablet; not seen on a real tablet.
+- Not done then (done in 5.1.4): Settings and Saved's shelf in two columns on a tablet; not seen on a real tablet.
 
 ## Decisions for 5.1.2 (2026-12-05)
 Owner: "Make sure the app is compatible with tablets as well and multiscreen situations". Claude's calls (not yet confirmed):
