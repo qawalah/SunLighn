@@ -1,0 +1,137 @@
+package dev.qawalah.sunwhere.server;
+
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 0.4: satellite tiles through the server, shared city covers and landmark photos. */
+class MirrorTest extends ServerTest {
+    HttpServer upstream;
+    final AtomicInteger fetched = new AtomicInteger();
+    String seenAgent;
+
+    static byte[] jpeg() { return new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, 4}; }
+
+    void tilesFrom(int status) throws Exception {
+        upstream = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        upstream.createContext("/", ex -> {
+            fetched.incrementAndGet();
+            seenAgent = ex.getRequestHeaders().getFirst("User-Agent");
+            byte[] b = jpeg();
+            ex.sendResponseHeaders(status, status == 200 ? b.length : -1);
+            if (status == 200) ex.getResponseBody().write(b);
+            ex.close();
+        });
+        upstream.start();
+        app.stop();
+        cfg.mapTilerKey = "test-key";
+        cfg.tileUpstream = "http://localhost:" + upstream.getAddress().getPort() + "/sat/{z}/{x}/{y}.jpg?key={key}";
+        start();
+    }
+
+    @AfterEach
+    void upstreamDown() { if (upstream != null) upstream.stop(0); }
+
+    @Test
+    void withoutAKeyThePhonesFetchTilesThemselves() throws Exception {
+        assertFalse(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
+        assertEquals(503, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
+    }
+
+    @Test
+    void aTileIsFetchedOnceThenServedFromTheVolume() throws Exception {
+        tilesFrom(200);
+        assertTrue(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
+        R a = call("GET", "/tiles/sat/3/2/1.jpg", null, null);
+        assertEquals(200, a.status());
+        assertArrayEquals(jpeg(), a.bytes());
+        assertEquals("image/jpeg", a.headers().firstValue("Content-Type").orElse(""));
+        assertTrue(seenAgent.contains("SunWhere"), "MapTiler's key wants SunWhere in the User-Agent");
+        assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
+        assertEquals(1, fetched.get());
+        assertEquals(404, call("GET", "/tiles/sat/3/9/1.jpg", null, null).status());   // outside zoom 3's grid
+        assertEquals(404, call("GET", "/tiles/sat/21/0/0.jpg", null, null).status());
+        assertEquals(404, call("GET", "/tiles/sat/3/2/..%2F1.jpg", null, null).status());
+    }
+
+    @Test
+    void theDaysCapSendsThePhonesToMapTiler() throws Exception {
+        cfg.tileUpstreamDay = 1;
+        tilesFrom(200);
+        assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
+        assertEquals(503, call("GET", "/tiles/sat/3/2/2.jpg", null, null).status());
+        assertEquals(200, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());   // kept ones still served
+        assertFalse(call("GET", "/api/mirror", null, null).j().get("satellite").asBoolean());
+    }
+
+    @Test
+    void aFailedUpstreamIsNotKept() throws Exception {
+        tilesFrom(500);
+        assertEquals(502, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
+        assertEquals(502, call("GET", "/tiles/sat/3/2/1.jpg", null, null).status());
+        assertEquals(2, fetched.get());
+    }
+
+    @Test
+    void theCacheStaysUnderItsCap() throws Exception {
+        tilesFrom(200);
+        for (int y = 0; y < 8; y++) assertEquals(200, call("GET", "/tiles/sat/3/1/" + y + ".jpg", null, null).status());
+        app.stop();
+        cfg.tileCacheMb = 0;
+        start();
+        app.mirror.prune();
+        assertEquals(0L, ((Number) app.mirror.stats().get("tile_cache_mb")).longValue());
+        assertEquals(200, call("GET", "/tiles/sat/3/1/0.jpg", null, null).status());   // fetched again
+        assertEquals(9, fetched.get());
+    }
+
+    @Test
+    void aCityCoverIsSharedAndKeptByWhoSentIt() throws Exception {
+        assertEquals(404, call("GET", "/api/covers/riyadh", null, null).status());
+        assertEquals(401, call("PUT", "/api/covers/riyadh", null, png()).status());
+        String t = signUp("Cover Maker");
+        assertEquals(204, call("PUT", "/api/covers/riyadh", t, png()).status());
+        R got = call("GET", "/api/covers/riyadh", null, null);
+        assertEquals(200, got.status());
+        assertArrayEquals(png(), got.bytes());
+        assertEquals(204, call("PUT", "/api/covers/riyadh", t, png()).status());        // redrawn by the same
+        String other = signUp("Someone Else");
+        assertEquals(409, call("PUT", "/api/covers/riyadh", other, png()).status());
+        assertEquals(400, call("PUT", "/api/covers/dubai", other, jpeg()).status());
+        assertEquals(204, call("PUT", "/api/covers/" + URLEncoder.encode("الرياض", StandardCharsets.UTF_8), other, png()).status());
+        assertEquals(404, call("GET", "/api/covers/..", null, null).status());
+        HttpRequest del = HttpRequest.newBuilder(URI.create(base + "/api/admin/covers/riyadh")).header("X-Admin-Token", "admin-secret").DELETE().build();
+        assertEquals(204, http.send(del, HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(404, call("GET", "/api/covers/riyadh", null, null).status());
+        assertEquals(2L, ((Number) app.mirror.stats().get("covers")).longValue() + 1);
+    }
+
+    @Test
+    void aLandmarkPhotoComesWithItsCredit() throws Exception {
+        String key = "big-ben_51501_-125";
+        assertEquals(404, call("GET", "/api/landmarks/" + key, null, null).status());
+        String t = signUp("Photo Finder");
+        String credit = "Photo: Jane Doe · CC BY-SA 4.0 · Wikimedia Commons";
+        HttpRequest put = HttpRequest.newBuilder(URI.create(base + "/api/landmarks/" + key))
+                .header("Authorization", "Bearer " + t).header("X-Credit", URLEncoder.encode(credit, StandardCharsets.UTF_8))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(jpeg())).build();
+        assertEquals(204, http.send(put, HttpResponse.BodyHandlers.discarding()).statusCode());
+        R got = call("GET", "/api/landmarks/" + key, null, null);
+        assertEquals(200, got.status());
+        assertArrayEquals(jpeg(), got.bytes());
+        assertEquals(credit, java.net.URLDecoder.decode(got.headers().firstValue("X-Credit").orElse(""), StandardCharsets.UTF_8));
+        assertEquals(400, call("PUT", "/api/landmarks/" + key.replace("big", "tall"), t, jpeg()).status());   // no credit
+        assertEquals(404, call("GET", "/api/landmarks/not-a-key", null, null).status());
+        assertEquals(1L, ((Number) app.mirror.stats().get("landmark_photos")).longValue());
+    }
+}

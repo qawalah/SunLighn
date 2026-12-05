@@ -140,7 +140,7 @@ final class Social {
         });
     }
 
-    private static String token(Context c) { return prefs(c).getString("social_token", ""); }
+    static String token(Context c) { return prefs(c).getString("social_token", ""); }
 
     // ------------------------------------------------------------------ the outbox
 

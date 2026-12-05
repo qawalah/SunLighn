@@ -26,6 +26,7 @@ public final class App {
     private final Config cfg;
     final Store store;
     private final Pages pages;
+    final Mirror mirror;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
     private final Javalin web;
@@ -50,12 +51,15 @@ public final class App {
         routes();
         new People(this).routes(web);
         new Likes(this).routes(web);
+        mirror = new Mirror(this, cfg);
+        mirror.routes(web);
         new Admin(this, cfg).routes(web);
     }
 
     public App start() {
         web.start(cfg.port);
         chores.scheduleAtFixedRate(limits::sweep, 1, 1, TimeUnit.HOURS);
+        chores.execute(mirror::countCache);
         if (cfg.backups) chores.scheduleAtFixedRate(this::backup, 1, 24, TimeUnit.HOURS);
         return this;
     }
@@ -459,7 +463,7 @@ public final class App {
         Files.deleteIfExists(d);
     }
 
-    private static void write(Path p, byte[] b) throws IOException {
+    static void write(Path p, byte[] b) throws IOException {
         Files.createDirectories(p.getParent());
         Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
         Files.write(tmp, b);
@@ -474,7 +478,7 @@ public final class App {
         if (!limits.allow("write:" + a.id, 300, DAY)) throw ApiError.tooMany();
     }
 
-    private String ip(Context ctx) {
+    String ip(Context ctx) {
         if (cfg.trustProxy) {
             String f = ctx.header("Fly-Client-IP");
             if (f != null && !f.isBlank()) return f.trim();
@@ -512,11 +516,11 @@ public final class App {
         throw ApiError.bad("A photo's number is 1 to 3.");
     }
 
-    private static boolean isPng(byte[] b) {
+    static boolean isPng(byte[] b) {
         return b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
     }
 
-    private static boolean isJpeg(byte[] b) {
+    static boolean isJpeg(byte[] b) {
         return b.length > 4 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
     }
 }

@@ -17,6 +17,13 @@ public final class Config {
     public long holdSeconds = 600;
     public int reportsToHide = 3;
     public boolean backups = true;
+    /** 0.4: the MapTiler key for the satellite tiles the server keeps (empty: the phones fetch them themselves). */
+    public String mapTilerKey = "";
+    /** Where a satellite tile comes from; {z} {x} {y} {key} are filled in. */
+    public String tileUpstream = "https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key={key}";
+    /** The tile cache's cap on the volume, and the tiles fetched from MapTiler a day (under the key's monthly quota). */
+    public long tileCacheMb = 3000;
+    public int tileUpstreamDay = 3000;
 
     public static Config fromEnv() {
         Config c = new Config();
@@ -27,6 +34,10 @@ public final class Config {
         c.adminToken = env("ADMIN_TOKEN", "");
         c.trustProxy = "true".equalsIgnoreCase(env("TRUST_PROXY", "false"));
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);
+        c.mapTilerKey = env("MAPTILER_KEY", "");
+        c.tileUpstream = env("TILE_UPSTREAM", c.tileUpstream);
+        c.tileCacheMb = intEnv("TILE_CACHE_MB", (int) c.tileCacheMb);
+        c.tileUpstreamDay = intEnv("TILE_UPSTREAM_DAY", c.tileUpstreamDay);
         return c;
     }
 

@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A server never names a file after user text as it is.** The server's covers were kept as `<city>.png`; "الرياض.png"
+  threw `InvalidPathException` (a 500) because the JVM's file names follow the locale, and a container's is POSIX. Keep ASCII
+  names, write anything else as hex (`Mirror.fileName`), and test one Arabic name. (2026-12-05) → DevStore
+
 - **Landscape is a new layout, not the portrait column stretched or split.** 5.1 put Home's cover in a pane of its own
   (three panes with the rail) and stretched the trip book's column, and the owner called both lazy. Ask what the wider shape
   is for: Home's contents in two columns under one masthead, an open trip as an open booklet's two pages. (SunLighn, 2026-12-04) → DevStore

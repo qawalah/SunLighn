@@ -639,6 +639,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private MapStyle[] styles;
     static final int SATELLITE = 3;
     private static final String MAPTILER_KEY = "luDySHr36CwyJ7cExhzn";
+    private static final String SAT_DIRECT = "https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key=" + MAPTILER_KEY;
+
+    /** A look's tile addresses for the 3D map and the thumbnails: Satellite through the server while it serves them (5.2). */
+    private String[] tileUrls(int s) {
+        return s == SATELLITE ? new String[]{Mirror.satTemplate(SAT_DIRECT)} : styles[s].urls;
+    }
 
     private void buildStyles() {
         styles = new MapStyle[]{
@@ -663,12 +669,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         new XYTileSource("maptiler-sat", 0, 20, 256, ".jpg",
                                 new String[]{"https://api.maptiler.com/maps/satellite/256/"}) {
                             @Override public String getTileURLString(long index) {
-                                return getBaseUrl() + org.osmdroid.util.MapTileIndex.getZoom(index) + "/"
-                                        + org.osmdroid.util.MapTileIndex.getX(index) + "/"
-                                        + org.osmdroid.util.MapTileIndex.getY(index) + ".jpg?key=" + MAPTILER_KEY;
+                                // 5.2: through the SunWhere server while it serves them (kept there, faster), else MapTiler
+                                return Mirror.satTile(SAT_DIRECT, org.osmdroid.util.MapTileIndex.getZoom(index),
+                                        org.osmdroid.util.MapTileIndex.getX(index), org.osmdroid.util.MapTileIndex.getY(index));
                             }
                         }, 20,
-                        "https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}.jpg?key=" + MAPTILER_KEY),
+                        SAT_DIRECT),
         };
     }
 
@@ -798,7 +804,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void applyStyle() {
         MapStyle st = styles[style];
-        map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg, p.line));
+        map.setLook(new GeoMap.Look(st.source, tileUrls(style), st.maxZoom, mapFilter(style), p.bg, p.line));
         showCredit();
         map.redraw();
     }
@@ -846,7 +852,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final String key = s + "/" + z + "/" + x + "/" + y;
         if (thumbs.containsKey(key)) return thumbs.get(key);
         if (!thumbsOnline || !thumbsAsked.add(key)) return null;
-        final String url = styles[s].urls[0].replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y);
+        final String url = tileUrls(s)[0].replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y);
         final java.io.File file = new java.io.File(new java.io.File(getCacheDir(), "thumbs"), key.replace('/', '_') + ".img");
         new Thread(() -> {
             android.graphics.Bitmap b = null;
@@ -6368,7 +6374,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             if (cm == null) return;
             netBack = new android.net.ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(android.net.Network n) { Social.sync(MainActivity.this, null); }
+                @Override public void onAvailable(android.net.Network n) {
+                    Social.sync(MainActivity.this, null);
+                    Mirror.check(MainActivity.this);   // a network back: ask the server again (5.2)
+                }
             };
             cm.registerDefaultNetworkCallback(netBack);
         } catch (RuntimeException e) {
@@ -6380,11 +6389,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         super.onResume();
         map.onResume();
         Social.sync(this, null);                  // what waited for a network goes up now (server 0.1)
+        Mirror.onChange = () -> { if (style == SATELLITE && map != null && !isFinishing()) applyStyle(); };
+        Mirror.check(this);                       // 5.2: does the server serve the satellite tiles?
         watchNetwork();
     }
 
     @Override protected void onPause() {
         super.onPause();
+        Mirror.onChange = null;
         map.onPause();
         GeoPoint c = map.center();
         prefs.edit().putString("cam_lat", Double.toString(c.getLatitude()))

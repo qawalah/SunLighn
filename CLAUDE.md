@@ -187,6 +187,8 @@ are never in one list. Saved and Settings are on Home.
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
+- `Mirror.java` (5.2) the server as a shared cache: satellite tiles, city covers and landmark photos asked of the server
+  first, fetched online when it is away or has none; what a phone made or found is sent up (with an account).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
 - `Photos.java` + `ShareCard.java` (3.35) result photos (up to three a shot, cleaned of EXIF, scaled to 1600 px, kept in
@@ -782,6 +784,27 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.2.0 (2026-12-05)
+Owner: "Make the server store cities generated graphics, and be the server for the satellite layout, for faster connections,
+and pictures of monuments, fall back is online fetching". Server 0.4 (`server/.../Mirror.java`, `MirrorTest`; README's
+"Shared cache"). Claude's calls (not yet confirmed):
+- **Satellite tiles through the server**: `/tiles/sat/z/x/y.jpg`, fetched from MapTiler once with the server's own key
+  (`MAPTILER_KEY`, a Fly secret; without it the tiles stay off) and kept on the volume (`TILE_CACHE_MB`, the oldest go
+  first). Fetches from MapTiler are capped a day (`TILE_UPSTREAM_DAY`, 3000: under the free plan's 100k a month); past the
+  cap, or with the server away, the phone fetches from MapTiler itself as before. The phone asks `/api/mirror` at start,
+  on resume (at most every ten minutes) and when a network comes back; a request to the server that fails sends everything
+  online for two minutes. The flat map picks the address per tile; the 3D map when the look is applied (it is applied
+  again when the server starts or stops serving them). The other looks are unchanged (their hosts are free and fast).
+- **City covers**: before Claude draws a city, the server is asked for it (`/api/covers/slug`): a city drawn on any phone is
+  drawn for all, with no Claude request. A cover drawn here is sent up when signed in (Sharing online). The first sender
+  keeps it; Redraw skips the server and replaces it only when this account sent it. Covers still need City covers on.
+- **Landmark photos**: the server first (`/api/landmarks/key`, the app's key, the photo as cut and graded, its credit in
+  `X-Credit`), then Wikipedia and Commons as before; a photo found here is sent up when signed in. The first is kept.
+- Sending needs an account (a ban stops it); reading needs none. The admin page shows the tiles fetched and served today,
+  the cache's size, and the covers and photos kept, and removes a cover or photo.
+- Not done: the planner through the server (the key on the phone, ROADMAP); the server fetching photos itself (only phones
+  find them); offline map packs. Not built here: no Android SDK in the session (the server's tests ran); look on the phone.
 
 ## Decisions for 5.1.1 (2026-12-04)
 Owner, with three phone screenshots of 5.1.0 on its side: the ? keys in Settings "a lot of bad alignments, even in portrait";

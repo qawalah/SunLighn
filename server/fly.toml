@@ -11,6 +11,8 @@ primary_region = "fra"           # the nearest to the Gulf with volumes; `fly pl
   DATA_DIR = "/data"
   TRUST_PROXY = "true"
   PUBLIC_URL = "https://sunwhere.fly.dev"   # your custom domain once `fly certs add` is done
+  TILE_CACHE_MB = "700"          # satellite tiles kept on the 1 GB volume (0.4); raise it with the volume
+  # MAPTILER_KEY is a secret: `fly secrets set MAPTILER_KEY=...` turns the satellite tiles on
 
 [mounts]
   source = "sunwhere_data"

@@ -157,6 +157,20 @@ final class Landmarks {
             if (b != null) return new Photo(b, txt.exists() ? new String(java.nio.file.Files.readAllBytes(txt.toPath()), StandardCharsets.UTF_8) : "");
         }
         if (!enabled) return null;
+        // 5.2: the SunWhere server first (a photo another phone found, already cut and graded); online as before after
+        Mirror.Photo shared = Mirror.landmark(c, k);
+        if (shared != null) {
+            Bitmap b = BitmapFactory.decodeByteArray(shared.jpeg, 0, shared.jpeg.length);
+            if (b != null) {
+                try (OutputStream o = new FileOutputStream(jpg)) {
+                    o.write(shared.jpeg);
+                }
+                try (OutputStream o = new FileOutputStream(txt)) {
+                    o.write(shared.credit.getBytes(StandardCharsets.UTF_8));
+                }
+                return new Photo(b, shared.credit);
+            }
+        }
         if (none.exists() && System.currentTimeMillis() - none.lastModified() < NONE_FOR) return null;
         Found f = find(name, wiki, city, lat, lon);
         if (f == null) {
@@ -168,12 +182,15 @@ final class Landmarks {
         if (raw == null) return null;
         Bitmap out = grade(raw);
         raw.recycle();
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        out.compress(Bitmap.CompressFormat.JPEG, 86, bytes);
         try (OutputStream o = new FileOutputStream(jpg)) {
-            out.compress(Bitmap.CompressFormat.JPEG, 86, o);
+            bytes.writeTo(o);
         }
         try (OutputStream o = new FileOutputStream(txt)) {
             o.write(f.credit.getBytes(StandardCharsets.UTF_8));
         }
+        Mirror.putLandmark(c, k, bytes.toByteArray(), f.credit);   // 5.2: for the other phones
         return new Photo(out, f.credit);
     }
 

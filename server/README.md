@@ -24,6 +24,10 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `ADMIN_TOKEN` | empty (admin off) | header `X-Admin-Token` for hide / unhide |
 | `TRUST_PROXY` | false | true behind Fly or any proxy: the client's address comes from `Fly-Client-IP` / `X-Forwarded-For` |
 | `HOLD_SECONDS` | 600 | a new account's listed guides show in city pages after this long |
+| `MAPTILER_KEY` | empty (tiles off) | 0.4: the key the server fetches satellite tiles with; MapTiler must accept the User-Agent `SunWhere-server` (restrict the key to "SunWhere") |
+| `TILE_CACHE_MB` | 3000 | the satellite tiles kept on the volume; the oldest go past it |
+| `TILE_UPSTREAM_DAY` | 3000 | tiles fetched from MapTiler a day (3000 x 30 stays under the free plan's 100k a month); past it the phones fetch them themselves |
+| `TILE_UPSTREAM` | MapTiler's satellite, 256 px | where a tile comes from, `{z}` `{x}` `{y}` `{key}` filled in |
 
 ## Any machine
 
@@ -88,3 +92,20 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 | `GET /admin` | the owner's page (asks for `ADMIN_TOKEN`); `GET /api/admin/stats`, `POST /api/admin/accounts/{handle}/ban` and `/unban` |
 
 A 0.1 database is migrated when 0.2 starts (handles are made from the names; `listed` becomes `level`).
+
+## Shared cache (server 0.4)
+
+The server stands in front of three things each phone used to fetch by itself, and keeps them under `/data/mirror/`.
+The phone asks the server first and fetches online when the server is away or has nothing (app 5.2.0).
+
+| | |
+|---|---|
+| `GET /api/mirror` | `{satellite, covers, landmarks}`: what the server serves now (the phones ask every ten minutes) |
+| `GET /tiles/sat/{z}/{x}/{y}.jpg` | a satellite tile: from the volume, else fetched from MapTiler once and kept (needs `MAPTILER_KEY`) |
+| `GET /api/covers/{slug}` | a city's cover (PNG, the banner Claude drew on a phone); `PUT` with an account sends one; the first sender keeps it (409 for others), and only they redraw it |
+| `GET /api/landmarks/{key}` | a landmark's photo (JPEG, cut and graded by the app), its credit URL-encoded in `X-Credit`; `PUT` with an account and `X-Credit` sends one; the first is kept |
+| `DELETE /api/admin/covers/{slug}`, `/api/admin/landmarks/{key}` | with `X-Admin-Token` (also on `/admin`) |
+
+On Fly.io: `fly secrets set MAPTILER_KEY=...` turns the tiles on. Give the volume room for the tile cache (`fly volumes
+extend`, or lower `TILE_CACHE_MB`). The admin page shows the tiles fetched and served today, the cache's size, and the
+covers and photos kept.

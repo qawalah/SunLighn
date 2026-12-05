@@ -102,6 +102,7 @@ final class Admin {
         for (String[] c : store.topCities(10)) cities.add(Map.of("name", c[0], "guides", Integer.parseInt(c[1])));
         m.put("top_cities", cities);
         m.put("requests_today", requestsToday());
+        m.put("mirror", app.mirror.stats());   // 0.4: satellite tiles, city covers, landmark photos
         return m;
     }
 
@@ -148,6 +149,7 @@ final class Admin {
             <h2>Actions</h2>
             <div class="row"><input id="who" placeholder="@handle"><button data-do="ban">Ban</button><button data-do="unban">Unban</button></div>
             <div class="row"><input id="gid" placeholder="Guide id"><button data-do="hide">Hide</button><button data-do="unhide">Unhide</button></div>
+            <div class="row"><input id="mk" placeholder="City cover (riyadh) or landmark key"><button data-rm="covers">Remove cover</button><button data-rm="landmarks">Remove photo</button></div>
             <script nonce="%NONCE%">
             const $=id=>document.getElementById(id);
             const tok=()=>sessionStorage.getItem('t')||'';
@@ -168,6 +170,9 @@ final class Admin {
                 :'/api/admin/guides/'+encodeURIComponent($('gid').value)+'/'+d;
               const r=await fetch(path,{method:'POST',headers:{'X-Admin-Token':tok()}});
               $('msg').textContent=r.ok?'Done.':'Failed ('+r.status+').';if(r.ok)load()});
+            document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+              const r=await fetch('/api/admin/'+b.dataset.rm+'/'+encodeURIComponent($('mk').value.trim()),{method:'DELETE',headers:{'X-Admin-Token':tok()}});
+              $('msg').textContent=r.ok?'Removed.':'Failed ('+r.status+').';if(r.ok)load()});
             if(tok())load();
             </script></body></html>
             """;

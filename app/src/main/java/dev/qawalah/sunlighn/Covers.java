@@ -126,6 +126,15 @@ final class Covers {
      * The answer comes on the main thread; nothing comes when it fails (the reason is in {@link #lastError}).
      */
     static void make(Context c, String city, double lat, double lon, boolean online, Done done) {
+        make(c, city, lat, lon, online, false, done);
+    }
+
+    /**
+     * 5.2: the SunWhere server is asked first (a city drawn on any phone is drawn for all); only when it has none does
+     * Claude draw it here, and the cover is sent up. {@code fresh} (Redraw) skips the server and replaces what this account
+     * sent there.
+     */
+    private static void make(Context c, String city, double lat, double lon, boolean online, boolean fresh, Done done) {
         int s = source(c);
         if (s == OFF || city == null || city.isEmpty() || !online || cached(c, city) != null) return;
         if (needsKey(s) && key(c, s).isEmpty()) return;
@@ -136,7 +145,15 @@ final class Covers {
         String apiKey = key(c, s);
         new Thread(() -> {
             Bitmap b = null;
-            try {
+            boolean shared = false;
+            if (!fresh) {
+                byte[] got = Mirror.cover(app, slug(city));
+                if (got != null) {
+                    b = BitmapFactory.decodeByteArray(got, 0, got.length);
+                    shared = b != null;
+                }
+            }
+            if (!shared) try {
                 b = drawn(claude(apiKey, city, lat, lon));
                 if (b == null) lastError = "No cover came back for " + city + ".";
             } catch (Throwable e) {                  // never let a cover close the app (3.30: NoSuchMethodError)
@@ -150,14 +167,17 @@ final class Covers {
                 });
                 return;
             }
-            b = banner(b);
+            if (!shared) b = banner(b);                // the server's is a banner already
+            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.PNG, 100, png);
             File f = file(app, city, s);
             //noinspection ResultOfMethodCallIgnored
             f.getParentFile().mkdirs();
             try (OutputStream o = new FileOutputStream(f)) {
-                b.compress(Bitmap.CompressFormat.PNG, 100, o);
+                png.writeTo(o);
             } catch (IOException ignored) {
             }
+            if (!shared) Mirror.putCover(app, slug(city), png.toByteArray());
             lastError = null;
             final Bitmap done1 = b;
             main.post(() -> {
@@ -176,7 +196,7 @@ final class Covers {
         file(c, city, s).delete();
         memory.remove(s + ":" + city);
         asked.remove(s + ":" + city);
-        make(c, city, lat, lon, online, done);
+        make(c, city, lat, lon, online, true, done);
     }
 
     /** A city renamed in Saved keeps its cover (3.33). */
