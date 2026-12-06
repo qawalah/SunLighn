@@ -84,7 +84,11 @@ final class ShareCard {
         TextPaint p = paint(c, 700, story ? 88 : 64, INK);
         Layout name = layout(title == null || title.isEmpty() ? "My trip" : title, p, (int) headW, 3, story ? 52 : 36);
         canvas(cv, name, pad, pad);
-        float y = pad + name.getHeight() + 18;
+        float y = pad + name.getHeight() + 8;
+        // 5.2.0 (owner): "Trip guide" is said here, on the picture shared out, not on every cover in the app
+        Layout tg = layout("Trip guide", paint(c, 600, story ? 40 : 30, INK), (int) headW, 1, 20);
+        canvas(cv, tg, pad, y);
+        y += tg.getHeight() + 14;
         Layout dl = layout(dates == null ? "" : dates, paint(c, 600, story ? 42 : 32, 0xFFC4520F), (int) headW, 2, 20);
         canvas(cv, dl, pad, y);
         y += dl.getHeight() + 10;

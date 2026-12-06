@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Keep what a picture was drawn from, not only the picture, when it is shown at more than one size.** The trips'
+  covers reused the city's 3:1 banner with the sun disc baked in: on the shelf the disc started halfway down the card (the
+  corner looked wrong) and on its side the card grew to half the screen. 5.2.0 keeps Claude's design and draws the skyline
+  and the disc for each card's own size and corner. (2026-12-06) → DevStore
 - **A key's touch area is 48 dp even when its icon is small.** The ?, the three dots and Saved's row keys were 36 to 40 dp,
   found only by measuring the code (B of the 5.1.4 critique); pictures of the screens never show a touch area. Size the
   key, not the icon. (SunLighn, 2026-12-06) → DevStore

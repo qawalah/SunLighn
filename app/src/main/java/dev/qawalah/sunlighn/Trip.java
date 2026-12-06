@@ -229,7 +229,6 @@ final class Trip extends FrameLayout {
     /** The widest the shelf grows as a grid. */
     static final int GRID_MAX_DP = 1040;
     /** The share of the page one cover takes (its title's room follows it). */
-    private float coverShare = 1f;
 
     /** The shelf shows its covers side by side: the Trip tab, no book open, room for two. */
     private boolean grid() {
@@ -869,7 +868,6 @@ final class Trip extends FrameLayout {
         order.sort((a, b) -> Long.compare(a.start, b.start));
         // 5.1.4: on a tablet on its side the covers stand two to a row, as booklets on a shelf
         int per = grid() ? 2 : 1;
-        coverShare = 1f / per;
         LinearLayout shelfRow = null;
         for (int i = 0; i < order.size(); i++) {
             TripDef t = order.get(i);
@@ -893,7 +891,6 @@ final class Trip extends FrameLayout {
             l.setMarginStart(Ui.dp(c, 16));
             shelfRow.addView(new View(c), l);
         }
-        coverShare = 1f;
         TextView add = Ui.button(c, p, "New trip…", false);
         add.setContentDescription("Make a new trip");
         add.setOnClickListener(v -> askName(null));
@@ -1119,67 +1116,82 @@ final class Trip extends FrameLayout {
     }
 
     /**
-     * 4.18: the trip's cover, as a pocket map's booklet: paper, the orange quarter disc in the top corner, the city's
-     * skyline on its ruled line when one is drawn ({@link Covers}), the trip's name large with "Trip guide" and its days
-     * under it, and at the foot how many days and shots, with Share and the trip's keys. A tap on the name picks another
-     * trip; a tap on the days changes them. No app name: it is said only on a picture shared out.
+     * 4.18: the trip's cover, as a pocket map's booklet. 5.2.0 (owner, the shelf: "the corner is not correct, the buildings
+     * are a lot … reserve places for the texts"): the disc is a quarter of a circle in the card's own top corner (the sun,
+     * the moon, or both taking turns every 3 seconds); the city's skyline (its few main landmarks, {@link Covers#design})
+     * stands on the ruled line in the right part only; the left part is kept for the words: the trip's name on one line,
+     * its days on the next, then how many sun and moon shots. "Trip guide" is said on the picture shared out only. The
+     * card is no taller than 184 dp, so on its side it stays a card. A long press renames or deletes it.
      */
     private View cover(TripDef t, int shots) {
         Context c = getContext();
         final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
         List<Line> mine = new ArrayList<>();
         long end = t.start + t.days * 86_400_000L;
-        for (Line l : lines) if (l.timeMs > 0 && holds(t, l)) mine.add(l);
+        int sun = 0, moon = 0;
+        Line where = null;
+        for (Line l : lines) {
+            if (!holds(t, l)) continue;
+            if (l.timeMs > 0) mine.add(l);
+            if (l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < end) {
+                if (l.moon) moon++;
+                else sun++;
+            }
+            if (where == null && l.city != null && !l.city.isEmpty()) where = l;
+        }
         String city = tripCityOf(mine, t);
-        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        Covers.Design design = city.isEmpty() ? null : Covers.design(c, city);
+        if (design == null && where != null && !Covers.current(c, where.city))       // drawn by the new prompt, once
+            Covers.make(c, where.city, where.subLat, where.subLon, Covers.online(c), b -> renderSoon());
+        final boolean both = sun > 0 && moon > 0, moonOnly = moon > 0 && sun == 0;
+        final int maxH = Ui.dp(c, 184), minH = Ui.dp(c, 148);
+        LinearLayout words = new LinearLayout(c);
         FrameLayout box = new FrameLayout(c) {
             @Override protected void onMeasure(int w, int h) {
                 int width = MeasureSpec.getSize(w);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.round(width * 0.56f), MeasureSpec.EXACTLY));
+                int ht = Math.max(minH, Math.min(maxH, Math.round(width * 0.5f)));
+                words.getLayoutParams().width = Math.round(width * CoverArt.WORDS);   // never under the skyline or the disc
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(ht, MeasureSpec.EXACTLY));
             }
         };
         box.setBackground(Ui.shape(c, Covers.PAPER, 0xFFD3D0C9, 14, false));
         box.setClipToOutline(true);
         box.setElevation(Ui.dp(c, 2));
-        if (sky != null) {                               // the city's skyline and disc, along the foot of the cover
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(sky);
-            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            box.addView(img, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-            img.setAdjustViewBounds(true);
-        } else {
-            View disc = new View(c) {                    // the quarter disc alone, while no skyline is drawn
-                private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                @Override protected void onDraw(android.graphics.Canvas cv) {
-                    pt.setColor(!mine.isEmpty() && !hasSun(mine) ? p.violet : Covers.DISC);
-                    cv.drawCircle(getWidth(), 0, getHeight() * 0.55f, pt);
-                    pt.setColor(Covers.LINE);
-                    float y = getHeight() * 0.80f;
-                    cv.drawRect(getWidth() * 0.06f, y, getWidth(), y + Math.max(2, getHeight() / 160f), pt);
-                }
-            };
-            box.addView(disc, new FrameLayout.LayoutParams(-1, -1));
-        }
-        LinearLayout words = new LinearLayout(c);
+        CoverArt art = new CoverArt(c, design, both, moonOnly, motion());
+        art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(art, new FrameLayout.LayoutParams(-1, -1));
+
+        // the words' own place: the left part of the card, above the ruled line
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 12));
-        // 4.25 (audit: "Qassim, Dec 2 to" then a lone "4"): the trip's days never break across lines
-        TextView title = Ui.text(c, t.name.replaceAll("(\\p{L}+) (\\d+) to (\\d+)$", "$1\u00A0$2\u00A0to\u00A0$3"), 22, 700, ink);
-        title.setLineSpacing(0, 1.0f);
-        title.setMaxLines(2);
+        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 8), 0);
+        String name = t.name.replaceAll(",?\\s+\\p{L}+ \\d+( to (\\p{L}+ )?\\d+)?$", "").trim();
+        if (name.isEmpty()) name = t.name;
+        TextView title = Ui.text(c, name, 22, 700, ink);
+        title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(title, new LinearLayout.LayoutParams(Math.round(innerW() * 0.50f * coverShare), -2));
-        words.addView(Ui.text(c, "Trip guide", 14, 500, ink));
-        TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days")
-                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 12.5f, 500, soft);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
-        dl.topMargin = Ui.dp(c, 4);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            title.setAutoSizeTextTypeUniformWithConfiguration(15, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        words.addView(title, new LinearLayout.LayoutParams(-1, Ui.dp(c, 32)));
+        TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days"),
+                13, 500, soft);
+        dates.setSingleLine(true);
+        dates.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+        dl.topMargin = Ui.dp(c, 2);
         words.addView(dates, dl);
-        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+        TextView count = Ui.text(c, "", 13, 600, soft);
+        count.setSingleLine(true);
+        count.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        count.setText(shotCount(sun, moon));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(c, 4);
+        words.addView(count, cl);
+        FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START);
+        box.addView(words, wl);
         box.setClickable(true);
         Ui.pressable(box);
-        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days));
+        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days) + ", "
+                + shotCount(sun, moon));
         box.setOnLongClickListener(v -> {
             cur = t;
             startDay = t.start;
@@ -1191,6 +1203,125 @@ final class Trip extends FrameLayout {
         bl.topMargin = Ui.dp(c, 14);
         box.setLayoutParams(bl);
         return box;
+    }
+
+    /** "5 sun · 3 moon shots", the body's words in its colour (as Saved's rows, 3.10); "No shots yet". */
+    private static CharSequence shotCount(int sun, int moon) {
+        if (sun + moon == 0) return "No shots yet";
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        if (sun > 0) {
+            int at = b.length();
+            b.append(String.valueOf(sun)).append(" sun");
+            b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.SUN_INK), at, b.length(), 0);
+        }
+        if (moon > 0) {
+            if (b.length() > 0) b.append(" · ");
+            int at = b.length();
+            b.append(String.valueOf(moon)).append(" moon");
+            b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.MOON_INK), at, b.length(), 0);
+        }
+        b.append(sun + moon == 1 ? " shot" : " shots");
+        return b;
+    }
+
+    /**
+     * The drawing of a trip's cover (5.2.0): the quarter disc in the top corner, the skyline in the right part on the
+     * ruled line. With sun and moon shots both, the disc turns from one to the other every 3 seconds, the new body
+     * sweeping round the corner like a hand round a dial (at once with animations off).
+     */
+    static final class CoverArt extends View {
+        static final float WORDS = 0.56f;               // the left part kept for the words
+        static final int SUN_INK = 0xFFC4520F, MOON_INK = 0xFF5747CC;
+        private static final int MOON = 0xFF7A68D8, MOON_DARK = 0xFF6A58C6;
+        private final Covers.Design design;
+        private final boolean both, motion;
+        private boolean showMoon;
+        private float sweep = -1;                        // 0 to 1 while the other body sweeps in; -1 at rest
+        private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path wedge = new android.graphics.Path();
+        private final android.graphics.RectF oval = new android.graphics.RectF();
+        private android.animation.ValueAnimator anim;
+        private final Runnable turn = new Runnable() {
+            @Override public void run() {
+                if (!isAttachedToWindow()) return;
+                if (!motion) {
+                    showMoon = !showMoon;
+                    invalidate();
+                } else {
+                    anim = android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(700);
+                    anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                    anim.addUpdateListener(a -> {
+                        sweep = (float) a.getAnimatedValue();
+                        invalidate();
+                    });
+                    anim.addListener(new android.animation.AnimatorListenerAdapter() {
+                        @Override public void onAnimationEnd(android.animation.Animator a) {
+                            showMoon = !showMoon;
+                            sweep = -1;
+                            invalidate();
+                        }
+                    });
+                    anim.start();
+                }
+                postDelayed(this, 3000);
+            }
+        };
+
+        CoverArt(Context c, Covers.Design design, boolean both, boolean moonOnly, boolean motion) {
+            super(c);
+            this.design = design;
+            this.both = both;
+            this.motion = motion;
+            this.showMoon = moonOnly;
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (both) postDelayed(turn, 3000);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(turn);
+            if (anim != null) anim.cancel();
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            int w = getWidth(), h = getHeight();
+            float r = h * 0.62f;
+            body(cv, w, r, showMoon);
+            if (sweep >= 0) {                            // the other body sweeps round the corner
+                oval.set(w - r, -r, w + r, r);
+                wedge.reset();
+                wedge.moveTo(w, 0);
+                wedge.arcTo(oval, 90, 90 * sweep);
+                wedge.close();
+                cv.save();
+                cv.clipPath(wedge);
+                body(cv, w, r, !showMoon);
+                cv.restore();
+            }
+            float base = h * 0.84f, tall = h * 0.66f;
+            float left = w * (WORDS + 0.02f), right = w * 0.97f;
+            if (design != null) Covers.skyline(cv, design, left, right, base, tall, w * 0.055f, w);
+            else {
+                pt.setColor(Covers.LINE);
+                cv.drawRect(w * 0.055f, base, w, base + Math.max(2, h / 160f), pt);
+            }
+        }
+
+        /** The sun (orange) or the moon (violet, with a few soft craters) as a disc round the top corner. */
+        private void body(android.graphics.Canvas cv, int w, float r, boolean moon) {
+            pt.setShader(null);
+            pt.setColor(moon ? MOON : Covers.DISC);
+            cv.drawCircle(w, 0, r, pt);
+            if (!moon) return;
+            pt.setColor(MOON_DARK);
+            cv.drawCircle(w - r * 0.62f, r * 0.30f, r * 0.11f, pt);
+            cv.drawCircle(w - r * 0.36f, r * 0.62f, r * 0.08f, pt);
+            cv.drawCircle(w - r * 0.80f, r * 0.12f, r * 0.05f, pt);
+            cv.drawCircle(w - r * 0.20f, r * 0.30f, r * 0.06f, pt);
+        }
     }
 
     /** The open book's head (4.19): Back to the shelf, the trip's name and its days, Share and ⋯; the skyline under it. */

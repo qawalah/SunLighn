@@ -1605,6 +1605,50 @@ public class ScreensTest {
         assertNotNull(byDescription("Build the shot"));
     }
 
+    /**
+     * 5.2.0 (owner, the shelf: "the corner is not correct … reserve places for the texts"): a trip's cover has the disc in
+     * its own corner, the city's few landmarks on the right, its name on one line, its days on the next, then how many
+     * sun and moon shots; no "Trip guide"; no taller than 184 dp.
+     */
+    @Test public void tripCoverOnTheShelf() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putInt("cover_source", 2).putString("claude_key", "sk-ant-test").commit();
+        String design = "{\"landmarks\":["
+                + "{\"name\":\"Prophet's Mosque\",\"main\":true,\"features\":\"green dome, minarets\",\"x\":0.5,\"width\":0.34,\"height\":1.0,"
+                + "\"path\":\"M0 100 V60 H12 V8 L14 2 L16 8 V60 H38 V48 C38 30 62 30 62 48 V60 H84 V8 L86 2 L88 8 V60 H100 V100 Z\"},"
+                + "{\"name\":\"Quba Mosque\",\"main\":false,\"features\":\"white domes\",\"x\":0.84,\"width\":0.16,\"height\":0.5,"
+                + "\"path\":\"M0 100 V55 C0 30 40 30 40 55 V60 H60 V55 C60 30 100 30 100 55 V100 Z\"}],"
+                + "\"shapes\":[{\"kind\":\"block\",\"x\":0.25,\"width\":0.08,\"height\":0.2,\"layer\":2}]}";
+        java.io.File dir = new java.io.File(act.getFilesDir(), "covers");
+        dir.mkdirs();
+        java.nio.file.Files.write(new java.io.File(dir, "madinah-2-v" + Covers.DESIGN_V + ".json").toPath(),
+                design.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long start = System.currentTimeMillis() + Spots.DAY;
+        Trip.TripDef t = Trip.addTrip(act, "Madinah, Dec 21 to 25", start, 5);
+        java.util.List<Trip.Line> ls = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Trip.Line l = new Trip.Line("m" + i, "Shot " + i, 24.47, 39.61, 24.4672, 39.6111, 0);
+            l.timeMs = start + i * Spots.DAY + 3_600_000L;
+            l.moon = i == 2;
+            l.city = "Madinah";
+            l.trip = t.id;
+            ls.add(l);
+        }
+        Trip.saveLines(act, ls);
+        prefs().edit().putInt("saved_tab3", 1).putBoolean("trip_reading", false).commit();
+        goHome();
+        click(byDescription("Saved"));
+        idle();
+        View cover = describedFrom("Open the trip ");
+        assertNotNull(cover);
+        assertTrue("no taller than 184 dp", cover.getHeight() <= Ui.dp(act, 184) + 1);
+        assertNotNull("the city on one line", find("Madinah"));
+        assertNotNull("sun and moon counted", find("2 sun · 1 moon shots"));
+        org.junit.Assert.assertNull("Trip guide only on the shared picture", findOrNull("Trip guide"));
+        shot("51d-trip-cover");
+        act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
+    }
+
     /** 4.4: Reschedule on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
     @Test public void rescheduleASavedShot() throws Exception {
         fresh(null, null, null);

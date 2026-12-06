@@ -787,6 +787,27 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.2.0 (2026-12-06)
+Owner, with Saved's trip shelf on the phone, upright and on its side: "the corner is not correct, the buildings are a lot,
+focus on less buildings and more representative main ones, make the buildings recognisable; no need to repeat Trip guide
+every time, but keep it when shared; reserve places for the texts: the city on one line, the date on the next, the number
+of sun and moon shots; the sun and moon to rotate every 3 seconds if there are both; the landscape size is too big".
+Claude's calls (not yet confirmed):
+- **A trip's cover** (`Trip.cover`, `Trip.CoverArt`): the disc is a quarter circle in the card's own top corner (it was the
+  banner's disc, cut at the picture's top); the left 56% is the words' own place: the trip's name on one line (shrinking to
+  15 sp, then "…"; a date at its end, "Casablanca, Jan 1 to 5", is left off since the next line says it), the days ("Jan 1
+  to 5 · 5 days"), then "2 sun · 1 moon shots" in the bodies' colours. "Trip guide" went from the card; it is on the
+  picture shared out (`ShareCard.trip`). The card is 148 to 184 dp tall (half its width), so on its side it stays a card.
+- **Sun and moon both**: every 3 seconds the other body sweeps round the corner like a hand round a dial (0.7 s; at once
+  with animations off). The moon is violet with four soft craters.
+- **Fewer, truer landmarks** (`Covers.claude`): two or three (the one or two a visitor names first, at most one minor),
+  each described in `features` before it is drawn, 40 to 160 points, real proportions; at most four low fillers, or none.
+- **The design is kept** (`files/covers/<city>-2-v2.json`, `Covers.design`, `Covers.skyline`): the trip's cover draws the
+  skyline at its own size in the right part, each landmark keeping its shape. A city drawn by the older prompt is drawn
+  again once (about 2 US cents a city, on the owner's key); until then its trip shows the disc and the line only. Saved's
+  city banners are the same picture as before.
+- Not done: the open book's head and Saved's city banners still use the banner picture.
+
 ## Decisions for 5.1.6 (2026-12-06)
 Owner, asked what the 5.1.4 critique found on the upright phone: "Fix and release and give me instructions to run Ali on a real
 phone". Claude's calls (not yet confirmed):
