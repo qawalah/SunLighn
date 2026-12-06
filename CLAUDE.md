@@ -787,6 +787,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.2.2 (2026-12-06)
+Owner: "Do not done" (5.2.0's: the open book's head and Saved's city banners still used the banner picture). Claude's calls
+(not yet confirmed):
+- **Both are drawn from the kept design** (`Trip.CoverArt`, its words' share set per place: 0.56 on a trip's cover and the
+  book's head, 0.40 on a city's banner): the disc in their own top corner, each landmark at its own shape. The book's head
+  is 120 to 184 dp tall and turns sun and moon like the shelf's cover; a city's banner is the sun's disc (the moon's when its
+  first shot is a moon one).
+- A city drawn by the older prompt keeps its old picture until it is drawn again (once, by itself, as 5.2.0); **Make covers**
+  counts and draws those too. While drawing, the banner is the plain cover with "Drawing the cover…" (`Covers.blank` went).
+
 ## Decisions for 5.2.1 (2026-12-06)
 Owner: "For now make the user able to recreate cover, to be later limited to the admin in the server only and app logged in
 as admin". Claude's calls (not yet confirmed):
@@ -814,7 +824,7 @@ Claude's calls (not yet confirmed):
   skyline at its own size in the right part, each landmark keeping its shape. A city drawn by the older prompt is drawn
   again once (about 2 US cents a city, on the owner's key); until then its trip shows the disc and the line only. Saved's
   city banners are the same picture as before.
-- Not done: the open book's head and Saved's city banners still use the banner picture.
+- Done in 5.2.2: the open book's head and Saved's city banners.
 
 ## Decisions for 5.1.6 (2026-12-06)
 Owner, asked what the 5.1.4 critique found on the upright phone: "Fix and release and give me instructions to run Ali on a real

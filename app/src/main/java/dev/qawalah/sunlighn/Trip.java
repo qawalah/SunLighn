@@ -803,7 +803,7 @@ final class Trip extends FrameLayout {
                     Line l = g.get(0);
                     if (l.city == null || l.city.isEmpty()) continue;
                     real++;
-                    if (Covers.cached(c, cityOf(l)) != null) drawn++;
+                    if (Covers.current(c, cityOf(l))) drawn++;
                 }
                 int unknown = 0;
                 for (Line l : lines) if (l.city == null) unknown++;
@@ -1287,6 +1287,7 @@ final class Trip extends FrameLayout {
         private final Covers.Design design;
         private final boolean both, motion;
         private boolean showMoon;
+        float words = WORDS;                             // 5.2.2: the share kept for the words (a city's banner keeps less)
         private float sweep = -1;                        // 0 to 1 while the other body sweeps in; -1 at rest
         private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path wedge = new android.graphics.Path();
@@ -1353,7 +1354,7 @@ final class Trip extends FrameLayout {
                 cv.restore();
             }
             float base = h * 0.84f, tall = h * 0.66f;
-            float left = w * (WORDS + 0.02f), right = w * 0.97f;
+            float left = w * (words + 0.02f), right = w * 0.97f;
             if (design != null) Covers.skyline(cv, design, left, right, base, tall, w * 0.055f, w);
             else {
                 pt.setColor(Covers.LINE);
@@ -1379,7 +1380,8 @@ final class Trip extends FrameLayout {
     private void bookHead(List<Line> mine, int shots) {
         Context c = getContext();
         String city = tripCity(mine);
-        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        Covers.Design design = city.isEmpty() ? null : Covers.design(c, city);           // 5.2.2: drawn at its own size
+        android.graphics.Bitmap sky = city.isEmpty() || design != null ? null : Covers.cached(c, city);
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips");
@@ -1387,7 +1389,7 @@ final class Trip extends FrameLayout {
         head.addView(back);
         // 4.27.3 (owner, the Seville book: "title is not inline"): with the city's skyline drawn, the trip's name and days sit
         // inside the cover, in the paper left of the skyline, as on Saved's city covers; else beside Back, as before
-        boolean inCover = sky != null;
+        boolean inCover = sky != null || design != null;
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         int ink = inCover ? 0xFF22211F : p.text, soft = inCover ? 0xFF3C3B38 : p.muted;
@@ -1442,15 +1444,27 @@ final class Trip extends FrameLayout {
             FrameLayout cover = new FrameLayout(c);
             cover.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));
             cover.setClipToOutline(true);
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(sky);
-            img.setAdjustViewBounds(true);
-            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
             int pad = Ui.dp(c, 14);
             names.setPadding(Ui.dp(c, 16), pad, Ui.dp(c, 4), pad);
             int bw = innerW() - Ui.dp(c, 32);
+            if (design != null) {                        // the trip's own disc (sun, moon or both turning), the skyline
+                boolean sun = hasSun(mine), moon = false;
+                for (Line l : mine) moon |= l.moon;
+                CoverArt art = new CoverArt(c, design, sun && moon, moon && !sun, motion());
+                art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cover.addView(art, new FrameLayout.LayoutParams(-1, -1));
+                cover.setElevation(Ui.dp(c, 2));
+                int ch = Math.max(Ui.dp(c, 120), Math.min(Ui.dp(c, 184), Math.round(bw * 0.4f)));
+                art.getLayoutParams().height = ch;
+                names.setMinimumHeight(ch);
+            } else {
+                android.widget.ImageView img = new android.widget.ImageView(c);
+                img.setImageBitmap(sky);
+                img.setAdjustViewBounds(true);
+                img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+                img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
+            }
             cover.addView(names, new FrameLayout.LayoutParams((int) (bw * 0.56f), -2));   // the paper left of the skyline
             body.addView(cover, rowParams());
         }
@@ -1968,7 +1982,7 @@ final class Trip extends FrameLayout {
         nameUnnamed();                                     // old shots learn their city; their covers follow
         for (List<Line> g : byCity(lines).values()) {
             Line l = g.get(0);
-            if (l.city == null || l.city.isEmpty() || Covers.cached(c, l.city) != null) continue;
+            if (l.city == null || l.city.isEmpty() || Covers.current(c, l.city)) continue;
             Covers.retry(c, l.city);
             Covers.make(c, l.city, l.subLat, l.subLon, true, b -> renderSoon());
         }
@@ -1983,22 +1997,33 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         count = count + (folded(city) ? "  ▸" : "  ▾");
         boolean real = any.city != null && !any.city.isEmpty();
-        android.graphics.Bitmap cover = real ? Covers.cached(c, city) : null;
-        if (real && cover == null)
+        // 5.2.2: a city drawn by the current prompt is drawn from its design at the banner's own size (the disc in the
+        // banner's corner, each landmark its own shape); an older one shows its picture until it is drawn again, once
+        Covers.Design design = real ? Covers.design(c, city) : null;
+        android.graphics.Bitmap cover = real && design == null ? Covers.cached(c, city) : null;
+        if (real && design == null)
             Covers.make(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
         // 4.19.1 (owner): while Claude draws it, the city shows a plain booklet cover saying so inside it
-        boolean making = real && cover == null && Covers.working.contains(city);
-        if (making) cover = Covers.blank();
-        if (cover != null) {
+        boolean making = real && design == null && Covers.working.contains(city);
+        if (making) design = new Covers.Design();
+        if (cover != null || design != null) {
             FrameLayout banner = new FrameLayout(c);
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(cover);
-            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            View img;
+            if (design != null) {
+                CoverArt art = new CoverArt(c, design, false, any.moon, motion());
+                art.words = 0.40f;
+                img = art;
+            } else {
+                android.widget.ImageView pic = new android.widget.ImageView(c);
+                pic.setImageBitmap(cover);
+                pic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img = pic;
+            }
             img.setContentDescription("Cover of " + city);
             banner.addView(img, new FrameLayout.LayoutParams(-1, -1));
             // A drawn cover (Claude) is a paper booklet: dark words on it, the app's name at the foot (owner's picture,
             // 3.30). A photo or a painting gets a shade and white words.
-            boolean paper = making || Covers.source(c) == Covers.CLAUDE;
+            boolean paper = design != null || Covers.source(c) == Covers.CLAUDE;
             if (!paper) {
                 View shade = new View(c);
                 shade.setBackground(new android.graphics.drawable.GradientDrawable(
@@ -2031,7 +2056,10 @@ final class Trip extends FrameLayout {
                 wl.setMargins(0, 0, Ui.dp(c, 12), Ui.dp(c, 4));
                 banner.addView(w, wl);
             }
-            if (paper) banner.setElevation(Ui.dp(c, 3));
+            if (paper) {
+                banner.setElevation(Ui.dp(c, 3));
+                banner.setBackgroundColor(Covers.PAPER);
+            }
             // 3.34: a tap folds or opens the city; press and hold offers Rename and Redraw the cover
             banner.setOnClickListener(v -> toggleFold(city));
             banner.setOnLongClickListener(v -> { cityMenu(city, any, !making); return true; });

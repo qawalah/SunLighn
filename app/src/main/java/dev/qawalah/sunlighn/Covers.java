@@ -526,13 +526,6 @@ final class Covers {
 
     static final int PAPER = 0xFFECEBE7, DISC = 0xFFEE5A1E, LINE = 0xFF4A4946;
 
-    /** 4.19.1: the cover while Claude draws it: paper, the disc and the ruled line, no skyline yet. */
-    static android.graphics.Bitmap blank() {
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(1080, 360, android.graphics.Bitmap.Config.ARGB_8888);
-        draw(new Canvas(b), new Design(), 1080, 360);
-        return b;
-    }
-
     /**
      * Draws a design as a pocket map's cover (owner's picture of Braun-style map booklets, 3.30): paper, a large orange
      * quarter disc in the top corner (the sun), the skyline in greys on the right on one ruled line, paler far away and

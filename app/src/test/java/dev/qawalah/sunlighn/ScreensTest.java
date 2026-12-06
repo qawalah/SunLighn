@@ -1634,6 +1634,10 @@ public class ScreensTest {
             l.trip = t.id;
             ls.add(l);
         }
+        Trip.Line alone = new Trip.Line("m9", "Quba", 24.44, 39.62, 24.4393, 39.6173, 0);   // a shot of no trip: a city banner
+        alone.timeMs = start + 10 * Spots.DAY + 3_600_000L;   // after the trip: not one of its shots
+        alone.city = "Madinah";
+        ls.add(alone);
         Trip.saveLines(act, ls);
         prefs().edit().putInt("saved_tab3", 1).putBoolean("trip_reading", false).commit();
         goHome();
@@ -1653,6 +1657,18 @@ public class ScreensTest {
         shot("51e-trip-cover-menu");
         act.onBackPressed();
         idle();
+        // 5.2.2: the open book's head and the city's banner in Shots are drawn from the design too (the disc in their
+        // own corner, the landmarks at their own shape), not the old banner picture
+        click(cover);
+        idle();
+        assertNotNull("the book's head names the trip", find("Madinah, Dec 21 to 25"));
+        shot("51f-trip-book-head");
+        act.onBackPressed();
+        idle();
+        click(find("Shots"));
+        idle();
+        assertNotNull("the city's banner", describedFrom("Cover of Madinah"));
+        shot("51g-city-banner");
         act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
     }
 
