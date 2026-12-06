@@ -787,6 +787,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.2.1 (2026-12-06)
+Owner: "For now make the user able to recreate cover, to be later limited to the admin in the server only and app logged in
+as admin". Claude's calls (not yet confirmed):
+- **Redraw the cover** is offered on a trip's cover (press and hold: Rename or delete, Redraw the cover), in the open trip's
+  ⋯, and as before on a city's press and hold in Shots. It asks for the Anthropic key first when none is kept, says so with
+  no network, and the card says "Drawing the cover…" small in its corner while Claude works (`Trip.redrawCover`).
+- **One gate**, `Covers.canRedraw`: true for everyone now; the admin-only rule waits for the server (ROADMAP.md).
+
 ## Decisions for 5.2.0 (2026-12-06)
 Owner, with Saved's trip shelf on the phone, upright and on its side: "the corner is not correct, the buildings are a lot,
 focus on less buildings and more representative main ones, make the buildings recognisable; no need to repeat Trip guide

@@ -1108,11 +1108,46 @@ final class Trip extends FrameLayout {
 
     /** The trip's own keys: its days, its name (and Delete there), a new trip. */
     private void tripMenu() {
+        Line coverOf = null;
+        for (Line l : lines) if (holds(cur, l) && l.city != null && !l.city.isEmpty()) { coverOf = l; break; }
+        final Line cl = coverOf;
+        boolean redraw = cl != null && Covers.canRedraw(getContext());
         PickSheet.open((android.app.Activity) getContext(), p, cur.name,
-                new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
+                redraw ? new String[]{"Change the days", "Rename or delete", "Redraw the cover"}
+                        : new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
                     if (i == 0) pickDates();
-                    else askName(cur);
+                    else if (i == 1) askName(cur);
+                    else redrawCover(cl);
                 });
+    }
+
+    /**
+     * 5.2.1 (owner: "make the user able to recreate the cover"): draws the city's cover again with Claude (about a minute
+     * and 2 US cents); asks for the key first when there is none; says so with no network. Only when
+     * {@link Covers#canRedraw} (later: the admin).
+     */
+    private void redrawCover(Line l) {
+        Context c = getContext();
+        if (l == null || l.city == null || l.city.isEmpty()) return;
+        if (!Covers.on(c)) {
+            Covers.askKey(c, p, () -> redrawCover(l));
+            return;
+        }
+        if (!Covers.online(c)) {
+            host.say("No network: the cover of " + l.city + " can be drawn again once online.");
+            return;
+        }
+        if (Covers.working.contains(l.city)) {
+            host.say("Claude is already drawing the cover of " + l.city + ".");
+            return;
+        }
+        Covers.lastError = null;
+        Covers.redo(c, l.city, l.subLat, l.subLon, true, b -> {
+            if (b == null && Covers.lastError != null) host.say(Covers.lastError);
+            renderSoon();
+        });
+        host.say("Claude is drawing the cover of " + l.city + " again (about a minute).");
+        render();
     }
 
     /**
@@ -1192,13 +1227,29 @@ final class Trip extends FrameLayout {
         Ui.pressable(box);
         box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days) + ", "
                 + shotCount(sun, moon));
+        // 5.2.1: press and hold: Rename or delete, and Redraw the cover (Covers.canRedraw)
+        final Line coverOf = where;
         box.setOnLongClickListener(v -> {
             cur = t;
             startDay = t.start;
             days = t.days;
-            askName(t);
+            if (coverOf == null || !Covers.canRedraw(c)) {
+                askName(t);
+                return true;
+            }
+            PickSheet.open((android.app.Activity) c, p, t.name, new String[]{"Rename or delete", "Redraw the cover"}, null,
+                    -1, i -> {
+                        if (i == 0) askName(t);
+                        else redrawCover(coverOf);
+                    });
             return true;
         });
+        if (where != null && Covers.working.contains(where.city)) {     // while Claude draws it, said small in its corner
+            TextView drawing = Ui.text(c, "Drawing the cover…", 11, 500, soft);
+            FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            gl.setMargins(Ui.dp(c, 18), 0, 0, Ui.dp(c, 6));
+            box.addView(drawing, gl);
+        }
         LinearLayout.LayoutParams bl = rowParams();
         bl.topMargin = Ui.dp(c, 14);
         box.setLayoutParams(bl);
@@ -1860,7 +1911,8 @@ final class Trip extends FrameLayout {
     /** Press and hold a city: Rename it, or Redraw its cover (3.34; the tap folds it now). */
     private void cityMenu(String city, Line any, boolean hasCover) {
         Context c = getContext();
-        String[] items = hasCover ? new String[]{"Rename this city", "Redraw the cover"} : new String[]{"Rename this city"};
+        String[] items = hasCover && Covers.canRedraw(c) ? new String[]{"Rename this city", "Redraw the cover"}
+                : new String[]{"Rename this city"};
         new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                 : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle(city)

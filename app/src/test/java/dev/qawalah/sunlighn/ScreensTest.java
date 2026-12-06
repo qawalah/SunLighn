@@ -1646,6 +1646,13 @@ public class ScreensTest {
         assertNotNull("sun and moon counted", find("2 sun · 1 moon shots"));
         org.junit.Assert.assertNull("Trip guide only on the shared picture", findOrNull("Trip guide"));
         shot("51d-trip-cover");
+        // 5.2.1 (owner): the cover can be drawn again from the shelf (later the admin only, Covers.canRedraw)
+        cover.performLongClick();
+        idle();
+        assertNotNull("Redraw the cover offered", findOrNull("Redraw the cover"));
+        shot("51e-trip-cover-menu");
+        act.onBackPressed();
+        idle();
         act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
     }
 

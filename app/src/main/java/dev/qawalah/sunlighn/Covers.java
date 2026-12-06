@@ -242,6 +242,12 @@ final class Covers {
         if (d != null) designs.put(s + ":" + to, d);
     }
 
+    /**
+     * 5.2.1 (owner): who may draw a city's cover again. Anyone for now; later only the server's admin, signed in as admin
+     * in the app (ROADMAP.md). Every Redraw key asks this one place.
+     */
+    static boolean canRedraw(Context c) { return true; }
+
     /** Asks again for a city whose cover failed earlier in this run (Saved's Make covers). */
     static void retry(Context c, String city) { asked.remove(source(c) + ":" + city); }
 
