@@ -254,15 +254,20 @@ public final class App {
             if (!Text.validHandle(handle)) throw ApiError.bad("A handle is 3 to 20 lowercase letters, digits or underscores, and not a reserved word.");
             if (store.byHandle(handle) != null) throw new ApiError(409, "That handle is taken. Choose another.");
         }
-        String token = Text.token(), recovery = Text.recoveryCode();
-        Store.Account a = store.createAccount(name, token, Text.normaliseRecovery(recovery), handle);
+        // 5.5: the person chooses a password; an older app sends none and is given a recovery code as before
+        String password = b.path("password").asText("");
+        boolean chosen = b.has("password");
+        if (chosen && (password.length() < 8 || password.length() > 100))
+            throw ApiError.bad("A password is 8 to 100 characters.");
+        String token = Text.token(), recovery = chosen ? password : Text.recoveryCode();
+        Store.Account a = store.createAccount(name, token, chosen ? recovery : Text.normaliseRecovery(recovery), handle);
         if (a == null) throw new ApiError(409, "That name or handle is taken. Choose another.");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", a.id);
         out.put("name", a.name);
         out.put("handle", a.handle);
         out.put("token", token);
-        out.put("recovery", recovery);
+        if (!chosen) out.put("recovery", recovery);
         ctx.status(201).json(out);
     }
 
@@ -270,8 +275,8 @@ public final class App {
         if (!limits.allow("rec:" + ip(ctx), 10, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
         String token = Text.token();
-        Store.Account a = store.recover(b.path("name").asText("").trim(), Text.normaliseRecovery(b.path("recovery").asText("")), token);
-        if (a == null) throw new ApiError(403, "The name and the recovery code do not match.");
+        Store.Account a = store.recover(b.path("name").asText("").trim(), b.has("password") ? b.path("password").asText("") : b.path("recovery").asText("").trim(), token);
+        if (a == null) throw new ApiError(403, "The name and the password do not match.");
         ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
     }
 

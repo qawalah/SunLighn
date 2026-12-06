@@ -788,6 +788,9 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.5.0 (2026-12-06)
+Owner: "Why does the app generate password for the user, not the users choosing their own passwords? change it". Claude's call (not yet confirmed): **Make an account** asks for a name and a **password** the person chooses (8 to 100 characters); **I have an account** signs in with the name (or handle) and that password. The server keeps the chosen password hashed exactly as typed (`password` in `POST /api/accounts` and `/recover`); no recovery code is made or shown for it. An older app that sends no password still gets a generated code, and a code already given keeps working (`Store.recover` tries both). Not done: changing a password, an email to reset it. Redeploy the server first. Not compiled here.
+
 ## Decisions for 5.4.2 (2026-12-06)
 Owner, with the "Save it to your shots and open it?" box over a guide's shot: "it doesn't look right, and has stupid option, u are asking to save a shot before I see". Claude's call (not yet confirmed): a shot tapped in a People guide opens at once as Your shot (`MainActivity.openShot(String)`), saved nowhere; Save on Your shot keeps it, Back and Close go Home. The question stays only for a shot or file that arrives from outside the app (a link, a `.sunwhere` file). Not compiled here.
 

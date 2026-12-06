@@ -114,8 +114,10 @@ final class Store {
     }
 
     /** The account for a name and a recovery code, with a new token already stored; null when they do not match. */
-    Account recover(String name, String recovery, String newToken) {
-        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE (name=? OR handle=?) AND recovery_hash=?", name, name.toLowerCase(java.util.Locale.ROOT), Text.hash(recovery));
+    Account recover(String name, String password, String newToken) {
+        // a chosen password is kept exactly as typed; an older generated code is matched without dashes or case
+        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE (name=? OR handle=?) AND recovery_hash IN (?,?)", name,
+                name.toLowerCase(java.util.Locale.ROOT), Text.hash(password), Text.hash(Text.normaliseRecovery(password)));
         if (a == null) return null;
         try (Connection c = open(); PreparedStatement s = c.prepareStatement("UPDATE account SET token_hash=? WHERE id=?")) {
             s.setString(1, Text.hash(newToken));

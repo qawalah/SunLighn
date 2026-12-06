@@ -337,7 +337,7 @@ final class SettingsSheet extends FrameLayout {
             TextView make = Ui.button(c, p, "Make an account", true);
             make.setOnClickListener(v -> askName(c, false));
             card.addView(make, full(10));
-            TextView back = Ui.button(c, p, "I have a recovery code", false);
+            TextView back = Ui.button(c, p, "I have an account", false);
             back.setOnClickListener(v -> askName(c, true));
             card.addView(back, full(8));
         }
@@ -385,10 +385,11 @@ final class SettingsSheet extends FrameLayout {
         android.widget.EditText code = new android.widget.EditText(c);
         Ui.ink(code, p);
         code.setSingleLine(true);
-        code.setHint("Recovery code, like K7QM-2XPD-9TRW");
-        if (recover) w.addView(code);
+        code.setHint(recover ? "Your password" : "Choose a password (8 or more characters)");
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        w.addView(code);
         dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
-                .setMessage(recover ? null : "A name is all it takes: 2 to 30 letters or digits. There is no email and no password.")
+                .setMessage(recover ? null : "A name and a password. There is no email, so keep the password: it is the only way back to your account on a new phone.")
                 .setView(w)
                 .setPositiveButton(recover ? "Sign in" : "Make it", (d, i) -> {
                     String n = name.getText().toString().trim();
@@ -396,13 +397,18 @@ final class SettingsSheet extends FrameLayout {
                         android.widget.Toast.makeText(c, "A name is 2 to 30 letters, digits, spaces, dots or dashes.", android.widget.Toast.LENGTH_LONG).show();
                         return;
                     }
+                    String pw = code.getText().toString();
+                    if (!recover && pw.length() < 8) {
+                        android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     Social.Done done = (err, extra) -> onMain(() -> {
                         if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                         else if (extra != null) showRecovery(c, extra);
                         build();
                     });
-                    if (recover) Social.recover(c, n, code.getText().toString(), done);
-                    else Social.signUp(c, n, done);
+                    if (recover) Social.recover(c, n, pw, done);
+                    else Social.signUp(c, n, pw, done);
                 }).setNegativeButton("Cancel", null).show();
     }
 

@@ -81,16 +81,16 @@ final class Social {
     }
 
     /** Makes an account (needs a network, once). The recovery code comes back to show once. */
-    static void signUp(Context c, String name, Done cb) {
+    static void signUp(Context c, String name, String password, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null, recovery = null;
             try {
-                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).put("password", password).toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 201) {
                     JSONObject o = new JSONObject(r.text());
                     prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name")).apply();
-                    recovery = o.getString("recovery");
+                    recovery = o.optString("recovery", null);
                 } else err = r.error("The account could not be made.");
             } catch (IOException e) {
                 err = "No network. Try again when you are online; the app works fully without an account.";
@@ -101,18 +101,18 @@ final class Social {
         });
     }
 
-    /** A new phone: the name and the recovery code give the account back. */
+    /** A new phone: the name and the password give the account back. */
     static void recover(Context c, String name, String code, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null;
             try {
                 Reply r = call(app, "POST", "/api/accounts/recover", null,
-                        new JSONObject().put("name", name.trim()).put("recovery", code.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                        new JSONObject().put("name", name.trim()).put("password", code).toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 200) {
                     JSONObject o = new JSONObject(r.text());
                     prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name")).apply();
-                } else err = r.error("The name and the code do not match.");
+                } else err = r.error("The name and the password do not match.");
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {

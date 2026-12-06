@@ -107,6 +107,17 @@ class ServerTest {
     }
 
     @Test
+    void thePersonChoosesThePassword() throws Exception {
+        assertEquals(400, call("POST", "/api/accounts", null, Map.of("name", "Lina", "password", "short")).status());
+        R r = call("POST", "/api/accounts", null, Map.of("name", "Lina", "password", "My own Pass 42"));
+        assertEquals(201, r.status(), r.body());
+        assertFalse(r.j().has("recovery"), "no generated code when the person chose a password");
+        assertEquals(403, call("POST", "/api/accounts/recover", null, Map.of("name", "Lina", "password", "my own pass 42")).status());
+        R ok = call("POST", "/api/accounts/recover", null, Map.of("name", "Lina", "password", "My own Pass 42"));
+        assertEquals(200, ok.status(), ok.body());
+    }
+
+    @Test
     void newAccountsAreLimitedPerAddress() throws Exception {
         for (int i = 0; i < 5; i++) signUp("User" + i);
         assertEquals(429, call("POST", "/api/accounts", null, Map.of("name", "User9")).status());
