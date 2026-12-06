@@ -102,6 +102,9 @@ public final class App {
         web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
         web.get("/sitemap.xml", this::sitemap);
 
+        // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
+        web.get("/s/", this::openPage);
+        web.get("/s", this::openPage);
         web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
         web.get("/c/{slug}", ctx -> {
             String slug = ctx.pathParam("slug");
@@ -430,6 +433,13 @@ public final class App {
         for (Store.Guide g : store.listed(null, holdBefore(), 5000))
             b.append("<url><loc>").append(cfg.publicUrl).append("/g/").append(g.id).append("</loc></url>");
         ctx.contentType("application/xml").result(b.append("</urlset>").toString());
+    }
+
+    private void openPage(Context ctx) throws IOException {
+        try (java.io.InputStream in = App.class.getResourceAsStream("/open.html")) {
+            if (in == null) throw ApiError.notFound();
+            ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
+        }
     }
 
     private static void html(Context ctx, String page) {

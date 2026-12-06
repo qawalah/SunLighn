@@ -23,7 +23,7 @@ public final class Config {
         c.port = intEnv("PORT", c.port);
         c.dataDir = Path.of(env("DATA_DIR", "data"));
         c.publicUrl = trimSlash(env("PUBLIC_URL", c.publicUrl));
-        c.appLink = env("APP_LINK", c.appLink);
+        c.appLink = env("APP_LINK", c.publicUrl + "/s/");
         c.adminToken = env("ADMIN_TOKEN", "");
         c.trustProxy = "true".equalsIgnoreCase(env("TRUST_PROXY", "false"));
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);

@@ -787,6 +787,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.3.1 (2026-12-06)
+Owner: the share link (`qawalah.github.io/SunLighn/s/`) was always 404 (GitHub Pages was never switched on), "Serve it from fly".
+Claude's call (not yet confirmed): the page that hands a shot's code to the app is served by the server at `/s/` (`open.html`, the
+same page as `docs/s/index.html`); `ShotLink.PAGE` is `https://sunwhere.fly.dev/s/` and the manifest takes that host too; the old
+github.io links are still read. The server's guide pages open shots through `APP_LINK`, which now defaults to its own `/s/`.
+The address in the app is fixed to sunwhere.fly.dev (not Settings' server address). Links made before 5.3.1 stay dead unless Pages is on.
+
 ## Decisions for 5.3.0 (2026-12-06)
 Owner: "I don't see an option to publish trips". Claude's call (not yet confirmed): a trip's **Share** key (the open book's head) has a
 third choice, **Publish online**: the trip is one guide on the server (its shots in time order, at most 20; public, friends or link

@@ -80,6 +80,13 @@ class AdminTest {
     }
 
     @Test
+    void theSharedShotPageIsServed() throws Exception {
+        R r = call("GET", "/s/", null, null, null);
+        assertEquals(200, r.status());
+        assertEquals(200, call("GET", "/s", null, null, null).status());
+    }
+
+    @Test
     void theAdminPageCannotBeTurnedAgainstTheOwner() throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(base + "/admin")).GET().build();
         HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
