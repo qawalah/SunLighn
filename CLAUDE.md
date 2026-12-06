@@ -267,7 +267,7 @@ since 4.11: each look a tile of the map where it is, each colour that tile grade
   of what can be pressed. Skipped unless `ALI_DIR` is set: `ALI_DIR=dir ./gradlew testDebugUnitTest --tests
   '*AliDriver*' --rerun`, then write `dir/cmd.1`, `cmd.2` ... and read `out.N.txt`/`out.N.png` after `done.N`.
   Run it after a larger change: first blind, then told the design; check each finding against the code, since some
-  are the driver's (see LESSONS.md).
+  are the driver's (see LESSONS.md). On a real phone over USB: `docs/ali-on-a-phone.md` (5.1.6).
 - `store/icon.png` the DevStore icon: three points on one line (you, subject, sun). Put real phone screenshots in `store/screenshots/` (1.png, 2.png ...).
 
 ## Every step answers three questions (owner, 2026-11-15; keep it so)
@@ -787,6 +787,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.1.6 (2026-12-06)
+Owner, asked what the 5.1.4 critique found on the upright phone: "Fix and release and give me instructions to run Ali on a real
+phone". Claude's calls (not yet confirmed):
+- **Home fits above the tabs again**: How it works and Which mode? ran under the tab bar with Continue showing. They sit on the
+  **Manual planner** heading's row now, where the modes they explain begin; the heading is in sentence case in every design (the
+  spaced capitals went).
+- **Keys a finger can hit**: a small key (`Ui.IconButton.small`: the ?, the three dots, Saved's bell, clock and bin) is 48 dp,
+  was 40; it has no disc, so only its touch area grew. The three dots on Readout's panel 48 dp, was 36. The viewfinder's 44 dp
+  keys (discs) stay.
+- **The map's sun badge keeps clear of the credit and the scale** at the map's foot, and its time goes beside the badge when
+  above it would sit on the subject's dot or name.
+- **Ali on a real phone**: `docs/ali-on-a-phone.md` (adb over USB from the PC session, two rounds, the report's place).
+
 ## Decisions for 5.1.5 (2026-12-05)
 Owner: "Run the full impeccable critique on 5.1.4 and fix". The critique ran as the skill's full protocol: two separate
 assessments (A, a design review of the screen tests' pictures, phone, phone on its side and tablet; B, the detector and
@@ -808,7 +821,7 @@ Score 25/40. Claude's calls (not yet confirmed):
   guide's drawn key reads "Stand here" (it looked like a second Next over the real one).
 - Not done: small touch targets (the 36 dp three dots, 40 dp small keys), the trailing " ·" in a few lines, Build the shot
   on an upright tablet (dark bands round the picture), Today's chart cut at the foot of a short tablet window (it scrolls),
-  "MANUAL PLANNER" in capitals. Not seen on a real tablet.
+  "MANUAL PLANNER" in capitals (done in 5.1.6, with the 40 dp keys). Not seen on a real tablet.
 
 ## Decisions for 5.1.4 (2026-12-05)
 Owner: "Do the not done and release" (5.1.3's: Settings and the other pages in two columns on a tablet; 5.1.1's: Saved's

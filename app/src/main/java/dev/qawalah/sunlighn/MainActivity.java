@@ -2315,7 +2315,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     + where()), new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.IconButton more = moreKey();
             more.tint(p.readoutText);
-            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));   // 5.1.6: a finger's 48 dp
             r.addView(top);
             r.addView(Ui.readoutBig(this, p, Fmt.whenShort(this, first.timeMs, tz), 30));
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
@@ -4055,7 +4055,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             top.addView(Ui.readoutLabel(this, p, label), new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.IconButton more = moreKey();
             more.tint(p.readoutText);
-            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));   // 5.1.6: a finger's 48 dp
             r.addView(top);
             r.addView(Ui.readoutBig(this, p, Fmt.whenShort(this, ms, tz), 30));
             String until = Fmt.until(ms, System.currentTimeMillis());
@@ -6726,7 +6726,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             float vx = mode == 0 ? ux : -ux, vy = mode == 0 ? uy : -uy;
             float edge = 34 * k;
             float left = edge, right = mv.view().getWidth() - edge, topY = (topBar != null ? topBar.getBottom() : 0) + edge + 20 * k;
-            float bottom = mv.view().getHeight() - 22 * k - edge;
+            // 5.1.6 (critique: the badge sat on the credit and scale at the map's foot): it stops above them
+            float bottom = mv.view().getHeight() - 50 * k - edge;
             float reach = Float.MAX_VALUE;
             if (vx > 1e-3f) reach = Math.min(reach, (right - sx) / vx);
             if (vx < -1e-3f) reach = Math.min(reach, (left - sx) / vx);
@@ -6764,7 +6765,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Astro.Found f = moonFirst ? foundMoon : foundSun;
             Astro.Hit h = f == null ? null : f.next;
             String s = (moonFirst ? "Moon" : "Sun") + (h == null ? "" : " " + Fmt.time(MainActivity.this, h.timeMs, tz));
-            label(c, s, ex, ey - 22 * k, k);
+            // 5.1.6: over the subject's dot or name, the label goes beside the badge (under it sat on the scale)
+            float lx = ex, ly = ey - 22 * k;
+            float tx = mode == 0 ? b.x : a.x, ty = mode == 0 ? b.y : a.y;
+            if (Math.abs(ex - tx) < 70 * k && ly > ty - 44 * k && ly - 24 * k < ty + 12 * k) {
+                float half = (labelText.measureText(s) + 18 * k) / 2;
+                boolean toRight = ex + 24 * k + 2 * half < mv.view().getWidth() - 4 * k;
+                lx = toRight ? ex + 24 * k + half : ex - 24 * k - half;
+                ly = ey + 12 * k;
+            }
+            label(c, s, lx, ly, k);
         }
 
 

@@ -1012,7 +1012,7 @@ final class Ui {
 
         /** A smaller, borderless button for rows in a list (the icon stays 24dp). */
         IconButton small() {
-            sizeDp = 40;
+            sizeDp = 48;                      // 5.1.6 (critique: 40 dp is under a finger's 48); no disc, so it looks the same
             setBackground(null);
             return this;
         }

@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A key's touch area is 48 dp even when its icon is small.** The ?, the three dots and Saved's row keys were 36 to 40 dp,
+  found only by measuring the code (B of the 5.1.4 critique); pictures of the screens never show a touch area. Size the
+  key, not the icon. (SunLighn, 2026-12-06) → DevStore
 - **The extra room of a big screen must not undo what the phone folds, nor lead with a chart where the app answers.**
   5.1 opened every Build the shot setting beside the picture "since there is room", which cut When to "Tomorrow to De…" and
   lost the answer among choices; the tablet viewfinder pinned its keys 600 dp under the lens; tablet Home's largest thing was

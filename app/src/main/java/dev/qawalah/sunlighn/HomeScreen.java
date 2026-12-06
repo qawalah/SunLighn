@@ -202,17 +202,22 @@ final class HomeScreen extends FrameLayout {
         // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
         // three tools under their own heading. (4.1: Now is a tab of its own.)
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
-        TextView manual = Ui.text(getContext(), "Manual planner", 13, 700, p.muted);
-        manual.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.04f);
-        manual.setAllCaps(p.design != Ui.ALMANAC);
-        target.addView(manual, top(tight ? 6 : 20));
+        // 5.1.6 (critique: How it works and Which mode? ran under the tab bar; the heading in spaced capitals): the heading
+        // in sentence case, and the two links on its row, where the modes they explain begin
+        TextView manual = Ui.text(getContext(), "Manual planner", 14, 600, p.muted);
+        manual.setSingleLine(true);
+        manual.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout manualRow = new LinearLayout(getContext());
+        manualRow.setGravity(Gravity.CENTER_VERTICAL);
+        manualRow.addView(manual, new LinearLayout.LayoutParams(0, -2, 1f));
+        manualRow.addView(links(true));
+        target.addView(manualRow, top(tight ? 0 : 8));
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 2 : 4);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
         addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
         addContinue(tight);
-        content.addView(links(tight), top(tight ? 2 : 12));
     }
 
     /**
@@ -284,9 +289,8 @@ final class HomeScreen extends FrameLayout {
         left.addView(links(false), top(4));
 
         target = right;
-        TextView manual = Ui.text(c, "Manual planner", 13, 700, p.muted);
-        manual.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.04f);
-        manual.setAllCaps(p.design != Ui.ALMANAC);
+        TextView manual = Ui.text(c, "Manual planner", 14, 600, p.muted);
+        // 5.1.6: sentence case in every design (spaced capitals were the critique's minor)
         right.addView(manual, top(14));
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", 2);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", 6);
