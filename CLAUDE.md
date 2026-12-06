@@ -787,6 +787,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.3.0 (2026-12-06)
+Owner: "I don't see an option to publish trips". Claude's call (not yet confirmed): a trip's **Share** key (the open book's head) has a
+third choice, **Publish online**: the trip is one guide on the server (its shots in time order, at most 20; public, friends or link
+only; take it down), offline first like a shot (`Social.publishTrip`, outbox key `trip:<id>`, `Social.sendTrip`; the shots are looked
+up again when it is sent). The guide's card is the trip's picture (`ShareCard.trip`), its photos the first three of the trip's shots.
+Shots with no time and landmarks to plan are left out. Not done: a "published" mark on the shelf's cover; a trip published again after
+its shots change goes up again only when Publish online is pressed.
+
 ## Decisions for 5.2.2 (2026-12-06)
 Owner: "Do not done" (5.2.0's: the open book's head and Saved's city banners still used the banner picture). Claude's calls
 (not yet confirmed):

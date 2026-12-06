@@ -4372,6 +4372,52 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 .show();
     }
 
+    /** Trip, Share, the third choice: the label says whether this publishes, changes or takes it down. */
+    @Override public String publishTripLabel(Trip.TripDef trip) {
+        String k = Social.tripKey(trip.id);
+        if (Social.status(this, k) != null) return "Publish online (waiting for a network)";
+        if (Social.published(this, k)) return "Published online: change or take down";
+        return "Publish online (works offline: it goes up later)";
+    }
+
+    /** Trip, Publish online (5.3): the trip as one guide of up to 20 shots (public, friends or link only), or taken down. */
+    @Override public void publishTrip(Trip.TripDef trip, java.util.List<Trip.Line> shots, String dates) {
+        if (!Social.signedIn(this)) {
+            say("Make an account first: Settings, Sharing online. It takes a name.");
+            return;
+        }
+        final String key = Social.tripKey(trip.id);
+        final boolean up = Social.published(this, key) || Social.status(this, key) != null;
+        final java.util.List<Trip.Line> timed = new java.util.ArrayList<>();
+        for (Trip.Line l : shots) if (l.timeMs > 0 && !l.todo) timed.add(l);
+        if (timed.isEmpty() && !up) {
+            say("None of this trip's shots has a time yet: save some first.");
+            return;
+        }
+        java.util.List<String> items = new java.util.ArrayList<>();
+        items.add("A guide in the city's pages (public)");
+        items.add("Friends only");
+        items.add("Link only (not listed)");
+        if (up) items.add("Take it down");
+        new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Publish " + trip.name)
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which == 3) {
+                        Social.unpublish(this, key, null);
+                        say(online() ? "Taking it down." : "It will come down when there is a network.");
+                    } else {
+                        Social.publishTrip(this, trip.id, trip.name, dates, timed,
+                                which == 0 ? Social.LISTED : which == 1 ? Social.FRIENDS : Social.LINK, null);
+                        say((timed.size() > 20 ? "The first 20 shots go up. " : "") + (online()
+                                ? "Publishing the trip. Photos and the picture go with it."
+                                : "No network. It will be published when there is one."));
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     /** Trip tab, Share as a picture: the saved shots as one card (3.35). */
     @Override public void shareTrip(java.util.List<Trip.Line> shots, String name, String dates) {
         if (shots.isEmpty()) {

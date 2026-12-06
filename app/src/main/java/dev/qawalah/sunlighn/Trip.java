@@ -114,6 +114,9 @@ final class Trip extends FrameLayout {
         void sendShots(List<Line> shots);
         /** Trip, Share as a picture (3.35): these shots as one card, with the trip's dates in words. */
         void shareTrip(List<Line> shots, String name, String dates);
+        /** Trip, Publish online (5.3): the trip as one guide, offline first; the label says what the key will do. */
+        void publishTrip(TripDef trip, List<Line> shots, String dates);
+        String publishTripLabel(TripDef trip);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
         void styleMap(org.osmdroid.views.MapView m);
         /** What just happened, in the bar (4.4: a shot rescheduled). */
@@ -1420,9 +1423,10 @@ final class Trip extends FrameLayout {
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
             share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
-                    new String[]{"Share as a picture", "Send as a file (works offline)"}, null, -1, i -> {
+                    new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null, -1, i -> {
                         if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
-                        else host.sendShots(tripLines());
+                        else if (i == 1) host.sendShots(tripLines());
+                        else host.publishTrip(cur, tripLines(), dateRange(startDay, days));
                     }));
             head.addView(share);
         }

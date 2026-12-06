@@ -186,6 +186,29 @@ final class Social {
         sync(c, changed);
     }
 
+    /** The outbox and "done" key of a trip's guide (a shot's own id never starts with this). */
+    static String tripKey(String tripId) { return "trip:" + tripId; }
+
+    /**
+     * Publish a trip (5.3): one guide holding its shots (at most 20), offline first like a shot. The trip's own shots are
+     * looked up again when it is sent, so a shot changed while waiting goes up as it is then.
+     */
+    static void publishTrip(Context c, String tripId, String name, String dates, List<Trip.Line> shots, String level, Runnable changed) {
+        JSONArray ids = new JSONArray();
+        for (Trip.Line l : shots) ids.put(l.id);
+        synchronized (LOCK) {
+            JSONArray out = outbox(c), keep = new JSONArray();
+            for (int i = 0; i < out.length(); i++) if (!tripKey(tripId).equals(out.optJSONObject(i).optString("id"))) keep.put(out.optJSONObject(i));
+            try {
+                keep.put(new JSONObject().put("id", tripKey(tripId)).put("action", "put").put("level", level)
+                        .put("name", name).put("dates", dates).put("lines", ids));
+            } catch (JSONException ignored) {
+            }
+            prefs(c).edit().putString("social_outbox", keep.toString()).apply();
+        }
+        sync(c, changed);
+    }
+
     static void queue(Context c, String shotId, String action, String level) {
         synchronized (LOCK) {
             JSONArray out = outbox(c);
@@ -248,6 +271,7 @@ final class Social {
 
     /** 0 sent, 4xx something wrong with this shot (said, dropped), 401 not signed in; IOException: offline. */
     private static int sendPut(Context c, JSONObject e) throws IOException {
+        if (e.optString("id").startsWith("trip:")) return sendTrip(c, e);
         Trip.Line l = null;
         for (Trip.Line x : Trip.loadLines(c)) if (x.id.equals(e.optString("id"))) l = x;
         if (l == null) return 0;                                    // the shot was removed: nothing to publish
@@ -289,6 +313,101 @@ final class Social {
             synchronized (LOCK) {
                 JSONObject d = done(c);
                 d.put(l.id, new JSONObject().put("guide", guideId).put("url", url).put("level", level));
+                prefs(c).edit().putString("social_done", d.toString()).apply();
+            }
+        } catch (JSONException ignored) {
+        }
+        return 0;
+    }
+
+    /** A trip as one guide: its shots in time order, a card with its cities, and up to three photos from its shots. */
+    private static int sendTrip(Context c, JSONObject e) throws IOException {
+        String key = e.optString("id");
+        java.util.Set<String> want = new java.util.HashSet<>();
+        JSONArray ids = e.optJSONArray("lines");
+        for (int i = 0; ids != null && i < ids.length(); i++) want.add(ids.optString(i));
+        List<Trip.Line> shots = new java.util.ArrayList<>();
+        for (Trip.Line x : Trip.loadLines(c)) if (want.contains(x.id) && x.timeMs > 0 && !x.todo) shots.add(x);
+        if (shots.isEmpty()) return 0;                              // its shots were removed: nothing to publish
+        java.util.Collections.sort(shots, (a, b) -> Long.compare(a.timeMs, b.timeMs));
+        if (shots.size() > 20) shots = shots.subList(0, 20);
+        String level = level(e.optString("level", LINK));
+        String guideId = guideId(c, key);
+        String tok = token(c);
+        String name = e.optString("name", "Trip"), dates = e.optString("dates", "");
+        java.util.LinkedHashMap<String, Integer> cityCount = new java.util.LinkedHashMap<>();
+        for (Trip.Line l : shots) {
+            String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
+            Integer n = cityCount.get(cn);
+            cityCount.put(cn, n == null ? 1 : n + 1);
+        }
+        String city = cityCount.keySet().iterator().next();
+        Calendar cal = Calendar.getInstance(TimeZone.getDefault());
+        cal.setTimeInMillis(shots.get(0).timeMs);
+        JSONObject body = new JSONObject();
+        try {
+            JSONArray arr = new JSONArray();
+            for (Trip.Line l : shots) arr.put(new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l)));
+            body.put("title", name);
+            body.put("city", city);
+            body.put("month", cal.get(Calendar.MONTH) + 1);
+            body.put("year", cal.get(Calendar.YEAR));
+            body.put("summary", shots.size() + (shots.size() == 1 ? " shot" : " shots") + (dates.isEmpty() ? "" : ", " + dates) + ".");
+            body.put("level", level);
+            body.put("listed", LISTED.equals(level));
+            body.put("shots", arr);
+        } catch (JSONException ex) {
+            return 0;
+        }
+        Reply r = call(c, "PUT", "/api/guides/" + guideId, tok, body.toString().getBytes(StandardCharsets.UTF_8), "application/json");
+        if (r.status == 401) return 401;
+        if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
+        if (r.status != 200 && r.status != 201) {
+            lastError = r.error("The server did not take this trip.");
+            return 400;
+        }
+        byte[] card = null;
+        try {
+            java.util.LinkedHashMap<String, ShareCard.City> cities = new java.util.LinkedHashMap<>();
+            for (Trip.Line l : shots) {
+                String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
+                ShareCard.City ct = cities.get(cn);
+                if (ct == null) {
+                    ct = new ShareCard.City();
+                    ct.name = cn;
+                    if (l.city != null && !l.city.isEmpty()) ct.cover = Covers.cached(c, l.city);
+                    cities.put(cn, ct);
+                }
+                ct.shots++;
+                if (ct.cover == null && ct.photo == null) {
+                    ct.photo = Landmarks.kept(c, l.subjectName, l.subLat, l.subLon);
+                    if (ct.photo == null) {
+                        List<File> ph = Photos.list(c, l.id);
+                        if (!ph.isEmpty()) ct.photo = Photos.decode(ph.get(0), 900);
+                    }
+                }
+            }
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            ShareCard.trip(c, name, dates, shots.size(), new java.util.ArrayList<>(cities.values()), false)
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+            card = o.toByteArray();
+        } catch (Throwable t) {                                      // a card that cannot be drawn must not stop the guide
+            CrashLog.caught(c, "social trip card", t);
+        }
+        if (card != null && card.length <= CARD_MAX) mediaPut(c, "/api/guides/" + guideId + "/card", tok, card, "image/png");
+        int slot = 1;
+        for (Trip.Line l : shots) {
+            for (File f : Photos.list(c, l.id)) {
+                if (slot > Photos.MAX) break;
+                if (f.length() > PHOTO_MAX) continue;
+                mediaPut(c, "/api/guides/" + guideId + "/photos/" + slot++, tok, Files.readAllBytes(f.toPath()), "image/jpeg");
+            }
+        }
+        try {
+            String url = new JSONObject(r.text()).optString("url", base(c) + "/g/" + guideId);
+            synchronized (LOCK) {
+                JSONObject d = done(c);
+                d.put(key, new JSONObject().put("guide", guideId).put("url", url).put("level", level));
                 prefs(c).edit().putString("social_done", d.toString()).apply();
             }
         } catch (JSONException ignored) {
