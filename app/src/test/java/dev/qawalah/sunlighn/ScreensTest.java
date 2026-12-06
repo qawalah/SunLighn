@@ -1831,8 +1831,8 @@ public class ScreensTest {
             click(byDescription("Open the shot Water tower"));
             idle();
             android.app.Dialog dlg = ShadowDialog.getLatestDialog();
-            assertNotNull("the app offers to save the shot", dlg);
-            assertTrue(dlg.isShowing());
+            assertTrue("no question before the shot is seen", dlg == null || !dlg.isShowing());
+            assertEquals("the shot is open, not saved", 0, Trip.loadLines(act).size());
             assertNull("no browser: the web page would say Not found", shadowOf(act).getNextStartedActivity());
         } finally {
             srv.stop();

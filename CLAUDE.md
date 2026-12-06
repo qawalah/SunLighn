@@ -788,6 +788,9 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.4.2 (2026-12-06)
+Owner, with the "Save it to your shots and open it?" box over a guide's shot: "it doesn't look right, and has stupid option, u are asking to save a shot before I see". Claude's call (not yet confirmed): a shot tapped in a People guide opens at once as Your shot (`MainActivity.openShot(String)`), saved nowhere; Save on Your shot keeps it, Back and Close go Home. The question stays only for a shot or file that arrives from outside the app (a link, a `.sunwhere` file). Not compiled here.
+
 ## Decisions for 5.4.1 (2026-12-06)
 Owner: "My camera settings should be in the profile as well". Claude's call (not yet confirmed): Me has **Your cameras** (under the numbers, above Your guides): each camera a row (name, what it is, its range in full-frame mm) that opens the camera form, and Add a camera. It is the planner's own list (`Cameras`, kept in the account), and the form is shared (`CameraDialog`, moved out of `PlannerScreen`). Not compiled here; run the screen tests.
 

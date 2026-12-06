@@ -3867,7 +3867,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say("That guide's shot could not be opened.");
             return;
         }
-        offerShots(java.util.Collections.singletonList(l));
+        // 5.4.2 (owner: "u are asking to save a shot before I see"): a guide's shot opens at once, as a shot of Saved does;
+        // Save on Your shot keeps it. It is nobody's saved shot yet, so a Save makes a new one and asks nothing.
+        closePeople();
+        openShot(l);
+        setSavedShot(null);
+        setOrigin(null);
+        fromSaved = false;
+        say("Save puts it in your shots.");
     }
 
     @Override public void closePeople() {
