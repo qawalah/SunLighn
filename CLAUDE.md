@@ -788,6 +788,9 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.4.1 (2026-12-06)
+Owner: "My camera settings should be in the profile as well". Claude's call (not yet confirmed): Me has **Your cameras** (under the numbers, above Your guides): each camera a row (name, what it is, its range in full-frame mm) that opens the camera form, and Add a camera. It is the planner's own list (`Cameras`, kept in the account), and the form is shared (`CameraDialog`, moved out of `PlannerScreen`). Not compiled here; run the screen tests.
+
 ## Decisions for 5.4.0 (2026-12-06)
 Owner, with three screenshots of People: "interface is so poor, improve and enhance and enrich", and "the link when pressing a saved shot takes me to the Web, while am already in the app". Claude's calls (not yet confirmed):
 - **People is richer** (`PeopleScreen`): Me has an avatar, name, handle, bio, a ruled grid of six figures (guides, cities, likes, followers, following, friends) and **Your guides** (`GET /api/me/guides`: every guide of yours, any level); Friends has person rows with an avatar and a named key (Accept, Follow) and an empty state; Find has a boxed search, the feed and the cities; a guide row has its card as a thumbnail, its city, who, how many shots and a heart key with the count.

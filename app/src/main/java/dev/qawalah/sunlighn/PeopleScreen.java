@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import java.util.List;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -197,6 +198,40 @@ final class PeopleScreen extends FrameLayout {
         return f;
     }
 
+    /** Your cameras (5.5, owner: "my camera settings should be in the profile"): the same list the AI planner uses, kept in the account. */
+    private void cameras() {
+        Context c = getContext();
+        heading("Your cameras");
+        List<Cameras.Camera> cams = Cameras.load(c);
+        if (cams.isEmpty()) add(Ui.text(c, "No camera yet. The AI planner plans for the lenses you add here.", 14, false, p.muted), 6);
+        for (int i = 0; i < cams.size(); i++) {
+            final int idx = i;
+            Cameras.Camera cam = cams.get(i);
+            LinearLayout r = row();
+            r.setMinimumHeight(Ui.dp(c, 56));
+            r.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
+            r.setClickable(true);
+            Ui.pressable(r);
+            r.setContentDescription("Edit " + cam.name);
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Ui.text(c, cam.name, 15, 600, p.text));
+            double[] rg = cam.range();
+            words.addView(Ui.text(c, cam.describe() + " · " + Math.round(rg[0]) + (Math.round(rg[0]) == Math.round(rg[1]) ? "" : " to " + Math.round(rg[1]))
+                    + " mm full frame", 12, false, p.muted));
+            r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            ImageView chev = new ImageView(c);
+            chev.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_RIGHT, p.muted));
+            r.addView(chev, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+            r.setOnClickListener(v -> CameraDialog.show(c, p, idx, host::say, this::render));
+            add(r, 0);
+            add(rule(), 0);
+        }
+        LinearLayout keys = row();
+        keys.addView(key("Add a camera", "Add a camera", () -> CameraDialog.show(c, p, -1, host::say, this::render)));
+        add(keys, 10);
+    }
+
     private String levelWords(String level) {
         return "friends".equals(level) ? "Friends only" : "link".equals(level) ? "Link only" : "Public";
     }
@@ -262,7 +297,9 @@ final class PeopleScreen extends FrameLayout {
             });
             final int gen3 = generation;
             Social.myGuides(c, (e3, j3, c3) -> {
-                if (gen3 != generation || !(j3 instanceof JSONArray)) return;
+                if (gen3 != generation) return;
+                cameras();
+                if (!(j3 instanceof JSONArray)) return;
                 JSONArray list = (JSONArray) j3;
                 heading("Your guides" + (list.length() > 0 ? " · " + list.length() : ""));
                 if (list.length() == 0) {

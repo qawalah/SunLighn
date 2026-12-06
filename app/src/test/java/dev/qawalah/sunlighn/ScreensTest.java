@@ -1755,6 +1755,8 @@ public class ScreensTest {
             assertNotNull(byDescription("2 guides"));
             assertNotNull(byDescription("5 likes"));
             assertNotNull(byDescription("3 followers"));
+            waitFor("Your cameras");
+            assertNotNull(byDescription("Add a camera"));
             shot("20-people-me");
             click(tab("Friends"));
             waitFor("@dina");
