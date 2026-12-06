@@ -3601,7 +3601,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (frame != null) { if (!frame.closeDialog()) closeFrame(); }
         else if (compose != null && compose.closeDialog()) { /* the dialog closed */ }
         else if (search != null) closeSearch();
-        else if (people != null) closePeople();
+        else if (people != null) { if (!people.back()) closePeople(); }
         else if (planner != null) { if (!planner.back()) closePlanner(); }
         else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();

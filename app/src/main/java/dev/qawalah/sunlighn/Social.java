@@ -571,6 +571,24 @@ final class Social {
 
     static void network(Context c, Answer cb) { get(c, "/api/me/network", cb); }
 
+    /** Your own guides, any level (5.4). */
+    static void myGuides(Context c, Answer cb) { get(c, "/api/me/guides", cb); }
+
+    /** A guide's card picture (its page's preview), or null when it has none or there is no network; {@code got} runs on the main thread. */
+    static void cardImage(Context c, String guideId, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                Reply r = call(app, "GET", "/g/" + guideId + "/card.png", null, null, null);
+                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+            } catch (IOException | RuntimeException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> got.accept(bm));
+        });
+    }
+
     static void feed(Context c, Answer cb) { get(c, "/api/feed", cb); }
 
     static void cities(Context c, Answer cb) { get(c, "/api/cities", cb); }

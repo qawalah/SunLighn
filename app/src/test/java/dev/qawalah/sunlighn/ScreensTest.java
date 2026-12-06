@@ -1752,8 +1752,9 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("@sara");                                              // Me
             waitForPrefix("Sunsets in the Gulf");
-            waitForPrefix("2 guides · 1 city · 5 likes");
-            waitForPrefix("3 followers · 4 following · 1 friend");
+            assertNotNull(byDescription("2 guides"));
+            assertNotNull(byDescription("5 likes"));
+            assertNotNull(byDescription("3 followers"));
             shot("20-people-me");
             click(tab("Friends"));
             waitFor("@dina");
@@ -1794,12 +1795,12 @@ public class ScreensTest {
             goHome();
             click(byDescription("People"));
             waitFor("Khobar sunset");
-            click(byDescription("Like the guide Khobar sunset"));
-            waitFor("Liked 1");
-            click(byDescription("Unlike the guide Khobar sunset"));
+            click(byDescription("Like the guide Khobar sunset, 0 likes"));
+            waitForDescription("Unlike the guide Khobar sunset, 1 like");
+            click(byDescription("Unlike the guide Khobar sunset, 1 like"));
             for (int i = 0; i < 100 && !srv.saw("DELETE /api/guides/guide-0001/like"); i++) { Thread.sleep(20); idle(); }
             assertTrue("the second press must unlike", srv.saw("DELETE /api/guides/guide-0001/like"));
-            waitFor("Like 0");
+            waitForDescription("Like the guide Khobar sunset, 0 likes");
         } finally {
             srv.stop();
         }
@@ -1823,6 +1824,9 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("Friends tower");
             click(byDescription("Open the guide Friends tower"));
+            idle();
+            assertNull("no web page for a friends-only guide", findOrNull("Open the web page"));
+            click(byDescription("Open the shot Water tower"));
             idle();
             android.app.Dialog dlg = ShadowDialog.getLatestDialog();
             assertNotNull("the app offers to save the shot", dlg);
@@ -3100,6 +3104,14 @@ public class ScreensTest {
             idle();
         }
         assertNotNull("never showed: " + text, walk(root(), text, true, false));
+    }
+
+    private void waitForDescription(String d) throws InterruptedException {
+        for (int i = 0; i < 600 && walk(root(), d, false, true) == null; i++) {
+            Thread.sleep(50);
+            idle();
+        }
+        assertNotNull("never showed: " + d, walk(root(), d, false, true));
     }
 
     private View find(String text) {

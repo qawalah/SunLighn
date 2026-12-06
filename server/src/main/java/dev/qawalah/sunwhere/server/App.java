@@ -131,6 +131,12 @@ public final class App {
         web.post("/api/accounts", this::createAccount);
         web.post("/api/accounts/recover", this::recover);
         web.get("/api/me", ctx -> ctx.json(me(account(ctx))));
+        web.get("/api/me/guides", ctx -> {
+            Store.Account a = account(ctx);
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Store.Guide g : store.mine(a.id)) out.add(describe(g, a.id));
+            ctx.json(out);
+        });
         web.put("/api/me/profile", ctx -> {
             Store.Account a = account(ctx);
             JsonNode b = body(ctx);

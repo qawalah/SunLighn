@@ -354,6 +354,7 @@ other end.
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
+| People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
@@ -786,6 +787,12 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.4.0 (2026-12-06)
+Owner, with three screenshots of People: "interface is so poor, improve and enhance and enrich", and "the link when pressing a saved shot takes me to the Web, while am already in the app". Claude's calls (not yet confirmed):
+- **People is richer** (`PeopleScreen`): Me has an avatar, name, handle, bio, a ruled grid of six figures (guides, cities, likes, followers, following, friends) and **Your guides** (`GET /api/me/guides`: every guide of yours, any level); Friends has person rows with an avatar and a named key (Accept, Follow) and an empty state; Find has a boxed search, the feed and the cities; a guide row has its card as a thumbnail, its city, who, how many shots and a heart key with the count.
+- **A guide opens inside the app** (`renderGuide`): its card, title, who made it, the like key, and its shots as rows; a tap on a shot opens it as a link does (offered to save, then Your shot). The web page is one key at its foot (none for friends-only). Back: an open guide closes onto its list first.
+- Not compiled in the session (no Android SDK); the screen tests were updated by reading, run them.
 
 ## Decisions for 5.3.1 (2026-12-06)
 Owner: the share link (`qawalah.github.io/SunLighn/s/`) was always 404 (GitHub Pages was never switched on), "Serve it from fly".

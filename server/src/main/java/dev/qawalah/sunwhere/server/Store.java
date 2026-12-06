@@ -404,6 +404,11 @@ final class Store {
                 + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT 100", owner, holdUntilCreatedBefore);
     }
 
+    /** Every guide a person made, any level, newest first (their own list: People, Me). */
+    List<Guide> mine(String owner) {
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.owner=? ORDER BY g.updated DESC LIMIT 100", owner);
+    }
+
     /** City names with how many guides each: {slug, name, count}, the most guides first. */
     List<String[]> cities(long holdUntilCreatedBefore) {
         List<String[]> out = new ArrayList<>();
