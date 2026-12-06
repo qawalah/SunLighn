@@ -317,9 +317,13 @@ final class SettingsSheet extends FrameLayout {
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
                 new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
         who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
-                + "publish waits on this phone and goes up when there is a network. An account is a name, no email."));
+                + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password."));
         card.addView(who, full(10));
         if (Social.signedIn(c)) {
+            TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
+            mail.setContentDescription(Social.email(c).isEmpty() ? "Add an email" : "Change the email");
+            mail.setOnClickListener(v -> askEmail(c));
+            card.addView(mail, full(8));
             TextView out = Ui.button(c, p, "Sign out on this phone", false);
             out.setOnClickListener(v -> {
                 Social.signOut(c);
@@ -388,8 +392,14 @@ final class SettingsSheet extends FrameLayout {
         code.setHint(recover ? "Your password" : "Choose a password (8 or more characters)");
         code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         w.addView(code);
+        android.widget.EditText mail = new android.widget.EditText(c);
+        Ui.ink(mail, p);
+        mail.setSingleLine(true);
+        mail.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        mail.setHint("Email, to reset the password (optional)");
+        if (!recover) w.addView(mail);
         dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
-                .setMessage(recover ? null : "A name and a password. There is no email, so keep the password: it is the only way back to your account on a new phone.")
+                .setMessage(recover ? null : "A name and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
                 .setView(w)
                 .setPositiveButton(recover ? "Sign in" : "Make it", (d, i) -> {
                     String n = name.getText().toString().trim();
@@ -408,7 +418,76 @@ final class SettingsSheet extends FrameLayout {
                         build();
                     });
                     if (recover) Social.recover(c, n, pw, done);
-                    else Social.signUp(c, n, pw, done);
+                    else Social.signUp(c, n, pw, mail.getText().toString(), done);
+                })
+                .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /** 5.6: the email on the account, so a forgotten password can be reset by mail. */
+    private void askEmail(Context c) {
+        android.widget.EditText f = new android.widget.EditText(c);
+        Ui.ink(f, p);
+        f.setSingleLine(true);
+        f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        f.setText(Social.email(c));
+        f.setHint("you@example.com");
+        android.widget.FrameLayout w = new android.widget.FrameLayout(c);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        w.addView(f);
+        dialog(c).setTitle("Your email").setMessage("Used only to mail you a code if you forget your password.").setView(w)
+                .setPositiveButton("Save", (d, i) -> Social.setEmail(c, f.getText().toString(), (err, x) -> onMain(() -> {
+                    if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                    build();
+                }))).setNegativeButton("Cancel", null).show();
+    }
+
+    /** 5.6: Forgot password: the email, then the mailed code with a new password. */
+    private void askForgot(Context c) {
+        android.widget.EditText f = new android.widget.EditText(c);
+        Ui.ink(f, p);
+        f.setSingleLine(true);
+        f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        f.setHint("The email on your account");
+        android.widget.FrameLayout w = new android.widget.FrameLayout(c);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        w.addView(f);
+        dialog(c).setTitle("Forgot your password?").setMessage("We mail you a code. It works for 30 minutes.").setView(w)
+                .setPositiveButton("Send the code", (d, i) -> {
+                    String email = f.getText().toString().trim();
+                    Social.forgot(c, email, (err, x) -> onMain(() -> {
+                        if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                        else askReset(c, email);
+                    }));
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void askReset(Context c, String email) {
+        LinearLayout w = new LinearLayout(c);
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        android.widget.EditText code = new android.widget.EditText(c);
+        Ui.ink(code, p);
+        code.setSingleLine(true);
+        code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        code.setHint("The six-digit code");
+        w.addView(code);
+        android.widget.EditText pw = new android.widget.EditText(c);
+        Ui.ink(pw, p);
+        pw.setSingleLine(true);
+        pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pw.setHint("A new password (8 or more characters)");
+        w.addView(pw);
+        dialog(c).setTitle("Check your email").setMessage("If an account has " + email + ", a code is on its way.").setView(w)
+                .setPositiveButton("Set the password", (d, i) -> {
+                    if (pw.getText().length() < 8) {
+                        android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Social.reset(c, email, code.getText().toString(), pw.getText().toString(), (err, x) -> onMain(() -> {
+                        if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                        build();
+                    }));
                 }).setNegativeButton("Cancel", null).show();
     }
 

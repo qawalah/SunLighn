@@ -129,6 +129,76 @@ final class Store {
         return a;
     }
 
+    // ---- email and password reset (5.6)
+
+    /** Sets (or, with null, clears) an account's email; false when another account has it. */
+    boolean setEmail(String id, String email) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement("UPDATE account SET email=? WHERE id=?")) {
+            s.setString(1, email);
+            s.setString(2, id);
+            s.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            if (e.getMessage() != null && e.getMessage().contains("UNIQUE")) return false;
+            throw wrap(e);
+        }
+    }
+
+    String emailOf(String id) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement("SELECT email FROM account WHERE id=?")) {
+            s.setString(1, id);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+    }
+
+    /** Keeps a hashed reset code for the account with this email (30 minutes); false when none has it. */
+    boolean startReset(String email, String code) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement(
+                "UPDATE account SET reset_hash=?, reset_expires=?, reset_tries=0 WHERE email=? AND COALESCE(banned,0)=0")) {
+            s.setString(1, Text.hash(code));
+            s.setLong(2, now() + 30 * 60 * 1000L);
+            s.setString(3, email);
+            return s.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+    }
+
+    /** The account when the code is right and fresh (five tries a code); its password and token are then replaced. */
+    Account finishReset(String email, String code, String password, String newToken) {
+        try (Connection c = open()) {
+            String id;
+            try (PreparedStatement s = c.prepareStatement("SELECT id, reset_hash, reset_expires, reset_tries FROM account WHERE email=?")) {
+                s.setString(1, email);
+                try (ResultSet r = s.executeQuery()) {
+                    if (!r.next() || r.getString(2) == null || r.getLong(3) < now() || r.getInt(4) >= 5) return null;
+                    id = r.getString(1);
+                    if (!r.getString(2).equals(Text.hash(code))) {
+                        try (PreparedStatement u = c.prepareStatement("UPDATE account SET reset_tries=reset_tries+1 WHERE id=?")) {
+                            u.setString(1, id);
+                            u.executeUpdate();
+                        }
+                        return null;
+                    }
+                }
+            }
+            try (PreparedStatement u = c.prepareStatement(
+                    "UPDATE account SET recovery_hash=?, token_hash=?, reset_hash=NULL, reset_expires=0, reset_tries=0 WHERE id=?")) {
+                u.setString(1, Text.hash(password));
+                u.setString(2, Text.hash(newToken));
+                u.setString(3, id);
+                u.executeUpdate();
+            }
+            return account("SELECT " + ACCOUNT_COLS + " FROM account WHERE id=?", id);
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+    }
+
     static final String ACCOUNT_COLS = "id,name,created,handle,COALESCE(bio,''),COALESCE(handle_changed,0),COALESCE(banned,0)";
 
     Account byHandle(String handle) {
@@ -146,6 +216,11 @@ final class Store {
             if (!have.contains("bio")) s.execute("ALTER TABLE account ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
             if (!have.contains("handle_changed")) s.execute("ALTER TABLE account ADD COLUMN handle_changed INTEGER NOT NULL DEFAULT 0");
             if (!have.contains("banned")) s.execute("ALTER TABLE account ADD COLUMN banned INTEGER NOT NULL DEFAULT 0");
+            if (!have.contains("email")) s.execute("ALTER TABLE account ADD COLUMN email TEXT");
+            if (!have.contains("reset_hash")) s.execute("ALTER TABLE account ADD COLUMN reset_hash TEXT");
+            if (!have.contains("reset_expires")) s.execute("ALTER TABLE account ADD COLUMN reset_expires INTEGER NOT NULL DEFAULT 0");
+            if (!have.contains("reset_tries")) s.execute("ALTER TABLE account ADD COLUMN reset_tries INTEGER NOT NULL DEFAULT 0");
+            s.execute("CREATE UNIQUE INDEX IF NOT EXISTS account_email ON account(email) WHERE email IS NOT NULL");
             if (!have.contains("cameras")) s.execute("ALTER TABLE account ADD COLUMN cameras TEXT NOT NULL DEFAULT '[]'");
         }
         List<String[]> todo = new ArrayList<>();

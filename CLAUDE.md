@@ -788,6 +788,9 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.6.0 (2026-12-06)
+Owner: "Can u make the email reset?". Claude's calls (not yet confirmed): an account may have an **email** (optional at **Make an account**, or Settings, Sharing online, **Add an email**). **Forgot password** (in **I have an account**) mails a six-digit code (`POST /api/accounts/forgot`, 30 minutes, five tries, three mails an hour to an address; it answers "sent" whether or not an account has the address); the code and a new password (`/api/accounts/reset`) give the account back with a new token and end the old one. Mail goes out through **Resend**'s HTTP API (`Mailer`): the server needs `RESEND_API_KEY` and `MAIL_FROM` (Fly secrets; a sender on a domain verified in Resend, or `onboarding@resend.dev` which only mails the Resend account's own address); without them reset says it is not set up. Tested with a sink (`ServerTest.aForgottenPasswordIsResetByEmail`). The app is not compiled here.
+
 ## Decisions for 5.5.0 (2026-12-06)
 Owner: "Why does the app generate password for the user, not the users choosing their own passwords? change it". Claude's call (not yet confirmed): **Make an account** asks for a name and a **password** the person chooses (8 to 100 characters); **I have an account** signs in with the name (or handle) and that password. The server keeps the chosen password hashed exactly as typed (`password` in `POST /api/accounts` and `/recover`); no recovery code is made or shown for it. An older app that sends no password still gets a generated code, and a code already given keeps working (`Store.recover` tries both). Not done: changing a password, an email to reset it. Redeploy the server first. Not compiled here.
 

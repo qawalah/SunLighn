@@ -68,7 +68,7 @@ final class Social {
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_handle").remove("people_cache").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("people_cache").apply();
     }
 
     interface Done {
@@ -81,15 +81,19 @@ final class Social {
     }
 
     /** Makes an account (needs a network, once). The recovery code comes back to show once. */
-    static void signUp(Context c, String name, String password, Done cb) {
+    static void signUp(Context c, String name, String password, Done cb) { signUp(c, name, password, "", cb); }
+
+    /** With an email (optional) the password can be reset by mail. */
+    static void signUp(Context c, String name, String password, String email, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null, recovery = null;
             try {
-                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).put("password", password).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).put("password", password).put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 201) {
                     JSONObject o = new JSONObject(r.text());
-                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name")).apply();
+                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
+                            .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
                     recovery = o.optString("recovery", null);
                 } else err = r.error("The account could not be made.");
             } catch (IOException e) {
@@ -98,6 +102,65 @@ final class Social {
                 err = "The server's answer was not understood.";
             }
             cb.done(err, recovery);
+        });
+    }
+
+    static String email(Context c) { return prefs(c).getString("social_email", ""); }
+
+    /** 5.6: puts an email on the account ("" takes it off), so a forgotten password can be reset by mail. */
+    static void setEmail(Context c, String email, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "PUT", "/api/me/email", token(app), new JSONObject().put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status == 200) prefs(app).edit().putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
+                else err = r.error("The email could not be saved.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
+        });
+    }
+
+    /** 5.6: asks the server to mail a six-digit code to the address (it says "sent" whether or not an account has it). */
+    static void forgot(Context c, String email, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "POST", "/api/accounts/forgot", null, new JSONObject().put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status != 200) err = r.error("The code could not be sent.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
+        });
+    }
+
+    /** 5.6: the mailed code and a new password give the account back. */
+    static void reset(Context c, String email, String code, String password, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "POST", "/api/accounts/reset", null, new JSONObject().put("email", email.trim()).put("code", code.trim())
+                        .put("password", password).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status == 200) {
+                    JSONObject o = new JSONObject(r.text());
+                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
+                            .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
+                } else err = r.error("That code is wrong or has run out.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
         });
     }
 

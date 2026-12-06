@@ -22,6 +22,7 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `PUBLIC_URL` | `http://localhost:8080` | the address people reach it by (links, og:image, sitemap) |
 | `APP_LINK` | the existing share page | the page that opens a shot in the app |
 | `ADMIN_TOKEN` | empty (admin off) | header `X-Admin-Token` for hide / unhide |
+| `RESEND_API_KEY`, `MAIL_FROM` | empty (reset by email off) | password reset mail through resend.com; `MAIL_FROM` like `SunWhere <hello@yourdomain.com>` on a domain verified there |
 | `TRUST_PROXY` | false | true behind Fly or any proxy: the client's address comes from `Fly-Client-IP` / `X-Forwarded-For` |
 | `HOLD_SECONDS` | 600 | a new account's listed guides show in city pages after this long |
 
