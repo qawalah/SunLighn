@@ -780,6 +780,18 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.0.2 (2026-12-07)
+Owner, with the Debug page of a Seville plan that kept two of eight ideas: "i dont believe it was not able to find only two
+shots there is something wrong". That plan was made before 4.27 (its working has no "moved along the line" or "whole range
+tried"), but two causes were still there. Claude's calls (not yet confirmed):
+- **A narrow street is not a building**: the map's colours judge a 25 m square, and in an old town most of it round a street
+  is roofs, so nearly every street spot read "inside a building". When the buildings' outlines could be read they decide
+  alone (`Ground.inBuilding`), in the planner and in Find the spot; the colours only when they could not.
+- **A wider search round a blocked spot** (`Planner.alternates`, `ALONG_TRIES` 6 → 30): on the horizon, behind you or at any
+  height, every 30 m or so of the distances that work, nearest first, and a little to either side of the line (1.5° and 3°
+  on the horizon, the body just beside the subject; 5° and 10° behind you). The checks are remembered per place (~10 m) while
+  a plan is made, so the days that share a place are not checked again. On the top or middle, unchanged (it must be on the line).
+
 ## Decisions for 5.0.1 (2026-12-04)
 Owner, with How you want it on the phone (the four choices as viewfinder pictures, "Lined up" tags over them): "Make the
 graphics much simpler, no need for viewfinder views, and you're showing lined up pill that is taking a lot of space".

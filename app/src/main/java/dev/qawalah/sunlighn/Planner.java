@@ -329,7 +329,7 @@ final class Planner {
         s.lens = Spots.lens(lens[0], lens[1], i.height, s.spot().dist, false);
         r.shot = s;
         r.trace += "\n  → " + all.size() + " days work" + (bad.isEmpty() ? "" : ", " + bad.size() + " spots ruled out on the ground")
-                + (moved > 0 ? ", moved along the line to a clear spot" : "");
+                + (moved > 0 ? ", moved along the line (or just beside it) to a clear spot" : "");
         return r;
     }
 
@@ -368,8 +368,8 @@ final class Planner {
         return plan;
     }
 
-    /** At most this many other places along a failed spot's line are tried (each a check on the ground). */
-    static final int ALONG_TRIES = 6;
+    /** At most this many other places round a failed spot are tried (each a check on the ground; 6 until 5.0.2). */
+    static final int ALONG_TRIES = 30;
 
     /**
      * 4.27: other places for a day's spot that failed on the ground, nearest first. With the body on the horizon, behind
@@ -380,13 +380,26 @@ final class Planner {
     static List<Spots.Spot> alternates(Idea i, Spots.Ask a, Spots.Spot s, TimeZone tz) {
         List<Spots.Spot> out = new ArrayList<>();
         if (!a.heightSetsDistance()) {
-            double[] f = {0.8, 1.25, 0.65, 1.5, 0.5, 1.8, 0.4, 2.2};
-            for (double k : f) {
-                double d = s.dist * k;
-                if (d < a.dMin - 1e-6 || d > a.dMax + 1e-6 || d < Spots.NEAREST) continue;
-                double[] at = Astro.destination(i.lat, i.lon, s.bearing, d);
-                Spots.Spot o = new Spots.Spot(s.timeMs, s.alt, s.bodyAz, s.bearing, at[0], at[1], s.lit, s.rises);
-                o.dist = d;
+            // 5.0.2 (owner's Seville plan): six places on one line all fell in old-town streets a building hides. Every
+            // 30 m or so of the distances that work, nearest the first first, and a little to either side: on the horizon
+            // the body may sit just beside the subject (1.5° and 3°); behind you it only lights it (5° and 10°)
+            double lo = Math.max(Spots.NEAREST, a.dMin), hi = Math.max(lo, a.dMax);
+            double step = Math.max(30, (hi - lo) / 24);
+            double[] sides = a.behindYou ? new double[]{0, 5, -5, 10, -10} : new double[]{0, 1.5, -1.5, 3, -3};
+            List<double[]> tries = new ArrayList<>();         // {cost, distance, turn}
+            for (double d = lo; d <= hi + 1e-6; d += step) {
+                for (double turn : sides) {
+                    if (turn == 0 && Math.abs(d - s.dist) < step / 2) continue;
+                    double cost = Math.abs(d - s.dist) / Math.max(1, s.dist) + Math.abs(turn) / (a.behindYou ? 20 : 6);
+                    tries.add(new double[]{cost, d, turn});
+                }
+            }
+            tries.sort((x, y) -> Double.compare(x[0], y[0]));
+            for (double[] t : tries) {
+                double bearing = (s.bearing + t[2] + 360) % 360;
+                double[] at = Astro.destination(i.lat, i.lon, bearing, t[1]);
+                Spots.Spot o = new Spots.Spot(s.timeMs, s.alt, s.bodyAz, bearing, at[0], at[1], s.lit, s.rises);
+                o.dist = t[1];
                 o.near = s.near;
                 o.far = s.far;
                 out.add(o);
@@ -576,9 +589,10 @@ final class Planner {
     static String problem(android.content.Context c, Idea i, Spots.Spot s) {
         int g = Ground.at(s.lat, s.lon, c.getPackageName());
         if (g == Ground.WATER) return "This spot is on water";
-        if (g == Ground.BUILDING) return "This spot is inside a building";
         Buildings.Area area = Buildings.loadNow(c, s.lat, s.lon, i.lat, i.lon, true);
-        if (Buildings.standsIn(area, s.lat, s.lon, 2)) return "This spot is inside a building";
+        // 5.0.2 (owner's Seville plan: six of eight left out): the map's colours read a narrow old-town street as "inside
+        // a building" (most of the 25 m round it is roofs); the buildings' real outlines decide when they are known
+        if (Ground.inBuilding(g, area != null, Buildings.standsIn(area, s.lat, s.lon, 2))) return "This spot is inside a building";
         if (!Buildings.on(c)) return null;
         Buildings.Cover cover = Buildings.cover(area, s.lat, s.lon, i.lat, i.lon, i.height);
         return Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits) ? Buildings.coverWords(cover) : null;
@@ -1107,9 +1121,15 @@ final class Planner {
         double[] range = r.range();
         // 4.9: on foot, a spot is kept only when no building hides the subject's part the shot is about;
         // 4.11.1 (owner: "still suggesting places in the water"): and only when it is on land, not in a building
+        java.util.Map<String, Boolean> seen = new java.util.HashMap<>();   // 5.0.2: the days share their places (~10 m)
         Sight view = fake != null || r.drone ? null : (i, s) -> {
+            String key = System.identityHashCode(i) + ":" + Math.round(s.lat * 1e4) + ":" + Math.round(s.lon * 1e4);
+            Boolean ok = seen.get(key);
+            if (ok != null) return ok;
             progress.detail("Checking " + i.name + "'s spot: on land, and nothing in the way");
-            return problem(c, i, s) == null;
+            ok = problem(c, i, s) == null;
+            seen.put(key, ok);
+            return ok;
         };
         Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy, view);
         if (p.shots.isEmpty() && !a.ideas.isEmpty()) {

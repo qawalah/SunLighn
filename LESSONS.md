@@ -329,3 +329,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A list that the app draws in its own screen opens behind a dialog.** Inside a dialog use a system list (an AlertDialog
   with single-choice items), and make an either/or switch restyle itself at the tap, since nothing rebuilds a dialog
   (owner: the sensor list "appears beneath", the switch "not clear it switched", 2026-11-29). (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **Judge a place by the finest data you have, not a coarse picture of it.** The planner asked a map tile's colours whether
+  a spot stood in a building, over a 25 m square: in Seville's old town every street is narrower than that, so six of eight
+  ideas were "inside a building or behind one". The buildings' outlines were already read for the same spot. When a check
+  rejects nearly everything, look at what it measures before widening the search. (2026-12-07) → DevStore
