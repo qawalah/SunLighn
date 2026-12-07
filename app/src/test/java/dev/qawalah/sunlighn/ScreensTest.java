@@ -1521,6 +1521,12 @@ public class ScreensTest {
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
             assertNotNull(find("More choices ▾"));
             assertNull("the sliders are folded", findOrNull("Where it sits on the subject"));
+            // 5.8: How you want it's four ready-made choices are a quick edit here
+            assertNotNull("the four choices", find("Silhouette"));
+            assertNotNull(find("Lit by low sun"));
+            click(describedFrom("Silhouette"));
+            idle();
+            assertNotNull("Silhouette is chosen", describedFrom("Silhouette, chosen"));
             shot("46-flow-edit");
             click(find("More choices ▾"));
             idle();

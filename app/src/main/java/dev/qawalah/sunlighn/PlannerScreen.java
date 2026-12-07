@@ -1392,6 +1392,58 @@ final class PlannerScreen extends FrameLayout {
         return "Nothing works at " + side + " on your days: try the other side of the day, or where it sits.";
     }
 
+    /** 5.8: which of the four ready-made choices the edited shot is now, or -1. */
+    static int presetOf(Planner.Idea d, boolean rises) {
+        if (d.behindYou) return Presets.LIT;
+        if (d.sits == Spots.ON_TOP) return Presets.ON_TOP;
+        if (d.sits == Spots.MIDDLE) return Presets.SILHOUETTE;
+        if (d.sits == Spots.HORIZON && !rises) return Presets.SETTING;
+        return -1;
+    }
+
+    /**
+     * 5.8: a ready-made choice put on the edited shot. On the top or middle the distance is where the body stands at the
+     * middle of the choice's heights, moved to the nearest that works on the trip's days; on the horizon or behind you
+     * the heights are set and the distance kept. Sunset behind takes the evening side.
+     */
+    void applyPreset(Planner.Idea d, int k, boolean rises, double[] cam) {
+        double keep = Math.sqrt(Math.max(1, d.distLo) * Math.max(1, d.distHi));
+        int[] s = Presets.SITS[k];
+        d.behindYou = s[0] == 1;
+        if (!d.behindYou) d.sits = s[1];
+        if (k == Presets.SETTING) editRises = false;
+        editWant = 0;
+        boolean coupled = !d.behindYou && (d.sits == Spots.ON_TOP || d.sits == Spots.MIDDLE);
+        if (!coupled) {
+            d.lo = Presets.HEIGHTS[k][0];
+            d.hi = Presets.HEIGHTS[k][1];
+            setDistance(d, keep);
+            return;
+        }
+        double want = (Presets.HEIGHTS[k][0] + Presets.HEIGHTS[k][1]) / 2.0;
+        double m = distanceFor(d, want);
+        boolean side = editRises != null ? editRises : rises;
+        java.util.List<Double> ok = workingDistances(d, side, cam);
+        if (!ok.isEmpty()) {
+            double v = sliderAt(m), best = ok.get(0);
+            for (double o : ok) if (Math.abs(o - v) < Math.abs(best - v)) best = o;
+            m = distAt(best);
+        }
+        setDistance(d, m);
+    }
+
+    /** The distance at which the body on the subject's top or middle stands {@code alt} degrees up (the closer, the higher). */
+    static double distanceFor(Planner.Idea d, double alt) {
+        double lo = Spots.NEAREST, hi = Math.max(lo + 1, d.maxDist > 0 ? d.maxDist : 10000);
+        if (FrameMath.targetAlt(d.sits, d.height, hi, -FrameMath.EYE) >= alt) return hi;
+        if (FrameMath.targetAlt(d.sits, d.height, lo, -FrameMath.EYE) <= alt) return lo;
+        for (int n = 0; n < 50; n++) {
+            double mid = Math.sqrt(lo * hi);
+            if (FrameMath.targetAlt(d.sits, d.height, mid, -FrameMath.EYE) > alt) lo = mid; else hi = mid;
+        }
+        return Math.sqrt(lo * hi);
+    }
+
     private static double distAt(double v) { return 20 * Math.pow(500, v / 100); }
 
     private static double sliderAt(double metres) { return 100 * Math.log(Math.max(20, metres) / 20) / Math.log(500); }
@@ -1517,11 +1569,19 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout simple = new LinearLayout(c);
         simple.setOrientation(LinearLayout.VERTICAL);
         String body0 = d.moon ? "Moon" : "Sun";
+        // 5.8 (owner: "show these 4 options for a quick edit of the shot from the AI planner"): How you want it's four
+        // ready-made choices first; a tap sets the side, where it sits, the side of the day and the height, then the answer
+        simple.addView(Presets.grid(c, p, d.moon, presetOf(d, rises), k -> {
+            applyPreset(d, k, rises, cam);
+            redrawEdit();
+        }));
+        LinearLayout.LayoutParams segL = new LinearLayout.LayoutParams(-1, -2);
+        segL.topMargin = Ui.dp(c, 14);
         simple.addView(Ui.segmented(c, p, new String[]{d.moon ? "Moonset" : "Sunset", d.moon ? "Moonrise" : "Sunrise"}, rises ? 1 : 0, k -> {
             editRises = k == 1;
             editWant = 0;
             redrawEdit();
-        }));
+        }), segL);
         if (!found.isEmpty()) {
             String[] dayWords = new String[found.size()];
             int pick = 0;

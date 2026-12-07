@@ -5398,124 +5398,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 5.0: the choices folded under More choices on How you want it (the presets show first). */
     private boolean findMore;
 
-    /** 5.0: the ready-made choices: {behind (0 subject, 1 you), where it sits, light, lo, hi}. */
-    private static final int[][] PRESET_SITS = {
-            {0, Spots.ON_TOP, Spots.ANY}, {0, Spots.MIDDLE, Spots.ANY}, {0, Spots.HORIZON, Spots.SETS}, {1, Spots.ON_TOP, Spots.ANY}};
-    private static final float[][] PRESET_HEIGHTS = {{3, 8}, {2, 8}, {0, 4}, {2, 10}};
-
-    private String[] presetNames(String bn) {
-        boolean moon = flow.moon;
-        return new String[]{(moon ? "Moon" : "Sun") + " on top", "Silhouette", moon ? "Moonset behind" : "Sunset behind",
-                moon ? "Moonlit" : "Lit by low sun"};
-    }
-
     /** Which preset the choices match now, or -1. */
     private int presetNow() {
-        for (int i = 0; i < PRESET_SITS.length; i++) {
-            int[] k = PRESET_SITS[i];
+        for (int i = 0; i < Presets.SITS.length; i++) {
+            int[] k = Presets.SITS[i];
             if (findBehind != k[0] || findLight != k[2]) continue;
             if (k[0] == 1 || findSits == k[1]) return i;
         }
         return -1;
     }
 
-    /** The four ready-made choices as pictures, two by two; the one the choices match is ringed. */
+    /** The four ready-made choices as pictures, two by two (`Presets`); the one the choices match is ringed. */
     private View findPresets(String bn) {
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        String[] names = presetNames(bn);
-        int on = presetNow();
-        LinearLayout row = null;
-        for (int i = 0; i < names.length; i++) {
-            if (i % 2 == 0) {
-                row = new LinearLayout(this);
-                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
-                if (i > 0) rl.topMargin = Ui.dp(this, 8);
-                grid.addView(row, rl);
-            }
-            final int k = i;
-            LinearLayout tile = new LinearLayout(this);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 6));
-            tile.setBackground(Ui.shape(this, p.panel, k == on ? p.accent : p.line, 16, false));
-            View pic = presetPicture(k);
-            pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            tile.addView(pic, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
-            TextView name = Ui.text(this, names[k], 13.5f, k == on ? 700 : 500, k == on ? p.text : p.muted);
-            name.setGravity(Gravity.CENTER);
-            name.setSingleLine(true);
-            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
-            nl.topMargin = Ui.dp(this, 4);
-            tile.addView(name, nl);
-            tile.setClickable(true);
-            Ui.pressable(tile);
-            tile.setContentDescription(names[k] + (k == on ? ", chosen" : ""));
-            tile.setOnClickListener(v -> {
-                int[] c = PRESET_SITS[k];
-                findBehind = c[0];
-                if (c[0] == 0) findSits = c[1];
-                findLight = c[2];
-                findLo = PRESET_HEIGHTS[k][0];
-                findHi = PRESET_HEIGHTS[k][1];
-                findFixed = false;
-                findChanged();
-            });
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i % 2 == 1) tl.setMarginStart(Ui.dp(this, 8));
-            row.addView(tile, tl);
-        }
-        return grid;
-    }
-
-    /**
-     * A preset's picture (5.0.1, owner: "make the graphics much simpler, no viewfinder views", the Lined up tag took the
-     * room): a plain drawing, a horizon, the subject and the body where the preset puts it.
-     */
-    private View presetPicture(int k) {
-        final int ink = p.text, line = p.line, body = p.accent, bg = p.panel;
-        final boolean moon = flow.moon;
-        return new View(this) {
-            final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(android.graphics.Canvas cv) {
-                float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
-                float ground = h * 0.78f, cx = w / 2f;
-                float tw = 12 * d, th = h * 0.42f;                         // the subject: a slim tower
-                float r = 9 * d;                                           // the body
-                float bx = cx, by;
-                switch (k) {
-                    case 0: by = ground - th - r; break;                   // on top
-                    case 1: by = ground - th * 0.5f; r = 14 * d; break;    // behind the middle: a silhouette
-                    case 2: bx = cx + 30 * d; by = ground; break;          // setting on the horizon, beside it
-                    default: bx = 14 * d; by = ground - 6 * d; break;      // low, behind you: it lights the subject
-                }
-                paint.setStyle(android.graphics.Paint.Style.FILL);
-                paint.setColor(body);
-                if (k == 2) {
-                    cv.save();
-                    cv.clipRect(0, 0, w, ground);
-                    cv.drawCircle(bx, by, r * 1.2f, paint);
-                    cv.restore();
-                } else if (k == 3) {
-                    paint.setStrokeWidth(1.5f * d);
-                    paint.setStyle(android.graphics.Paint.Style.STROKE);
-                    cv.drawLine(bx + r + 3 * d, by - 2 * d, cx - tw / 2 - 4 * d, ground - th * 0.6f, paint);
-                    paint.setStyle(android.graphics.Paint.Style.FILL);
-                    cv.drawCircle(bx, by, r * 0.8f, paint);
-                } else cv.drawCircle(bx, by, r, paint);
-                if (moon && k != 3) {                                     // the moon: a crescent's bite
-                    paint.setColor(bg);
-                    if (k == 2) { cv.save(); cv.clipRect(0, 0, w, ground); }
-                    cv.drawCircle(bx + r * 0.55f, by - r * 0.35f, r * (k == 2 ? 1.0f : 0.85f), paint);
-                    if (k == 2) cv.restore();
-                }
-                // the subject: lit in the body's colour when the light comes from behind you
-                paint.setColor(k == 3 ? body : ink);
-                cv.drawRect(cx - tw / 2, ground - th, cx + tw / 2, ground, paint);
-                paint.setColor(line);
-                paint.setStrokeWidth(Math.max(1, d));
-                cv.drawLine(8 * d, ground, w - 8 * d, ground, paint);
-            }
-        };
+        return Presets.grid(this, p, flow.moon, presetNow(), k -> {
+            int[] c = Presets.SITS[k];
+            findBehind = c[0];
+            if (c[0] == 0) findSits = c[1];
+            findLight = c[2];
+            findLo = Presets.HEIGHTS[k][0];
+            findHi = Presets.HEIGHTS[k][1];
+            findFixed = false;
+            findChanged();
+        });
     }
 
     private LinearLayout.LayoutParams pictureParams(int topDp) {
