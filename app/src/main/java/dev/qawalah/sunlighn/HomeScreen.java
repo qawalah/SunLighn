@@ -434,6 +434,142 @@ final class HomeScreen extends FrameLayout {
         a.start();
     }
 
+    // ---- 5.8 (owner: "use impeccable to animate the Home screen too") ----
+    // One authored moment, once a launch: the cover's sun (or moon) arcs in from beyond the corner and settles, and the
+    // contents settle in under it, top to bottom (each 14 dp up and faded in, at most 300 ms of delay in all). It plays
+    // the first time Home is seen (after the first guide, if one is over it), never again until the app starts afresh,
+    // so going back to Home never waits on it. With the phone's animations off, or under the screen tests, nothing moves.
+
+    /** Played this launch already. */
+    private static boolean entered;
+    /** 0..1: how far the cover's body has come into its corner (1: settled). */
+    private float rise = 1f;
+
+    /** The screen tests leave it off (their pictures are of the settled page); {@code HomeMotionTest} turns it on. */
+    static boolean entranceInTests;
+
+    private static boolean entranceOn() {
+        return android.animation.ValueAnimator.areAnimatorsEnabled()
+                && (entranceInTests || !"robolectric".equals(android.os.Build.FINGERPRINT));
+    }
+
+    @Override public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (visible) post(this::maybeEnter);
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        post(this::maybeEnter);             // when attached, the window is not yet "shown": look again a frame later
+    }
+
+    /** Plays the entrance the first time Home is really on screen (not hidden under a guide or a page). */
+    private void maybeEnter() {
+        if (entered || content.getChildCount() == 0 || !isShown()) return;
+        entered = true;
+        if (entranceOn()) entrance();
+    }
+
+    private final java.util.List<View> entering = new java.util.ArrayList<>();
+    private long enteredAt;
+    private static final long DISC_MS = 900, ROW_MS = 460, ROW_FIRST = 140, ROW_STEP = 28, ROW_MAX_DELAY = 300;
+
+    /** Starts the entrance; each frame is set from the clock ({@link #enterFrame}), so it can be checked frame by frame. */
+    private void entrance() {
+        collectEntering();
+        enteredAt = android.os.SystemClock.uptimeMillis();
+        enterFrame.run();
+    }
+
+    private void collectEntering() {
+        entering.clear();
+        if (wide) {
+            entering.add(mast);
+            collect(content, entering);
+        } else {
+            for (int i = 0; i < content.getChildCount(); i++) entering.add(content.getChildAt(i));
+        }
+    }
+
+    private final Runnable enterFrame = new Runnable() {
+        @Override public void run() {
+            boolean more = pose(android.os.SystemClock.uptimeMillis() - enteredAt);
+            if (more && isAttachedToWindow()) postOnAnimation(this);
+            else finishEntrance();
+        }
+    };
+
+    /** The entrance at {@code t} ms: the disc on its arc, each row faded and lifted; false once all is settled. */
+    private boolean pose(long t) {
+        boolean more = false;
+        if (disc.getParent() != null) {
+            rise = expo(t / (float) DISC_MS);
+            more = rise < 1f;
+            disc.invalidate();
+        } else {
+            rise = 1f;
+        }
+        float lift = Ui.dp(getContext(), 14);
+        for (int i = 0; i < entering.size(); i++) {
+            long delay = ROW_FIRST + Math.min(i * ROW_STEP, ROW_MAX_DELAY);
+            float u = expo((t - delay) / (float) ROW_MS);
+            View v = entering.get(i);
+            v.setAlpha(Math.min(1f, u * 1.4f));           // shown a little before it has finished moving
+            v.setTranslationY(lift * (1f - u));
+            if (u < 1f) more = true;
+        }
+        return more;
+    }
+
+    /** For {@code HomeMotionTest}: the entrance as it stands {@code t} ms in (no clock, no frames). */
+    boolean poseForTest(long t) {
+        if (entering.isEmpty()) collectEntering();
+        return pose(t);
+    }
+
+    /** Everything in its place, fully shown (also when Home goes before the entrance ends). */
+    private void finishEntrance() {
+        rise = 1f;
+        for (View v : entering) {
+            v.setAlpha(1f);
+            v.setTranslationY(0f);
+        }
+        entering.clear();
+        disc.invalidate();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(enterFrame);
+        finishEntrance();
+        super.onDetachedFromWindow();
+    }
+
+    /** Exponential ease-out: a confident arrival, no bounce (0 before it starts, 1 once done). */
+    private static float expo(float v) {
+        if (v <= 0f) return 0f;
+        return v >= 1f ? 1f : 1f - (float) Math.pow(2, -10 * v);
+    }
+
+    /** Wide: the rule, then each column's rows in turn (left, right), so the page fills as it reads. */
+    private static void collect(LinearLayout content, java.util.List<View> order) {
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View v = content.getChildAt(i);
+            if (v instanceof LinearLayout && ((LinearLayout) v).getOrientation() == LinearLayout.HORIZONTAL
+                    && ((LinearLayout) v).getChildCount() >= 2) {
+                LinearLayout cols = (LinearLayout) v;
+                for (int k = 0; k < cols.getChildCount(); k++) {
+                    View col = cols.getChildAt(k);
+                    if (col instanceof LinearLayout && ((LinearLayout) col).getChildCount() > 0) {
+                        LinearLayout cl = (LinearLayout) col;
+                        for (int j = 0; j < cl.getChildCount(); j++) order.add(cl.getChildAt(j));
+                    }
+                }
+            } else {
+                order.add(v);
+            }
+        }
+    }
+
     private static int mix(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
         return android.graphics.Color.argb(
@@ -476,7 +612,6 @@ final class HomeScreen extends FrameLayout {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(c, compact ? 6 : 9), 0, Ui.dp(c, compact ? 6 : 9));        // 3.24: four modes and Continue on one screen
         row.setClickable(true);
-        Ui.pressable(row);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView name = Ui.text(c, Flow.toolName(tool), 19, 600, p.text);
@@ -503,6 +638,23 @@ final class HomeScreen extends FrameLayout {
         } else {
             row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46)));
         }
+        // 5.8: pressed, the row sinks a little (as every card) and its icon leans 5 dp the way the tool goes
+        final View mark = row.getChildAt(row.getChildCount() - 1);
+        final float lean = Ui.dp(c, 5);
+        row.setOnTouchListener((view, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(0.98f).scaleY(0.98f).setDuration(100).start();
+                    mark.animate().translationX(lean).setDuration(120).start();
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                    mark.animate().translationX(0f).setDuration(220).start();
+                    break;
+            }
+            return false;
+        });
         row.setContentDescription(Flow.toolName(tool));
         row.setOnClickListener(v -> host.startTool(tool));
         target.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -706,6 +858,12 @@ final class HomeScreen extends FrameLayout {
         }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float r = getWidth(), cx = getWidth(), cy = 0;
+            if (rise < 1f) {                                     // 5.8: arriving from beyond the corner, on an arc
+                float u = 1f - rise;
+                drawBody(cv, cx + 0.9f * r * u, cy - 0.9f * r * u + 0.18f * r * (float) Math.sin(Math.PI * rise), r,
+                        moon, p.accent);
+                return;
+            }
             if (morph <= 0) {
                 drawBody(cv, cx, cy, r, moon, p.accent);
                 return;

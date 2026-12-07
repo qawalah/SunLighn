@@ -795,6 +795,17 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.9.0 (2026-12-07)
+Owner: "use impeccable to animate the Home screen too" (after the planner's 5.7.2 scene). Claude's calls (not yet confirmed):
+- **One entrance, once a launch** (`HomeScreen.entrance`, `pose`): the cover's disc swings down into its corner from past the
+  screen's edge on a slight arc (900 ms), and Home's rows settle in from the top, each faded up and lifted 14 dp into place
+  (460 ms, 28 ms apart, the last starting by 440 ms); exponential ease-out, no bounce. Coming back to Home (a tab, Back, a
+  restart of the screen) shows it still: Home is where you work from, so it never makes you wait twice.
+- **A press answers**: a tool's row sinks a little (98%) and its icon steps 5 dp towards where it leads; both come back on
+  letting go.
+- With animations off nothing moves. The frames are drawn by `HomeMotionTest` to `app/build/screens/home-entrance.png`, and
+  it checks every row ends fully shown and in place.
+
 ## Decisions for 5.8.0 (2026-12-07)
 Owner: "I want the AI planner to try harder, and widen the search much more; also I asked it to find a famous street and
 when the sun/moon lines up, it was not able to do so; additionally I want it to self learn from user planned shots in the
