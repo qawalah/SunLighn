@@ -469,7 +469,7 @@ final class PlannerScreen extends FrameLayout {
     private void renderWorking() {
         Context c = getContext();
         anim = new PlannerAnim(c, p, request != null && request.bodies == 1);
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 168));
         al.topMargin = Ui.dp(c, 12);
         body.addView(anim, al);
         stepsBox = new LinearLayout(c);
@@ -517,7 +517,7 @@ final class PlannerScreen extends FrameLayout {
             rl.topMargin = Ui.dp(c, i == 0 ? 4 : 12);
             stepsBox.addView(row, rl);
         }
-        if (anim != null) anim.setStep(Math.max(0, steps.size() - 2));   // the city first, then Claude's steps
+        if (anim != null) anim.setStep(steps.size() - 1);   // 5.7: one stage a step, the city first
         main.removeCallbacks(tick);
         main.postDelayed(tick, 1000);
     }

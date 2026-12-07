@@ -97,7 +97,7 @@ what they reach together and each shot says which camera and its own setting, "3
 words, **Already planned?** (4.5: your plans; a planned place that can be photographed joins on its day, a planned time
 gets no shot)), **Make the plan**; a **microphone** beside each text field (4.5: the phone's own voice typing) and a
 **speaker** key in the head (**Read aloud**: the steps, the question and the plan spoken; speaking turns it on); while it
-works, a scene (`PlannerAnim`: the body on its arc, pins dropping, lines to the body) over the **steps** (done ones ticked,
+works, a scene (`PlannerAnim`, 5.7: the city sliding past right to left, each stage's drawn icon sliding in on a paper disc, a roamer per stage: a hovering magnifier, pins dropping, the body on its arc, numbered pins) over the **steps** (done ones ticked,
 the one under way with what it is doing and its seconds); Claude asks one question back only when it must (a dropdown of its answers, or your words, Go on).
 The plan: the shots **in time order** under a heading per day (4.11, owner; Sun shots and Moon shots were two groups until
 then), each a card with **the landmark's photo** across its top (4.11, `Landmarks.java`: free photos from Wikipedia and
@@ -787,6 +787,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.7.0 (2026-12-07)
+Owner, with the AI planner's working screen: "I want drawn icons of each stage sliding in from right to left, and other elements roaming around, like sliding buildings, a hover magnifier, a map icon, for each stage". Claude's calls (not yet confirmed):
+- **The city slides past** (`PlannerAnim`): two layers of skyline moving right to left (the far one at half the speed), the near one with spires and domes; small muted line icons (a map, a pin, a magnifier, a calendar) drift across the sky.
+- **One drawn icon per stage**, in the app's line style (24-unit grid, 1.8 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
+- **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
+- The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
 
 ## Decisions for 5.6.0 (2026-12-06)
 Owner: "Can u make the email reset?". Claude's calls (not yet confirmed): an account may have an **email** (optional at **Make an account**, or Settings, Sharing online, **Add an email**). **Forgot password** (in **I have an account**) mails a six-digit code (`POST /api/accounts/forgot`, 30 minutes, five tries, three mails an hour to an address; it answers "sent" whether or not an account has the address); the code and a new password (`/api/accounts/reset`) give the account back with a new token and end the old one. Mail goes out through **Resend**'s HTTP API (`Mailer`): the server needs `RESEND_API_KEY` and `MAIL_FROM` (Fly secrets; a sender on a domain verified in Resend, or `onboarding@resend.dev` which only mails the Resend account's own address); without them reset says it is not set up. Tested with a sink (`ServerTest.aForgottenPasswordIsResetByEmail`). The app is not compiled here.
