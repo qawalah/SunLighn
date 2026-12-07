@@ -773,10 +773,10 @@ final class PlannerScreen extends FrameLayout {
         });
         Ui.IconButton edit = new Ui.IconButton(c, p, Ui.Icon.EDIT, "Edit " + i.name);
         edit.setOnClickListener(v -> openEdit(shot, false));
-        top.addView(edit);
+        if (!i.street) top.addView(edit);           // 5.8: a street has no heights or distance to edit: its line is the shot
         top.addView(remove);
         card.addView(top);
-        String sits = i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
+        String sits = i.street ? "straight down the street" : i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
                 ? "behind its middle" : i.sits == Spots.HEIGHT ? "behind it" : "just on top";
         // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
         Cameras.Camera which = Cameras.forLens(request.cameras, shot.lens);
@@ -802,7 +802,7 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
-        card.addView(hr, hl2);
+        if (!i.street) card.addView(hr, hl2);
         // 4.22: the forecast at the shot's hour (up to 16 days ahead), live
         Ui.Note sky = Weather.note(c, p, i.lat, i.lon, sp.timeMs, tz, i.moon, p.muted);
         LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);

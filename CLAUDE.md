@@ -173,6 +173,7 @@ are never in one list. Saved and Settings are on Home.
   `.sunwhere` file (plain text: each shot's name and its `sunwhere://shot?d=` link), sent through the share menu and opened
   from a chat, a file manager or Saved, Open a file (tested); `RangeBar.java` the two-thumb slider; `UserBuildings.java` the
   buildings the owner added.
+- `Taste.java` (5.8) the shots planned by hand, said to Claude with every plan so it learns their taste.
 - `Planner.java` (4.2) the AI planner: Claude's half (`prompt`, a hand-written `schema`, `parse`, `ask`; `fake` for the
   tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
   `Cameras.java` your cameras (a phone's zooms, or a sensor and lenses, all said in full-frame mm), kept on the phone and in
@@ -794,6 +795,25 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.8.0 (2026-12-07)
+Owner: "I want the AI planner to try harder, and widen the search much more; also I asked it to find a famous street and
+when the sun/moon lines up, it was not able to do so; additionally I want it to self learn from user planned shots in the
+future as well". Claude's calls (not yet confirmed):
+- **Streets** (`Idea.street`, `toLat/toLon`, `Planner.streetDays`, `streetWhy`): Claude may give a straight street, avenue,
+  bridge or path with both ends of its straight stretch (`street`, `street_end_lat/lon` in the schema); the app finds the
+  moments the body stands straight down it (`Astro.searchAll` from either end towards the other), in the height range,
+  rising or setting. You stand at one end; the far end is the shot's subject; it is saved as a Line up a street shot.
+  No view or ground check (the street is the view), no Height or Edit keys on its card. When it does not line up on the
+  trip's days, Left out says the next dates it does ("next May 28 and Jul 12"). `PlannerStreetTest` (42nd Street in late May).
+- **Trying harder**: Claude is asked for 8 to 16 ideas (was 4 to 12) and told to offer several angles; an idea that fails as
+  asked, even with the camera's whole range, is tried once more by itself, widened (any height from the horizon to 20°, on
+  the top or middle: anywhere behind it, any distance the camera frames), **its light kept** (a sunset stays a sunset); the
+  plan's note says how many were widened. A spot's view is checked on up to 20 days an idea (was 8).
+- **Learning from your shots** (`Taste.java`): with every new plan Claude is sent, as words, up to 12 shots planned by hand
+  (saved from the three tools; not the planner's own, which keep its idea), the plan's city first: the subject, its kind and
+  height, sun or moon, the side of the day, how high, how far, behind the subject or behind you, the tool. Claude is told to
+  lean its ideas that way unless the words say otherwise. Nothing is trained; it stays on the phone except in that request.
+
 ## Decisions for 5.7.1 (2026-12-07)
 Owner, with the Debug page of a Seville plan that kept two of eight ideas: "i dont believe it was not able to find only two
 shots there is something wrong". That plan was made before 4.27 (its working has no "moved along the line" or "whole range

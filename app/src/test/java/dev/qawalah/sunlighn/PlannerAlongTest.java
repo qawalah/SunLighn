@@ -147,7 +147,9 @@ public class PlannerAlongTest {
         i.hi = 62;
         i.light = Spots.SETS;
         Planner.Plan narrow = Planner.assemble(Collections.singletonList(i), FIRST, 3, A7C, SEVILLE, new ArrayList<>(), null);
-        assertEquals(0, narrow.shots.size());
+        // 5.8: the idea is widened by itself before it is left out (its light kept)
+        assertEquals(1, narrow.shots.size());
+        assertEquals(1, narrow.widenedOne);
         java.util.List<Planner.Idea> wide = Planner.widened(Collections.singletonList(i), A7C);
         assertEquals(Spots.ANY, wide.get(0).light);
         assertEquals(Spots.HEIGHT, wide.get(0).sits);

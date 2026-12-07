@@ -48,7 +48,7 @@ final class Planner {
     static final String[] LIGHT_WORDS = {"any", "sunset", "sunrise"};
     /** Two shots closer in time than this cannot both be made. */
     static final long APART = 90 * 60000L;
-    static final int MAX_IDEAS = 12;
+    static final int MAX_IDEAS = 16;    // 12 until 5.8 (owner: "try harder")
 
     /** What the form says. */
     static final class Request {
@@ -84,6 +84,8 @@ final class Planner {
         /** A change asked of the plan before (null: a new plan), with the ideas it had. */
         String change;
         List<Idea> before;
+        /** 5.8 (owner: "self learn from user planned shots"): the shots they planned by hand, in words ({@link Taste}). */
+        String taste = "";
     }
 
     /** One subject and how Claude would shoot it. */
@@ -111,6 +113,11 @@ final class Planner {
         double fixedDist;
         /** 4.21 (owner: "edit each shot, for example being unrealistic"): the distances you set, metres (0: from the lens) */
         double distLo, distHi;
+        /** 5.8 (owner: "find a famous street and when the sun or moon lines up"): the idea is a street's line, not a
+         *  landmark: {@link #lat}/{@link #lon} is one end, {@link #toLat}/{@link #toLon} the other; you stand at either end
+         *  and the body sits at the far one ({@link #streetDays}). */
+        boolean street;
+        double toLat, toLon;
 
         Idea copy() {
             Idea i = new Idea();
@@ -118,6 +125,7 @@ final class Planner {
             i.behindYou = behindYou; i.sits = sits; i.light = light; i.lo = lo; i.hi = hi; i.lensLo = lensLo; i.lensHi = lensHi;
             i.day = day; i.fromPlan = fromPlan; i.heightFrom = heightFrom; i.wiki = wiki; i.maxDist = maxDist;
             i.fixedDist = fixedDist; i.distLo = distLo; i.distHi = distHi;
+            i.street = street; i.toLat = toLat; i.toLon = toLon;
             return i;
         }
     }
@@ -162,6 +170,8 @@ final class Planner {
          *  sits) is kept once. Each one's why is in {@link #leftOutWhy}, in the same order. */
         final List<Idea> leftOutIdeas = new ArrayList<>();
         final List<String> leftOutWhy = new ArrayList<>();
+        /** 5.8: how many ideas were kept only once widened by themselves */
+        int widenedOne;
 
         void leave(Idea i, String why) {
             leftOut.add(new String[]{i.name, why});
@@ -245,7 +255,7 @@ final class Planner {
     interface Sight { boolean clear(Idea i, Spots.Spot s); }
 
     /** A spot's view is asked of at most this many days an idea (each can mean reading the buildings there). */
-    static final int VIEW_TRIES = 8;
+    static final int VIEW_TRIES = 20;   // 8 until 5.8
 
     /** 4.27.1: one idea tried with one range of lenses: the shot, or why not, and the working. */
     static final class Placed {
@@ -258,7 +268,11 @@ final class Planner {
         Spots.Ask a = ask(i, lens);
         double[] works = a.works();
         r.trace = traceAsk(i, lens, a, works);
-        if (works[0] > works[1] + 1e-6) {
+        if (i.street) {
+            view = null;                                    // the street itself is the view: open down its length
+            r.trace = String.format(Locale.US, "%s · street %s · %s · heights %.1f°–%.1f°", i.name,
+                    Fmt.distance(Astro.distance(i.lat, i.lon, i.toLat, i.toLon)), body(i), a.lo, a.hi);
+        } else if (works[0] > works[1] + 1e-6) {
             r.why = i.maxDist < Spots.FARTHEST && Spots.distanceFor(a.sits, i.height, a.hi) > i.maxDist
                     ? "the " + body(i) + " that high on it needs you farther than " + Fmt.distance(i.maxDist) + " away"
                     : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
@@ -266,11 +280,12 @@ final class Planner {
         }
         double minLit = i.moon ? 0.5 : 0;
         List<Spots.Spot> all = new ArrayList<>();
-        if (i.light != Spots.RISES) all.addAll(findAhead(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
-        if (i.light != Spots.SETS) all.addAll(findAhead(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        if (i.light != Spots.RISES) all.addAll(findFor(i, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(findFor(i, a, true, firstDay, days, minLit));
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         if (all.isEmpty()) {
-            r.why = i.moon ? moonWhy(i, a, firstDay, days) : "the sun never stands that way on these days";
+            r.why = i.street ? streetWhy(i, a.lo, a.hi, firstDay, days, tz)
+                    : i.moon ? moonWhy(i, a, firstDay, days) : "the sun never stands that way on these days";
             return r;
         }
         int pick = -1;
@@ -357,6 +372,22 @@ final class Planner {
                 got = wide;
             }
             if (got.shot == null) {
+                // 5.8 (owner: "try harder, and widen the search much more"): this idea alone, wider, before it is left out:
+                // the same light and side, any height from the horizon to 20° (on the top or middle: anywhere behind it),
+                // the camera's whole range and any distance it frames
+                Idea w = widened(java.util.Collections.singletonList(i), camera).get(0);
+                w.light = i.light;
+                {
+                    Placed wide = place(w, camera.clone(), firstDay, days, tz, taken, plan.busy, view);
+                    if (wide.shot != null) {
+                        wide.trace = got.trace + "\n  → as asked: " + got.why + "\n  app: widened (any height to 20°, any distance)"
+                                + "\n" + wide.trace;
+                        got = wide;
+                        plan.widenedOne++;
+                    }
+                }
+            }
+            if (got.shot == null) {
                 plan.leave(i, got.why);
                 plan.trace.add(got.trace + "\n  → left out: " + got.why);
                 continue;
@@ -422,7 +453,7 @@ final class Planner {
             one.lo = one.hi = h;
             one.dMin = a.dMin;
             one.dMax = a.dMax;
-            for (Spots.Spot o : findAhead(i.moon, i.lat, i.lon, one, s.rises, day, 1, minLit)) {
+            for (Spots.Spot o : findFor(i, one, s.rises, day, 1, minLit)) {
                 if (Math.abs(o.timeMs - s.timeMs) < 6 * 3_600_000L) out.add(o);
             }
             if (out.size() >= ALONG_TRIES) break;
@@ -482,8 +513,8 @@ final class Planner {
         Spots.Ask a = ask(i, lens);
         double minLit = i.moon ? 0.5 : 0;
         List<Spots.Spot> all = new ArrayList<>();
-        if (i.light != Spots.RISES) all.addAll(findAhead(i.moon, i.lat, i.lon, a, false, firstDay, days, minLit));
-        if (i.light != Spots.SETS) all.addAll(findAhead(i.moon, i.lat, i.lon, a, true, firstDay, days, minLit));
+        if (i.light != Spots.RISES) all.addAll(findFor(i, a, false, firstDay, days, minLit));
+        if (i.light != Spots.SETS) all.addAll(findFor(i, a, true, firstDay, days, minLit));
         if (all.isEmpty()) return null;
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         Shot s = new Shot(i, all);
@@ -527,6 +558,67 @@ final class Planner {
      * 4.28.4 (audit: at 15:04 the plan offered 07:30 and 09:18 today): the spots of {@link Spots#find}, without those
      * already past (or less than ten minutes away: too soon to get there).
      */
+    /** 5.8: an idea's days on one side of the day: a landmark's from {@link Spots#find}, a street's from {@link #streetDays}. */
+    static List<Spots.Spot> findFor(Idea i, Spots.Ask a, boolean rises, long from, int days, double minLit) {
+        if (i.street) return streetDays(i, a.lo, a.hi, rises, from, days, minLit);
+        return findAhead(i.moon, i.lat, i.lon, a, rises, from, days, minLit);
+    }
+
+    /**
+     * 5.8: the moments the sun or moon stands straight down a street, between {@code lo} and {@code hi} degrees up,
+     * rising or setting: looking from either end towards the other (the body at the far end). Each spot is where you stand
+     * (the near end), its bearing from the far end, which is the shot's subject.
+     */
+    static List<Spots.Spot> streetDays(Idea i, double lo, double hi, boolean rises, long from, int days, double minLit) {
+        List<Spots.Spot> out = new ArrayList<>();
+        long soon = now() + 10 * 60_000L;
+        long start = Math.max(from, soon), end = from + days * Spots.DAY;
+        if (end <= start) return out;
+        double dist = Astro.distance(i.lat, i.lon, i.toLat, i.toLon);
+        if (dist < 30) return out;
+        for (int k = 0; k < 2; k++) {
+            double sLat = k == 0 ? i.toLat : i.lat, sLon = k == 0 ? i.toLon : i.lon;      // where you stand
+            double fLat = k == 0 ? i.lat : i.toLat, fLon = k == 0 ? i.lon : i.toLon;      // the far end
+            double toFar = Astro.bearing(sLat, sLon, fLat, fLon), fromFar = Astro.bearing(fLat, fLon, sLat, sLon);
+            for (Astro.Hit h : Astro.searchAll(i.moon, sLat, sLon, toFar, start, end)) {
+                if (h.alt < lo - 0.01 || h.alt > hi + 0.01 || h.lit < minLit) continue;
+                double[] p0 = i.moon ? Astro.moon(h.timeMs, sLat, sLon) : Astro.sun(h.timeMs, sLat, sLon);
+                double[] p1 = i.moon ? Astro.moon(h.timeMs + 120_000, sLat, sLon) : Astro.sun(h.timeMs + 120_000, sLat, sLon);
+                boolean up = p1[1] > p0[1];
+                if (up != rises) continue;
+                Spots.Spot sp = new Spots.Spot(h.timeMs, h.alt, toFar, fromFar, sLat, sLon, h.lit, up);
+                sp.dist = dist;
+                sp.near = new double[]{sLat, sLon};
+                sp.far = new double[]{sLat, sLon};
+                out.add(sp);
+            }
+        }
+        out.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        return out;
+    }
+
+    /** 5.8: a street that does not line up on the trip's days: the next days it does this year, said as dates. */
+    static String streetWhy(Idea i, double lo, double hi, long firstDay, int days, TimeZone tz) {
+        double minLit = i.moon ? 0.5 : 0;
+        List<Spots.Spot> later = new ArrayList<>();
+        long after = firstDay + days * Spots.DAY;
+        if (i.light != Spots.RISES) later.addAll(streetDays(i, lo, hi, false, after, 366, minLit));
+        if (i.light != Spots.SETS) later.addAll(streetDays(i, lo, hi, true, after, 366, minLit));
+        later.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        if (later.isEmpty()) return "the " + body(i) + " never stands straight down it that low in the coming year";
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MMM d", Locale.US);
+        f.setTimeZone(tz);
+        long first = later.get(0).timeMs;
+        String b = f.format(new java.util.Date(first));
+        for (int k = 1; k < later.size(); k++) {          // the next stretch of days it lines up, after a gap
+            if (later.get(k).timeMs - later.get(k - 1).timeMs > 5 * Spots.DAY) {
+                b += " and " + f.format(new java.util.Date(later.get(k).timeMs));
+                break;
+            }
+        }
+        return "it lines up on other days: next " + b + " (not on your days)";
+    }
+
     static List<Spots.Spot> findAhead(boolean moon, double lat, double lon, Spots.Ask a, boolean rises, long from, int days,
                                       double minLit) {
         List<Spots.Spot> out = new ArrayList<>(Spots.find(moon, lat, lon, a, rises, from, days, minLit));
@@ -634,7 +726,7 @@ final class Planner {
      * changed) when that side never works then.
      */
     static boolean switchSide(Shot s, boolean rises, long from, int days, double[] camera) {
-        List<Spots.Spot> found = findAhead(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)), rises,
+        List<Spots.Spot> found = findFor(s.idea, ask(s.idea, lenses(s.idea, camera)), rises,
                 from, days, s.idea.moon ? 0.5 : 0);
         if (found.isEmpty()) return false;
         long was = s.spot().timeMs;
@@ -650,7 +742,7 @@ final class Planner {
      * picked; false when the body does not stand that way that day.
      */
     static boolean onDate(Shot s, long dayStart, double[] camera) {
-        List<Spots.Spot> found = findAhead(s.idea.moon, s.idea.lat, s.idea.lon, ask(s.idea, lenses(s.idea, camera)),
+        List<Spots.Spot> found = findFor(s.idea, ask(s.idea, lenses(s.idea, camera)),
                 s.spot().rises, dayStart, 1, s.idea.moon ? 0.5 : 0);
         if (found.isEmpty()) return false;
         Spots.Spot day = found.get(0);
@@ -684,7 +776,7 @@ final class Planner {
         Spots.Ask a = ask(s.idea, lenses(s.idea, camera));
         double minLit = s.idea.moon ? 0.5 : 0;
         boolean rises = s.spot().rises;
-        found.addAll(findAhead(s.idea.moon, s.idea.lat, s.idea.lon, a, rises, from, days, minLit));
+        found.addAll(findFor(s.idea, a, rises, from, days, minLit));
         if (found.isEmpty()) return false;
         long was = s.spot().timeMs;
         s.days.clear();
@@ -699,7 +791,7 @@ final class Planner {
      */
     static List<Spots.Spot> rework(Idea i, boolean rises, long from, int days, double[] camera) {
         double minLit = i.moon ? 0.5 : 0;
-        List<Spots.Spot> found = new ArrayList<>(findAhead(i.moon, i.lat, i.lon, ask(i, lenses(i, camera)), rises, from, days, minLit));
+        List<Spots.Spot> found = new ArrayList<>(findFor(i, ask(i, lenses(i, camera)), rises, from, days, minLit));
         found.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         return found;
     }
@@ -768,6 +860,19 @@ final class Planner {
         l.named = !i.name.isEmpty();
         l.tool = Flow.FIND;
         l.city = city;
+        if (i.street) {                                    // 5.8: a street reopens in Line up a street, the far end its end
+            boolean atTo = Astro.distance(sp.lat, sp.lon, i.toLat, i.toLon) < Astro.distance(sp.lat, sp.lon, i.lat, i.lon);
+            Trip.Line st = new Trip.Line("plan", i.name, sp.lat, sp.lon, atTo ? i.lat : i.toLat, atTo ? i.lon : i.toLon, 0);
+            st.height = 0;
+            st.kind = l.kind;
+            st.timeMs = sp.timeMs;
+            st.moon = i.moon;
+            st.subjectName = i.name;
+            st.named = l.named;
+            st.tool = Flow.LINE;
+            st.city = city;
+            return st;
+        }
         return l;
     }
 
@@ -801,7 +906,18 @@ final class Planner {
         b.append("Crowded old towns hide most spots inside or behind buildings: prefer views across a river, a square, a park "
                 + "or a wide avenue, and give a height range of several degrees so the app can move along the line to a "
                 + "clear spot. For on_top and middle the lens range must reach wide enough for that close distance.\n");
+        b.append("Streets: a long straight street, avenue, bridge or path the body sets or rises straight down (as "
+                + "Manhattanhenge) is an idea too: street true, lat and lon at one end of its straight stretch and "
+                + "street_end_lat and street_end_lon at the other (follow the street itself, at least 300 m apart, exact), "
+                + "kind building, sits horizon, side behind_subject, the body's height range low (0 to 6, or to 12 when the "
+                + "buildings along it are tall); the app finds the days it lines up, looking from either end. When they ask "
+                + "for a street lining up, give two or three such streets.\n");
+        b.append("Give more ideas rather than fewer: the app drops what does not work on the days, so offer several "
+                + "angles of the best landmarks and some alternatives.\n");
         if (!r.wishes.trim().isEmpty()) b.append("Their words: ").append(r.wishes.trim()).append('\n');
+        if (!r.taste.trim().isEmpty()) b.append("Shots this photographer planned by hand before (learn their taste: the "
+                + "subjects, sun or moon, the side of the day, how high and how far; lean your ideas that way unless their "
+                + "words say otherwise):\n").append(r.taste.trim()).append('\n');
         if (!r.plans.trim().isEmpty()) {
             b.append("What they have planned already (attractions, tours, meals; their words): ").append(r.plans.trim())
                     .append("\nUse it: when a planned attraction can be photographed from outside, make it an idea (from_plan "
@@ -816,7 +932,7 @@ final class Planner {
             b.append("\nThe plan had these ideas: ").append(ideasJson(r.before)).append("\nThey ask to change it: ")
                     .append(r.change).append("\nGive the whole new list of ideas (keep the ones they did not ask to change).\n");
         }
-        b.append("\nGive 4 to ").append(MAX_IDEAS).append(" ideas, the best first (the app keeps the first ones when two "
+        b.append("\nGive 8 to ").append(MAX_IDEAS).append(" ideas, the best first (the app keeps the first ones when two "
                 + "want the same hour). For each: a real landmark a visitor can see from outside (towers, bridges, domes, "
                 + "minarets, monuments, a peak), its exact coordinates, its kind and real height in metres; the body; where "
                 + "the body sits on it (horizon: on the skyline beside or behind it; middle: behind its middle; on_top: just "
@@ -849,7 +965,8 @@ final class Planner {
                         .put("side", i.behindYou ? "behind_you" : "behind_subject").put("light", LIGHT_WORDS[i.light])
                         .put("height_low", i.lo).put("height_high", i.hi).put("lens_low_mm", i.lensLo).put("lens_high_mm", i.lensHi)
                         .put("why", i.why).put("day", i.day).put("from_plan", i.fromPlan)
-                        .put("height_sure", !"estimate".equals(i.heightFrom)).put("wiki", i.wiki));
+                        .put("height_sure", !"estimate".equals(i.heightFrom)).put("wiki", i.wiki)
+                        .put("street", i.street).put("street_end_lat", i.street ? i.toLat : 0).put("street_end_lon", i.street ? i.toLon : 0));
             }
         } catch (JSONException ignored) {
         }
@@ -877,6 +994,10 @@ final class Planner {
         p.put("wiki", prop("string", "The exact title of the landmark's English Wikipedia article; empty if it has none"));
         p.put("day", prop("string", "The date they are at this place by their own plans, YYYY-MM-DD; empty if none"));
         p.put("from_plan", prop("boolean", "true when the place is one of the attractions they have planned"));
+        p.put("street", prop("boolean", "true when the idea is a straight street (or avenue, bridge, path) to look down, "
+                + "the body at its far end; lat and lon are then one end of its straight stretch"));
+        p.put("street_end_lat", prop("number", "For a street: latitude of the other end of the straight stretch; else 0"));
+        p.put("street_end_lon", prop("number", "For a street: longitude of the other end of the straight stretch; else 0"));
         Map<String, Object> idea = new LinkedHashMap<>();
         idea.put("type", "object");
         idea.put("properties", p);
@@ -970,6 +1091,19 @@ final class Planner {
             String day = x.optString("day", "").trim();
             i.day = day.matches("\\d{4}-\\d{2}-\\d{2}") ? day : "";
             i.fromPlan = x.optBoolean("from_plan", false);
+            if (x.optBoolean("street", false)) {
+                double tl = x.optDouble("street_end_lat", Double.NaN), tn = x.optDouble("street_end_lon", Double.NaN);
+                if (!Double.isNaN(tl) && !Double.isNaN(tn) && Math.abs(tl) <= 85 && Math.abs(tn) <= 180
+                        && Astro.distance(i.lat, i.lon, tl, tn) >= 30 && Astro.distance(i.lat, i.lon, tl, tn) <= 20000) {
+                    i.street = true;
+                    i.toLat = tl;
+                    i.toLon = tn;
+                    i.sits = Spots.HEIGHT;
+                    i.behindYou = false;
+                    i.lo = Math.max(0, Math.min(i.lo, 30));
+                    i.hi = Math.max(i.lo + 1, Math.min(i.hi, 30));
+                }
+            }
             a.ideas.add(i);
         }
         JSONArray busy = o.optJSONArray("busy");
@@ -1079,6 +1213,7 @@ final class Planner {
      * coordinates can be a street off), then the app's sums. A question comes back as an Answer with no plan.
      */
     static Object plan(Context c, String apiKey, Request r, Progress progress) throws JSONException {
+        if (fake == null && r.taste.isEmpty()) r.taste = Taste.words(c, r.lat, r.lon);
         progress.step("Claude is choosing what to shoot in " + r.city);
         progress.detail(r.plans.trim().isEmpty() ? "Reading your words, your camera and your days"
                 : "Reading your words, your camera, your days and your plans");
@@ -1094,6 +1229,7 @@ final class Planner {
         progress.step("Finding the places on the map");
         if (fake == null) for (Idea i : a.ideas) {
             progress.detail(i.name + " (" + (++n) + " of " + a.ideas.size() + ")");
+            if (i.street) continue;                          // 5.8: a street's ends are its own; the map's point is its middle
             List<Places.Place> found = Places.searchNow(i.name, new double[]{r.lat, r.lon});
             if (found != null) for (Places.Place p : found) {
                 if (Astro.distance(p.lat, p.lon, i.lat, i.lon) < 3000) {     // the map's point for the same thing
@@ -1143,6 +1279,8 @@ final class Planner {
                 p = wide;
             }
         }
+        if (p.widenedOne > 0 && p.note.isEmpty()) p.note = p.widenedOne + (p.widenedOne == 1 ? " idea" : " ideas")
+                + " did not work as Claude asked and were widened to fit (any height up to 20°, any distance your camera frames).";
         if (fake == null && !p.shots.isEmpty()) {
             progress.detail("Looking at the forecast for each day");
             String w = preferWeather(p, (s, t) -> {
