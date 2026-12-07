@@ -173,7 +173,7 @@ final class ShareCard {
         float span = horizon - box.top - box.height() * 0.08f;
         float r = box.width() * 0.075f;
         float by = (float) (horizon - Math.max(-0.3, Math.min(1, alt / 30.0)) * span) - (alt < 1 ? -r * 0.15f : r * 0.2f);
-        int bodyColour = d.moon ? 0xFFF1EEE6 : k == Light.Kind.DAY ? 0xFFFFF3D6 : DISC;
+        int bodyColour = d.moon ? 0xFFF2EFE7 : k == Light.Kind.DAY ? 0xFFFFF3D6 : DISC;
         if (!d.behindYou) {
             Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
             glow.setShader(new android.graphics.RadialGradient(cx, by, r * 4, (bodyColour & 0x00FFFFFF) | 0x66000000, 0,

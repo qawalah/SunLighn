@@ -1752,6 +1752,7 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("@sara");                                              // Me
             waitForPrefix("Sunsets in the Gulf");
+            waitForDescription("2 guides");                               // the numbers come with a second answer
             assertNotNull(byDescription("2 guides"));
             assertNotNull(byDescription("5 likes"));
             assertNotNull(byDescription("3 followers, 4 following, 1 friend. Open Friends"));
