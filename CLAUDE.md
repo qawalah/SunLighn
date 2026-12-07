@@ -788,6 +788,30 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.7.0 (2026-12-07)
+Owner, with People's Me and Find on the phone: "This is too plain.. use impeccable and other app development skills to improve all
+social related pages and feature, the share card". Done with the impeccable skill, in the app's own Pocket-map vocabulary (no new
+colours, fonts or controls). Claude's calls (not yet confirmed):
+- **Me is a booklet cover of you** (`PeopleScreen.renderMe`): the paper card with the body's quarter disc in its corner
+  (`CornerDisc`), your initial as an ink stamp, the name at 28 sp, @handle, your line, Edit profile; at its foot a ruled strip of
+  three figures (guides, cities, likes) between hairlines, and one line "0 followers 1 following 0 friends ›" that opens Friends.
+  Then Your guides, then Your cameras.
+- **A guide is a card** (`guide`): its share card across the top at 16:9 (the shape it is drawn in, so it shows whole, `Wide`), the
+  title, where and who, shots and month, the heart. Until the picture comes, or for a friends-only guide (none on the web), a
+  placeholder cover: the paper, the disc, the city on a ruled line (`PlaceholderCover`).
+- **Friends**: requests stand apart in a panel at the top ("1 person asks to be friends", Accept in the accent, Decline); an empty
+  page draws the store's three points (`ThreePoints`) over its words and a filled **Find people**. Keys are 48 dp.
+- **Find**: the cities are booklet covers two to a row (name large at the foot, guides under it, the disc in the corner); an open
+  city has a Back key beside its name. Notes replace the grey sentences when a list is empty.
+- **An open guide**: the picture whole, the title at 28 sp, "city · month · shots", the author between rules with the heart, and
+  each shot numbered with its body, its side of the day and day, and its time in large figures.
+- **The share card** (`ShareCard.shot`): the picture fills the left half to the edges (the story: a square on top); the paper
+  half has the disc in its corner, the place, the title on a rule, then the **time set large in the body's colour**, the day and the
+  side of the day ("Sunset · low, 3° up", `ShareCard.moment`), and the mark (three points on one line) with the name at the foot.
+  With no photo the picture is the shot drawn plain (`scene`): a sky toned by the light, the horizon, the subject as a dark tower,
+  the body at its height behind it. The trip card keeps its layout and takes the new mark.
+- Not done: the trip card's own redesign, a published guide's page on the server (it shows the new card once republished).
+
 ## Decisions for 5.6.0 (2026-12-06)
 Owner: "Can u make the email reset?". Claude's calls (not yet confirmed): an account may have an **email** (optional at **Make an account**, or Settings, Sharing online, **Add an email**). **Forgot password** (in **I have an account**) mails a six-digit code (`POST /api/accounts/forgot`, 30 minutes, five tries, three mails an hour to an address; it answers "sent" whether or not an account has the address); the code and a new password (`/api/accounts/reset`) give the account back with a new token and end the old one. Mail goes out through **Resend**'s HTTP API (`Mailer`): the server needs `RESEND_API_KEY` and `MAIL_FROM` (Fly secrets; a sender on a domain verified in Resend, or `onboarding@resend.dev` which only mails the Resend account's own address); without them reset says it is not set up. Tested with a sink (`ServerTest.aForgottenPasswordIsResetByEmail`). The app is not compiled here.
 

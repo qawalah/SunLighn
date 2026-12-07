@@ -4361,6 +4361,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         d.detail = subjectName != null && !subjectName.equals(d.title) ? subjectName : null;
         d.hasLine = true;
         d.youLat = shared.youLat; d.youLon = shared.youLon; d.subLat = shared.subLat; d.subLon = shared.subLon;
+        ShareCard.moment(this, d, shared, tz);
         if (have != null) {
             java.util.List<java.io.File> ph = Photos.list(this, have.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
