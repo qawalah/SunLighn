@@ -314,12 +314,12 @@ final class PlannerAnim extends View {
         line.setStrokeWidth(1f * k);
         line.setColor(Ui.withAlpha(p.line, a));
         c.drawCircle(x, y, R, line);
-        float size = R * 1.25f;
+        float size = R * 1.34f;
         c.save();
         c.translate(x - size / 2, y - size / 2);
         c.scale(size / 24f, size / 24f);
         int ink = Ui.withAlpha(p.text, a), acc = Ui.withAlpha(body, a);
-        line.setStrokeWidth(1.8f);
+        line.setStrokeWidth(1.6f);
         switch (which) {
             case 0: iconCity(c, st, ink, acc); break;
             case 1: iconChoose(c, st, ink, acc); break;
@@ -460,14 +460,14 @@ final class PlannerAnim extends View {
         c.drawCircle(gx, gy, 4.2f, fill);
         line.setStrokeWidth(2f);
         glass(c, gx, gy, 4.2f, ink);
-        line.setStrokeWidth(1.8f);
+        line.setStrokeWidth(1.6f);
     }
 
     /** Working out the light: the body crossing its arc over a horizon, the hours marked, a line to where you stand. */
     private void iconLight(Canvas c, float st, int ink, int acc) {
         line.setColor(ink);
         c.drawLine(2.5f, 17.5f, 21.5f, 17.5f, line);
-        line.setStrokeWidth(1.2f);
+        line.setStrokeWidth(1f);
         for (int i = 0; i < 5; i++) c.drawLine(4.5f + i * 3.75f, 17.5f, 4.5f + i * 3.75f, 19.5f, line);
         line.setColor(Ui.withAlpha(acc, (int) (alpha(acc) * 0.6f)));
         line.setPathEffect(new DashPathEffect(new float[]{0.4f, 2f}, 0));
@@ -480,7 +480,7 @@ final class PlannerAnim extends View {
         line.setPathEffect(new DashPathEffect(new float[]{1.4f, 1.2f}, -st * 6));
         c.drawLine(12, 17.5f, x, y, line);
         line.setPathEffect(null);
-        line.setStrokeWidth(1.8f);
+        line.setStrokeWidth(1.6f);
         if (!moon) {                                     // the rays turn slowly
             line.setStrokeWidth(1.3f);
             for (int i = 0; i < 8; i++) {
@@ -488,7 +488,7 @@ final class PlannerAnim extends View {
                 c.drawLine((float) (x + Math.cos(r) * 3.4), (float) (y + Math.sin(r) * 3.4),
                         (float) (x + Math.cos(r) * 4.6), (float) (y + Math.sin(r) * 4.6), line);
             }
-            line.setStrokeWidth(1.8f);
+            line.setStrokeWidth(1.6f);
         }
         fill.setColor(acc);
         c.drawCircle(x, y, 2.3f, fill);
