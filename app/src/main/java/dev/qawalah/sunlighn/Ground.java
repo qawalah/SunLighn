@@ -48,6 +48,14 @@ final class Ground {
     }
 
     /** From a small patch of the map round the point: water or building if most of it is, else land. */
+    /**
+     * 5.0.2: is a spot inside a building? The real outlines decide when they could be read ({@code outlines}); the map's
+     * colours only when not, since a narrow street between roofs reads as "building" in a 25 m square.
+     */
+    static boolean inBuilding(int verdict, boolean outlines, boolean inOutline) {
+        return outlines ? inOutline : verdict == BUILDING || inOutline;
+    }
+
     static int verdict(int water, int building, int total) {
         if (total == 0) return UNKNOWN;
         if (water * 10 >= total * 4) return WATER;

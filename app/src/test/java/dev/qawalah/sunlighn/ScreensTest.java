@@ -1716,7 +1716,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("People"));
-        waitFor("Make an account in Settings, Sharing online, to share shots and add friends.");
+        waitFor("Make an account in Settings, Sharing online, to publish guides and add friends.");
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();
@@ -1752,9 +1752,10 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("@sara");                                              // Me
             waitForPrefix("Sunsets in the Gulf");
+            waitForDescription("2 guides");                               // the numbers come with a second answer
             assertNotNull(byDescription("2 guides"));
             assertNotNull(byDescription("5 likes"));
-            assertNotNull(byDescription("3 followers"));
+            assertNotNull(byDescription("3 followers, 4 following, 1 friend. Open Friends"));
             waitFor("Your cameras");
             assertNotNull(byDescription("Add a camera"));
             shot("20-people-me");
@@ -1779,6 +1780,75 @@ public class ScreensTest {
             shot("22-people-find");
         } finally {
             srv.stop();
+        }
+    }
+
+    /** 5.7: People with content: your guides as cards, the feed, the cities as covers, and a guide opened. */
+    @Test public void peopleWithGuides() throws Exception {
+        offline();
+        StubServer srv = new StubServer();
+        try {
+            Trip.Line d = new Trip.Line("s1", "Water tower", 26.30, 50.20, 26.31, 50.21, 0);
+            d.timeMs = 1_795_000_000_000L;
+            String code = ShotLink.encode(d);
+            Trip.Line m = new Trip.Line("s2", "Corniche mosque", 26.30, 50.20, 26.29, 50.22, 0);
+            m.moon = true;
+            m.timeMs = 1_795_100_000_000L;
+            String code2 = ShotLink.encode(m);
+            String g1 = "{\"id\":\"guide-0001\",\"title\":\"Khobar at sunset\",\"city\":\"Al Khobar\",\"author\":\"Omar\","
+                    + "\"authorHandle\":\"omar\",\"level\":\"public\",\"likes\":12,\"liked\":true,\"month\":12,\"year\":2026,"
+                    + "\"summary\":\"Two evenings on the corniche.\",\"url\":\"https://x.test/g/guide-0001\",\"shots\":[{\"name\":\"Water tower\",\"code\":\"" + code
+                    + "\"},{\"name\":\"Corniche mosque\",\"code\":\"" + code2 + "\"}]}";
+            String g2 = "{\"id\":\"guide-0003\",\"title\":\"Hejaz Railway Station (Madinah)\",\"city\":\"Madina\",\"author\":\"Sara\","
+                    + "\"authorHandle\":\"sara\",\"level\":\"public\",\"likes\":0,\"liked\":false,\"month\":12,\"year\":2026,"
+                    + "\"url\":\"https://x.test/g/guide-0003\",\"shots\":[{\"name\":\"Water tower\",\"code\":\"" + code + "\"}]}";
+            srv.on("GET /api/me", 200, "{\"id\":\"1\",\"name\":\"Sara\",\"handle\":\"sara\",\"bio\":\"\"}")
+                    .on("GET /api/people/sara", 200, "{\"handle\":\"sara\",\"name\":\"Sara\",\"stats\":{\"guides\":1,\"cities\":1,"
+                            + "\"likes\":0,\"followers\":0,\"following\":1,\"friends\":0}}")
+                    .on("GET /api/me/guides", 200, "[" + g2 + "]")
+                    .on("GET /api/me/network", 200, "{\"followers\":[],\"following\":[],\"friends\":[],\"requests_in\":[],\"requests_out\":[],\"blocked\":[]}")
+                    .on("GET /api/feed", 200, "[" + g1 + "]")
+                    .on("GET /api/cities", 200, "[{\"slug\":\"al-khobar\",\"name\":\"Al Khobar\",\"guides\":4},"
+                            + "{\"slug\":\"madina\",\"name\":\"Madina\",\"guides\":1},{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
+            signedInAs("Sara", srv.url());
+            goHome();
+            click(byDescription("People"));
+            waitFor("Your guides · 1");
+            shot("23-people-me-guides");
+            peopleScroll(1400);
+            shot("23b-people-me-guides-down");
+            click(tab("Friends"));
+            waitFor("No one here yet");
+            shot("24-people-friends-empty");
+            click(tab("Find"));
+            waitFor("Khobar at sunset");
+            waitFor("Doha");
+            shot("25-people-find");
+            peopleScroll(1400);
+            shot("25b-people-find-cities");
+            click(byDescription("Open the guide Khobar at sunset"));
+            waitFor("Two evenings on the corniche.");
+            shot("26-people-guide");
+        } finally {
+            srv.stop();
+        }
+    }
+
+    private void peopleScroll(int px) {
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(root());
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (v instanceof PeopleScreen) {
+                android.widget.ScrollView sv = (android.widget.ScrollView) ((PeopleScreen) v).getChildAt(0);
+                sv.scrollTo(0, px);
+                idle();
+                return;
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+            }
         }
     }
 

@@ -510,6 +510,7 @@ final class Social {
             d.detail = l.subjectName != null && !l.subjectName.equals(d.title) ? l.subjectName : null;
             d.hasLine = true;
             d.youLat = l.youLat; d.youLon = l.youLon; d.subLat = l.subLat; d.subLon = l.subLon;
+            ShareCard.moment(c, d, l, TimeZone.getDefault());
             List<File> ph = Photos.list(c, l.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
             android.graphics.Bitmap b = ShareCard.shot(c, d, false);

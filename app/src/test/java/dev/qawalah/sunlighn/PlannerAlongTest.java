@@ -181,4 +181,25 @@ public class PlannerAlongTest {
             return h;
         }, A7C, SEVILLE));
     }
+
+    /** 5.0.2 (owner's Seville plan, six of eight left out): when the whole line is behind buildings, a spot just beside it. */
+    @Test public void aBlockedLineStepsJustBesideIt() {
+        Planner.Plan first = Planner.assemble(Collections.singletonList(torre(Spots.HORIZON, false)), FIRST, 5, A7C, SEVILLE,
+                new ArrayList<>(), null);
+        double line = first.shots.get(0).spot().bearing;
+        // nothing on the line itself is clear (any distance, any day: the line turns under half a degree a day)
+        Planner.Plan p = Planner.assemble(Collections.singletonList(torre(Spots.HORIZON, false)), FIRST, 5, A7C, SEVILLE,
+                new ArrayList<>(), (idea, s) -> Math.abs(FrameMath.diff(s.bearing, line)) > 1.2);
+        assertEquals(String.join("\n", p.trace), 1, p.shots.size());
+        double off = Math.abs(FrameMath.diff(p.shots.get(0).spot().bearing, line));
+        assertTrue("beside the line, a little: " + off, off > 1.2 && off <= 3.6);
+    }
+
+    /** 5.0.2: a narrow street reads as "building" on the map's colours; the real outlines decide when they are known. */
+    @Test public void outlinesDecideInsideABuilding() {
+        assertTrue(!Ground.inBuilding(Ground.BUILDING, true, false));
+        assertTrue(Ground.inBuilding(Ground.LAND, true, true));
+        assertTrue(Ground.inBuilding(Ground.BUILDING, false, false));
+        assertTrue(!Ground.inBuilding(Ground.LAND, false, false));
+    }
 }

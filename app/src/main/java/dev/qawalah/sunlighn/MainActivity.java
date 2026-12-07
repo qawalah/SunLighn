@@ -4361,6 +4361,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         d.detail = subjectName != null && !subjectName.equals(d.title) ? subjectName : null;
         d.hasLine = true;
         d.youLat = shared.youLat; d.youLon = shared.youLon; d.subLat = shared.subLat; d.subLon = shared.subLon;
+        ShareCard.moment(this, d, shared, tz);
         if (have != null) {
             java.util.List<java.io.File> ph = Photos.list(this, have.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
@@ -5209,16 +5210,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         int k0 = sp.dist <= 3000 ? Ground.at(sp.lat, sp.lon, getPackageName()) : Ground.UNKNOWN;
         // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
         Buildings.Cover cv = null;
-        boolean in = false;
+        boolean in = false, outlines = false;
         try {
             Buildings.Area area = Buildings.loadNow(MainActivity.this, sp.lat, sp.lon, sla, slo, true);
             // 4.11.1 (owner: "you're making spots inside buildings"): the outlines, not only the map's colours
             in = Buildings.standsIn(area, sp.lat, sp.lon, 2);
+            outlines = area != null;
             if (Buildings.on(MainActivity.this)) cv = Buildings.cover(area, sp.lat, sp.lon, sla, slo, h);
         } catch (RuntimeException e) {
             CrashLog.caught(MainActivity.this, "find cover", e);
         }
-        int k = k0 != Ground.WATER && in ? Ground.BUILDING : k0;
+        int k = k0 == Ground.WATER ? k0 : Ground.inBuilding(k0, outlines, in) ? Ground.BUILDING
+                : k0 == Ground.BUILDING ? Ground.LAND : k0;   // 5.0.2: a narrow street is not a building
         return new Object[]{k, Buildings.blocks(cv, h, sits) ? cv : null};
     }
 

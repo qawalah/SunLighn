@@ -788,12 +788,46 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
-## Decisions for 5.7.0 (2026-12-07)
+## Decisions for 5.7.2 (2026-12-07)
 Owner, with the AI planner's working screen: "I want drawn icons of each stage sliding in from right to left, and other elements roaming around, like sliding buildings, a hover magnifier, a map icon, for each stage". Claude's calls (not yet confirmed):
 - **The city slides past** (`PlannerAnim`): two layers of skyline moving right to left (the far one at half the speed), the near one with spires and domes; small muted line icons (a map, a pin, a magnifier, a calendar) drift across the sky.
-- **One drawn icon per stage**, in the app's line style (24-unit grid, 1.8 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
+- **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
-- The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+- The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.7.1 (2026-12-07)
+Owner, with the Debug page of a Seville plan that kept two of eight ideas: "i dont believe it was not able to find only two
+shots there is something wrong". That plan was made before 4.27 (its working has no "moved along the line" or "whole range
+tried"), but two causes were still there. Claude's calls (not yet confirmed):
+- **A narrow street is not a building**: the map's colours judge a 25 m square, and in an old town most of it round a street
+  is roofs, so nearly every street spot read "inside a building". When the buildings' outlines could be read they decide
+  alone (`Ground.inBuilding`), in the planner and in Find the spot; the colours only when they could not.
+- **A wider search round a blocked spot** (`Planner.alternates`, `ALONG_TRIES` 6 → 30): on the horizon, behind you or at any
+  height, every 30 m or so of the distances that work, nearest first, and a little to either side of the line (1.5° and 3°
+  on the horizon, the body just beside the subject; 5° and 10° behind you). The checks are remembered per place (~10 m) while
+  a plan is made, so the days that share a place are not checked again. On the top or middle, unchanged (it must be on the line).
+## Decisions for 5.7.0 (2026-12-07)
+Owner, with People's Me and Find on the phone: "This is too plain.. use impeccable and other app development skills to improve all
+social related pages and feature, the share card". Done with the impeccable skill, in the app's own Pocket-map vocabulary (no new
+colours, fonts or controls). Claude's calls (not yet confirmed):
+- **Me is a booklet cover of you** (`PeopleScreen.renderMe`): the paper card with the body's quarter disc in its corner
+  (`CornerDisc`), your initial as an ink stamp, the name at 28 sp, @handle, your line, Edit profile; at its foot a ruled strip of
+  three figures (guides, cities, likes) between hairlines, and one line "0 followers 1 following 0 friends ›" that opens Friends.
+  Then Your guides, then Your cameras.
+- **A guide is a card** (`guide`): its share card across the top at 16:9 (the shape it is drawn in, so it shows whole, `Wide`), the
+  title, where and who, shots and month, the heart. Until the picture comes, or for a friends-only guide (none on the web), a
+  placeholder cover: the paper, the disc, the city on a ruled line (`PlaceholderCover`).
+- **Friends**: requests stand apart in a panel at the top ("1 person asks to be friends", Accept in the accent, Decline); an empty
+  page draws the store's three points (`ThreePoints`) over its words and a filled **Find people**. Keys are 48 dp.
+- **Find**: the cities are booklet covers two to a row (name large at the foot, guides under it, the disc in the corner); an open
+  city has a Back key beside its name. Notes replace the grey sentences when a list is empty.
+- **An open guide**: the picture whole, the title at 28 sp, "city · month · shots", the author between rules with the heart, and
+  each shot numbered with its body, its side of the day and day, and its time in large figures.
+- **The share card** (`ShareCard.shot`): the picture fills the left half to the edges (the story: a square on top); the paper
+  half has the disc in its corner, the place, the title on a rule, then the **time set large in the body's colour**, the day and the
+  side of the day ("Sunset · low, 3° up", `ShareCard.moment`), and the mark (three points on one line) with the name at the foot.
+  With no photo the picture is the shot drawn plain (`scene`): a sky toned by the light, the horizon, the subject as a dark tower,
+  the body at its height behind it. The trip card keeps its layout and takes the new mark.
+- Not done: the trip card's own redesign, a published guide's page on the server (it shows the new card once republished).
 
 ## Decisions for 5.6.0 (2026-12-06)
 Owner: "Can u make the email reset?". Claude's calls (not yet confirmed): an account may have an **email** (optional at **Make an account**, or Settings, Sharing online, **Add an email**). **Forgot password** (in **I have an account**) mails a six-digit code (`POST /api/accounts/forgot`, 30 minutes, five tries, three mails an hour to an address; it answers "sent" whether or not an account has the address); the code and a new password (`/api/accounts/reset`) give the account back with a new token and end the old one. Mail goes out through **Resend**'s HTTP API (`Mailer`): the server needs `RESEND_API_KEY` and `MAIL_FROM` (Fly secrets; a sender on a domain verified in Resend, or `onboarding@resend.dev` which only mails the Resend account's own address); without them reset says it is not set up. Tested with a sink (`ServerTest.aForgottenPasswordIsResetByEmail`). The app is not compiled here.

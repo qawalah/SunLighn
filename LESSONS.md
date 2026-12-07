@@ -356,3 +356,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   than tall": a phone's split screen (400 dp) got a side panel with no room for the map, and an upright tablet (800 dp) got the
   phone's sheet stretched across it. Use the window's dp (`Configuration.screenWidthDp`) with minimums, and a camera's picture
   turned from the device's natural way (on most tablets that is on its side). (SunLighn, 2026-12-05) → DevStore
+- **Judge a place by the finest data you have, not a coarse picture of it.** The planner asked a map tile's colours whether
+  a spot stood in a building, over a 25 m square: in Seville's old town every street is narrower than that, so six of eight
+  ideas were "inside a building or behind one". The buildings' outlines were already read for the same spot. When a check
+  rejects nearly everything, look at what it measures before widening the search. (2026-12-07) → DevStore
