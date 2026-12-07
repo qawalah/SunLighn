@@ -107,6 +107,44 @@ class ServerTest {
     }
 
     @Test
+    void thePersonChoosesThePassword() throws Exception {
+        assertEquals(400, call("POST", "/api/accounts", null, Map.of("name", "Lina", "password", "short")).status());
+        R r = call("POST", "/api/accounts", null, Map.of("name", "Lina", "password", "My own Pass 42"));
+        assertEquals(201, r.status(), r.body());
+        assertFalse(r.j().has("recovery"), "no generated code when the person chose a password");
+        assertEquals(403, call("POST", "/api/accounts/recover", null, Map.of("name", "Lina", "password", "my own pass 42")).status());
+        R ok = call("POST", "/api/accounts/recover", null, Map.of("name", "Lina", "password", "My own Pass 42"));
+        assertEquals(200, ok.status(), ok.body());
+    }
+
+    @Test
+    void aForgottenPasswordIsResetByEmail() throws Exception {
+        java.util.List<String> mails = new java.util.ArrayList<>();
+        Mailer.sink = (to, text) -> mails.add(to + "|" + text);
+        try {
+            R r = call("POST", "/api/accounts", null, Map.of("name", "Maha", "password", "first password", "email", "Maha@Example.com"));
+            assertEquals(201, r.status(), r.body());
+            String old = r.j().get("token").asText();
+            assertEquals("maha@example.com", call("GET", "/api/me", old, null).j().get("email").asText());
+            assertEquals(400, call("POST", "/api/accounts/forgot", null, Map.of("email", "nonsense")).status());
+            assertEquals(200, call("POST", "/api/accounts/forgot", null, Map.of("email", "nobody@example.com")).status());
+            assertTrue(mails.isEmpty(), "no mail for an address nobody has");
+            assertEquals(200, call("POST", "/api/accounts/forgot", null, Map.of("email", "maha@example.com")).status());
+            assertEquals(1, mails.size());
+            String code = mails.get(0).replaceAll("(?s).*code is (\\d{6}).*", "$1");
+            assertEquals(403, call("POST", "/api/accounts/reset", null, Map.of("email", "maha@example.com", "code", "000000", "password", "second password")).status());
+            R ok = call("POST", "/api/accounts/reset", null, Map.of("email", "maha@example.com", "code", code, "password", "second password"));
+            assertEquals(200, ok.status(), ok.body());
+            assertEquals(401, call("GET", "/api/me", old, null).status());
+            assertEquals(200, call("POST", "/api/accounts/recover", null, Map.of("name", "Maha", "password", "second password")).status());
+            assertEquals(403, call("POST", "/api/accounts/reset", null, Map.of("email", "maha@example.com", "code", code, "password", "third password")).status(), "a code works once");
+            assertEquals(409, call("PUT", "/api/me/email", signUp("Other"), Map.of("email", "maha@example.com")).status());
+        } finally {
+            Mailer.sink = null;
+        }
+    }
+
+    @Test
     void newAccountsAreLimitedPerAddress() throws Exception {
         for (int i = 0; i < 5; i++) signUp("User" + i);
         assertEquals(429, call("POST", "/api/accounts", null, Map.of("name", "User9")).status());

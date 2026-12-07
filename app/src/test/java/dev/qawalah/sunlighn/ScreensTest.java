@@ -1605,6 +1605,73 @@ public class ScreensTest {
         assertNotNull(byDescription("Build the shot"));
     }
 
+    /**
+     * 5.2.0 (owner, the shelf: "the corner is not correct … reserve places for the texts"): a trip's cover has the disc in
+     * its own corner, the city's few landmarks on the right, its name on one line, its days on the next, then how many
+     * sun and moon shots; no "Trip guide"; no taller than 184 dp.
+     */
+    @Test public void tripCoverOnTheShelf() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putInt("cover_source", 2).putString("claude_key", "sk-ant-test").commit();
+        String design = "{\"landmarks\":["
+                + "{\"name\":\"Prophet's Mosque\",\"main\":true,\"features\":\"green dome, minarets\",\"x\":0.5,\"width\":0.34,\"height\":1.0,"
+                + "\"path\":\"M0 100 V60 H12 V8 L14 2 L16 8 V60 H38 V48 C38 30 62 30 62 48 V60 H84 V8 L86 2 L88 8 V60 H100 V100 Z\"},"
+                + "{\"name\":\"Quba Mosque\",\"main\":false,\"features\":\"white domes\",\"x\":0.84,\"width\":0.16,\"height\":0.5,"
+                + "\"path\":\"M0 100 V55 C0 30 40 30 40 55 V60 H60 V55 C60 30 100 30 100 55 V100 Z\"}],"
+                + "\"shapes\":[{\"kind\":\"block\",\"x\":0.25,\"width\":0.08,\"height\":0.2,\"layer\":2}]}";
+        java.io.File dir = new java.io.File(act.getFilesDir(), "covers");
+        dir.mkdirs();
+        java.nio.file.Files.write(new java.io.File(dir, "madinah-2-v" + Covers.DESIGN_V + ".json").toPath(),
+                design.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long start = System.currentTimeMillis() + Spots.DAY;
+        Trip.TripDef t = Trip.addTrip(act, "Madinah, Dec 21 to 25", start, 5);
+        java.util.List<Trip.Line> ls = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Trip.Line l = new Trip.Line("m" + i, "Shot " + i, 24.47, 39.61, 24.4672, 39.6111, 0);
+            l.timeMs = start + i * Spots.DAY + 3_600_000L;
+            l.moon = i == 2;
+            l.city = "Madinah";
+            l.trip = t.id;
+            ls.add(l);
+        }
+        Trip.Line alone = new Trip.Line("m9", "Quba", 24.44, 39.62, 24.4393, 39.6173, 0);   // a shot of no trip: a city banner
+        alone.timeMs = start + 10 * Spots.DAY + 3_600_000L;   // after the trip: not one of its shots
+        alone.city = "Madinah";
+        ls.add(alone);
+        Trip.saveLines(act, ls);
+        prefs().edit().putInt("saved_tab3", 1).putBoolean("trip_reading", false).commit();
+        goHome();
+        click(byDescription("Saved"));
+        idle();
+        View cover = describedFrom("Open the trip ");
+        assertNotNull(cover);
+        assertTrue("no taller than 184 dp", cover.getHeight() <= Ui.dp(act, 184) + 1);
+        assertNotNull("the city on one line", find("Madinah"));
+        assertNotNull("sun and moon counted", find("2 sun · 1 moon shots"));
+        org.junit.Assert.assertNull("Trip guide only on the shared picture", findOrNull("Trip guide"));
+        shot("51d-trip-cover");
+        // 5.2.1 (owner): the cover can be drawn again from the shelf (later the admin only, Covers.canRedraw)
+        cover.performLongClick();
+        idle();
+        assertNotNull("Redraw the cover offered", findOrNull("Redraw the cover"));
+        shot("51e-trip-cover-menu");
+        act.onBackPressed();
+        idle();
+        // 5.2.2: the open book's head and the city's banner in Shots are drawn from the design too (the disc in their
+        // own corner, the landmarks at their own shape), not the old banner picture
+        click(cover);
+        idle();
+        assertNotNull("the book's head names the trip", find("Madinah, Dec 21 to 25"));
+        shot("51f-trip-book-head");
+        act.onBackPressed();
+        idle();
+        click(find("Shots"));
+        idle();
+        assertNotNull("the city's banner", describedFrom("Cover of Madinah"));
+        shot("51g-city-banner");
+        act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
+    }
+
     /** 4.4: Reschedule on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
     @Test public void rescheduleASavedShot() throws Exception {
         fresh(null, null, null);
@@ -1649,7 +1716,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("People"));
-        waitFor("Make an account in Settings, Sharing online, to share shots and add friends.");
+        waitFor("Make an account in Settings, Sharing online, to publish guides and add friends.");
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();
@@ -1685,8 +1752,12 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("@sara");                                              // Me
             waitForPrefix("Sunsets in the Gulf");
-            waitForPrefix("2 guides · 1 city · 5 likes");
-            waitForPrefix("3 followers · 4 following · 1 friend");
+            waitForDescription("2 guides");                               // the numbers come with a second answer
+            assertNotNull(byDescription("2 guides"));
+            assertNotNull(byDescription("5 likes"));
+            assertNotNull(byDescription("3 followers, 4 following, 1 friend. Open Friends"));
+            waitFor("Your cameras");
+            assertNotNull(byDescription("Add a camera"));
             shot("20-people-me");
             click(tab("Friends"));
             waitFor("@dina");
@@ -1712,6 +1783,75 @@ public class ScreensTest {
         }
     }
 
+    /** 5.7: People with content: your guides as cards, the feed, the cities as covers, and a guide opened. */
+    @Test public void peopleWithGuides() throws Exception {
+        offline();
+        StubServer srv = new StubServer();
+        try {
+            Trip.Line d = new Trip.Line("s1", "Water tower", 26.30, 50.20, 26.31, 50.21, 0);
+            d.timeMs = 1_795_000_000_000L;
+            String code = ShotLink.encode(d);
+            Trip.Line m = new Trip.Line("s2", "Corniche mosque", 26.30, 50.20, 26.29, 50.22, 0);
+            m.moon = true;
+            m.timeMs = 1_795_100_000_000L;
+            String code2 = ShotLink.encode(m);
+            String g1 = "{\"id\":\"guide-0001\",\"title\":\"Khobar at sunset\",\"city\":\"Al Khobar\",\"author\":\"Omar\","
+                    + "\"authorHandle\":\"omar\",\"level\":\"public\",\"likes\":12,\"liked\":true,\"month\":12,\"year\":2026,"
+                    + "\"summary\":\"Two evenings on the corniche.\",\"url\":\"https://x.test/g/guide-0001\",\"shots\":[{\"name\":\"Water tower\",\"code\":\"" + code
+                    + "\"},{\"name\":\"Corniche mosque\",\"code\":\"" + code2 + "\"}]}";
+            String g2 = "{\"id\":\"guide-0003\",\"title\":\"Hejaz Railway Station (Madinah)\",\"city\":\"Madina\",\"author\":\"Sara\","
+                    + "\"authorHandle\":\"sara\",\"level\":\"public\",\"likes\":0,\"liked\":false,\"month\":12,\"year\":2026,"
+                    + "\"url\":\"https://x.test/g/guide-0003\",\"shots\":[{\"name\":\"Water tower\",\"code\":\"" + code + "\"}]}";
+            srv.on("GET /api/me", 200, "{\"id\":\"1\",\"name\":\"Sara\",\"handle\":\"sara\",\"bio\":\"\"}")
+                    .on("GET /api/people/sara", 200, "{\"handle\":\"sara\",\"name\":\"Sara\",\"stats\":{\"guides\":1,\"cities\":1,"
+                            + "\"likes\":0,\"followers\":0,\"following\":1,\"friends\":0}}")
+                    .on("GET /api/me/guides", 200, "[" + g2 + "]")
+                    .on("GET /api/me/network", 200, "{\"followers\":[],\"following\":[],\"friends\":[],\"requests_in\":[],\"requests_out\":[],\"blocked\":[]}")
+                    .on("GET /api/feed", 200, "[" + g1 + "]")
+                    .on("GET /api/cities", 200, "[{\"slug\":\"al-khobar\",\"name\":\"Al Khobar\",\"guides\":4},"
+                            + "{\"slug\":\"madina\",\"name\":\"Madina\",\"guides\":1},{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
+            signedInAs("Sara", srv.url());
+            goHome();
+            click(byDescription("People"));
+            waitFor("Your guides · 1");
+            shot("23-people-me-guides");
+            peopleScroll(1400);
+            shot("23b-people-me-guides-down");
+            click(tab("Friends"));
+            waitFor("No one here yet");
+            shot("24-people-friends-empty");
+            click(tab("Find"));
+            waitFor("Khobar at sunset");
+            waitFor("Doha");
+            shot("25-people-find");
+            peopleScroll(1400);
+            shot("25b-people-find-cities");
+            click(byDescription("Open the guide Khobar at sunset"));
+            waitFor("Two evenings on the corniche.");
+            shot("26-people-guide");
+        } finally {
+            srv.stop();
+        }
+    }
+
+    private void peopleScroll(int px) {
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(root());
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (v instanceof PeopleScreen) {
+                android.widget.ScrollView sv = (android.widget.ScrollView) ((PeopleScreen) v).getChildAt(0);
+                sv.scrollTo(0, px);
+                idle();
+                return;
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+            }
+        }
+    }
+
     /** Like is a toggle: the second press takes the like back (3.37 review). */
     @Test public void likeToggles() throws Exception {
         offline();
@@ -1727,12 +1867,12 @@ public class ScreensTest {
             goHome();
             click(byDescription("People"));
             waitFor("Khobar sunset");
-            click(byDescription("Like the guide Khobar sunset"));
-            waitFor("Liked 1");
-            click(byDescription("Unlike the guide Khobar sunset"));
+            click(byDescription("Like the guide Khobar sunset, 0 likes"));
+            waitForDescription("Unlike the guide Khobar sunset, 1 like");
+            click(byDescription("Unlike the guide Khobar sunset, 1 like"));
             for (int i = 0; i < 100 && !srv.saw("DELETE /api/guides/guide-0001/like"); i++) { Thread.sleep(20); idle(); }
             assertTrue("the second press must unlike", srv.saw("DELETE /api/guides/guide-0001/like"));
-            waitFor("Like 0");
+            waitForDescription("Like the guide Khobar sunset, 0 likes");
         } finally {
             srv.stop();
         }
@@ -1757,9 +1897,12 @@ public class ScreensTest {
             waitFor("Friends tower");
             click(byDescription("Open the guide Friends tower"));
             idle();
+            assertNull("no web page for a friends-only guide", findOrNull("Open the web page"));
+            click(byDescription("Open the shot Water tower"));
+            idle();
             android.app.Dialog dlg = ShadowDialog.getLatestDialog();
-            assertNotNull("the app offers to save the shot", dlg);
-            assertTrue(dlg.isShowing());
+            assertTrue("no question before the shot is seen", dlg == null || !dlg.isShowing());
+            assertEquals("the shot is open, not saved", 0, Trip.loadLines(act).size());
             assertNull("no browser: the web page would say Not found", shadowOf(act).getNextStartedActivity());
         } finally {
             srv.stop();
@@ -3033,6 +3176,14 @@ public class ScreensTest {
             idle();
         }
         assertNotNull("never showed: " + text, walk(root(), text, true, false));
+    }
+
+    private void waitForDescription(String d) throws InterruptedException {
+        for (int i = 0; i < 600 && walk(root(), d, false, true) == null; i++) {
+            Thread.sleep(50);
+            idle();
+        }
+        assertNotNull("never showed: " + d, walk(root(), d, false, true));
     }
 
     private View find(String text) {

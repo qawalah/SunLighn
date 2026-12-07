@@ -88,7 +88,15 @@ final class PickSheet extends FrameLayout {
             rl.topMargin = Ui.dp(c, i == 0 ? 8 : 0);
             panel.addView(row, rl);
         }
-        s.addView(panel, new LayoutParams(-1, -2, Gravity.BOTTOM));
+        // 5.1: a long list scrolls (on a phone on its side there is little height), and on a wide screen the list is no
+        // wider than a card, at the foot of the screen in the middle
+        android.widget.ScrollView sc = new android.widget.ScrollView(c);
+        sc.setVerticalScrollBarEnabled(false);
+        sc.addView(panel, new android.widget.ScrollView.LayoutParams(-1, -2));
+        boolean wide = Ui.wide(c);
+        LayoutParams pl = new LayoutParams(wide ? Ui.dp(c, 480) : -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        if (wide) pl.topMargin = Ui.dp(c, 24);
+        s.addView(sc, pl);
         ((ViewGroup) a.findViewById(android.R.id.content)).addView(s, new LayoutParams(-1, -1));
         return s;
     }

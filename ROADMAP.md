@@ -40,6 +40,12 @@ building (added by hand, on this phone), and a building that hides the subject (
 - **Share links need GitHub Pages on** for `docs/` (Settings, Pages), or the https link opens nothing; `sunwhere://` works at
   once.
 
+## Waiting for the server (owner, 2026-12-06)
+
+- **Redraw the cover for the admin only.** 5.2.1 lets anyone redraw a city's cover (a trip's press and hold, its ⋯, a
+  city's press and hold in Shots). Later only the server's admin, signed in as admin in the app: `Covers.canRedraw` is the
+  one gate (ask the server whether the signed-in account is the admin, `Social`), and the covers come from the server.
+
 ## Open from earlier audits and reviews
 
 - Arabic and right-to-left (in the design language, not done).

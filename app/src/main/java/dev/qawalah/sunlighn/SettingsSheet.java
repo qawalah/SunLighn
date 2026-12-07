@@ -34,6 +34,17 @@ final class SettingsSheet extends FrameLayout {
     private int insetTop, insetBottom;
     /** The card being filled. */
     private LinearLayout card;
+    /**
+     * 5.1.4 (owner: "do the not done"): on a tablet on its side the cards stand in two columns, the look and the map on
+     * the left, Claude, sharing and the guides on the right, so the page is not one narrow strip in a wide window.
+     */
+    private boolean two;
+    /** The column the next card goes into (the page itself, with one column). */
+    private LinearLayout target;
+    /** Two columns from this much room beside the rail. */
+    static final int TWO_COLUMNS_DP = 840;
+    /** The widest the page grows with two columns. */
+    static final int TWO_MAX_DP = 1040;
 
     SettingsSheet(Context c, Ui.Palette p, String[] mapStyles, int mapStyle, Listener listener) {
         super(c);
@@ -97,34 +108,58 @@ final class SettingsSheet extends FrameLayout {
         card.addView(t);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
         l.topMargin = Ui.dp(c, 14);
-        content.addView(card, l);
+        (target != null ? target : content).addView(card, l);
     }
 
-    /** A setting whose control names itself (a dropdown, a key): the control, and its ? beside it. */
+    /** Two columns of cards or one; the page is built again when it changes. */
+    void setTwoColumns(boolean on) {
+        if (two == on) return;
+        two = on;
+        build();
+    }
+
+    boolean twoColumns() { return two; }
+
+    /** With two columns: the next cards go into the right one. */
+    private void nextColumn() {
+        if (!two || target == null) return;
+        LinearLayout cols = (LinearLayout) target.getParent();
+        target = (LinearLayout) cols.getChildAt(1);
+    }
+
+    /**
+     * 5.1.1 (owner: "a lot of bad alignments for the info bubble, even in portrait"): every setting has one shape. Its
+     * name on a line, the ? right after the name (never in a column of its own beside a control, where it met the
+     * control's edge), then the control across the whole card. A control with no name (Remove the key) is the control.
+     */
     private void row(android.view.View control, String name, String info) {
-        Context c = getContext();
-        LinearLayout r = new LinearLayout(c);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(control, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (info != null) r.addView(infoKey(name, info));
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 10);
-        card.addView(r, l);
+        if (info == null) {
+            card.addView(control, full(10));
+            return;
+        }
+        named(name, info, control);
     }
 
-    /** A setting with a name over its control (a switch): the name and its ?, then the control. */
+    /** A setting: its name and ?, then its control. */
     private void named(String name, String info, android.view.View control) {
         Context c = getContext();
-        LinearLayout r = new LinearLayout(c);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(Ui.text(c, name, 15, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
-        if (info != null) r.addView(infoKey(name, info));
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 14);
-        card.addView(r, l);
+        card.addView(nameLine(name, info), full(14));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.topMargin = Ui.dp(c, 6);
         card.addView(control, cl);
+    }
+
+    /** A name with its ? just after it. */
+    private LinearLayout nameLine(String name, String info) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.text(c, name, 15, 600, p.text));
+        if (info != null) {
+            android.view.View q = infoKey(name, info);
+            r.addView(q);
+        }
+        return r;
     }
 
     /** The ? key: what the setting does, in a bubble beside it. */
@@ -139,6 +174,19 @@ final class SettingsSheet extends FrameLayout {
         content.removeAllViews();
 
         content.addView(Ui.pageTitle(c, p, "Settings"));   // 4.13: a tab's page has its title only, as Saved and People
+        target = null;
+        if (two) {
+            LinearLayout cols = new LinearLayout(c);
+            for (int i = 0; i < 2; i++) {
+                LinearLayout col = new LinearLayout(c);
+                col.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (i == 1) l.setMarginStart(Ui.dp(c, 16));
+                cols.addView(col, l);
+            }
+            content.addView(cols, new LinearLayout.LayoutParams(-1, -2));
+            target = (LinearLayout) cols.getChildAt(0);
+        }
 
         // ---- Look ----
         card("Look");
@@ -146,7 +194,7 @@ final class SettingsSheet extends FrameLayout {
         named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
                 Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.designIndex(Ui.design(c)), i -> listener.onDesign(Ui.DESIGN_VALUES[i])));
         int theme = Ui.theme(c);
-        row(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme), "Theme",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme)), "Theme",
                 "Light or dark. System follows the phone, so the app turns dark when the phone does.");
         boolean moon = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("moon", false);
         String[] names = new String[Ui.ACCENT_NAMES.length + 1];
@@ -157,21 +205,29 @@ final class SettingsSheet extends FrameLayout {
             names[i + 1] = Ui.ACCENT_NAMES[i];
             colours[i + 1] = Ui.accentColor(i, p.night);
         }
-        row(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1)), "Accent",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1))), "Accent",
                 "The one colour for the main key, what is chosen and what is happening. Sun and moon: amber for the sun, "
                         + "violet for the moon.");
-        row(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
             c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("viewfinder", i).apply();
             build();
-        }), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
+        })), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
                 + "picture on the whole screen, one Lined up key. Seen the next time the viewfinder opens.");
+        // 5.1 (owner: "a landscape mode"): the screen turns with the phone, or stays upright
+        boolean upright = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("portrait_only", false);
+        named("Screen", "Turns: the app lies on its side with the phone (unless the phone's rotation is locked); the map "
+                + "and its panel sit side by side, the viewfinder's picture goes wide. Upright: always portrait, on a phone (a tablet, an opened fold or a split screen follows its own shape).",
+                Ui.segmented(c, p, new String[]{"Turns", "Upright"}, upright ? 1 : 0, i -> {
+                    c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("portrait_only", i == 1).apply();
+                    if (c instanceof MainActivity) ((MainActivity) c).applyTurning();
+                }));
 
         // ---- Map ----
         card("Map");
-        row(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle), "Map look",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle)), "Map look",
                 "The map's pictures: Map, Terrain, Clear streets or Satellite. The layers key on the map changes it too.");
         int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
-        row(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours), "Map colours",
+        row(Ui.unlabelled(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours)), "Map colours",
                 "How the map's colours are graded: Soft (the design's own), Natural, Paper, Grey or Dark.");
         if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
             named("3D map", "On: the map tilts with two fingers or the 3D key, turns, and stands the buildings up. Off: the "
@@ -220,6 +276,7 @@ final class SettingsSheet extends FrameLayout {
      * of its credit, and a cover is made once and kept.
      */
     private void addCovers(Context c) {
+        nextColumn();
         card("Claude");
         boolean has = !Covers.key(c, Covers.CLAUDE).isEmpty();
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
@@ -258,11 +315,15 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout who = new LinearLayout(c);
         who.setGravity(Gravity.CENTER_VERTICAL);
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
-                new LinearLayout.LayoutParams(0, -2, 1f));
+                new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
         who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
-                + "publish waits on this phone and goes up when there is a network. An account is a name, no email."));
+                + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password."));
         card.addView(who, full(10));
         if (Social.signedIn(c)) {
+            TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
+            mail.setContentDescription(Social.email(c).isEmpty() ? "Add an email" : "Change the email");
+            mail.setOnClickListener(v -> askEmail(c));
+            card.addView(mail, full(8));
             TextView out = Ui.button(c, p, "Sign out on this phone", false);
             out.setOnClickListener(v -> {
                 Social.signOut(c);
@@ -280,7 +341,7 @@ final class SettingsSheet extends FrameLayout {
             TextView make = Ui.button(c, p, "Make an account", true);
             make.setOnClickListener(v -> askName(c, false));
             card.addView(make, full(10));
-            TextView back = Ui.button(c, p, "I have a recovery code", false);
+            TextView back = Ui.button(c, p, "I have an account", false);
             back.setOnClickListener(v -> askName(c, true));
             card.addView(back, full(8));
         }
@@ -328,10 +389,17 @@ final class SettingsSheet extends FrameLayout {
         android.widget.EditText code = new android.widget.EditText(c);
         Ui.ink(code, p);
         code.setSingleLine(true);
-        code.setHint("Recovery code, like K7QM-2XPD-9TRW");
-        if (recover) w.addView(code);
+        code.setHint(recover ? "Your password" : "Choose a password (8 or more characters)");
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        w.addView(code);
+        android.widget.EditText mail = new android.widget.EditText(c);
+        Ui.ink(mail, p);
+        mail.setSingleLine(true);
+        mail.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        mail.setHint("Email, to reset the password (optional)");
+        if (!recover) w.addView(mail);
         dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
-                .setMessage(recover ? null : "A name is all it takes: 2 to 30 letters or digits. There is no email and no password.")
+                .setMessage(recover ? null : "A name and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
                 .setView(w)
                 .setPositiveButton(recover ? "Sign in" : "Make it", (d, i) -> {
                     String n = name.getText().toString().trim();
@@ -339,13 +407,87 @@ final class SettingsSheet extends FrameLayout {
                         android.widget.Toast.makeText(c, "A name is 2 to 30 letters, digits, spaces, dots or dashes.", android.widget.Toast.LENGTH_LONG).show();
                         return;
                     }
+                    String pw = code.getText().toString();
+                    if (!recover && pw.length() < 8) {
+                        android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     Social.Done done = (err, extra) -> onMain(() -> {
                         if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                         else if (extra != null) showRecovery(c, extra);
                         build();
                     });
-                    if (recover) Social.recover(c, n, code.getText().toString(), done);
-                    else Social.signUp(c, n, done);
+                    if (recover) Social.recover(c, n, pw, done);
+                    else Social.signUp(c, n, pw, mail.getText().toString(), done);
+                })
+                .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /** 5.6: the email on the account, so a forgotten password can be reset by mail. */
+    private void askEmail(Context c) {
+        android.widget.EditText f = new android.widget.EditText(c);
+        Ui.ink(f, p);
+        f.setSingleLine(true);
+        f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        f.setText(Social.email(c));
+        f.setHint("you@example.com");
+        android.widget.FrameLayout w = new android.widget.FrameLayout(c);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        w.addView(f);
+        dialog(c).setTitle("Your email").setMessage("Used only to mail you a code if you forget your password.").setView(w)
+                .setPositiveButton("Save", (d, i) -> Social.setEmail(c, f.getText().toString(), (err, x) -> onMain(() -> {
+                    if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                    build();
+                }))).setNegativeButton("Cancel", null).show();
+    }
+
+    /** 5.6: Forgot password: the email, then the mailed code with a new password. */
+    private void askForgot(Context c) {
+        android.widget.EditText f = new android.widget.EditText(c);
+        Ui.ink(f, p);
+        f.setSingleLine(true);
+        f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        f.setHint("The email on your account");
+        android.widget.FrameLayout w = new android.widget.FrameLayout(c);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        w.addView(f);
+        dialog(c).setTitle("Forgot your password?").setMessage("We mail you a code. It works for 30 minutes.").setView(w)
+                .setPositiveButton("Send the code", (d, i) -> {
+                    String email = f.getText().toString().trim();
+                    Social.forgot(c, email, (err, x) -> onMain(() -> {
+                        if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                        else askReset(c, email);
+                    }));
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void askReset(Context c, String email) {
+        LinearLayout w = new LinearLayout(c);
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
+        android.widget.EditText code = new android.widget.EditText(c);
+        Ui.ink(code, p);
+        code.setSingleLine(true);
+        code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        code.setHint("The six-digit code");
+        w.addView(code);
+        android.widget.EditText pw = new android.widget.EditText(c);
+        Ui.ink(pw, p);
+        pw.setSingleLine(true);
+        pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pw.setHint("A new password (8 or more characters)");
+        w.addView(pw);
+        dialog(c).setTitle("Check your email").setMessage("If an account has " + email + ", a code is on its way.").setView(w)
+                .setPositiveButton("Set the password", (d, i) -> {
+                    if (pw.getText().length() < 8) {
+                        android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Social.reset(c, email, code.getText().toString(), pw.getText().toString(), (err, x) -> onMain(() -> {
+                        if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
+                        build();
+                    }));
                 }).setNegativeButton("Cancel", null).show();
     }
 
@@ -404,7 +546,7 @@ final class SettingsSheet extends FrameLayout {
     }
 
     private void section(String title) {
-        content.addView(Ui.text(getContext(), title, 16, 700, p.text), below(20));
+        (target != null ? target : content).addView(Ui.text(getContext(), title, 16, 700, p.text), below(20));
     }
 
     private LinearLayout.LayoutParams below(int dp) {

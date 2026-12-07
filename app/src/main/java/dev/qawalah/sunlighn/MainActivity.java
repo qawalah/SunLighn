@@ -82,6 +82,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private SearchScreen search;
     private ComposeScreen compose;
     private int insetTop, insetBottom;
+    private int insetLeft, insetRight;           // 5.1: the navigation bar beside the screen when the phone lies on its side
+    private boolean wide;                        // 5.1: landscape: the panel beside the map, the tabs a rail
     private HomeScreen home;
     private TabBar tabs;                         // 4.1: Plan, Now, Saved, People, Settings at the foot
     private boolean tabsShown;
@@ -175,6 +177,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         cfg.setOsmdroidBasePath(base);
         cfg.setOsmdroidTileCache(new File(base, "tiles"));
 
+        applyTurning();                           // 5.1: turns with the phone, unless Settings keeps it upright
         setupWindow();
         root = new FrameLayout(this);
         root.setBackgroundColor(p.bg);
@@ -220,8 +223,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             insetTop = insets.getSystemWindowInsetTop();
             insetBottom = insets.getSystemWindowInsetBottom();
+            insetLeft = insets.getSystemWindowInsetLeft();
+            insetRight = insets.getSystemWindowInsetRight();
             applyInsets();
             return insets;
+        });
+        // 5.1.2: the panel, the pages and Home are sized from the root's width, which is the old one while a resized
+        // window (split screen dragged, a fold opened) is still being laid out: size them again once it has changed
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol && or - ol > 0) v.post(() -> {
+                applyInsets();
+                squeezeMap();
+                refitMap();
+            });
         });
 
         if (GeoMap.fellBack(this)) {
@@ -456,13 +470,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void applyInsets() {
         int s = Ui.dp(this, 12);
-        FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
-        tp.topMargin = insetTop + s;
-        topBar.setLayoutParams(tp);
+        wide = Ui.wide(this);
+        // 5.1: the navigation bar (and a camera cut-out) beside the screen in landscape: nothing goes under it
+        if (root.getPaddingLeft() != insetLeft || root.getPaddingRight() != insetRight)
+            root.setPadding(insetLeft, 0, insetRight, 0);
+        applyShape();
         int below = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105));
         FrameLayout.LayoutParams sk = (FrameLayout.LayoutParams) sideKeys.getLayoutParams();
-        if (sk.topMargin != below + Ui.dp(this, 12)) {
-            sk.topMargin = below + Ui.dp(this, 12);
+        int keysTop = wide ? insetTop + s : below + s;    // landscape: the step bar is over the panel, not the map
+        if (sk.topMargin != keysTop) {
+            sk.topMargin = keysTop;
             sideKeys.setLayoutParams(sk);
         }
         // 3.9: the credit and the scale sit at the foot of the map, above the sheet (they crowded the top, "messy").
@@ -476,6 +493,156 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (frame != null) frame.setInsets(insetTop, insetBottom);
         if (search != null) search.setInsets(insetTop, insetBottom);
         if (compose != null) compose.setInsets(insetTop, insetBottom);
+        fitPages();
+    }
+
+    // ---- landscape (5.1) ----
+
+    /**
+     * 5.1 (owner: "I want a landscape mode, a proper one"): the phone turned on its side. Nothing is restarted (the map,
+     * a plan being made and what is typed stay); the same views are laid out again for the new shape.
+     */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (root == null) return;
+        boolean was = wide;
+        wide = Ui.wide(this);
+        // 5.1.2: a window resized (split screen, a freeform window, a fold opened) can change its size without its shape
+        boolean resized = c.screenWidthDp != lastWidthDp;
+        lastWidthDp = c.screenWidthDp;
+        applyInsets();
+        if (home != null && (was != wide || resized)) home.relayout();
+        if (frame != null) frame.relayout();
+        if (compose != null) compose.relayout();
+        if (keptCompose != null && keptCompose != compose) keptCompose.relayout();
+        if (tutorial != null) tutorial.relayout();
+        if (trip != null && (was != wide || resized)) root.post(() -> { if (trip != null) trip.reload(); });   // its covers fit the width
+        root.post(() -> {
+            squeezeMap();
+            refitMap();
+            placeSnack();
+        });
+    }
+
+    private int lastWidthDp;
+
+    /**
+     * The screen as the user chose in Settings: turning with the phone (its rotation lock), or upright. 5.1.2: upright
+     * only on a phone; a tablet, a fold opened or a window shared with another app always follows its own shape.
+     */
+    void applyTurning() {
+        boolean upright = prefs.getBoolean("portrait_only", false) && !Ui.tablet(this);
+        setRequestedOrientation(upright ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+    }
+
+    /** The rail's width: the tabs down the left edge, in landscape while they show. */
+    private int railW() { return wide && tabsShown ? Ui.dp(this, TabBar.RAIL_DP) : 0; }
+
+    /** The room across the screen, inside the navigation bar. */
+    private int roomW() {
+        int w = root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        return w - root.getPaddingLeft() - root.getPaddingRight();
+    }
+
+    /** Landscape: the width of the column on the left (the step bar over the panel); the map takes the rest. */
+    private int panelW() {
+        int w = roomW() - railW();
+        int lo = Ui.dp(this, 340), hi = Ui.dp(this, 460);
+        return Math.max(Math.min(lo, w / 2), Math.min(hi, Math.round(w * 0.46f)));
+    }
+
+    /** Where the bar, the sheet, the tabs and the map sit, for the screen's shape. */
+    private void applyShape() {
+        if (topBar == null || sheet == null) return;
+        int s = Ui.dp(this, 12), rail = railW();
+        if (tabs != null) {
+            FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) tabs.getLayoutParams();
+            int w = wide ? Ui.dp(this, TabBar.RAIL_DP) : -1, h = wide ? -1 : -2, g = wide ? Gravity.START | Gravity.TOP : Gravity.BOTTOM;
+            if (tl.width != w || tl.height != h || tl.gravity != g) {
+                tl.width = w;
+                tl.height = h;
+                tl.gravity = g;
+                tabs.setLayoutParams(tl);
+            }
+            tabs.setRail(wide, insetTop);
+        }
+        FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+        int tw = wide ? panelW() - 2 * s : -1, tg = wide ? Gravity.TOP | Gravity.START : Gravity.TOP;
+        int tStart = wide ? rail + s : s;
+        if (tp.width != tw || tp.gravity != tg || tp.leftMargin != tStart || tp.topMargin != insetTop + s) {
+            tp.width = tw;
+            tp.gravity = tg;
+            tp.setMargins(tStart, insetTop + s, s, 0);
+            tp.setMarginStart(tStart);
+            topBar.setLayoutParams(tp);
+        }
+        FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) sheet.getLayoutParams();
+        if (wide) {
+            int top = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105)) + Ui.dp(this, 8);
+            sheet.setSide(true);
+            if (sl.width != panelW() - 2 * s || sl.height != -1 || sl.topMargin != top || sl.leftMargin != rail + s
+                    || sl.bottomMargin != insetBottom + s) {
+                sl.width = panelW() - 2 * s;
+                sl.height = -1;
+                sl.gravity = Gravity.TOP | Gravity.START;
+                sl.setMargins(rail + s, top, 0, insetBottom + s);
+                sl.setMarginStart(rail + s);
+                sheet.setLayoutParams(sl);
+            }
+        } else if (sheet.isSide() || sl.width != -1) {
+            sl.width = -1;
+            sl.height = -2;
+            sl.gravity = Gravity.BOTTOM;
+            sl.setMargins(0, 0, 0, 0);
+            sl.setMarginStart(0);
+            sheet.setLayoutParams(sl);
+            sheet.setSide(false);
+        }
+        squeezeMap();
+    }
+
+    /**
+     * Landscape: each page (Saved, People, Settings, the AI planner, search, a guide) stands beside the rail and keeps
+     * its words and cards in a column of a readable width, in the middle of the screen.
+     */
+    private void fitPages() {
+        if (root == null) return;
+        int rail = railW();
+        for (View page : new View[]{trip, people, settings}) {
+            if (page == null) continue;
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) page.getLayoutParams();
+            if (l != null && l.leftMargin != rail) {
+                l.leftMargin = rail;
+                page.setLayoutParams(l);
+            }
+            if (page == trip) trip.fit(wide ? roomW() - rail : 0);   // 5.1.1: an open trip spreads as a booklet
+            else if (page == settings) {                            // 5.1.4: two columns of cards on a tablet on its side
+                boolean two = wide && roomW() - rail >= Ui.dp(this, SettingsSheet.TWO_COLUMNS_DP);
+                settings.setTwoColumns(two);
+                centre(page, roomW() - rail, two ? SettingsSheet.TWO_MAX_DP : Ui.PAGE_MAX_DP);
+            }
+            else centre(page, roomW() - rail);
+        }
+        if (home != null) {
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) home.getLayoutParams();
+            if (l != null && l.leftMargin != rail) {
+                l.leftMargin = rail;
+                home.setLayoutParams(l);
+            }
+        }
+        for (View page : new View[]{planner, search, tutorial}) if (page != null) centre(page, roomW());
+    }
+
+    /** Padding either side, so the page's column is at most {@link Ui#PAGE_MAX_DP} wide (none upright). */
+    private void centre(View page, int w) {
+        centre(page, w, Ui.PAGE_MAX_DP);
+    }
+
+    private void centre(View page, int w, int maxDp) {
+        int side = wide ? Math.max(0, (w - Ui.dp(this, maxDp)) / 2) : 0;
+        if (page.getPaddingLeft() != side || page.getPaddingRight() != side)
+            page.setPadding(side, page.getPaddingTop(), side, page.getPaddingBottom());
     }
 
     // ---- map ----
@@ -1099,6 +1266,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (root.getChildAt(root.getChildCount() - 1) != tabs) tabs.bringToFront();
         }
         tabsShown = show;
+        applyShape();
+        fitPages();
         applyBottoms();
         hideUnderPages();
     }
@@ -1149,7 +1318,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     int navBottomForTest() { return navBottom(); }
 
     private int navBottom() {
-        return insetBottom + (tabsShown ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);
+        return insetBottom + (tabsShown && !wide ? Ui.dp(this, TabBar.HEIGHT_DP) : 0);   // 5.1: a rail takes no height
     }
 
     private void applyBottoms() {
@@ -1158,6 +1327,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (settings != null) settings.setInsets(insetTop, b);
         if (trip != null) trip.setInsets(insetTop, b);
         if (people != null) people.setInsets(insetTop, b);
+        if (wide) b = 0;                           // 5.1: the panel's own margin keeps it above the navigation bar
         if (b != sheetBottom) {
             sheetBottom = b;
             sheet.setInsets(insetTop, b);
@@ -1240,6 +1410,30 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
+        if (wide) {
+            // 5.1: landscape: at the foot of the map, beside the panel (or of the page, beside the rail), never too wide
+            boolean besidePanel = overMap && home == null && people == null && settings == null && planner == null
+                    && tutorial == null;
+            int start = (besidePanel ? railW() + panelW() : railW()) + Ui.dp(this, 12);
+            int w = Math.min(roomW() - start - Ui.dp(this, 12), Ui.dp(this, 560));
+            int bottom = insetBottom + Ui.dp(this, 12);
+            if (l.width != w || l.leftMargin != start || l.bottomMargin != bottom || l.gravity != (Gravity.BOTTOM | Gravity.START)) {
+                l.width = w;
+                l.gravity = Gravity.BOTTOM | Gravity.START;
+                l.setMargins(start, 0, 0, bottom);
+                l.setMarginStart(start);
+                snack.setLayoutParams(l);
+            }
+            return;
+        }
+        if (l.width != -1 || l.gravity != Gravity.BOTTOM) {
+            l.width = -1;
+            l.gravity = Gravity.BOTTOM;
+            l.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), l.bottomMargin);
+            l.setMarginStart(Ui.dp(this, 12));
+            l.setMarginEnd(Ui.dp(this, 12));
+            snack.setLayoutParams(l);
+        }
         int want = (overMap ? Math.max(sheet.getHeight(), navBottom()) : navBottom()) + Ui.dp(this, 12);
         // 4.13 (audit: on Now the tall sheet pushed the bar over the step bar and its Back): never above the step bar
         if (overMap && topBar != null && topBar.getVisibility() == View.VISIBLE && root.getHeight() > 0) {
@@ -1534,9 +1728,40 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void squeezeMap() {
         if (map == null || sheet == null) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) map.view().getLayoutParams();
+        if (l == null) return;
+        if (wide) {
+            // 5.1: landscape: the map takes the screen right of the panel, its whole height
+            int start = railW() + panelW();
+            if (l.leftMargin != start || l.bottomMargin != 0) {
+                l.leftMargin = start;
+                l.bottomMargin = 0;
+                map.view().setLayoutParams(l);
+            }
+            if (credit != null) {
+                FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+                if (cr.leftMargin != start + Ui.dp(this, 12) || cr.bottomMargin != insetBottom + Ui.dp(this, 12)) {
+                    cr.setMarginStart(start + Ui.dp(this, 12));
+                    cr.leftMargin = start + Ui.dp(this, 12);
+                    cr.bottomMargin = insetBottom + Ui.dp(this, 12);
+                    credit.setLayoutParams(cr);
+                }
+            }
+            if (sideKeys != null) sideKeys.setVisibility(View.VISIBLE);
+            return;
+        }
         int h = sheet.getLayoutParams() != null && sheet.getLayoutParams().height > 0 ? sheet.getLayoutParams().height : sheet.getHeight();
         int want = sheet.getVisibility() == View.VISIBLE ? Math.max(0, h - Ui.dp(this, 22)) : 0;
-        if (l == null || l.bottomMargin == want) return;
+        if (l.leftMargin != 0) {
+            l.leftMargin = 0;
+            map.view().setLayoutParams(l);
+            if (credit != null) {
+                FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+                cr.setMarginStart(Ui.dp(this, 12));
+                cr.leftMargin = Ui.dp(this, 12);
+                credit.setLayoutParams(cr);
+            }
+        }
+        if (l.bottomMargin == want) return;
         l.bottomMargin = want;
         map.view().setLayoutParams(l);
         // The credit follows the foot of the map; the map keys step aside when the map is too short for them (3.9).
@@ -2090,7 +2315,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     + where()), new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.IconButton more = moreKey();
             more.tint(p.readoutText);
-            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));   // 5.1.6: a finger's 48 dp
             r.addView(top);
             r.addView(Ui.readoutBig(this, p, Fmt.whenShort(this, first.timeMs, tz), 30));
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
@@ -2171,12 +2396,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double sliderTop = highest > 19 ? Math.min(90, Math.ceil(highest + 1)) : 20;
         LinearLayout aHead = new LinearLayout(this);
         aHead.setGravity(Gravity.CENTER_VERTICAL);
-        aHead.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 15, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        aHead.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 15, 700, p.text));   // 5.1.1: the ? right after the name
         aHead.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         boolean any = lineSits != 4;
         double showLo = any ? 0 : Math.max(0, sitsWindow(4)[0]), showHi = any ? sliderTop : Math.min(sliderTop, sitsWindow(4)[1]);
         TextView aValue = Ui.text(this, any ? "Any height" : Fmt.heights(lineLo, lineHi), 14, 700, p.text);
-        aHead.addView(aValue);
+        aHead.addView(aValue, Ui.fillEnd(aValue));
         if (!any) {
             TextView all = Ui.smallButton(this, p, "Any height");
             all.setContentDescription("Any height: every time it lines up");
@@ -2214,7 +2439,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (int i = 0; i < ticks.length; i++) ticks[i] = real.get(i);
         bar.setAvailability(ticks, hideTo > 0.05 ? hideTo : -90);
         body.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-        if (real.isEmpty()) {
+        if (fnd == null) {
+            // 5.1.5 (critique: "Working it out…" over "No time in the coming year…"): nothing is said before the answer
+        } else if (real.isEmpty()) {
             body.addView(note(Ui.Icon.CHART, "No time in the coming year puts the " + bn + " on this line above the horizon.")
                     .color(p.text).size(12.5f, 500), top(4));
         } else {
@@ -3374,7 +3601,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (frame != null) { if (!frame.closeDialog()) closeFrame(); }
         else if (compose != null && compose.closeDialog()) { /* the dialog closed */ }
         else if (search != null) closeSearch();
-        else if (people != null) closePeople();
+        else if (people != null) { if (!people.back()) closePeople(); }
         else if (planner != null) { if (!planner.back()) closePlanner(); }
         else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();
@@ -3640,7 +3867,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say("That guide's shot could not be opened.");
             return;
         }
-        offerShots(java.util.Collections.singletonList(l));
+        // 5.4.2 (owner: "u are asking to save a shot before I see"): a guide's shot opens at once, as a shot of Saved does;
+        // Save on Your shot keeps it. It is nobody's saved shot yet, so a Save makes a new one and asks nothing.
+        closePeople();
+        openShot(l);
+        setSavedShot(null);
+        setOrigin(null);
+        fromSaved = false;
+        say("Save puts it in your shots.");
     }
 
     @Override public void closePeople() {
@@ -3828,7 +4062,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             top.addView(Ui.readoutLabel(this, p, label), new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.IconButton more = moreKey();
             more.tint(p.readoutText);
-            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            top.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));   // 5.1.6: a finger's 48 dp
             r.addView(top);
             r.addView(Ui.readoutBig(this, p, Fmt.whenShort(this, ms, tz), 30));
             String until = Fmt.until(ms, System.currentTimeMillis());
@@ -4127,6 +4361,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         d.detail = subjectName != null && !subjectName.equals(d.title) ? subjectName : null;
         d.hasLine = true;
         d.youLat = shared.youLat; d.youLon = shared.youLon; d.subLat = shared.subLat; d.subLon = shared.subLon;
+        ShareCard.moment(this, d, shared, tz);
         if (have != null) {
             java.util.List<java.io.File> ph = Photos.list(this, have.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
@@ -4142,6 +4377,52 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     if (!ShareCard.send(this, ShareCard.shot(this, cardData(shared), which == 1), words))
                         say("The picture could not be made or sent from this phone.");
                 })
+                .show();
+    }
+
+    /** Trip, Share, the third choice: the label says whether this publishes, changes or takes it down. */
+    @Override public String publishTripLabel(Trip.TripDef trip) {
+        String k = Social.tripKey(trip.id);
+        if (Social.status(this, k) != null) return "Publish online (waiting for a network)";
+        if (Social.published(this, k)) return "Published online: change or take down";
+        return "Publish online (works offline: it goes up later)";
+    }
+
+    /** Trip, Publish online (5.3): the trip as one guide of up to 20 shots (public, friends or link only), or taken down. */
+    @Override public void publishTrip(Trip.TripDef trip, java.util.List<Trip.Line> shots, String dates) {
+        if (!Social.signedIn(this)) {
+            say("Make an account first: Settings, Sharing online. It takes a name.");
+            return;
+        }
+        final String key = Social.tripKey(trip.id);
+        final boolean up = Social.published(this, key) || Social.status(this, key) != null;
+        final java.util.List<Trip.Line> timed = new java.util.ArrayList<>();
+        for (Trip.Line l : shots) if (l.timeMs > 0 && !l.todo) timed.add(l);
+        if (timed.isEmpty() && !up) {
+            say("None of this trip's shots has a time yet: save some first.");
+            return;
+        }
+        java.util.List<String> items = new java.util.ArrayList<>();
+        items.add("A guide in the city's pages (public)");
+        items.add("Friends only");
+        items.add("Link only (not listed)");
+        if (up) items.add("Take it down");
+        new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Publish " + trip.name)
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which == 3) {
+                        Social.unpublish(this, key, null);
+                        say(online() ? "Taking it down." : "It will come down when there is a network.");
+                    } else {
+                        Social.publishTrip(this, trip.id, trip.name, dates, timed,
+                                which == 0 ? Social.LISTED : which == 1 ? Social.FRIENDS : Social.LINK, null);
+                        say((timed.size() > 20 ? "The first 20 shots go up. " : "") + (online()
+                                ? "Publishing the trip. Photos and the picture go with it."
+                                : "No network. It will be published when there is one."));
+                    }
+                })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
@@ -5374,10 +5655,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text));
         head.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
         TextView value = Ui.text(this, heightRange(ask.lo, ask.hi), 14, 700, p.text);
-        head.addView(value);
+        head.addView(value, Ui.fillEnd(value));
         sb.addView(head, top(14));
         if (!ask.behindYou && findSits == Spots.HORIZON) {
             sb.addView(note(Ui.Icon.HEIGHT, "On the horizon: just clear of it, at any distance in the range."), top(2));
@@ -5415,11 +5696,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text));
         head.addView(Ui.infoKey(this, p, "distance", "How far you stand from the subject. Closer makes the subject bigger in "
                 + "the picture; farther makes the " + (flow.moon ? "moon" : "sun") + " bigger beside it."));
         TextView value = Ui.text(this, findDistances(), 14, 700, p.text);
-        head.addView(value);
+        head.addView(value, Ui.fillEnd(value));
         sb.addView(head, top(14));
         sb.addView(Ui.segmented(this, p, new String[]{"Auto", "Fixed"}, findFixed ? 1 : 0, i -> {
             if (i == 1 && !findFixed) {            // start from what Auto gives, so the change is seen
@@ -5458,11 +5739,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void addFindLens(LinearLayout sb) {
         LinearLayout lh = new LinearLayout(this);
         lh.setGravity(Gravity.CENTER_VERTICAL);
-        lh.addView(Ui.text(this, "Lens", 14, 600, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+        lh.addView(Ui.text(this, "Lens", 14, 600, p.text));
         lh.addView(Ui.infoKey(this, p, "lens", "The zoom, in millimetres. A phone's main camera (1x) is about 24 mm, 3x about "
                 + "72 mm. Longer makes the subject and the " + (flow.moon ? "moon" : "sun") + " bigger."));
         TextView lv = Ui.text(this, lensRangeWords(), 14, 700, p.text);
-        lh.addView(lv);
+        lh.addView(lv, Ui.fillEnd(lv));
         sb.addView(lh, top(14));
         RangeBar lens = new RangeBar(this, p, 0, Spots.STOPS.length - 1);
         lens.set(stopIndex(findLensLo), stopIndex(findLensHi));
@@ -6501,7 +6782,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             float vx = mode == 0 ? ux : -ux, vy = mode == 0 ? uy : -uy;
             float edge = 34 * k;
             float left = edge, right = mv.view().getWidth() - edge, topY = (topBar != null ? topBar.getBottom() : 0) + edge + 20 * k;
-            float bottom = mv.view().getHeight() - 22 * k - edge;
+            // 5.1.6 (critique: the badge sat on the credit and scale at the map's foot): it stops above them
+            float bottom = mv.view().getHeight() - 50 * k - edge;
             float reach = Float.MAX_VALUE;
             if (vx > 1e-3f) reach = Math.min(reach, (right - sx) / vx);
             if (vx < -1e-3f) reach = Math.min(reach, (left - sx) / vx);
@@ -6539,7 +6821,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Astro.Found f = moonFirst ? foundMoon : foundSun;
             Astro.Hit h = f == null ? null : f.next;
             String s = (moonFirst ? "Moon" : "Sun") + (h == null ? "" : " " + Fmt.time(MainActivity.this, h.timeMs, tz));
-            label(c, s, ex, ey - 22 * k, k);
+            // 5.1.6: over the subject's dot or name, the label goes beside the badge (under it sat on the scale)
+            float lx = ex, ly = ey - 22 * k;
+            float tx = mode == 0 ? b.x : a.x, ty = mode == 0 ? b.y : a.y;
+            if (Math.abs(ex - tx) < 70 * k && ly > ty - 44 * k && ly - 24 * k < ty + 12 * k) {
+                float half = (labelText.measureText(s) + 18 * k) / 2;
+                boolean toRight = ex + 24 * k + 2 * half < mv.view().getWidth() - 4 * k;
+                lx = toRight ? ex + 24 * k + half : ex - 24 * k - half;
+                ly = ey + 12 * k;
+            }
+            label(c, s, lx, ly, k);
         }
 
 

@@ -68,7 +68,7 @@ final class Social {
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_handle").remove("people_cache").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("people_cache").apply();
     }
 
     interface Done {
@@ -81,16 +81,20 @@ final class Social {
     }
 
     /** Makes an account (needs a network, once). The recovery code comes back to show once. */
-    static void signUp(Context c, String name, Done cb) {
+    static void signUp(Context c, String name, String password, Done cb) { signUp(c, name, password, "", cb); }
+
+    /** With an email (optional) the password can be reset by mail. */
+    static void signUp(Context c, String name, String password, String email, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null, recovery = null;
             try {
-                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).put("password", password).put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 201) {
                     JSONObject o = new JSONObject(r.text());
-                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name")).apply();
-                    recovery = o.getString("recovery");
+                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
+                            .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
+                    recovery = o.optString("recovery", null);
                 } else err = r.error("The account could not be made.");
             } catch (IOException e) {
                 err = "No network. Try again when you are online; the app works fully without an account.";
@@ -101,18 +105,77 @@ final class Social {
         });
     }
 
-    /** A new phone: the name and the recovery code give the account back. */
+    static String email(Context c) { return prefs(c).getString("social_email", ""); }
+
+    /** 5.6: puts an email on the account ("" takes it off), so a forgotten password can be reset by mail. */
+    static void setEmail(Context c, String email, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "PUT", "/api/me/email", token(app), new JSONObject().put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status == 200) prefs(app).edit().putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
+                else err = r.error("The email could not be saved.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
+        });
+    }
+
+    /** 5.6: asks the server to mail a six-digit code to the address (it says "sent" whether or not an account has it). */
+    static void forgot(Context c, String email, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "POST", "/api/accounts/forgot", null, new JSONObject().put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status != 200) err = r.error("The code could not be sent.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
+        });
+    }
+
+    /** 5.6: the mailed code and a new password give the account back. */
+    static void reset(Context c, String email, String code, String password, Done cb) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            String err = null;
+            try {
+                Reply r = call(app, "POST", "/api/accounts/reset", null, new JSONObject().put("email", email.trim()).put("code", code.trim())
+                        .put("password", password).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                if (r.status == 200) {
+                    JSONObject o = new JSONObject(r.text());
+                    prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
+                            .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
+                } else err = r.error("That code is wrong or has run out.");
+            } catch (IOException e) {
+                err = "No network. Try again when you are online.";
+            } catch (JSONException e) {
+                err = "The server's answer was not understood.";
+            }
+            cb.done(err, null);
+        });
+    }
+
+    /** A new phone: the name and the password give the account back. */
     static void recover(Context c, String name, String code, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null;
             try {
                 Reply r = call(app, "POST", "/api/accounts/recover", null,
-                        new JSONObject().put("name", name.trim()).put("recovery", code.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                        new JSONObject().put("name", name.trim()).put("password", code).toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 200) {
                     JSONObject o = new JSONObject(r.text());
                     prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name")).apply();
-                } else err = r.error("The name and the code do not match.");
+                } else err = r.error("The name and the password do not match.");
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {
@@ -186,6 +249,29 @@ final class Social {
         sync(c, changed);
     }
 
+    /** The outbox and "done" key of a trip's guide (a shot's own id never starts with this). */
+    static String tripKey(String tripId) { return "trip:" + tripId; }
+
+    /**
+     * Publish a trip (5.3): one guide holding its shots (at most 20), offline first like a shot. The trip's own shots are
+     * looked up again when it is sent, so a shot changed while waiting goes up as it is then.
+     */
+    static void publishTrip(Context c, String tripId, String name, String dates, List<Trip.Line> shots, String level, Runnable changed) {
+        JSONArray ids = new JSONArray();
+        for (Trip.Line l : shots) ids.put(l.id);
+        synchronized (LOCK) {
+            JSONArray out = outbox(c), keep = new JSONArray();
+            for (int i = 0; i < out.length(); i++) if (!tripKey(tripId).equals(out.optJSONObject(i).optString("id"))) keep.put(out.optJSONObject(i));
+            try {
+                keep.put(new JSONObject().put("id", tripKey(tripId)).put("action", "put").put("level", level)
+                        .put("name", name).put("dates", dates).put("lines", ids));
+            } catch (JSONException ignored) {
+            }
+            prefs(c).edit().putString("social_outbox", keep.toString()).apply();
+        }
+        sync(c, changed);
+    }
+
     static void queue(Context c, String shotId, String action, String level) {
         synchronized (LOCK) {
             JSONArray out = outbox(c);
@@ -248,6 +334,7 @@ final class Social {
 
     /** 0 sent, 4xx something wrong with this shot (said, dropped), 401 not signed in; IOException: offline. */
     private static int sendPut(Context c, JSONObject e) throws IOException {
+        if (e.optString("id").startsWith("trip:")) return sendTrip(c, e);
         Trip.Line l = null;
         for (Trip.Line x : Trip.loadLines(c)) if (x.id.equals(e.optString("id"))) l = x;
         if (l == null) return 0;                                    // the shot was removed: nothing to publish
@@ -296,6 +383,101 @@ final class Social {
         return 0;
     }
 
+    /** A trip as one guide: its shots in time order, a card with its cities, and up to three photos from its shots. */
+    private static int sendTrip(Context c, JSONObject e) throws IOException {
+        String key = e.optString("id");
+        java.util.Set<String> want = new java.util.HashSet<>();
+        JSONArray ids = e.optJSONArray("lines");
+        for (int i = 0; ids != null && i < ids.length(); i++) want.add(ids.optString(i));
+        List<Trip.Line> shots = new java.util.ArrayList<>();
+        for (Trip.Line x : Trip.loadLines(c)) if (want.contains(x.id) && x.timeMs > 0 && !x.todo) shots.add(x);
+        if (shots.isEmpty()) return 0;                              // its shots were removed: nothing to publish
+        java.util.Collections.sort(shots, (a, b) -> Long.compare(a.timeMs, b.timeMs));
+        if (shots.size() > 20) shots = shots.subList(0, 20);
+        String level = level(e.optString("level", LINK));
+        String guideId = guideId(c, key);
+        String tok = token(c);
+        String name = e.optString("name", "Trip"), dates = e.optString("dates", "");
+        java.util.LinkedHashMap<String, Integer> cityCount = new java.util.LinkedHashMap<>();
+        for (Trip.Line l : shots) {
+            String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
+            Integer n = cityCount.get(cn);
+            cityCount.put(cn, n == null ? 1 : n + 1);
+        }
+        String city = cityCount.keySet().iterator().next();
+        Calendar cal = Calendar.getInstance(TimeZone.getDefault());
+        cal.setTimeInMillis(shots.get(0).timeMs);
+        JSONObject body = new JSONObject();
+        try {
+            JSONArray arr = new JSONArray();
+            for (Trip.Line l : shots) arr.put(new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l)));
+            body.put("title", name);
+            body.put("city", city);
+            body.put("month", cal.get(Calendar.MONTH) + 1);
+            body.put("year", cal.get(Calendar.YEAR));
+            body.put("summary", shots.size() + (shots.size() == 1 ? " shot" : " shots") + (dates.isEmpty() ? "" : ", " + dates) + ".");
+            body.put("level", level);
+            body.put("listed", LISTED.equals(level));
+            body.put("shots", arr);
+        } catch (JSONException ex) {
+            return 0;
+        }
+        Reply r = call(c, "PUT", "/api/guides/" + guideId, tok, body.toString().getBytes(StandardCharsets.UTF_8), "application/json");
+        if (r.status == 401) return 401;
+        if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
+        if (r.status != 200 && r.status != 201) {
+            lastError = r.error("The server did not take this trip.");
+            return 400;
+        }
+        byte[] card = null;
+        try {
+            java.util.LinkedHashMap<String, ShareCard.City> cities = new java.util.LinkedHashMap<>();
+            for (Trip.Line l : shots) {
+                String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
+                ShareCard.City ct = cities.get(cn);
+                if (ct == null) {
+                    ct = new ShareCard.City();
+                    ct.name = cn;
+                    if (l.city != null && !l.city.isEmpty()) ct.cover = Covers.cached(c, l.city);
+                    cities.put(cn, ct);
+                }
+                ct.shots++;
+                if (ct.cover == null && ct.photo == null) {
+                    ct.photo = Landmarks.kept(c, l.subjectName, l.subLat, l.subLon);
+                    if (ct.photo == null) {
+                        List<File> ph = Photos.list(c, l.id);
+                        if (!ph.isEmpty()) ct.photo = Photos.decode(ph.get(0), 900);
+                    }
+                }
+            }
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            ShareCard.trip(c, name, dates, shots.size(), new java.util.ArrayList<>(cities.values()), false)
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+            card = o.toByteArray();
+        } catch (Throwable t) {                                      // a card that cannot be drawn must not stop the guide
+            CrashLog.caught(c, "social trip card", t);
+        }
+        if (card != null && card.length <= CARD_MAX) mediaPut(c, "/api/guides/" + guideId + "/card", tok, card, "image/png");
+        int slot = 1;
+        for (Trip.Line l : shots) {
+            for (File f : Photos.list(c, l.id)) {
+                if (slot > Photos.MAX) break;
+                if (f.length() > PHOTO_MAX) continue;
+                mediaPut(c, "/api/guides/" + guideId + "/photos/" + slot++, tok, Files.readAllBytes(f.toPath()), "image/jpeg");
+            }
+        }
+        try {
+            String url = new JSONObject(r.text()).optString("url", base(c) + "/g/" + guideId);
+            synchronized (LOCK) {
+                JSONObject d = done(c);
+                d.put(key, new JSONObject().put("guide", guideId).put("url", url).put("level", level));
+                prefs(c).edit().putString("social_done", d.toString()).apply();
+            }
+        } catch (JSONException ignored) {
+        }
+        return 0;
+    }
+
     private static int sendDelete(Context c, JSONObject e) throws IOException {
         String shot = e.optString("id");
         JSONObject d;
@@ -328,6 +510,7 @@ final class Social {
             d.detail = l.subjectName != null && !l.subjectName.equals(d.title) ? l.subjectName : null;
             d.hasLine = true;
             d.youLat = l.youLat; d.youLon = l.youLon; d.subLat = l.subLat; d.subLon = l.subLon;
+            ShareCard.moment(c, d, l, TimeZone.getDefault());
             List<File> ph = Photos.list(c, l.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
             android.graphics.Bitmap b = ShareCard.shot(c, d, false);
@@ -451,6 +634,24 @@ final class Social {
     static void me(Context c, Answer cb) { get(c, "/api/me", cb); }
 
     static void network(Context c, Answer cb) { get(c, "/api/me/network", cb); }
+
+    /** Your own guides, any level (5.4). */
+    static void myGuides(Context c, Answer cb) { get(c, "/api/me/guides", cb); }
+
+    /** A guide's card picture (its page's preview), or null when it has none or there is no network; {@code got} runs on the main thread. */
+    static void cardImage(Context c, String guideId, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                Reply r = call(app, "GET", "/g/" + guideId + "/card.png", null, null, null);
+                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+            } catch (IOException | RuntimeException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> got.accept(bm));
+        });
+    }
 
     static void feed(Context c, Answer cb) { get(c, "/api/feed", cb); }
 

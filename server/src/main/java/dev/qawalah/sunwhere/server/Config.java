@@ -17,15 +17,20 @@ public final class Config {
     public long holdSeconds = 600;
     public int reportsToHide = 3;
     public boolean backups = true;
+    /** Resend (resend.com) key and the From address for password reset mail; without them reset says it is not set up. */
+    public String resendKey = "";
+    public String mailFrom = "SunWhere <onboarding@resend.dev>";
 
     public static Config fromEnv() {
         Config c = new Config();
         c.port = intEnv("PORT", c.port);
         c.dataDir = Path.of(env("DATA_DIR", "data"));
         c.publicUrl = trimSlash(env("PUBLIC_URL", c.publicUrl));
-        c.appLink = env("APP_LINK", c.appLink);
+        c.appLink = env("APP_LINK", c.publicUrl + "/s/");
         c.adminToken = env("ADMIN_TOKEN", "");
         c.trustProxy = "true".equalsIgnoreCase(env("TRUST_PROXY", "false"));
+        c.resendKey = env("RESEND_API_KEY", "");
+        c.mailFrom = env("MAIL_FROM", c.mailFrom);
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);
         return c;
     }

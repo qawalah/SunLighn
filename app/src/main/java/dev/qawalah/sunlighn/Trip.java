@@ -114,6 +114,9 @@ final class Trip extends FrameLayout {
         void sendShots(List<Line> shots);
         /** Trip, Share as a picture (3.35): these shots as one card, with the trip's dates in words. */
         void shareTrip(List<Line> shots, String name, String dates);
+        /** Trip, Publish online (5.3): the trip as one guide, offline first; the label says what the key will do. */
+        void publishTrip(TripDef trip, List<Line> shots, String dates);
+        String publishTripLabel(TripDef trip);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
         void styleMap(org.osmdroid.views.MapView m);
         /** What just happened, in the bar (4.4: a shot rescheduled). */
@@ -137,9 +140,20 @@ final class Trip extends FrameLayout {
     private final List<TripDef> trips = new ArrayList<>();
     private TripDef cur;
 
-    private final LinearLayout body;
+    /** Where the page is being written: the one column, or (wide, an open trip) the left or right page. */
+    private LinearLayout body;
+    private final LinearLayout pageBody;
     private int insetTop, insetBottom;
     private final ScrollView scroll;
+    /**
+     * 5.1.1 (owner, the trip in landscape: "lazy implementation, a 3 pane can be good looking like a booklet"): an open
+     * trip on a wide screen is an open booklet. The left page holds the cover, Change the plan and the map; the right
+     * page the days and their shots; a gutter between them. Each page scrolls on its own.
+     */
+    private boolean spread;
+    private LinearLayout spreadView, leftCol, rightCol;
+    private ScrollView leftScroll, rightScroll;
+    private int roomW;
 
     private int generation;
     private List<Moment> moments; // null while working
@@ -172,7 +186,7 @@ final class Trip extends FrameLayout {
 
         scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
-        body = new LinearLayout(c);
+        body = pageBody = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body);
         addView(scroll, new LayoutParams(-1, -1));
@@ -181,10 +195,104 @@ final class Trip extends FrameLayout {
         compute();
     }
 
+    /** The page's width inside its sides (5.1: a wide screen centres the page in a column; 5.1.1: or a booklet's page). */
+    private int innerW() {
+        if (spread) {
+            int total = (roomW > 0 ? roomW : getResources().getDisplayMetrics().widthPixels) - 2 * Ui.dp(getContext(), 16);
+            int left = Math.round(total * LEFT_PAGE);
+            return (body == rightCol ? total - left : left);
+        }
+        int w = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int side = getPaddingLeft() + getPaddingRight();
+        if (getWidth() == 0 && Ui.wide(getContext())) side = Math.max(side, w - Ui.dp(getContext(), Ui.PAGE_MAX_DP));
+        return w - side;
+    }
+
     void setInsets(int top, int bottom) {
         insetTop = top;
         insetBottom = bottom;
         applyPadding();
+    }
+
+    private static final float LEFT_PAGE = 0.42f;
+
+    /** 5.1.1: the room beside the rail; the page centres its column in it, or spreads the open booklet across it. */
+    /** The widest the open booklet grows (5.1.2). */
+    static final int SPREAD_MAX_DP = 1120;
+
+    void fit(int w) {
+        boolean was = grid();
+        roomW = w;
+        applySide();
+        if (grid() != was) render();
+    }
+
+    /** 5.1.4: the shelf's covers in a grid from this much room (a tablet on its side). */
+    static final int GRID_DP = 840;
+    /** The widest the shelf grows as a grid. */
+    static final int GRID_MAX_DP = 1040;
+    /** The share of the page one cover takes (its title's room follows it). */
+
+    /** The shelf shows its covers side by side: the Trip tab, no book open, room for two. */
+    private boolean grid() {
+        return tab == 1 && !reading && Ui.wide(getContext()) && roomW >= Ui.dp(getContext(), GRID_DP);
+    }
+
+    private void applySide() {
+        // 5.1.2: the open booklet keeps a booklet's width on a tablet, centred on the desk
+        int max = spread ? SPREAD_MAX_DP : grid() ? GRID_MAX_DP : Ui.PAGE_MAX_DP;
+        int side = !Ui.wide(getContext()) || roomW == 0 ? 0
+                : Math.max(0, (roomW - Ui.dp(getContext(), max)) / 2);
+        if (getPaddingLeft() != side || getPaddingRight() != side) setPadding(side, getPaddingTop(), side, getPaddingBottom());
+    }
+
+    /** Lays the page out as one column, or as the open booklet's two pages. */
+    private void setSpread(boolean on) {
+        Context c = getContext();
+        if (on && spreadView == null) {
+            spreadView = new LinearLayout(c);
+            int desk = Ui.withAlpha(p.text, p.night ? 0 : 10);
+            spreadView.setBackgroundColor(desk);
+            LinearLayout book = new LinearLayout(c);
+            book.setBackground(Ui.shape(c, p.bg, p.line, 16, false));
+            book.setClipToOutline(true);
+            book.setElevation(Ui.dp(c, 2));
+            leftScroll = new ScrollView(c);
+            rightScroll = new ScrollView(c);
+            leftScroll.setVerticalScrollBarEnabled(false);
+            rightScroll.setVerticalScrollBarEnabled(false);
+            leftCol = new LinearLayout(c);
+            rightCol = new LinearLayout(c);
+            leftCol.setOrientation(LinearLayout.VERTICAL);
+            rightCol.setOrientation(LinearLayout.VERTICAL);
+            leftScroll.addView(leftCol);
+            rightScroll.addView(rightCol);
+            book.addView(leftScroll, new LinearLayout.LayoutParams(0, -1, LEFT_PAGE));
+            View gutter = new View(c);           // the fold: a soft shade either side of a hairline
+            gutter.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Ui.withAlpha(p.text, 0), Ui.withAlpha(p.text, p.night ? 40 : 22), p.line,
+                            Ui.withAlpha(p.text, p.night ? 40 : 22), Ui.withAlpha(p.text, 0)}));
+            book.addView(gutter, new LinearLayout.LayoutParams(Ui.dp(c, 14), -1));
+            book.addView(rightScroll, new LinearLayout.LayoutParams(0, -1, 1f - LEFT_PAGE));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -1);
+            spreadView.addView(book, bl);
+        }
+        if (on != spread) {
+            removeAllViews();
+            addView(on ? spreadView : scroll, new LayoutParams(-1, -1));
+            spread = on;
+            applySide();
+        }
+        if (on) {
+            int s = Ui.dp(c, 16);
+            spreadView.setPadding(s, insetTop + Ui.dp(c, 10), s, insetBottom + Ui.dp(c, 10));
+            leftCol.setPadding(Ui.dp(c, 18), Ui.dp(c, 4), Ui.dp(c, 14), Ui.dp(c, 20));
+            rightCol.setPadding(Ui.dp(c, 14), Ui.dp(c, 4), Ui.dp(c, 18), Ui.dp(c, 20));
+            leftCol.removeAllViews();
+            rightCol.removeAllViews();
+            body = leftCol;
+        } else body = pageBody;
     }
 
     private void applyPadding() {
@@ -649,6 +757,8 @@ final class Trip extends FrameLayout {
     private void render() {
         Context c = getContext();
         releaseMaps();                               // 4.3: new maps are made for the Trip tab each time
+        setSpread(tab == 1 && reading && cur != null && Ui.wide(c));
+        applySide();
         body.removeAllViews();
         // 4.19 (owner: "let each trip be saved and show at the same time; when I open one it opens in a new page with a
         // book animation and shows me the plan and everything inside"): an open trip is a page of its own
@@ -696,7 +806,7 @@ final class Trip extends FrameLayout {
                     Line l = g.get(0);
                     if (l.city == null || l.city.isEmpty()) continue;
                     real++;
-                    if (Covers.cached(c, cityOf(l)) != null) drawn++;
+                    if (Covers.current(c, cityOf(l))) drawn++;
                 }
                 int unknown = 0;
                 for (Line l : lines) if (l.city == null) unknown++;
@@ -759,10 +869,30 @@ final class Trip extends FrameLayout {
         }
         List<TripDef> order = new ArrayList<>(trips);
         order.sort((a, b) -> Long.compare(a.start, b.start));
-        for (TripDef t : order) {
+        // 5.1.4: on a tablet on its side the covers stand two to a row, as booklets on a shelf
+        int per = grid() ? 2 : 1;
+        LinearLayout shelfRow = null;
+        for (int i = 0; i < order.size(); i++) {
+            TripDef t = order.get(i);
             View v = cover(t, shotsIn(t));
             v.setOnClickListener(x -> openBook(t, x));
-            body.addView(v);
+            if (per == 1) {
+                body.addView(v);
+                continue;
+            }
+            if (i % per == 0) {
+                shelfRow = new LinearLayout(c);
+                shelfRow.setBaselineAligned(false);
+                body.addView(shelfRow, rowParams());
+            }
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i % per != 0) l.setMarginStart(Ui.dp(c, 16));
+            shelfRow.addView(v, l);
+        }
+        if (shelfRow != null && order.size() % per != 0) {          // an odd last cover keeps its width
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, 1, per - order.size() % per);
+            l.setMarginStart(Ui.dp(c, 16));
+            shelfRow.addView(new View(c), l);
         }
         TextView add = Ui.button(c, p, "New trip…", false);
         add.setContentDescription("Make a new trip");
@@ -788,13 +918,14 @@ final class Trip extends FrameLayout {
             days = t.days;
             changed();
             scroll.scrollTo(0, 0);
+            View turn = spread ? rightScroll : body;   // 5.1.1: wide, the right page turns in from the fold
             if (motion()) {
-                body.setPivotX(0);
-                body.setPivotY(body.getHeight() / 3f);
-                body.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
-                body.setRotationY(28);
-                body.setAlpha(0f);
-                body.animate().rotationY(0).alpha(1f).setDuration(320)
+                turn.setPivotX(0);
+                turn.setPivotY(turn.getHeight() / 3f);
+                turn.setCameraDistance(9000 * getResources().getDisplayMetrics().density);
+                turn.setRotationY(28);
+                turn.setAlpha(0f);
+                turn.animate().rotationY(0).alpha(1f).setDuration(320)
                         .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             }
         };
@@ -885,7 +1016,8 @@ final class Trip extends FrameLayout {
             }
             showMap(here, e.getValue(), false);
         }
-        // the days, each with its shots as cards; a day with none says so
+        // the days, each with its shots as cards; a day with none says so (5.1.1: wide, on the right page)
+        if (spread) body = rightCol;
         java.util.Set<Moment> shown = new java.util.HashSet<>();
         for (int d = 0; d < days; d++) {
             int key = dateKey(startDay + d * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
@@ -979,93 +1111,280 @@ final class Trip extends FrameLayout {
 
     /** The trip's own keys: its days, its name (and Delete there), a new trip. */
     private void tripMenu() {
+        Line coverOf = null;
+        for (Line l : lines) if (holds(cur, l) && l.city != null && !l.city.isEmpty()) { coverOf = l; break; }
+        final Line cl = coverOf;
+        boolean redraw = cl != null && Covers.canRedraw(getContext());
         PickSheet.open((android.app.Activity) getContext(), p, cur.name,
-                new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
+                redraw ? new String[]{"Change the days", "Rename or delete", "Redraw the cover"}
+                        : new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
                     if (i == 0) pickDates();
-                    else askName(cur);
+                    else if (i == 1) askName(cur);
+                    else redrawCover(cl);
                 });
     }
 
     /**
-     * 4.18: the trip's cover, as a pocket map's booklet: paper, the orange quarter disc in the top corner, the city's
-     * skyline on its ruled line when one is drawn ({@link Covers}), the trip's name large with "Trip guide" and its days
-     * under it, and at the foot how many days and shots, with Share and the trip's keys. A tap on the name picks another
-     * trip; a tap on the days changes them. No app name: it is said only on a picture shared out.
+     * 5.2.1 (owner: "make the user able to recreate the cover"): draws the city's cover again with Claude (about a minute
+     * and 2 US cents); asks for the key first when there is none; says so with no network. Only when
+     * {@link Covers#canRedraw} (later: the admin).
+     */
+    private void redrawCover(Line l) {
+        Context c = getContext();
+        if (l == null || l.city == null || l.city.isEmpty()) return;
+        if (!Covers.on(c)) {
+            Covers.askKey(c, p, () -> redrawCover(l));
+            return;
+        }
+        if (!Covers.online(c)) {
+            host.say("No network: the cover of " + l.city + " can be drawn again once online.");
+            return;
+        }
+        if (Covers.working.contains(l.city)) {
+            host.say("Claude is already drawing the cover of " + l.city + ".");
+            return;
+        }
+        Covers.lastError = null;
+        Covers.redo(c, l.city, l.subLat, l.subLon, true, b -> {
+            if (b == null && Covers.lastError != null) host.say(Covers.lastError);
+            renderSoon();
+        });
+        host.say("Claude is drawing the cover of " + l.city + " again (about a minute).");
+        render();
+    }
+
+    /**
+     * 4.18: the trip's cover, as a pocket map's booklet. 5.2.0 (owner, the shelf: "the corner is not correct, the buildings
+     * are a lot … reserve places for the texts"): the disc is a quarter of a circle in the card's own top corner (the sun,
+     * the moon, or both taking turns every 3 seconds); the city's skyline (its few main landmarks, {@link Covers#design})
+     * stands on the ruled line in the right part only; the left part is kept for the words: the trip's name on one line,
+     * its days on the next, then how many sun and moon shots. "Trip guide" is said on the picture shared out only. The
+     * card is no taller than 184 dp, so on its side it stays a card. A long press renames or deletes it.
      */
     private View cover(TripDef t, int shots) {
         Context c = getContext();
         final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
         List<Line> mine = new ArrayList<>();
         long end = t.start + t.days * 86_400_000L;
-        for (Line l : lines) if (l.timeMs > 0 && holds(t, l)) mine.add(l);
+        int sun = 0, moon = 0;
+        Line where = null;
+        for (Line l : lines) {
+            if (!holds(t, l)) continue;
+            if (l.timeMs > 0) mine.add(l);
+            if (l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < end) {
+                if (l.moon) moon++;
+                else sun++;
+            }
+            if (where == null && l.city != null && !l.city.isEmpty()) where = l;
+        }
         String city = tripCityOf(mine, t);
-        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        Covers.Design design = city.isEmpty() ? null : Covers.design(c, city);
+        if (design == null && where != null && !Covers.current(c, where.city))       // drawn by the new prompt, once
+            Covers.make(c, where.city, where.subLat, where.subLon, Covers.online(c), b -> renderSoon());
+        final boolean both = sun > 0 && moon > 0, moonOnly = moon > 0 && sun == 0;
+        final int maxH = Ui.dp(c, 184), minH = Ui.dp(c, 148);
+        LinearLayout words = new LinearLayout(c);
         FrameLayout box = new FrameLayout(c) {
             @Override protected void onMeasure(int w, int h) {
                 int width = MeasureSpec.getSize(w);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.round(width * 0.56f), MeasureSpec.EXACTLY));
+                int ht = Math.max(minH, Math.min(maxH, Math.round(width * 0.5f)));
+                words.getLayoutParams().width = Math.round(width * CoverArt.WORDS);   // never under the skyline or the disc
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(ht, MeasureSpec.EXACTLY));
             }
         };
         box.setBackground(Ui.shape(c, Covers.PAPER, 0xFFD3D0C9, 14, false));
         box.setClipToOutline(true);
         box.setElevation(Ui.dp(c, 2));
-        if (sky != null) {                               // the city's skyline and disc, along the foot of the cover
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(sky);
-            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            box.addView(img, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-            img.setAdjustViewBounds(true);
-        } else {
-            View disc = new View(c) {                    // the quarter disc alone, while no skyline is drawn
-                private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                @Override protected void onDraw(android.graphics.Canvas cv) {
-                    pt.setColor(!mine.isEmpty() && !hasSun(mine) ? p.violet : Covers.DISC);
-                    cv.drawCircle(getWidth(), 0, getHeight() * 0.55f, pt);
-                    pt.setColor(Covers.LINE);
-                    float y = getHeight() * 0.80f;
-                    cv.drawRect(getWidth() * 0.06f, y, getWidth(), y + Math.max(2, getHeight() / 160f), pt);
-                }
-            };
-            box.addView(disc, new FrameLayout.LayoutParams(-1, -1));
-        }
-        LinearLayout words = new LinearLayout(c);
+        CoverArt art = new CoverArt(c, design, both, moonOnly, motion());
+        art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(art, new FrameLayout.LayoutParams(-1, -1));
+
+        // the words' own place: the left part of the card, above the ruled line
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 12));
-        // 4.25 (audit: "Qassim, Dec 2 to" then a lone "4"): the trip's days never break across lines
-        TextView title = Ui.text(c, t.name.replaceAll("(\\p{L}+) (\\d+) to (\\d+)$", "$1\u00A0$2\u00A0to\u00A0$3"), 22, 700, ink);
-        title.setLineSpacing(0, 1.0f);
-        title.setMaxLines(2);
+        words.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 8), 0);
+        String name = t.name.replaceAll(",?\\s+\\p{L}+ \\d+( to (\\p{L}+ )?\\d+)?$", "").trim();
+        if (name.isEmpty()) name = t.name;
+        TextView title = Ui.text(c, name, 22, 700, ink);
+        title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(title, new LinearLayout.LayoutParams(Math.round(getResources().getDisplayMetrics().widthPixels * 0.50f), -2));
-        words.addView(Ui.text(c, "Trip guide", 14, 500, ink));
-        TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days")
-                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), 12.5f, 500, soft);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
-        dl.topMargin = Ui.dp(c, 4);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            title.setAutoSizeTextTypeUniformWithConfiguration(15, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        words.addView(title, new LinearLayout.LayoutParams(-1, Ui.dp(c, 32)));
+        TextView dates = Ui.text(c, dateRange(t.start, t.days) + " · " + (t.days == 1 ? "1 day" : t.days + " days"),
+                13, 500, soft);
+        dates.setSingleLine(true);
+        dates.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+        dl.topMargin = Ui.dp(c, 2);
         words.addView(dates, dl);
-        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+        TextView count = Ui.text(c, "", 13, 600, soft);
+        count.setSingleLine(true);
+        count.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        count.setText(shotCount(sun, moon));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(c, 4);
+        words.addView(count, cl);
+        FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START);
+        box.addView(words, wl);
         box.setClickable(true);
         Ui.pressable(box);
-        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days));
+        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days) + ", "
+                + shotCount(sun, moon));
+        // 5.2.1: press and hold: Rename or delete, and Redraw the cover (Covers.canRedraw)
+        final Line coverOf = where;
         box.setOnLongClickListener(v -> {
             cur = t;
             startDay = t.start;
             days = t.days;
-            askName(t);
+            if (coverOf == null || !Covers.canRedraw(c)) {
+                askName(t);
+                return true;
+            }
+            PickSheet.open((android.app.Activity) c, p, t.name, new String[]{"Rename or delete", "Redraw the cover"}, null,
+                    -1, i -> {
+                        if (i == 0) askName(t);
+                        else redrawCover(coverOf);
+                    });
             return true;
         });
+        if (where != null && Covers.working.contains(where.city)) {     // while Claude draws it, said small in its corner
+            TextView drawing = Ui.text(c, "Drawing the cover…", 11, 500, soft);
+            FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            gl.setMargins(Ui.dp(c, 18), 0, 0, Ui.dp(c, 6));
+            box.addView(drawing, gl);
+        }
         LinearLayout.LayoutParams bl = rowParams();
         bl.topMargin = Ui.dp(c, 14);
         box.setLayoutParams(bl);
         return box;
     }
 
+    /** "5 sun · 3 moon shots", the body's words in its colour (as Saved's rows, 3.10); "No shots yet". */
+    private static CharSequence shotCount(int sun, int moon) {
+        if (sun + moon == 0) return "No shots yet";
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        if (sun > 0) {
+            int at = b.length();
+            b.append(String.valueOf(sun)).append(" sun");
+            b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.SUN_INK), at, b.length(), 0);
+        }
+        if (moon > 0) {
+            if (b.length() > 0) b.append(" · ");
+            int at = b.length();
+            b.append(String.valueOf(moon)).append(" moon");
+            b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.MOON_INK), at, b.length(), 0);
+        }
+        b.append(sun + moon == 1 ? " shot" : " shots");
+        return b;
+    }
+
+    /**
+     * The drawing of a trip's cover (5.2.0): the quarter disc in the top corner, the skyline in the right part on the
+     * ruled line. With sun and moon shots both, the disc turns from one to the other every 3 seconds, the new body
+     * sweeping round the corner like a hand round a dial (at once with animations off).
+     */
+    static final class CoverArt extends View {
+        static final float WORDS = 0.56f;               // the left part kept for the words
+        static final int SUN_INK = 0xFFC4520F, MOON_INK = 0xFF5747CC;
+        private static final int MOON = 0xFF7A68D8, MOON_DARK = 0xFF6A58C6;
+        private final Covers.Design design;
+        private final boolean both, motion;
+        private boolean showMoon;
+        float words = WORDS;                             // 5.2.2: the share kept for the words (a city's banner keeps less)
+        private float sweep = -1;                        // 0 to 1 while the other body sweeps in; -1 at rest
+        private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path wedge = new android.graphics.Path();
+        private final android.graphics.RectF oval = new android.graphics.RectF();
+        private android.animation.ValueAnimator anim;
+        private final Runnable turn = new Runnable() {
+            @Override public void run() {
+                if (!isAttachedToWindow()) return;
+                if (!motion) {
+                    showMoon = !showMoon;
+                    invalidate();
+                } else {
+                    anim = android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(700);
+                    anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                    anim.addUpdateListener(a -> {
+                        sweep = (float) a.getAnimatedValue();
+                        invalidate();
+                    });
+                    anim.addListener(new android.animation.AnimatorListenerAdapter() {
+                        @Override public void onAnimationEnd(android.animation.Animator a) {
+                            showMoon = !showMoon;
+                            sweep = -1;
+                            invalidate();
+                        }
+                    });
+                    anim.start();
+                }
+                postDelayed(this, 3000);
+            }
+        };
+
+        CoverArt(Context c, Covers.Design design, boolean both, boolean moonOnly, boolean motion) {
+            super(c);
+            this.design = design;
+            this.both = both;
+            this.motion = motion;
+            this.showMoon = moonOnly;
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (both) postDelayed(turn, 3000);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(turn);
+            if (anim != null) anim.cancel();
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            int w = getWidth(), h = getHeight();
+            float r = h * 0.62f;
+            body(cv, w, r, showMoon);
+            if (sweep >= 0) {                            // the other body sweeps round the corner
+                oval.set(w - r, -r, w + r, r);
+                wedge.reset();
+                wedge.moveTo(w, 0);
+                wedge.arcTo(oval, 90, 90 * sweep);
+                wedge.close();
+                cv.save();
+                cv.clipPath(wedge);
+                body(cv, w, r, !showMoon);
+                cv.restore();
+            }
+            float base = h * 0.84f, tall = h * 0.66f;
+            float left = w * (words + 0.02f), right = w * 0.97f;
+            if (design != null) Covers.skyline(cv, design, left, right, base, tall, w * 0.055f, w);
+            else {
+                pt.setColor(Covers.LINE);
+                cv.drawRect(w * 0.055f, base, w, base + Math.max(2, h / 160f), pt);
+            }
+        }
+
+        /** The sun (orange) or the moon (violet, with a few soft craters) as a disc round the top corner. */
+        private void body(android.graphics.Canvas cv, int w, float r, boolean moon) {
+            pt.setShader(null);
+            pt.setColor(moon ? MOON : Covers.DISC);
+            cv.drawCircle(w, 0, r, pt);
+            if (!moon) return;
+            pt.setColor(MOON_DARK);
+            cv.drawCircle(w - r * 0.62f, r * 0.30f, r * 0.11f, pt);
+            cv.drawCircle(w - r * 0.36f, r * 0.62f, r * 0.08f, pt);
+            cv.drawCircle(w - r * 0.80f, r * 0.12f, r * 0.05f, pt);
+            cv.drawCircle(w - r * 0.20f, r * 0.30f, r * 0.06f, pt);
+        }
+    }
+
     /** The open book's head (4.19): Back to the shelf, the trip's name and its days, Share and ⋯; the skyline under it. */
     private void bookHead(List<Line> mine, int shots) {
         Context c = getContext();
         String city = tripCity(mine);
-        android.graphics.Bitmap sky = city.isEmpty() ? null : Covers.cached(c, city);
+        Covers.Design design = city.isEmpty() ? null : Covers.design(c, city);           // 5.2.2: drawn at its own size
+        android.graphics.Bitmap sky = city.isEmpty() || design != null ? null : Covers.cached(c, city);
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips");
@@ -1073,7 +1392,7 @@ final class Trip extends FrameLayout {
         head.addView(back);
         // 4.27.3 (owner, the Seville book: "title is not inline"): with the city's skyline drawn, the trip's name and days sit
         // inside the cover, in the paper left of the skyline, as on Saved's city covers; else beside Back, as before
-        boolean inCover = sky != null;
+        boolean inCover = sky != null || design != null;
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         int ink = inCover ? 0xFF22211F : p.text, soft = inCover ? 0xFF3C3B38 : p.muted;
@@ -1094,7 +1413,8 @@ final class Trip extends FrameLayout {
         dates.setContentDescription("The trip's days: " + dateRange(startDay, days) + ". Change them");
         dates.setOnClickListener(v -> pickDates());
         names.addView(dates);
-        if (inCover) head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        boolean under = !inCover && spread;            // 5.1.1: the booklet's left page is narrow: the name under the keys
+        if (inCover || under) head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         else {
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
             nl.setMarginStart(Ui.dp(c, 12));
@@ -1103,9 +1423,10 @@ final class Trip extends FrameLayout {
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
             share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
-                    new String[]{"Share as a picture", "Send as a file (works offline)"}, null, -1, i -> {
+                    new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null, -1, i -> {
                         if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
-                        else host.sendShots(tripLines());
+                        else if (i == 1) host.sendShots(tripLines());
+                        else host.publishTrip(cur, tripLines(), dateRange(startDay, days));
                     }));
             head.addView(share);
         }
@@ -1117,19 +1438,37 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams hl = rowParams();
         hl.topMargin = Ui.dp(c, 8);
         body.addView(head, hl);
+        if (under) {
+            title.setTextSize(24);
+            LinearLayout.LayoutParams nl = rowParams();
+            nl.topMargin = Ui.dp(c, 10);
+            body.addView(names, nl);
+        }
         if (inCover) {
             FrameLayout cover = new FrameLayout(c);
             cover.setBackground(Ui.shape(c, Covers.PAPER, 0, 14, false));
             cover.setClipToOutline(true);
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(sky);
-            img.setAdjustViewBounds(true);
-            img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
             int pad = Ui.dp(c, 14);
             names.setPadding(Ui.dp(c, 16), pad, Ui.dp(c, 4), pad);
-            int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int bw = innerW() - Ui.dp(c, 32);
+            if (design != null) {                        // the trip's own disc (sun, moon or both turning), the skyline
+                boolean sun = hasSun(mine), moon = false;
+                for (Line l : mine) moon |= l.moon;
+                CoverArt art = new CoverArt(c, design, sun && moon, moon && !sun, motion());
+                art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cover.addView(art, new FrameLayout.LayoutParams(-1, -1));
+                cover.setElevation(Ui.dp(c, 2));
+                int ch = Math.max(Ui.dp(c, 120), Math.min(Ui.dp(c, 184), Math.round(bw * 0.4f)));
+                art.getLayoutParams().height = ch;
+                names.setMinimumHeight(ch);
+            } else {
+                android.widget.ImageView img = new android.widget.ImageView(c);
+                img.setImageBitmap(sky);
+                img.setAdjustViewBounds(true);
+                img.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+                img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cover.addView(img, new FrameLayout.LayoutParams(-1, -2));
+            }
             cover.addView(names, new FrameLayout.LayoutParams((int) (bw * 0.56f), -2));   // the paper left of the skyline
             body.addView(cover, rowParams());
         }
@@ -1590,7 +1929,8 @@ final class Trip extends FrameLayout {
     /** Press and hold a city: Rename it, or Redraw its cover (3.34; the tap folds it now). */
     private void cityMenu(String city, Line any, boolean hasCover) {
         Context c = getContext();
-        String[] items = hasCover ? new String[]{"Rename this city", "Redraw the cover"} : new String[]{"Rename this city"};
+        String[] items = hasCover && Covers.canRedraw(c) ? new String[]{"Rename this city", "Redraw the cover"}
+                : new String[]{"Rename this city"};
         new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                 : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle(city)
@@ -1646,7 +1986,7 @@ final class Trip extends FrameLayout {
         nameUnnamed();                                     // old shots learn their city; their covers follow
         for (List<Line> g : byCity(lines).values()) {
             Line l = g.get(0);
-            if (l.city == null || l.city.isEmpty() || Covers.cached(c, l.city) != null) continue;
+            if (l.city == null || l.city.isEmpty() || Covers.current(c, l.city)) continue;
             Covers.retry(c, l.city);
             Covers.make(c, l.city, l.subLat, l.subLon, true, b -> renderSoon());
         }
@@ -1661,22 +2001,33 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         count = count + (folded(city) ? "  ▸" : "  ▾");
         boolean real = any.city != null && !any.city.isEmpty();
-        android.graphics.Bitmap cover = real ? Covers.cached(c, city) : null;
-        if (real && cover == null)
+        // 5.2.2: a city drawn by the current prompt is drawn from its design at the banner's own size (the disc in the
+        // banner's corner, each landmark its own shape); an older one shows its picture until it is drawn again, once
+        Covers.Design design = real ? Covers.design(c, city) : null;
+        android.graphics.Bitmap cover = real && design == null ? Covers.cached(c, city) : null;
+        if (real && design == null)
             Covers.make(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
         // 4.19.1 (owner): while Claude draws it, the city shows a plain booklet cover saying so inside it
-        boolean making = real && cover == null && Covers.working.contains(city);
-        if (making) cover = Covers.blank();
-        if (cover != null) {
+        boolean making = real && design == null && Covers.working.contains(city);
+        if (making) design = new Covers.Design();
+        if (cover != null || design != null) {
             FrameLayout banner = new FrameLayout(c);
-            android.widget.ImageView img = new android.widget.ImageView(c);
-            img.setImageBitmap(cover);
-            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            View img;
+            if (design != null) {
+                CoverArt art = new CoverArt(c, design, false, any.moon, motion());
+                art.words = 0.40f;
+                img = art;
+            } else {
+                android.widget.ImageView pic = new android.widget.ImageView(c);
+                pic.setImageBitmap(cover);
+                pic.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img = pic;
+            }
             img.setContentDescription("Cover of " + city);
             banner.addView(img, new FrameLayout.LayoutParams(-1, -1));
             // A drawn cover (Claude) is a paper booklet: dark words on it, the app's name at the foot (owner's picture,
             // 3.30). A photo or a painting gets a shade and white words.
-            boolean paper = making || Covers.source(c) == Covers.CLAUDE;
+            boolean paper = design != null || Covers.source(c) == Covers.CLAUDE;
             if (!paper) {
                 View shade = new View(c);
                 shade.setBackground(new android.graphics.drawable.GradientDrawable(
@@ -1700,7 +2051,7 @@ final class Trip extends FrameLayout {
             }
             words.addView(name);
             words.addView(n);
-            int bw = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int bw = innerW() - Ui.dp(c, 32);
             banner.addView(words, new FrameLayout.LayoutParams(paper ? (int) (bw * 0.42f) : -1, -1));   // clear of the skyline
             // 4.12 (owner: "why are you repeating the app name in every city"): no "SunWhere" on each cover
             if (making) {                                  // 4.19.1: said small, inside the cover, under its ruled line
@@ -1709,7 +2060,10 @@ final class Trip extends FrameLayout {
                 wl.setMargins(0, 0, Ui.dp(c, 12), Ui.dp(c, 4));
                 banner.addView(w, wl);
             }
-            if (paper) banner.setElevation(Ui.dp(c, 3));
+            if (paper) {
+                banner.setElevation(Ui.dp(c, 3));
+                banner.setBackgroundColor(Covers.PAPER);
+            }
             // 3.34: a tap folds or opens the city; press and hold offers Rename and Redraw the cover
             banner.setOnClickListener(v -> toggleFold(city));
             banner.setOnLongClickListener(v -> { cityMenu(city, any, !making); return true; });
@@ -1718,7 +2072,7 @@ final class Trip extends FrameLayout {
             round.setCornerRadius(Ui.dp(c, 14));
             round.setStroke(Math.max(1, Ui.dp(c, 1)), p.night ? 0x33FFFFFF : 0x22000000);   // the cover stands off the page
             banner.setBackground(round);
-            int width = getWidth() > 0 ? getWidth() - Ui.dp(c, 32) : getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 32);
+            int width = innerW() - Ui.dp(c, 32);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Math.max(Ui.dp(c, 96), width / 3));
             bl.topMargin = Ui.dp(c, 20);
             body.addView(banner, bl);

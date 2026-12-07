@@ -39,7 +39,40 @@ final class Sheet extends LinearLayout {
 
     private boolean pullable;
 
-    boolean isPullable() { return pullable; }
+    /** Pulled up and down by the user: never as a side panel (5.1), which shows its whole height. */
+    boolean isPullable() { return pullable && !side; }
+
+    /**
+     * 5.1 (landscape): the sheet is a panel down the left of the map, as tall as the screen allows; its body scrolls,
+     * nothing is pulled, and every corner is round. The host sets its size and place.
+     */
+    private boolean side;
+
+    boolean isSide() { return side; }
+
+    void setSide(boolean on) {
+        if (side == on) return;
+        side = on;
+        if (anim != null) anim.cancel();
+        setBackground(Ui.shape(getContext(), p.panel, p.line, 22, !on));
+        grab.setVisibility(!on && pullable ? VISIBLE : INVISIBLE);
+        View grabZone = (View) grab.getParent();
+        LayoutParams gl = (LayoutParams) grabZone.getLayoutParams();
+        gl.height = Ui.dp(getContext(), on ? 14 : 24);
+        grabZone.setLayoutParams(gl);
+        LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
+        if (on) {
+            sl.height = 0;
+            sl.weight = 1f;
+            more.setVisibility(GONE);
+        } else if (!pullable) {
+            sl.height = -2;
+            sl.weight = 0;
+        }
+        scroll.setLayoutParams(sl);
+        if (!on && pullable) post(() -> setStop(stop, false));
+        headChanged();
+    }
     private int stop = HALF;
     private int insetTop, insetBottom;
     private ValueAnimator anim;
@@ -118,7 +151,7 @@ final class Sheet extends LinearLayout {
     /** The hint shows while the sheet hides some of its body and is not pulled to full. */
     private void updateMore() {
         boolean hidden = false;
-        if (pullable && stop != FULL && body.getChildCount() > 0) {
+        if (pullable && !side && stop != FULL && body.getChildCount() > 0) {
             int below = body.getHeight() - scroll.getHeight() - scroll.getScrollY();
             hidden = below > Ui.dp(getContext(), 24) || scroll.getHeight() < Ui.dp(getContext(), 8);
         }
@@ -156,6 +189,7 @@ final class Sheet extends LinearLayout {
     void setPullable(boolean on) {
         if (pullable == on) return;
         pullable = on;
+        if (side) return;                  // a side panel keeps its size; the flag is used when it is a sheet again
         grab.setVisibility(on ? VISIBLE : INVISIBLE);
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) getLayoutParams();
         LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
@@ -217,7 +251,7 @@ final class Sheet extends LinearLayout {
 
     void setStop(int s, boolean animate) {
         stop = s;
-        if (!pullable || getLayoutParams() == null) return;
+        if (!pullable || side || getLayoutParams() == null) return;
         int from = getLayoutParams().height > 0 ? getLayoutParams().height : getHeight(), to = heightOf(s);
         if (anim != null) anim.cancel();
         if (!animate || from <= 0 || !ValueAnimator.areAnimatorsEnabled()) {
@@ -243,6 +277,7 @@ final class Sheet extends LinearLayout {
     }
 
     private void setH(int h) {
+        if (side) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) getLayoutParams();
         if (l.height == h) return;
         l.height = h;
@@ -253,8 +288,8 @@ final class Sheet extends LinearLayout {
     /** After the head's words changed: the peek height is the head's height, so settle again. */
     void headChanged() {
         // A sheet that cannot be pulled and has no body is as tall as its head: no empty band under the keys (3.8).
-        scroll.setVisibility(!pullable && body.getChildCount() == 0 ? GONE : VISIBLE);
-        if (pullable) post(() -> setStop(stop, false));
+        scroll.setVisibility(!pullable && !side && body.getChildCount() == 0 ? GONE : VISIBLE);
+        if (pullable && !side) post(() -> setStop(stop, false));
         post(this::updateMore);
     }
 
@@ -267,7 +302,7 @@ final class Sheet extends LinearLayout {
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-        if (!pullable) return false;
+        if (!pullable || side) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downY = e.getRawY();
@@ -293,7 +328,7 @@ final class Sheet extends LinearLayout {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
-        if (!pullable) return super.onTouchEvent(e);
+        if (!pullable || side) return super.onTouchEvent(e);
         if (velocity == null) velocity = VelocityTracker.obtain();
         velocity.addMovement(e);
         switch (e.getActionMasked()) {

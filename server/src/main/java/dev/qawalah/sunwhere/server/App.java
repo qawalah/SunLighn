@@ -28,6 +28,7 @@ public final class App {
     private final Pages pages;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
+    private final Mailer mailer;
     private final Javalin web;
     private final ScheduledExecutorService chores = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "chores");
@@ -42,6 +43,7 @@ public final class App {
         this.cfg = cfg;
         this.store = new Store(cfg.dataDir);
         this.pages = new Pages(cfg);
+        this.mailer = new Mailer(cfg);
         Files.createDirectories(cfg.dataDir.resolve("media"));
         web = Javalin.create(c -> {
             c.showJavalinBanner = false;
@@ -102,6 +104,9 @@ public final class App {
         web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
         web.get("/sitemap.xml", this::sitemap);
 
+        // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
+        web.get("/s/", this::openPage);
+        web.get("/s", this::openPage);
         web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
         web.get("/c/{slug}", ctx -> {
             String slug = ctx.pathParam("slug");
@@ -127,7 +132,27 @@ public final class App {
 
         web.post("/api/accounts", this::createAccount);
         web.post("/api/accounts/recover", this::recover);
-        web.get("/api/me", ctx -> ctx.json(me(account(ctx))));
+        web.post("/api/accounts/forgot", this::forgot);
+        web.post("/api/accounts/reset", this::reset);
+        web.put("/api/me/email", ctx -> {
+            Store.Account a = account(ctx);
+            String e = cleanEmail(body(ctx).path("email").asText(""), true);
+            if (!store.setEmail(a.id, e.isEmpty() ? null : e)) throw new ApiError(409, "That email is used by another account.");
+            ctx.json(Map.of("email", e));
+        });
+        web.get("/api/me", ctx -> {
+            Store.Account a = account(ctx);
+            Map<String, Object> m = me(a);
+            String e = store.emailOf(a.id);
+            m.put("email", e == null ? "" : e);
+            ctx.json(m);
+        });
+        web.get("/api/me/guides", ctx -> {
+            Store.Account a = account(ctx);
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Store.Guide g : store.mine(a.id)) out.add(describe(g, a.id));
+            ctx.json(out);
+        });
         web.put("/api/me/profile", ctx -> {
             Store.Account a = account(ctx);
             JsonNode b = body(ctx);
@@ -245,24 +270,65 @@ public final class App {
             if (!Text.validHandle(handle)) throw ApiError.bad("A handle is 3 to 20 lowercase letters, digits or underscores, and not a reserved word.");
             if (store.byHandle(handle) != null) throw new ApiError(409, "That handle is taken. Choose another.");
         }
-        String token = Text.token(), recovery = Text.recoveryCode();
-        Store.Account a = store.createAccount(name, token, Text.normaliseRecovery(recovery), handle);
+        // 5.5: the person chooses a password; an older app sends none and is given a recovery code as before
+        String password = b.path("password").asText("");
+        boolean chosen = b.has("password");
+        if (chosen && (password.length() < 8 || password.length() > 100))
+            throw ApiError.bad("A password is 8 to 100 characters.");
+        String email = cleanEmail(b.path("email").asText(""), true);
+        String token = Text.token(), recovery = chosen ? password : Text.recoveryCode();
+        Store.Account a = store.createAccount(name, token, chosen ? recovery : Text.normaliseRecovery(recovery), handle);
         if (a == null) throw new ApiError(409, "That name or handle is taken. Choose another.");
+        if (!email.isEmpty() && !store.setEmail(a.id, email)) store.setEmail(a.id, null);   // taken: the account is made without it
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", a.id);
         out.put("name", a.name);
         out.put("handle", a.handle);
         out.put("token", token);
-        out.put("recovery", recovery);
+        if (!chosen) out.put("recovery", recovery);
         ctx.status(201).json(out);
+    }
+
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("^[^@\\s]{1,64}@[^@\\s]{1,200}\\.[^@\\s.]{2,}$");
+
+    /** The email in lower case; "" when empty and {@code mayBeEmpty}; 400 when it is not an address. */
+    private static String cleanEmail(String e, boolean mayBeEmpty) {
+        e = e == null ? "" : e.trim().toLowerCase(java.util.Locale.ROOT);
+        if (e.isEmpty() && mayBeEmpty) return "";
+        if (e.length() > 254 || !EMAIL.matcher(e).matches()) throw ApiError.bad("That is not an email address.");
+        return e;
+    }
+
+    /** Sends a six-digit code to the account's email. Always says "sent", so it cannot be used to find who has an account. */
+    private void forgot(Context ctx) {
+        if (!limits.allow("forgot:" + ip(ctx), 8, HOUR)) throw ApiError.tooMany();
+        if (!mailer.ready()) throw new ApiError(503, "Password reset by email is not set up on this server.");
+        String email = cleanEmail(body(ctx).path("email").asText(""), false);
+        if (!limits.allow("forgot-to:" + email, 3, HOUR)) throw ApiError.tooMany();
+        String code = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
+        if (store.startReset(email, code))
+            mailer.send(email, "Your SunWhere password code", "Your code is " + code + "\n\nIt works for 30 minutes. "
+                    + "If you did not ask for it, ignore this mail: your password is unchanged.");
+        ctx.json(Map.of("sent", true));
+    }
+
+    private void reset(Context ctx) {
+        if (!limits.allow("reset:" + ip(ctx), 20, HOUR)) throw ApiError.tooMany();
+        JsonNode b = body(ctx);
+        String password = b.path("password").asText("");
+        if (password.length() < 8 || password.length() > 100) throw ApiError.bad("A password is 8 to 100 characters.");
+        String token = Text.token();
+        Store.Account a = store.finishReset(cleanEmail(b.path("email").asText(""), false), b.path("code").asText("").trim(), password, token);
+        if (a == null) throw new ApiError(403, "That code is wrong or has run out. Ask for a new one.");
+        ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
     }
 
     private void recover(Context ctx) {
         if (!limits.allow("rec:" + ip(ctx), 10, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
         String token = Text.token();
-        Store.Account a = store.recover(b.path("name").asText("").trim(), Text.normaliseRecovery(b.path("recovery").asText("")), token);
-        if (a == null) throw new ApiError(403, "The name and the recovery code do not match.");
+        Store.Account a = store.recover(b.path("name").asText("").trim(), b.has("password") ? b.path("password").asText("") : b.path("recovery").asText("").trim(), token);
+        if (a == null) throw new ApiError(403, "The name and the password do not match.");
         ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
     }
 
@@ -430,6 +496,13 @@ public final class App {
         for (Store.Guide g : store.listed(null, holdBefore(), 5000))
             b.append("<url><loc>").append(cfg.publicUrl).append("/g/").append(g.id).append("</loc></url>");
         ctx.contentType("application/xml").result(b.append("</urlset>").toString());
+    }
+
+    private void openPage(Context ctx) throws IOException {
+        try (java.io.InputStream in = App.class.getResourceAsStream("/open.html")) {
+            if (in == null) throw ApiError.notFound();
+            ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
+        }
     }
 
     private static void html(Context ctx, String page) {

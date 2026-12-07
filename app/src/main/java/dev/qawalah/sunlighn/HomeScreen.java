@@ -43,19 +43,85 @@ final class HomeScreen extends FrameLayout {
         setClickable(true);
         // Pocket map (3.7): Home is a map booklet's cover, the sun as a quarter disc in its corner (the moon a crescent).
         disc = new CoverDisc(c);
-        ScrollView scroll = new ScrollView(c);
+        scroll = new ScrollView(c);
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
-        addView(scroll, new LayoutParams(-1, -1));
         // 4.28.1 (owner, Home slid up: the name went with it and the orange "where" ran over the orange disc): the head
         // (the name) stays put in the paper's colour, and the disc lies over everything, so the page slides under both
         head = new FrameLayout(c);
         head.setBackgroundColor(p.bg);
         title = Ui.text(c, "SunWhere", p.pocketLike() ? 20 : 26, 700, p.text);
         head.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
-        addView(head, new LayoutParams(-1, -2, Gravity.TOP));
-        if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+        mast = new FrameLayout(c);
+        arrange();
+    }
+
+    private final ScrollView scroll;
+    /** 5.1.1, wide: the masthead over the contents (the name, the words, Sun / Moon, the disc). */
+    private final FrameLayout mast;
+    /** Where the rows go: the page (upright), or one of the two columns (wide). */
+    private LinearLayout target;
+    private boolean wide;
+
+    /** Upright: one column under the head. Wide (5.1): the cover in a pane of its own beside the list. */
+    private void arrange() {
+        Context c = getContext();
+        wide = Ui.wide(c);
+        for (View v : new View[]{scroll, head, disc}) {
+            if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        }
+        removeAllViews();
+        if (mast.getParent() != null) ((android.view.ViewGroup) mast.getParent()).removeView(mast);
+        if (!wide) {
+            tall = false;
+            scroll.setFillViewport(false);
+            if (content.getParent() != scroll) {
+                if (content.getParent() != null) ((android.view.ViewGroup) content.getParent()).removeView(content);
+                scroll.removeAllViews();
+                scroll.addView(content);
+            }
+            addView(scroll, new LayoutParams(-1, -1));
+            addView(head, new LayoutParams(-1, -2, Gravity.TOP));
+            if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+            return;
+        }
+        // 5.1.1 (owner: "remove the 3rd pane, make a better alternative"): one page beside the rail, not a cover pane
+        // and a list pane. A masthead across the top (the name, the words, Sun / Moon, the disc in its corner), then the
+        // contents in two columns under one rule, as a booklet's contents page.
+        if (content.getParent() != null) ((android.view.ViewGroup) content.getParent()).removeView(content);
+        // 5.1.2: on a tablet's wide screen the page keeps a booklet's width, centred, not stretched across it
+        final int maxW = Ui.dp(c, WIDE_MAX_DP);
+        LinearLayout pageCol = new LinearLayout(c) {
+            @Override protected void onMeasure(int ws, int hs) {
+                int w = MeasureSpec.getSize(ws);
+                if (w > maxW) ws = MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.EXACTLY);
+                super.onMeasure(ws, hs);
+            }
+        };
+        pageCol.setOrientation(LinearLayout.VERTICAL);
+        pageCol.addView(mast, new LinearLayout.LayoutParams(-1, -2));
+        // 5.1.3: with the height for it (a tablet), the page reaches the screen's foot: Today takes what is left
+        tall = Ui.windowDp(c)[1] >= TALL_DP;
+        scroll.setFillViewport(tall);
+        pageCol.addView(content, new LinearLayout.LayoutParams(-1, tall ? 0 : -2, tall ? 1f : 0f));
+        scroll.removeAllViews();
+        scroll.addView(pageCol, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
+        addView(scroll, new LayoutParams(-1, -1));
+    }
+
+    /** 5.1.3: a window this tall (a tablet) has room under the contents for Today. */
+    static final int TALL_DP = 560;
+    private boolean tall;
+
+    /** The widest Home's wide page grows (5.1.2, tablets). */
+    static final int WIDE_MAX_DP = 1040;
+
+    /** The phone turned (5.1): laid out again for its new shape, with the same words. */
+    void relayout() {
+        if (wide == Ui.wide(getContext()) && (!wide || tall == Ui.windowDp(getContext())[1] >= TALL_DP)) return;
+        arrange();
+        build();
     }
 
     private final FrameLayout head;
@@ -82,7 +148,13 @@ final class HomeScreen extends FrameLayout {
         Context c = getContext();
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
         content.removeAllViews();
+        target = content;
+        if (wide) {
+            buildWide();
+            return;
+        }
         int pad = Ui.dp(c, p.pocketLike() ? 20 : 16);
+        LinearLayout lead = content;
         content.setPadding(pad, headHeight() + Ui.dp(c, 4), pad, insetBottom + Ui.dp(c, 24));
         head.setPadding(pad, insetTop + Ui.dp(c, 12), pad, Ui.dp(c, 4));
         head.getLayoutParams().height = headHeight();
@@ -109,13 +181,13 @@ final class HomeScreen extends FrameLayout {
             int clear = Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4);
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
             cl.topMargin = Math.max(Ui.dp(c, 20), clear);
-            content.addView(cover, cl);
+            lead.addView(cover, cl);
         } else {
-            content.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
+            lead.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
         }
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
         pl.topMargin = pocket && compact ? pickerTop : Ui.dp(c, pickerTop);
-        content.addView(bodyPicker(), pl);
+        lead.addView(bodyPicker(), pl);
         content.addView(askBox(), top(compact ? 8 : 16));
 
         String b = body();
@@ -130,36 +202,123 @@ final class HomeScreen extends FrameLayout {
         // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
         // three tools under their own heading. (4.1: Now is a tab of its own.)
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
-        TextView manual = Ui.text(getContext(), "Manual planner", 13, 700, p.muted);
-        manual.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.04f);
-        manual.setAllCaps(p.design != Ui.ALMANAC);
-        content.addView(manual, top(tight ? 6 : 20));
+        // 5.1.6 (critique: How it works and Which mode? ran under the tab bar; the heading in spaced capitals): the heading
+        // in sentence case, and the two links on its row, where the modes they explain begin
+        TextView manual = Ui.text(getContext(), "Manual planner", 14, 600, p.muted);
+        manual.setSingleLine(true);
+        manual.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout manualRow = new LinearLayout(getContext());
+        manualRow.setGravity(Gravity.CENTER_VERTICAL);
+        manualRow.addView(manual, new LinearLayout.LayoutParams(0, -2, 1f));
+        manualRow.addView(links(true));
+        target.addView(manualRow, top(tight ? 0 : 8));
         addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 2 : 4);
         addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
         addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
-        if (continueText != null && p.readoutLike()) {
-            content.addView(continueReadout(), top(tight ? 10 : 16));
-        } else if (continueText != null && pocket) {
-            LinearLayout cont = card(null, "Continue", continueText);
-            cont.setContentDescription("Continue: " + continueText);
-            View dot = new View(c);
-            dot.setBackground(Ui.shape(c, p.accent, 0, 99, false));
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10));
-            dl.setMarginEnd(Ui.dp(c, 12));
-            cont.addView(dot, 0, dl);
-            cont.setOnClickListener(v -> host.continueTool());
-            content.addView(cont, top(tight ? 10 : 16));
-        } else if (continueText != null) {
-            LinearLayout cont = card(null, "Continue", continueText);
-            cont.setContentDescription("Continue: " + continueText);
-            cont.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 30), p.accent, 16, false));
-            cont.setOnClickListener(v -> host.continueTool());
-            content.addView(cont, top(tight ? 10 : 16));
-        }
+        addContinue(tight);
+    }
 
-        // How it works (the short overview) and Which mode? (what each gives), side by side
+    /**
+     * 5.1.1, wide: the masthead (the name and the words on the left, Sun / Moon beside them, the disc in the corner),
+     * then two columns under one rule: what you want to shoot and the AI planner on the left, the manual planner and
+     * Continue on the right; How it works and Which mode? at the foot of the left one.
+     */
+    private void buildWide() {
+        Context c = getContext();
+        boolean pocket = p.pocketLike();
+        int pad = Ui.dp(c, 24);
+        compact = true;                          // the rows a little lower, so the three tools show without scrolling
+        wideOneLine = true;
+        // the masthead
+        mast.removeAllViews();
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int discW = pocket ? Ui.dp(c, 96) : 0;
+        row.setPadding(pad, insetTop + Ui.dp(c, 10), pad + discW, Ui.dp(c, 8));
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.text(c, "SunWhere", 22, 700, p.text);
+        words.addView(name);
+        TextView cover;
+        if (pocket) {
+            cover = Ui.text(c, "", 16, 500, p.text);
+            cover.setText(coverWords(c));
+            cover.setLetterSpacing(-0.02f);
+        } else {
+            cover = Ui.text(c, "Get the " + body() + " exactly where you want it in your photo.", 14, 400, p.muted);
+        }
+        cover.setMaxLines(2);
+        words.addView(cover, top(2));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(Ui.dp(c, 180), -2);
+        pl.setMarginStart(Ui.dp(c, 16));
+        row.addView(bodyPicker(), pl);         // the small bodies (compact): the masthead stays low
+        mast.addView(row, new FrameLayout.LayoutParams(-1, -2));
+        if (pocket) mast.addView(disc, new FrameLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 96), Gravity.TOP | Gravity.END));
+
+        // the contents
+        content.setPadding(pad, 0, pad, insetBottom + Ui.dp(c, 20));
+        View rule = new View(c);
+        rule.setBackgroundColor(pocket ? p.text : p.line);
+        content.addView(rule, new LinearLayout.LayoutParams(-1, pocket ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1))));
+        LinearLayout cols = new LinearLayout(c);
+        LinearLayout left = new LinearLayout(c), right = new LinearLayout(c);
+        left.setOrientation(LinearLayout.VERTICAL);
+        right.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, -2, 1f);
+        ll.setMarginEnd(Ui.dp(c, 16));
+        cols.addView(left, ll);
+        View gutter = new View(c);
+        gutter.setBackgroundColor(p.line);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), -1);
+        cols.addView(gutter, gl);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
+        rl.setMarginStart(Ui.dp(c, 16));
+        cols.addView(right, rl);
+        content.addView(cols, new LinearLayout.LayoutParams(-1, -2));
+
+        String b = body();
+        target = left;
+        compact = false;                         // the ask box keeps its hint here: there is room under it
+        left.addView(askBox(), top(12));
+        compact = true;
+        firstRule = true;
+        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", 6);
+        left.addView(links(false), top(4));
+
+        target = right;
+        TextView manual = Ui.text(c, "Manual planner", 14, 600, p.muted);
+        // 5.1.6: sentence case in every design (spaced capitals were the critique's minor)
+        right.addView(manual, top(14));
+        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", 2);
+        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", 6);
+        addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", 6);
+        addContinue(true);
+        target = content;
+        wideOneLine = false;
+        if (tall) {
+            // 5.1.3 (owner: half of Home empty on a tablet): today's light where the map is, to the page's foot
+            View rule2 = new View(c);
+            rule2.setBackgroundColor(pocket ? p.text : p.line);
+            LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+            r2.topMargin = Ui.dp(c, 20);
+            content.addView(rule2, r2);
+            // 5.1.5 (critique: the chart filled the rest of an upright tablet, a sun path to read where Home should answer):
+            // Today takes its own height, the answer first, the chart a picture under it
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+            tl.topMargin = Ui.dp(c, 12);
+            content.addView(new TodayPanel(c, p, () -> host.startTool(Flow.NOW)), tl);
+        }
+    }
+
+    /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */
+    private boolean wideOneLine;
+
+    /** How it works (the short overview) and Which mode? (what each gives), side by side. */
+    private View links(boolean tight) {
+        Context c = getContext();
         LinearLayout links = new LinearLayout(c);
         TextView help = Ui.text(c, "How it works", 15, 600, p.accent);
         int lp = Ui.dp(c, tight ? 9 : 12);
@@ -173,7 +332,34 @@ final class HomeScreen extends FrameLayout {
         which.setContentDescription("Which mode? What each gives you");
         which.setOnClickListener(v -> host.showChooser());
         links.addView(which);
-        content.addView(links, top(tight ? 2 : 12));
+        return links;
+    }
+
+
+    /** The Continue card, for the tool left unfinished. */
+    private void addContinue(boolean tight) {
+        Context c = getContext();
+        boolean pocket = p.pocketLike();
+        if (continueText != null && p.readoutLike()) {
+            target.addView(continueReadout(), top(tight ? 10 : 16));
+        } else if (continueText != null && pocket) {
+            LinearLayout cont = card(null, "Continue", continueText);
+            cont.setContentDescription("Continue: " + continueText);
+            View dot = new View(c);
+            dot.setBackground(Ui.shape(c, p.accent, 0, 99, false));
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10));
+            dl.setMarginEnd(Ui.dp(c, 12));
+            cont.addView(dot, 0, dl);
+            cont.setOnClickListener(v -> host.continueTool());
+            target.addView(cont, top(tight ? 10 : 16));
+        } else if (continueText != null) {
+            LinearLayout cont = card(null, "Continue", continueText);
+            cont.setContentDescription("Continue: " + continueText);
+            cont.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 30), p.accent, 16, false));
+            cont.setOnClickListener(v -> host.continueTool());
+            target.addView(cont, top(tight ? 10 : 16));
+        }
+
     }
 
     private String body() { return moon ? "moon" : "sun"; }
@@ -192,7 +378,7 @@ final class HomeScreen extends FrameLayout {
         int at = b.length();
         b.append(word);
         int end = b.length();
-        b.setSpan(new android.text.style.AbsoluteSizeSpan(28, true), at, end, 0);
+        b.setSpan(new android.text.style.AbsoluteSizeSpan(wide ? 20 : 28, true), at, end, 0);
         b.setSpan(new android.text.style.ForegroundColorSpan(moon ? p.violet : p.amber), at, end, 0);
         b.setSpan(new FontSpan(Ui.font(c, 700)), at, end, 0);
     }
@@ -283,7 +469,7 @@ final class HomeScreen extends FrameLayout {
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1,
                     firm ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1)));
             rl.topMargin = Ui.dp(c, gap + 4);
-            content.addView(rule, rl);
+            target.addView(rule, rl);
         }
         firstRule = false;
         LinearLayout row = new LinearLayout(c);
@@ -297,7 +483,7 @@ final class HomeScreen extends FrameLayout {
         name.setLetterSpacing(-0.01f);
         text.addView(name);
         TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
-        body.setMaxLines(3);
+        body.setMaxLines(wideOneLine ? 1 : 3);
         body.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
         bl.topMargin = Ui.dp(c, 3);
@@ -319,10 +505,10 @@ final class HomeScreen extends FrameLayout {
         }
         row.setContentDescription(Flow.toolName(tool));
         row.setOnClickListener(v -> host.startTool(tool));
-        content.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        target.addView(row, new LinearLayout.LayoutParams(-1, -2));
         View under = new View(c);
         under.setBackgroundColor(p.line);
-        content.addView(under, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+        target.addView(under, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
     }
 
     /**
@@ -394,7 +580,7 @@ final class HomeScreen extends FrameLayout {
             col.setPadding(0, Ui.dp(c, 4), 0, 0);
             BigBody glyph = new BigBody(c, isMoon, on);
             if (isMoon) moonGlyph = glyph; else sunGlyph = glyph;
-            int g = compact ? 42 : 56;            // 4.8: smaller with Continue showing, so the manual planner's heading fits
+            int g = wideOneLine ? 34 : compact ? 42 : 56;            // 4.8: smaller with Continue showing, so the manual planner's heading fits
             col.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, g), Ui.dp(c, g)));   // room for the glow (3.24.2: four modes to fit)
             TextView name = Ui.text(c, isMoon ? "Moon" : "Sun", 16, on ? 700 : 500, on ? p.text : p.muted);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
@@ -417,7 +603,7 @@ final class HomeScreen extends FrameLayout {
             if (i == 0) {
                 View hair = new View(c);
                 hair.setBackgroundColor(p.line);
-                row.addView(hair, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), Ui.dp(c, 54)));
+                row.addView(hair, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), Ui.dp(c, wideOneLine ? 40 : 54)));
             }
         }
         return row;

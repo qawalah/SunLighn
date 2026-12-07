@@ -319,59 +319,15 @@ final class Tutorial extends FrameLayout {
         pager.setOverScrollMode(OVER_SCROLL_NEVER);
         PageRow row = new PageRow(c);
         pager.addView(row, new HorizontalScrollView.LayoutParams(-2, -1));
-        int artH = Math.max(Ui.dp(c, 140), Math.min(Ui.dp(c, 290),
-                Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.34f)));
-        for (int i = 0; i < n; i++) {
-            Page pg = pages[i];
-            ScrollView scroll = new ScrollView(c);
-            scroll.setFillViewport(true);
-            scroll.setVerticalScrollBarEnabled(false);
-            LinearLayout card = new LinearLayout(c);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            int pad = Ui.dp(c, 28);
-            card.setPadding(pad, Ui.dp(c, 40), pad, Ui.dp(c, 150));
-            arts[i] = new Art(c, pg);
-            final Art art = arts[i];
-            art.setOnClickListener(v -> art.play());   // a tap plays the picture again
-            card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
-            if (pg.tool != null) {   // the tool's icon, as on its Home card
-                FrameLayout disc = new FrameLayout(c);
-                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
-                android.widget.ImageView glyph = new android.widget.ImageView(c);
-                glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
-                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.CENTER));
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
-                dl.topMargin = Ui.dp(c, 14);
-                card.addView(disc, dl);
-            }
-            TextView title = Ui.text(c, pg.title, kind == Kind.INTRO ? 28 : 26, true, p.text);
-            title.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-            tl.topMargin = Ui.dp(c, 12);
-            card.addView(title, tl);
-            TextView body = Ui.text(c, pg.body, 15, false, p.muted);
-            body.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-            bl.topMargin = Ui.dp(c, 8);
-            card.addView(body, bl);
-            for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
-                LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
-                nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
-                card.addView(Ui.note(c, p, pg.noteIcons[k], pg.notes[k]).size(14, 400).color(p.text)
-                        .icon(pg.noteIcons[k], p.accent), nl);
-            }
-            scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
-            row.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
-        }
+        pageRow = row;
+        fillCards(c);
         addView(pager, new LayoutParams(-1, -1));
 
         LinearLayout bottom = new LinearLayout(c);
-        bottom.setOrientation(LinearLayout.VERTICAL);
-        bottom.setGravity(Gravity.CENTER_HORIZONTAL);
-        bottom.setPadding(Ui.dp(c, 20), Ui.dp(c, 12), Ui.dp(c, 20), Ui.dp(c, 24));
+        bottomBar = bottom;
         bottom.setBackgroundColor(p.bg);    // the card's words scroll under it, not through it
-        LinearLayout dotRow = new LinearLayout(c);
+        dotRow = new LinearLayout(c);
+        dotRow.setGravity(Gravity.CENTER_VERTICAL);
         for (int i = 0; i < n; i++) {
             View d = new View(c);
             dots[i] = d;
@@ -379,17 +335,15 @@ final class Tutorial extends FrameLayout {
             dl.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
             dotRow.addView(d, dl);
         }
-        bottom.addView(dotRow, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout buttons = new LinearLayout(c);
+        buttonRow = buttons;
         skip = Ui.button(c, p, "Skip", false);
         next = Ui.button(c, p, "Next", true);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
         sl.rightMargin = Ui.dp(c, 8);
         buttons.addView(skip, sl);
         buttons.addView(next, new LinearLayout.LayoutParams(0, -2, 2f));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, 16);
-        bottom.addView(buttons, bl);
+        arrangeBottom();
         LayoutParams bp = new LayoutParams(-1, -2);
         bp.gravity = Gravity.BOTTOM;
         addView(bottom, bp);
@@ -403,11 +357,117 @@ final class Tutorial extends FrameLayout {
         showPage(0);
     }
 
+    private PageRow pageRow;
+    private LinearLayout bottomBar, dotRow, buttonRow;
+
+    /** The cards, for the screen's shape (5.1: side by side on a wide screen). */
+    private void fillCards(Context c) {
+        int n = pages.length;
+        pageRow.removeAllViews();
+        boolean wide = Ui.sideways(c);   // 5.1.2: a tablet upright keeps the picture over the words
+        int artH = Math.max(Ui.dp(c, 140), Math.min(Ui.dp(c, 290),
+                Math.round(c.getResources().getDisplayMetrics().heightPixels * 0.34f)));
+        // 5.1.3 (critique: on an upright tablet the guide was a phone's card lost in the middle of the page): a tablet
+        // upright gets a bigger picture and words, in a column of a readable width
+        boolean big = !wide && Ui.wide(c);
+        int side = 0;
+        if (big) {
+            int[] win = Ui.windowDp(c);
+            artH = Ui.dp(c, Math.min(520, Math.round(win[1] * 0.42f)));
+            side = Math.max(0, Ui.dp(c, (win[0] - 560) / 2f));
+        }
+        for (int i = 0; i < n; i++) {
+            Page pg = pages[i];
+            ScrollView scroll = new ScrollView(c);
+            scroll.setFillViewport(true);
+            scroll.setVerticalScrollBarEnabled(false);
+            LinearLayout card = new LinearLayout(c);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            int pad = Ui.dp(c, 28);
+            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 40), pad + side, Ui.dp(c, 150));
+            if (big) card.setGravity(Gravity.CENTER);   // the picture and words in the middle of the page
+            arts[i] = new Art(c, pg);
+            final Art art = arts[i];
+            art.setOnClickListener(v -> art.play());   // a tap plays the picture again
+            LinearLayout split = null;
+            if (wide) {
+                // 5.1 (landscape): the picture on the left, the words beside it, scrolling on their own
+                split = new LinearLayout(c);
+                split.setGravity(Gravity.CENTER_VERTICAL);
+                split.setPadding(Ui.dp(c, 24), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 76));
+                split.addView(arts[i], new LinearLayout.LayoutParams(0, -1, 1f));
+                card.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 12));
+                card.setGravity(Gravity.CENTER_VERTICAL);
+            } else card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
+            if (pg.tool != null) {   // the tool's icon, as on its Home card
+                FrameLayout disc = new FrameLayout(c);
+                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
+                android.widget.ImageView glyph = new android.widget.ImageView(c);
+                glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
+                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.CENTER));
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
+                dl.topMargin = Ui.dp(c, 14);
+                card.addView(disc, dl);
+            }
+            TextView title = Ui.text(c, pg.title, (kind == Kind.INTRO ? 28 : 26) + (big ? 6 : 0), true, p.text);
+            title.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+            tl.topMargin = Ui.dp(c, 12);
+            card.addView(title, tl);
+            TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
+            body.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+            bl.topMargin = Ui.dp(c, 8);
+            card.addView(body, bl);
+            for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
+                LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+                nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
+                card.addView(Ui.note(c, p, pg.noteIcons[k], pg.notes[k]).size(big ? 16 : 14, 400).color(p.text)
+                        .icon(pg.noteIcons[k], p.accent), nl);
+            }
+            scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
+            if (split != null) {
+                split.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1.15f));
+                pageRow.addView(split, new LinearLayout.LayoutParams(0, -1));
+            } else pageRow.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
+        }
+    }
+
+    /** The phone turned (5.1): the cards and the foot are laid out again, on the same card. */
+    void relayout() {
+        int at = Math.max(page, 0);
+        fillCards(getContext());
+        arrangeBottom();
+        page = -1;
+        showPage(at);
+        pager.post(() -> pager.scrollTo(at * pager.getWidth(), 0));
+    }
+
+    /** Upright: the dots over Skip and Next. Wide (5.1): one row, the dots on the left, the keys on the right. */
+    private void arrangeBottom() {
+        Context c = getContext();
+        boolean wide = Ui.sideways(c);   // 5.1.2: a tablet upright keeps the picture over the words
+        bottomBar.removeAllViews();
+        bottomBar.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        bottomBar.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL);
+        bottomBar.setPadding(Ui.dp(c, 20), Ui.dp(c, wide ? 8 : 12), Ui.dp(c, 20), Ui.dp(c, wide ? 10 : 24));
+        if (wide) {
+            bottomBar.addView(dotRow, new LinearLayout.LayoutParams(0, -2, 1f));
+            bottomBar.addView(buttonRow, new LinearLayout.LayoutParams(Ui.dp(c, 340), -2));
+        } else {
+            bottomBar.addView(dotRow, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+            bl.topMargin = Ui.dp(c, 16);
+            bottomBar.addView(buttonRow, bl);
+        }
+    }
+
     Kind kind() { return kind; }
 
     /** Keep the buttons clear of the system bars. */
     void setInsets(int top, int bottomInset) {
-        setPadding(0, top, 0, bottomInset);
+        setPadding(getPaddingLeft(), top, getPaddingRight(), bottomInset);   // 5.1: the sides centre the guide
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -1339,14 +1399,16 @@ final class Tutorial extends FrameLayout {
             big.setBounds((int) (box.centerX() - r * 0.8f), (int) (gy - r * 0.8f), (int) (box.centerX() + r * 0.8f), (int) (gy + r * 0.8f));
             big.draw(cv);
             // the main key, in the accent with its ink
-            android.graphics.RectF key = new android.graphics.RectF(box.left + 18 * k, box.bottom - 58 * k, box.right - 18 * k, box.bottom - 18 * k);
+            // 5.1.5 (critique: a drawn "Next" over the real Next read as a second key): the app's own main key, smaller
+            float kw = (box.right - box.left) * 0.30f;
+            android.graphics.RectF key = new android.graphics.RectF(box.centerX() - kw, box.bottom - 54 * k, box.centerX() + kw, box.bottom - 22 * k);
             paint.setColor(accent);
             cv.drawRoundRect(key, 12 * k, 12 * k, paint);
             int ink = p.night ? (moon ? 0xFF1E1147 : 0xFF2A1B02) : 0xFFFFFFFF;
             if (Ui.accentIndex(getContext()) != Ui.ACCENT_FOLLOW) ink = p.ink;
             paint.setColor(ink);
             paint.setTypeface(Ui.font(getContext(), 700));
-            String label = "Next";
+            String label = "Stand here";
             cv.drawText(label, key.centerX() - paint.measureText(label) / 2f, key.centerY() + paint.getTextSize() * 0.35f, paint);
         }
     }

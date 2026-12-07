@@ -341,6 +341,56 @@ final class Ui {
     static int routeBlue() { return almanac ? 0xFF4F7FBF : ROUTE_BLUE; }
     static int routeGreen() { return almanac ? 0xFF5E9470 : ROUTE_GREEN; }
 
+    /**
+     * 5.1 (owner: "a landscape mode, a proper one"): the screen is wider than it is tall, so the screens lay out side by
+     * side (a panel beside the map, the tabs as a rail, the viewfinder's controls beside the picture).
+     */
+    /**
+     * 5.1.2 (owner: "compatible with tablets as well and multiscreen situations"): the window has room for things side by
+     * side: the tabs as a rail, a map step's panel beside the map, pages in a column, Home's two columns, a trip as a
+     * booklet. A phone on its side; a tablet or an unfolded phone either way up; never a window too narrow for it (a phone
+     * on its side split in two is laid out upright). It reads the window, not the screen, so split screen, freeform windows
+     * and a second display follow it.
+     */
+    static boolean wide(Context c) {
+        int[] s = windowDp(c);
+        return s[0] >= WIDE_MIN_DP && (s[0] > s[1] || s[0] >= WIDE_UPRIGHT_DP);
+    }
+
+    /** 5.1.2: the narrowest window laid out wide (rail 80 + a panel + a map), and the narrowest wide one stood upright. */
+    static final int WIDE_MIN_DP = 560, WIDE_UPRIGHT_DP = 640;
+
+    /**
+     * 5.1.2: wide and on its side (wider than tall): the screens that put a picture beside its controls (the viewfinder,
+     * Build the shot, a guide). A tablet upright keeps their upright layout: a tall narrow picture would waste it.
+     */
+    static boolean sideways(Context c) {
+        int[] s = windowDp(c);
+        return wide(c) && s[0] > s[1];
+    }
+
+    /** 5.1.2: the window wider than tall (the picture is a landscape frame), whatever its size. */
+    static boolean landscape(Context c) {
+        int[] s = windowDp(c);
+        return s[0] > s[1];
+    }
+
+    /** The window's width and height in dp. */
+    static int[] windowDp(Context c) {
+        android.content.res.Configuration cf = c.getResources().getConfiguration();
+        if (cf.screenWidthDp > 0 && cf.screenHeightDp > 0) return new int[]{cf.screenWidthDp, cf.screenHeightDp};
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return new int[]{Math.round(m.widthPixels / m.density), Math.round(m.heightPixels / m.density)};
+    }
+
+    /** 5.1.2: a tablet or an unfolded phone (its shortest side 600 dp or more), whatever the window. */
+    static boolean tablet(Context c) {
+        return c.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    /** The widest a page's column of text and cards grows to on a wide screen: wider is harder to read. */
+    static final int PAGE_MAX_DP = 640;
+
     static int dp(Context c, float v) {
         // Almanac: whole steps of 4 dp from 4 up (the smaller step on a tie: nothing grows out of its room);
         // hairlines, fractions and small nudges inside controls stay as they are
@@ -471,13 +521,19 @@ final class Ui {
         return q;
     }
 
-    /** A label with its ? beside it, on one row. */
+    /** A label with its ? just after it, on one row (5.1.1: never a ? at the far end, away from its words). */
     static android.widget.LinearLayout withInfo(Context c, Palette p, TextView label, String words) {
         android.widget.LinearLayout r = new android.widget.LinearLayout(c);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        r.addView(label, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(label);
         r.addView(infoKey(c, p, label.getText().toString(), words));
         return r;
+    }
+
+    /** 5.1.1: a value that takes the rest of its row and sits at its end (a slider's value after its name and ?). */
+    static android.widget.LinearLayout.LayoutParams fillEnd(TextView v) {
+        v.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        return new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
     }
 
     static final String SITS_INFO = "Horizon: on the skyline beside the subject's foot. Middle: behind its middle. On top: "
@@ -582,7 +638,10 @@ final class Ui {
             TextView t = text(c, labels[i], 13.5f, on ? 700 : 500, on ? onText : p.muted);
             t.setGravity(android.view.Gravity.CENTER);
             t.setMinHeight(dp(c, 38));
-            t.setPadding(dp(c, 12), 0, dp(c, 12), 0);
+            t.setPadding(dp(c, 8), 0, dp(c, 8), 0);
+            t.setMaxLines(1);                       // 5.1.1: "Pocket map" wrapped and was cut; one line, smaller if need be
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                t.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             if (on) t.setBackground(segOn(c, p));
             // 4.8 (owner: "it is not clear it switched", in a dialog nobody rebuilds): the parts restyle themselves at once
             View.OnClickListener click = v -> {
@@ -799,6 +858,14 @@ final class Ui {
         return dropdown(c, p, label, options, null, selected, pick);
     }
 
+    /** 5.1.1: a dropdown whose name is said above it (Settings): its own small label hidden, kept for TalkBack and the list. */
+    static android.widget.LinearLayout unlabelled(android.widget.LinearLayout field) {
+        View col = field.getChildCount() > 0 ? field.getChildAt(0) : null;
+        if (col instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) col).getChildCount() > 1)
+            ((android.widget.LinearLayout) col).getChildAt(0).setVisibility(View.GONE);
+        return field;
+    }
+
     /** A dropdown whose rows show a colour (the accent). */
     static android.widget.LinearLayout dropdown(Context c, Palette p, String label, String[] options, int[] swatches,
                                                 int selected, java.util.function.IntConsumer pick) {
@@ -945,7 +1012,7 @@ final class Ui {
 
         /** A smaller, borderless button for rows in a list (the icon stays 24dp). */
         IconButton small() {
-            sizeDp = 40;
+            sizeDp = 48;                      // 5.1.6 (critique: 40 dp is under a finger's 48); no disc, so it looks the same
             setBackground(null);
             return this;
         }

@@ -188,7 +188,7 @@ public class SocialTest {
     @Test public void signUpKeepsTheTokenAndHandsBackTheCode() throws Exception {
         serverUp();
         String[] got = new String[2];
-        Thread t = new Thread(() -> Social.signUp(c, "Sara", (err, extra) -> { got[0] = err; got[1] = extra; }));
+        Thread t = new Thread(() -> Social.signUp(c, "Sara", "a long password", (err, extra) -> { got[0] = err; got[1] = extra; }));
         t.start();
         t.join();
         for (int i = 0; i < 100 && got[1] == null && got[0] == null; i++) Thread.sleep(50);
@@ -200,7 +200,7 @@ public class SocialTest {
 
     @Test public void signUpOfflineSaysSo() throws Exception {
         String[] got = new String[1];
-        Social.signUp(c, "Sara", (err, extra) -> got[0] = err == null ? "ok" : err);
+        Social.signUp(c, "Sara", "a long password", (err, extra) -> got[0] = err == null ? "ok" : err);
         for (int i = 0; i < 100 && got[0] == null; i++) Thread.sleep(50);
         assertNotNull(got[0]);
         assertTrue(got[0], got[0].startsWith("No network"));

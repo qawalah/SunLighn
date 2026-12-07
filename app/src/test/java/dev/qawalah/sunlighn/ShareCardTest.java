@@ -27,6 +27,10 @@ public class ShareCardTest {
         d.city = "Riyadh";
         d.moment = "Sun behind subject · Sat 28 Nov · 17:12";
         d.detail = "3° above the horizon · Golden hour";
+        d.time = "5:12 PM";
+        d.day = "Saturday, Nov 28";
+        d.side = "Sunset · low, 3° up";
+        d.alt = 3;
         d.hasLine = true;
         d.youLat = 24.70; d.youLon = 46.65; d.subLat = 24.711; d.subLon = 46.674;
         if (photo) {
@@ -63,8 +67,9 @@ public class ShareCardTest {
         android.content.Context c = RuntimeEnvironment.getApplication();
         Bitmap with = ShareCard.shot(c, data("Kingdom Centre", true), false);
         Bitmap without = ShareCard.shot(c, data("Kingdom Centre", false), false);
-        assertNotEquals(0xFFECEBE7, with.getPixel(1000, 340));       // the photo fills its box
+        assertNotEquals(0xFFECEBE7, with.getPixel(300, 340));        // the photo fills the left half
         save(without, "shot-sketch");
+        save(ShareCard.shot(c, data("Kingdom Centre", false), true), "story-sketch");
         assertNotNull(without);
     }
 

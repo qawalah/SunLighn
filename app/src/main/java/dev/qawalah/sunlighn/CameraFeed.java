@@ -127,21 +127,68 @@ final class CameraFeed extends TextureView implements TextureView.SurfaceTexture
     }
 
     /**
-     * Centre-crop the preview (held upright: the sensor's long side runs down the screen) and say the lens of what
-     * shows: a crop shows less than the whole picture, which is a longer lens.
+     * Centre-crop the preview and say the lens of what shows: a crop shows less than the whole picture, which is a
+     * longer lens. 5.1.2: the camera's picture comes upright for the device's natural way, which on most tablets is
+     * on its side; so the buffer's shape follows the natural way, and the screen's turn from it is turned back.
      */
     private void fit(int w, int h) {
         if (preview == null || w == 0 || h == 0) return;
-        float pw = Math.min(preview.getWidth(), preview.getHeight()), ph = Math.max(preview.getWidth(), preview.getHeight());
-        float scale = Math.max(w / pw, h / ph);
+        float shortSide = Math.min(preview.getWidth(), preview.getHeight());
+        float longSide = Math.max(preview.getWidth(), preview.getHeight());
+        int q = rotation();
+        boolean odd = q == android.view.Surface.ROTATION_90 || q == android.view.Surface.ROTATION_270;
+        boolean naturalWide = naturalLandscape(odd);
+        float bw = naturalWide ? longSide : shortSide, bh = naturalWide ? shortSide : longSide;
+        float cx = w / 2f, cy = h / 2f;
         Matrix m = new Matrix();
-        // TextureView stretches the buffer to the view; undo that and centre-crop instead
-        m.setScale(pw * scale / w, ph * scale / h, w / 2f, h / 2f);
+        double across, acrossSide;                       // the share of the buffer's side that runs across the screen
+        if (odd) {
+            android.graphics.RectF view = new android.graphics.RectF(0, 0, w, h);
+            android.graphics.RectF buffer = new android.graphics.RectF(0, 0, bw, bh);
+            buffer.offset(cx - buffer.centerX(), cy - buffer.centerY());
+            m.setRectToRect(view, buffer, Matrix.ScaleToFit.FILL);
+            float scale = Math.max(w / bh, h / bw);
+            m.postScale(scale, scale, cx, cy);
+            m.postRotate(-90 * q, cx, cy);
+            across = w / (bh * scale);
+            acrossSide = bh;
+        } else {
+            float scale = Math.max(w / bw, h / bh);
+            // TextureView stretches the buffer to the view; undo that and centre-crop instead
+            m.setScale(bw * scale / w, bh * scale / h, cx, cy);
+            if (q == android.view.Surface.ROTATION_180) m.postRotate(180, cx, cy);
+            across = w / (bw * scale);
+            acrossSide = bw;
+        }
         setTransform(m);
-        double shownWidth = w / (pw * scale);                // the share of the picture's width on screen
-        // The viewfinder held upright is 24 mm wide in full-frame terms; the camera's short side is 36 x pw/ph mm
-        double upright = eqFocal * 24.0 / (36.0 * pw / ph);
-        if (listener != null) listener.onLens(upright / Math.max(0.2, shownWidth));
+        double lens;
+        if (acrossSide == longSide) lens = eqFocal;      // the camera's long side across: 36 mm, a landscape frame
+        else lens = eqFocal * 24.0 / (36.0 * shortSide / longSide);   // its short side across: a portrait frame, 24 mm
+        if (listener != null) listener.onLens(lens / Math.max(0.2, across));
+    }
+
+    /** Whether the device's natural (unturned) way is on its side, as most tablets are. */
+    private boolean naturalLandscape(boolean turned) {
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+            android.graphics.Point p = new android.graphics.Point();
+            wm.getDefaultDisplay().getRealSize(p);
+            return (p.x > p.y) != turned;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** How the screen is turned from the phone's natural (upright) way. */
+    private int rotation() {
+        android.view.WindowManager wm = (android.view.WindowManager) getContext().getSystemService(android.content.Context.WINDOW_SERVICE);
+        return wm == null ? android.view.Surface.ROTATION_0 : wm.getDefaultDisplay().getRotation();
+    }
+
+    /** The screen turned (5.1): fit the picture again. */
+    @Override protected void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        post(() -> fit(getWidth(), getHeight()));
     }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { fit(w, h); }

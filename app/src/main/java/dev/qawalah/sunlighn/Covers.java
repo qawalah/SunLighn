@@ -107,6 +107,43 @@ final class Covers {
         return new File(new File(c.getFilesDir(), "covers"), slug(city) + "-" + s + ".png");
     }
 
+    /**
+     * 5.2.0: Claude's design kept beside the picture, so a trip's cover can draw the skyline at its own size with the disc
+     * in its own corner. The file's name carries the prompt's version: a city drawn by an older prompt is drawn again once.
+     */
+    static final int DESIGN_V = 2;
+    private static final Map<String, Design> designs = new HashMap<>();
+
+    private static File designFile(Context c, String city, int s) {
+        return new File(new File(c.getFilesDir(), "covers"), slug(city) + "-" + s + "-v" + DESIGN_V + ".json");
+    }
+
+    /** Whether this city has a cover drawn by the current prompt (its design is kept). */
+    static boolean current(Context c, String city) {
+        int s = source(c);
+        return s != OFF && city != null && !city.isEmpty() && designFile(c, city, s).isFile();
+    }
+
+    /** The city's design by the current prompt, if one is kept; null else. */
+    static Design design(Context c, String city) {
+        int s = source(c);
+        if (s == OFF || city == null || city.isEmpty()) return null;
+        String k = s + ":" + city;
+        Design d = designs.get(k);
+        if (d != null) return d;
+        File f = designFile(c, city, s);
+        if (!f.isFile()) return null;
+        try {
+            d = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                    .readValue(f, Design.class);
+        } catch (Exception e) {
+            return null;
+        }
+        if (d != null) designs.put(k, d);
+        return d;
+    }
+
     /** The cover already made for this city, if any, without asking anyone. */
     static Bitmap cached(Context c, String city) {
         int s = source(c);
@@ -127,7 +164,7 @@ final class Covers {
      */
     static void make(Context c, String city, double lat, double lon, boolean online, Done done) {
         int s = source(c);
-        if (s == OFF || city == null || city.isEmpty() || !online || cached(c, city) != null) return;
+        if (s == OFF || city == null || city.isEmpty() || !online || current(c, city)) return;
         if (needsKey(s) && key(c, s).isEmpty()) return;
         String k = s + ":" + city;
         if (!asked.add(k)) return;
@@ -136,8 +173,10 @@ final class Covers {
         String apiKey = key(c, s);
         new Thread(() -> {
             Bitmap b = null;
+            Design d = null;
             try {
-                b = drawn(claude(apiKey, city, lat, lon));
+                d = claude(apiKey, city, lat, lon);
+                b = drawn(d);
                 if (b == null) lastError = "No cover came back for " + city + ".";
             } catch (Throwable e) {                  // never let a cover close the app (3.30: NoSuchMethodError)
                 lastError = reason(e);
@@ -158,11 +197,17 @@ final class Covers {
                 b.compress(Bitmap.CompressFormat.PNG, 100, o);
             } catch (IOException ignored) {
             }
+            try {                                       // 5.2.0: the design too, for the trips' covers
+                new com.fasterxml.jackson.databind.ObjectMapper().writeValue(designFile(app, city, s), d);
+            } catch (Exception ignored) {
+            }
+            final Design done0 = d;
             lastError = null;
             final Bitmap done1 = b;
             main.post(() -> {
                 working.remove(city);
                 memory.put(k, done1);
+                designs.put(k, done0);
                 done.cover(done1);
             });
         }).start();
@@ -174,7 +219,10 @@ final class Covers {
         if (s == OFF || city == null || working.contains(city)) return;
         //noinspection ResultOfMethodCallIgnored
         file(c, city, s).delete();
+        //noinspection ResultOfMethodCallIgnored
+        designFile(c, city, s).delete();
         memory.remove(s + ":" + city);
+        designs.remove(s + ":" + city);
         asked.remove(s + ":" + city);
         make(c, city, lat, lon, online, done);
     }
@@ -187,7 +235,18 @@ final class Covers {
             f.renameTo(file(c, to, s));
         Bitmap b = memory.remove(s + ":" + from);
         if (b != null) memory.put(s + ":" + to, b);
+        File df = designFile(c, from, s);
+        if (df.isFile()) //noinspection ResultOfMethodCallIgnored
+            df.renameTo(designFile(c, to, s));
+        Design d = designs.remove(s + ":" + from);
+        if (d != null) designs.put(s + ":" + to, d);
     }
+
+    /**
+     * 5.2.1 (owner): who may draw a city's cover again. Anyone for now; later only the server's admin, signed in as admin
+     * in the app (ROADMAP.md). Every Redraw key asks this one place.
+     */
+    static boolean canRedraw(Context c) { return true; }
 
     /** Asks again for a city whose cover failed earlier in this run (Saved's Make covers). */
     static void retry(Context c, String city) { asked.remove(source(c) + ":" + city); }
@@ -294,6 +353,7 @@ final class Covers {
     public static final class Landmark {
         public String name;
         public boolean main;
+        public String features;   // 5.2.0: what makes it known from afar, said before it is drawn
         public double x;
         public double width;
         public double height;
@@ -310,21 +370,27 @@ final class Covers {
         AnthropicClient client = AnthropicOkHttpClient.builder().apiKey(apiKey).build();
         String prompt = String.format(Locale.US,
                 "You are designing the cover of a printed pocket city map of %s (near %.3f, %.3f): a calm row of grey "
-                        + "silhouettes standing on one ground line, in the spirit of a classic Braun-era folded map.\n\n"
-                        + "1. Pick the city's TWO most famous landmarks (main) and TWO lesser but still recognisable ones "
-                        + "(minor). Use real buildings or monuments a visitor would know from photos (for example Riyadh: "
-                        + "Kingdom Centre and Al Faisaliah Tower, then Masmak Fort and the Riyadh TV Tower; Dubai: Burj "
-                        + "Khalifa and Burj Al Arab, then the Dubai Frame and the Museum of the Future).\n"
-                        + "2. Draw each one's true silhouette as an SVG path (M, L, H, V, C, Q, Z, absolute coordinates) in "
-                        + "a 100 x 100 box: x to the right, y down, its foot standing on y = 100, filling the box's width "
-                        + "and height. Show what makes it recognisable: Kingdom Centre's tapering sides with a wide inverted "
-                        + "parabola cut out of its top third, spanning nearly its full width, and a thin skybridge across it, Al Faisaliah's pyramid and golden sphere, a fort's "
-                        + "crenellations, a TV tower's shaft and pod. Openings are inner sub-paths (drawn even-odd). Use "
-                        + "20 to 80 path points; no strokes, only filled outlines.\n"
+                        + "silhouettes standing on one ground line, in the spirit of a classic Braun-era folded map. The "
+                        + "cover is small (a phone card about 160 dp tall), so FEW shapes, each one unmistakable.\n\n"
+                        + "1. Pick the city's TWO or THREE most representative landmarks: the one or two a visitor would "
+                        + "name first (main), and at most one more (minor). Real buildings or monuments known from photos "
+                        + "(for example Riyadh: Kingdom Centre and Al Faisaliah Tower; Dubai: Burj Khalifa and Burj Al Arab; "
+                        + "Paris: the Eiffel Tower and the Arc de Triomphe; Madinah: the Prophet's Mosque with its green "
+                        + "dome and its minarets).\n"
+                        + "2. For each, first write in 'features' what makes its silhouette recognisable from far away "
+                        + "(its outline, proportions, the parts that stick out, the openings), then draw exactly that as "
+                        + "an SVG path (M, L, H, V, C, Q, Z, absolute coordinates) in a 100 x 100 box: x to the right, y "
+                        + "down, its foot standing on y = 100, filling the box's width and height. Get the proportions "
+                        + "right and keep the details that identify it at a small size: Kingdom Centre's tapering sides "
+                        + "with a wide inverted parabola cut out of its top third and a thin skybridge across it, Al "
+                        + "Faisaliah's pyramid and golden sphere, a fort's crenellations, a TV tower's shaft and pod, a "
+                        + "dome's true curve and finial. Openings are inner sub-paths (drawn even-odd). Use 40 to 160 "
+                        + "path points; no strokes, only filled outlines; leave out small details that blur when small.\n"
                         + "3. Place them in a skyline box 0 to 1 wide: the main ones near the middle and tallest (height "
-                        + "0.75 to 1), the minor ones lower (0.3 to 0.6), with real proportions (width relative to height).\n"
-                        + "4. Add 8 to 20 plain filler shapes (ordinary blocks, towers, domes, trees) lower than the "
-                        + "landmarks, so the landmarks read first. Leave the left end (x below 0.05) mostly empty.",
+                        + "0.8 to 1), a minor one lower (0.35 to 0.6), with real proportions (width relative to height, the "
+                        + "box being about 2.6 times wider than tall), close together as one group.\n"
+                        + "4. Add at most 4 plain filler shapes (low blocks or trees, height under 0.3, far layer), or "
+                        + "none: the landmarks must read first. Leave the left end (x below 0.1) empty.",
                 city, lat, lon);
         try {
             // The schema is written out here, not derived from Design.class: the SDK's derivation reads
@@ -368,23 +434,24 @@ final class Covers {
         shape.put("additionalProperties", false);
         Map<String, Object> shapes = new java.util.LinkedHashMap<>();
         shapes.put("type", "array");
-        shapes.put("description", "8 to 20 plain filler shapes, lower than the landmarks");
+        shapes.put("description", "At most 4 plain filler shapes, low and far, or none");
         shapes.put("items", shape);
         Map<String, Object> lm = new java.util.LinkedHashMap<>();
         lm.put("type", "object");
         Map<String, Object> lp = new java.util.LinkedHashMap<>();
         lp.put("name", prop("string", "The landmark's name"));
-        lp.put("main", prop("boolean", "true for the two main landmarks, false for the two minor ones"));
+        lp.put("main", prop("boolean", "true for the one or two main landmarks, false for a minor one"));
+        lp.put("features", prop("string", "What makes its silhouette recognisable from far away, said before drawing it"));
         lp.put("x", prop("number", "Horizontal centre within the skyline, 0 to 1"));
         lp.put("width", prop("number", "Width as a fraction of the skyline's width, 0.02 to 0.3"));
         lp.put("height", prop("number", "Height as a fraction of the skyline's height, 0.2 to 1"));
         lp.put("path", prop("string", "SVG path data of its silhouette in a 100 x 100 box, y down, foot on y = 100"));
         lm.put("properties", lp);
-        lm.put("required", java.util.Arrays.asList("name", "main", "x", "width", "height", "path"));
+        lm.put("required", java.util.Arrays.asList("name", "main", "features", "x", "width", "height", "path"));
         lm.put("additionalProperties", false);
         Map<String, Object> lms = new java.util.LinkedHashMap<>();
         lms.put("type", "array");
-        lms.put("description", "Exactly four: two main landmarks and two minor ones");
+        lms.put("description", "Two or three: the one or two most representative (main), at most one minor");
         lms.put("items", lm);
         Map<String, Object> top = new java.util.LinkedHashMap<>();
         top.put("landmarks", lms);
@@ -459,13 +526,6 @@ final class Covers {
 
     static final int PAPER = 0xFFECEBE7, DISC = 0xFFEE5A1E, LINE = 0xFF4A4946;
 
-    /** 4.19.1: the cover while Claude draws it: paper, the disc and the ruled line, no skyline yet. */
-    static android.graphics.Bitmap blank() {
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(1080, 360, android.graphics.Bitmap.Config.ARGB_8888);
-        draw(new Canvas(b), new Design(), 1080, 360);
-        return b;
-    }
-
     /**
      * Draws a design as a pocket map's cover (owner's picture of Braun-style map booklets, 3.30): paper, a large orange
      * quarter disc in the top corner (the sun), the skyline in greys on the right on one ruled line, paler far away and
@@ -478,11 +538,27 @@ final class Covers {
         cv.drawCircle(w, 0, h * 0.78f, pt);
 
         float left = w * 0.40f, right = w * 0.97f, base = h * 0.80f, tall = h * 0.66f;
+        skyline(cv, d, left, right, base, tall, w * 0.06f, w);
+    }
+
+    /** How much wider than tall the skyline's box is on the banner (its 0 to 1 is this many heights wide). */
+    static final float SKY_ASPECT = (0.97f - 0.40f) * W / (0.66f * H);
+
+    /**
+     * The skyline alone (5.2.0, for a trip's cover at any size): the grey band, the fillers and the landmarks, x placed
+     * from {@code left} to {@code right}, each landmark keeping its own shape whatever that span's width, standing on
+     * {@code base} and up to {@code tall} high; the ruled line from {@code lineFrom} to {@code lineTo}.
+     */
+    static void skyline(Canvas cv, Design d, float left, float right, float base, float tall, float lineFrom, float lineTo) {
+        Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float refW = tall * SKY_ASPECT;                  // the width the design was made for, at this height
+        float sw = Math.min(1f, (right - left) / refW);  // a narrower span shrinks the gaps, never the landmarks' shapes
+        float h = tall / 0.66f;
         Path band = new Path();                          // the slanted grey ground under the skyline
-        band.moveTo(left - w * 0.04f, base);
-        band.lineTo(w, base);
-        band.lineTo(w, base + h * 0.12f);
-        band.lineTo(left + w * 0.10f, base + h * 0.05f);
+        band.moveTo(left - refW * 0.07f * sw, base);
+        band.lineTo(lineTo, base);
+        band.lineTo(lineTo, base + h * 0.12f);
+        band.lineTo(left + refW * 0.17f * sw, base + h * 0.05f);
         band.close();
         pt.setColor(0xFFD3D2CE);
         cv.drawPath(band, pt);
@@ -496,19 +572,20 @@ final class Covers {
             pt.setShader(new LinearGradient(0, base - tall, 0, base, tops[layer], mix(tops[layer], PAPER, 0.45f),
                     Shader.TileMode.CLAMP));
             float x = (float) (left + (right - left) * clamp(s.x, 0, 1));
-            shape(cv, pt, s.kind.toLowerCase(Locale.ROOT), x, (float) ((right - left) * clamp(s.width, 0.01, 0.4)),
+            shape(cv, pt, s.kind.toLowerCase(Locale.ROOT), x, (float) (refW * sw * clamp(s.width, 0.01, 0.4)),
                     (float) (tall * clamp(s.height, 0.05, 1)), base);
         }
-        // 3.33: the four landmarks, minor then main, each its own silhouette
+        // the landmarks, minor then main, each its own silhouette at its own proportions
         List<Landmark> lms = d.landmarks == null ? new ArrayList<>() : new ArrayList<>(d.landmarks);
         lms.sort((a, b) -> Boolean.compare(a != null && a.main, b != null && b.main));
         for (Landmark l : lms) {
             if (l == null || l.path == null) continue;
             Path lp = svgPath(l.path);
             if (lp == null) continue;
-            float wd = (float) ((right - left) * clamp(l.width, 0.02, 0.35));
+            float wd = (float) (refW * clamp(l.width, 0.02, 0.35));
             float ht = (float) (tall * clamp(l.height, 0.1, 1));
             float x = (float) (left + (right - left) * clamp(l.x, 0, 1));
+            x = Math.min(lineTo - wd / 2, x);              // never past the card's edge
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(wd / 100f, ht / 100f);
             m.postTranslate(x - wd / 2, base - ht);
@@ -520,7 +597,7 @@ final class Covers {
         }
         pt.setShader(null);
         pt.setColor(LINE);
-        cv.drawRect(w * 0.06f, base, w, base + Math.max(2, h / 180f), pt);
+        cv.drawRect(lineFrom, base, lineTo, base + Math.max(2, h / 180f), pt);
     }
 
     /**

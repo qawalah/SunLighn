@@ -11,6 +11,29 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Keep what a picture was drawn from, not only the picture, when it is shown at more than one size.** The trips'
+  covers reused the city's 3:1 banner with the sun disc baked in: on the shelf the disc started halfway down the card (the
+  corner looked wrong) and on its side the card grew to half the screen. 5.2.0 keeps Claude's design and draws the skyline
+  and the disc for each card's own size and corner. (2026-12-06) → DevStore
+- **A key's touch area is 48 dp even when its icon is small.** The ?, the three dots and Saved's row keys were 36 to 40 dp,
+  found only by measuring the code (B of the 5.1.4 critique); pictures of the screens never show a touch area. Size the
+  key, not the icon. (SunLighn, 2026-12-06) → DevStore
+- **The extra room of a big screen must not undo what the phone folds, nor lead with a chart where the app answers.**
+  5.1 opened every Build the shot setting beside the picture "since there is room", which cut When to "Tomorrow to De…" and
+  lost the answer among choices; the tablet viewfinder pinned its keys 600 dp under the lens; tablet Home's largest thing was
+  a sun-path chart. Keep the phone's folding, keep related controls together whatever the height, and put the answer in words
+  above any chart. (SunLighn, 2026-12-05) → DevStore
+- **On a big screen, fill the room with what the product is for, never with the phone's screen made wider.** Home on a
+  tablet on its side was the phone's contents in a wide page, the lower half empty; the owner marked it. The fix was
+  content that belongs there (Today: the day's light where the map is, the answer first), shown only where the window is
+  tall enough. And a Robolectric qualifier change does not resize the decor view: judge resize pictures with that in mind,
+  and test a resized window by its layout pass, not its picture. (SunLighn, 2026-12-05) → DevStore
+- **Landscape is a new layout, not the portrait column stretched or split.** 5.1 put Home's cover in a pane of its own
+  (three panes with the rail) and stretched the trip book's column, and the owner called both lazy. Ask what the wider shape
+  is for: Home's contents in two columns under one masthead, an open trip as an open booklet's two pages. (SunLighn, 2026-12-04) → DevStore
+- **A help key sits by the words it explains, never in a column beside a control.** Settings put each ? at the right end of
+  its row, so it met the edge of a full-width switch on one row and a narrower dropdown on the next, unaligned even upright.
+  The ? now follows the setting's name, and every control spans the card. (SunLighn, 2026-12-04) → DevStore
 - **Undo beats "are you sure?".** Remove and Delete trip asked first, so every removal cost two taps and a reading; acting
   at once with Undo in the bar is as safe and quicker. Keep a question only where both answers are wanted (Replace / New
   shot). (SunLighn, 2026-12-04) → DevStore
@@ -329,6 +352,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A list that the app draws in its own screen opens behind a dialog.** Inside a dialog use a system list (an AlertDialog
   with single-choice items), and make an either/or switch restyle itself at the tap, since nothing rebuilds a dialog
   (owner: the sensor list "appears beneath", the switch "not clear it switched", 2026-11-29). (SunLighn, 2026-11-29) → DevStore (sent 2026-11-29)
+- **Choose a layout by the window's size, not by the phone's turn or "landscape".** 5.1 keyed every side layout on "wider
+  than tall": a phone's split screen (400 dp) got a side panel with no room for the map, and an upright tablet (800 dp) got the
+  phone's sheet stretched across it. Use the window's dp (`Configuration.screenWidthDp`) with minimums, and a camera's picture
+  turned from the device's natural way (on most tablets that is on its side). (SunLighn, 2026-12-05) → DevStore
 - **Judge a place by the finest data you have, not a coarse picture of it.** The planner asked a map tile's colours whether
   a spot stood in a building, over a 25 m square: in Seville's old town every street is narrower than that, so six of eight
   ideas were "inside a building or behind one". The buildings' outlines were already read for the same spot. When a check

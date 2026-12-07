@@ -183,6 +183,8 @@ are never in one list. Saved and Settings are on Home.
   lead is not a photo; JPEG photos only; cut to 16:9 a
   little above the middle and given one matte, warm grade so a plan reads as a set; kept in `files/landmarks` with its credit
   (author, licence); a search with nothing is not repeated for a week (`LandmarksTest`).
+- `TodayPanel.java` (5.1.3) Home's foot on a tall wide window: one line that answers first ("Sunrise tomorrow at 7:50 AM",
+  5.1.5), the day's times, then today's sun and moon across the hours (140 to 260 dp tall); a tap opens Now.
 - `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
@@ -265,7 +267,7 @@ since 4.11: each look a tile of the map where it is, each colour that tile grade
   of what can be pressed. Skipped unless `ALI_DIR` is set: `ALI_DIR=dir ./gradlew testDebugUnitTest --tests
   '*AliDriver*' --rerun`, then write `dir/cmd.1`, `cmd.2` ... and read `out.N.txt`/`out.N.png` after `done.N`.
   Run it after a larger change: first blind, then told the design; check each finding against the code, since some
-  are the driver's (see LESSONS.md).
+  are the driver's (see LESSONS.md). On a real phone over USB: `docs/ali-on-a-phone.md` (5.1.6).
 - `store/icon.png` the DevStore icon: three points on one line (you, subject, sun). Put real phone screenshots in `store/screenshots/` (1.png, 2.png ...).
 
 ## Every step answers three questions (owner, 2026-11-15; keep it so)
@@ -274,7 +276,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -304,7 +306,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| Two or three parts in one track (`Ui.segmented`) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -323,7 +325,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
 | The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
-| A ? key beside a setting (4.9) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings |
+| A ? key right after a setting's name (4.9; after the name since 5.1.1) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings; Sun height, Distance, Lens, Where it sits |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20); one line since 4.14 (a red warning two), what does not fit ends in "…" and a tap opens it whole in a small bubble | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
 **No pills** (owner, 2026-11-15): a pick from a list is always a dropdown; `NoPillsTest` keeps `Ui.chip` out.
@@ -351,6 +353,8 @@ other end.
 | A tool, step 1 | Home |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
+| Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
+| People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
@@ -359,6 +363,10 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.1.3: **Today** = Home's day panel on a tablet (the day's light where the map is).
+Added in 5.1.2 (in code): **wide** = the window has room for the side layouts; **sideways** = wide and wider than tall.
+Added in 5.1.0: **Screen** = the setting that lets the app turn with the phone (Turns / Upright); **rail** (in code) = the tabs
+down the left side when the phone is on its side.
 Added in 5.0.0: **What do you want to shoot?** = Home's question (the ask box); **More choices** = what folds under
 the ready-made choices; **Low / Medium / High** = the body's height in words; **Tip** = a guide's one line in the bar.
 Changed in 2.1.0 after a first-time-user test (`AUDIT-2026-11-15-first-use.md`): the words on the left of each
@@ -780,7 +788,7 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
-## Decisions for 5.0.2 (2026-12-07)
+## Decisions for 5.7.1 (2026-12-07)
 Owner, with the Debug page of a Seville plan that kept two of eight ideas: "i dont believe it was not able to find only two
 shots there is something wrong". That plan was made before 4.27 (its working has no "moved along the line" or "whole range
 tried"), but two causes were still there. Claude's calls (not yet confirmed):
@@ -791,6 +799,232 @@ tried"), but two causes were still there. Claude's calls (not yet confirmed):
   height, every 30 m or so of the distances that work, nearest first, and a little to either side of the line (1.5° and 3°
   on the horizon, the body just beside the subject; 5° and 10° behind you). The checks are remembered per place (~10 m) while
   a plan is made, so the days that share a place are not checked again. On the top or middle, unchanged (it must be on the line).
+## Decisions for 5.7.0 (2026-12-07)
+Owner, with People's Me and Find on the phone: "This is too plain.. use impeccable and other app development skills to improve all
+social related pages and feature, the share card". Done with the impeccable skill, in the app's own Pocket-map vocabulary (no new
+colours, fonts or controls). Claude's calls (not yet confirmed):
+- **Me is a booklet cover of you** (`PeopleScreen.renderMe`): the paper card with the body's quarter disc in its corner
+  (`CornerDisc`), your initial as an ink stamp, the name at 28 sp, @handle, your line, Edit profile; at its foot a ruled strip of
+  three figures (guides, cities, likes) between hairlines, and one line "0 followers 1 following 0 friends ›" that opens Friends.
+  Then Your guides, then Your cameras.
+- **A guide is a card** (`guide`): its share card across the top at 16:9 (the shape it is drawn in, so it shows whole, `Wide`), the
+  title, where and who, shots and month, the heart. Until the picture comes, or for a friends-only guide (none on the web), a
+  placeholder cover: the paper, the disc, the city on a ruled line (`PlaceholderCover`).
+- **Friends**: requests stand apart in a panel at the top ("1 person asks to be friends", Accept in the accent, Decline); an empty
+  page draws the store's three points (`ThreePoints`) over its words and a filled **Find people**. Keys are 48 dp.
+- **Find**: the cities are booklet covers two to a row (name large at the foot, guides under it, the disc in the corner); an open
+  city has a Back key beside its name. Notes replace the grey sentences when a list is empty.
+- **An open guide**: the picture whole, the title at 28 sp, "city · month · shots", the author between rules with the heart, and
+  each shot numbered with its body, its side of the day and day, and its time in large figures.
+- **The share card** (`ShareCard.shot`): the picture fills the left half to the edges (the story: a square on top); the paper
+  half has the disc in its corner, the place, the title on a rule, then the **time set large in the body's colour**, the day and the
+  side of the day ("Sunset · low, 3° up", `ShareCard.moment`), and the mark (three points on one line) with the name at the foot.
+  With no photo the picture is the shot drawn plain (`scene`): a sky toned by the light, the horizon, the subject as a dark tower,
+  the body at its height behind it. The trip card keeps its layout and takes the new mark.
+- Not done: the trip card's own redesign, a published guide's page on the server (it shows the new card once republished).
+
+## Decisions for 5.6.0 (2026-12-06)
+Owner: "Can u make the email reset?". Claude's calls (not yet confirmed): an account may have an **email** (optional at **Make an account**, or Settings, Sharing online, **Add an email**). **Forgot password** (in **I have an account**) mails a six-digit code (`POST /api/accounts/forgot`, 30 minutes, five tries, three mails an hour to an address; it answers "sent" whether or not an account has the address); the code and a new password (`/api/accounts/reset`) give the account back with a new token and end the old one. Mail goes out through **Resend**'s HTTP API (`Mailer`): the server needs `RESEND_API_KEY` and `MAIL_FROM` (Fly secrets; a sender on a domain verified in Resend, or `onboarding@resend.dev` which only mails the Resend account's own address); without them reset says it is not set up. Tested with a sink (`ServerTest.aForgottenPasswordIsResetByEmail`). The app is not compiled here.
+
+## Decisions for 5.5.0 (2026-12-06)
+Owner: "Why does the app generate password for the user, not the users choosing their own passwords? change it". Claude's call (not yet confirmed): **Make an account** asks for a name and a **password** the person chooses (8 to 100 characters); **I have an account** signs in with the name (or handle) and that password. The server keeps the chosen password hashed exactly as typed (`password` in `POST /api/accounts` and `/recover`); no recovery code is made or shown for it. An older app that sends no password still gets a generated code, and a code already given keeps working (`Store.recover` tries both). Not done: changing a password, an email to reset it. Redeploy the server first. Not compiled here.
+
+## Decisions for 5.4.2 (2026-12-06)
+Owner, with the "Save it to your shots and open it?" box over a guide's shot: "it doesn't look right, and has stupid option, u are asking to save a shot before I see". Claude's call (not yet confirmed): a shot tapped in a People guide opens at once as Your shot (`MainActivity.openShot(String)`), saved nowhere; Save on Your shot keeps it, Back and Close go Home. The question stays only for a shot or file that arrives from outside the app (a link, a `.sunwhere` file). Not compiled here.
+
+## Decisions for 5.4.1 (2026-12-06)
+Owner: "My camera settings should be in the profile as well". Claude's call (not yet confirmed): Me has **Your cameras** (under the numbers, above Your guides): each camera a row (name, what it is, its range in full-frame mm) that opens the camera form, and Add a camera. It is the planner's own list (`Cameras`, kept in the account), and the form is shared (`CameraDialog`, moved out of `PlannerScreen`). Not compiled here; run the screen tests.
+
+## Decisions for 5.4.0 (2026-12-06)
+Owner, with three screenshots of People: "interface is so poor, improve and enhance and enrich", and "the link when pressing a saved shot takes me to the Web, while am already in the app". Claude's calls (not yet confirmed):
+- **People is richer** (`PeopleScreen`): Me has an avatar, name, handle, bio, a ruled grid of six figures (guides, cities, likes, followers, following, friends) and **Your guides** (`GET /api/me/guides`: every guide of yours, any level); Friends has person rows with an avatar and a named key (Accept, Follow) and an empty state; Find has a boxed search, the feed and the cities; a guide row has its card as a thumbnail, its city, who, how many shots and a heart key with the count.
+- **A guide opens inside the app** (`renderGuide`): its card, title, who made it, the like key, and its shots as rows; a tap on a shot opens it as a link does (offered to save, then Your shot). The web page is one key at its foot (none for friends-only). Back: an open guide closes onto its list first.
+- Not compiled in the session (no Android SDK); the screen tests were updated by reading, run them.
+
+## Decisions for 5.3.1 (2026-12-06)
+Owner: the share link (`qawalah.github.io/SunLighn/s/`) was always 404 (GitHub Pages was never switched on), "Serve it from fly".
+Claude's call (not yet confirmed): the page that hands a shot's code to the app is served by the server at `/s/` (`open.html`, the
+same page as `docs/s/index.html`); `ShotLink.PAGE` is `https://sunwhere.fly.dev/s/` and the manifest takes that host too; the old
+github.io links are still read. The server's guide pages open shots through `APP_LINK`, which now defaults to its own `/s/`.
+The address in the app is fixed to sunwhere.fly.dev (not Settings' server address). Links made before 5.3.1 stay dead unless Pages is on.
+
+## Decisions for 5.3.0 (2026-12-06)
+Owner: "I don't see an option to publish trips". Claude's call (not yet confirmed): a trip's **Share** key (the open book's head) has a
+third choice, **Publish online**: the trip is one guide on the server (its shots in time order, at most 20; public, friends or link
+only; take it down), offline first like a shot (`Social.publishTrip`, outbox key `trip:<id>`, `Social.sendTrip`; the shots are looked
+up again when it is sent). The guide's card is the trip's picture (`ShareCard.trip`), its photos the first three of the trip's shots.
+Shots with no time and landmarks to plan are left out. Not done: a "published" mark on the shelf's cover; a trip published again after
+its shots change goes up again only when Publish online is pressed.
+
+## Decisions for 5.2.2 (2026-12-06)
+Owner: "Do not done" (5.2.0's: the open book's head and Saved's city banners still used the banner picture). Claude's calls
+(not yet confirmed):
+- **Both are drawn from the kept design** (`Trip.CoverArt`, its words' share set per place: 0.56 on a trip's cover and the
+  book's head, 0.40 on a city's banner): the disc in their own top corner, each landmark at its own shape. The book's head
+  is 120 to 184 dp tall and turns sun and moon like the shelf's cover; a city's banner is the sun's disc (the moon's when its
+  first shot is a moon one).
+- A city drawn by the older prompt keeps its old picture until it is drawn again (once, by itself, as 5.2.0); **Make covers**
+  counts and draws those too. While drawing, the banner is the plain cover with "Drawing the cover…" (`Covers.blank` went).
+
+## Decisions for 5.2.1 (2026-12-06)
+Owner: "For now make the user able to recreate cover, to be later limited to the admin in the server only and app logged in
+as admin". Claude's calls (not yet confirmed):
+- **Redraw the cover** is offered on a trip's cover (press and hold: Rename or delete, Redraw the cover), in the open trip's
+  ⋯, and as before on a city's press and hold in Shots. It asks for the Anthropic key first when none is kept, says so with
+  no network, and the card says "Drawing the cover…" small in its corner while Claude works (`Trip.redrawCover`).
+- **One gate**, `Covers.canRedraw`: true for everyone now; the admin-only rule waits for the server (ROADMAP.md).
+
+## Decisions for 5.2.0 (2026-12-06)
+Owner, with Saved's trip shelf on the phone, upright and on its side: "the corner is not correct, the buildings are a lot,
+focus on less buildings and more representative main ones, make the buildings recognisable; no need to repeat Trip guide
+every time, but keep it when shared; reserve places for the texts: the city on one line, the date on the next, the number
+of sun and moon shots; the sun and moon to rotate every 3 seconds if there are both; the landscape size is too big".
+Claude's calls (not yet confirmed):
+- **A trip's cover** (`Trip.cover`, `Trip.CoverArt`): the disc is a quarter circle in the card's own top corner (it was the
+  banner's disc, cut at the picture's top); the left 56% is the words' own place: the trip's name on one line (shrinking to
+  15 sp, then "…"; a date at its end, "Casablanca, Jan 1 to 5", is left off since the next line says it), the days ("Jan 1
+  to 5 · 5 days"), then "2 sun · 1 moon shots" in the bodies' colours. "Trip guide" went from the card; it is on the
+  picture shared out (`ShareCard.trip`). The card is 148 to 184 dp tall (half its width), so on its side it stays a card.
+- **Sun and moon both**: every 3 seconds the other body sweeps round the corner like a hand round a dial (0.7 s; at once
+  with animations off). The moon is violet with four soft craters.
+- **Fewer, truer landmarks** (`Covers.claude`): two or three (the one or two a visitor names first, at most one minor),
+  each described in `features` before it is drawn, 40 to 160 points, real proportions; at most four low fillers, or none.
+- **The design is kept** (`files/covers/<city>-2-v2.json`, `Covers.design`, `Covers.skyline`): the trip's cover draws the
+  skyline at its own size in the right part, each landmark keeping its shape. A city drawn by the older prompt is drawn
+  again once (about 2 US cents a city, on the owner's key); until then its trip shows the disc and the line only. Saved's
+  city banners are the same picture as before.
+- Done in 5.2.2: the open book's head and Saved's city banners.
+
+## Decisions for 5.1.6 (2026-12-06)
+Owner, asked what the 5.1.4 critique found on the upright phone: "Fix and release and give me instructions to run Ali on a real
+phone". Claude's calls (not yet confirmed):
+- **Home fits above the tabs again**: How it works and Which mode? ran under the tab bar with Continue showing. They sit on the
+  **Manual planner** heading's row now, where the modes they explain begin; the heading is in sentence case in every design (the
+  spaced capitals went).
+- **Keys a finger can hit**: a small key (`Ui.IconButton.small`: the ?, the three dots, Saved's bell, clock and bin) is 48 dp,
+  was 40; it has no disc, so only its touch area grew. The three dots on Readout's panel 48 dp, was 36. The viewfinder's 44 dp
+  keys (discs) stay.
+- **The map's sun badge keeps clear of the credit and the scale** at the map's foot, and its time goes beside the badge when
+  above it would sit on the subject's dot or name.
+- **Ali on a real phone**: `docs/ali-on-a-phone.md` (adb over USB from the PC session, two rounds, the report's place).
+
+## Decisions for 5.1.5 (2026-12-05)
+Owner: "Run the full impeccable critique on 5.1.4 and fix". The critique ran as the skill's full protocol: two separate
+assessments (A, a design review of the screen tests' pictures, phone, phone on its side and tablet; B, the detector and
+measurements: the detector reads only web markup, so on this Java app it found nothing, and the browser step does not apply).
+Score 25/40. Claude's calls (not yet confirmed):
+- **Today answers before it charts** (P1: the biggest thing on tablet Home was a chart): one line first ("Sunrise tomorrow
+  at 7:50 AM", "Golden hour from 2:53 PM", "Golden hour now · sunset in 40 min"), then the times, then the chart, no taller
+  than 260 dp; Today no longer stretches to the screen's foot (it scrolls when it is longer). "Where the map is" reads "For
+  the place on your map".
+- **Build the shot on its side folds as on the phone** (P1: every setting was open beside the picture and When was cut,
+  "Tomorrow to De…"): the Settings row and Done are back; open, the settings take the answer's place. Beside the picture
+  When takes the column's width and Stand here sits under it. This replaces 5.1.0's "nothing folds".
+- **The viewfinder's keys follow the lens in a tall side column** (P1: about 600 dp of nothing between them on a tablet):
+  from 640 dp tall (`FrameScreen.TALL_SIDE_DP`) they sit under the lens; a phone on its side still pins them to the foot.
+- **The rail's tabs start at the top** (P2: they floated in the middle of a tall rail).
+- **An hour on the viewfinder's path is drawn whole or not at all** (P2: "1:00 PM" cut at the picture's edge), and further
+  from the body (its "Lined up" tag).
+- **Smaller**: When says nothing about "no time in the coming year" while it is still working it out; the Sun-or-moon
+  guide's drawn key reads "Stand here" (it looked like a second Next over the real one).
+- Not done: small touch targets (the 36 dp three dots, 40 dp small keys), the trailing " ·" in a few lines, Build the shot
+  on an upright tablet (dark bands round the picture), Today's chart cut at the foot of a short tablet window (it scrolls),
+  "MANUAL PLANNER" in capitals (done in 5.1.6, with the 40 dp keys). Not seen on a real tablet.
+
+## Decisions for 5.1.4 (2026-12-05)
+Owner: "Do the not done and release" (5.1.3's: Settings and the other pages in two columns on a tablet; 5.1.1's: Saved's
+shelf as a grid). Claude's calls (not yet confirmed):
+- **Settings in two columns** when the room beside the rail is at least 840 dp (`SettingsSheet.TWO_COLUMNS_DP`: a tablet on
+  its side; an upright tablet and a phone on its side keep one column): Look, Map, Buildings and Weather on the left; Claude,
+  Sharing online and Guides on the right; the page up to 1040 dp, centred (`TWO_MAX_DP`).
+- **Saved's shelf as a grid** from the same room (`Trip.GRID_DP`): the trips' covers two to a row, an odd last one keeping
+  its width, the shelf up to 1040 dp; New trip… under them across the page. An open trip is the booklet as before.
+- **Kept one column**: Saved's Shots, People and the AI planner: lists and forms read down, and a second column would split
+  what belongs together.
+- `TabletTest` checks both (Claude's card beside Look; two covers side by side). Not seen on a real tablet.
+
+## Decisions for 5.1.3 (2026-12-05)
+Owner, with Home on a tablet on its side (the lower half marked empty): "Be unbiased and criticise this, use impeccable
+critique for the landscape mode and tablet and improve". The critique (one pass, in this session): Home on a tablet was the
+phone's contents in a booklet's width, half the page empty and the two columns uneven; the guide on a tablet was a phone's
+card in a big window; Settings and the other pages are a 640 dp column (kept). Claude's calls (not yet confirmed):
+- **Today on a tall Home** (`TodayPanel.java`, `HomeScreen.TALL_DP` = 560): when the wide Home has a window at least 560 dp
+  tall (a tablet either way; never a phone on its side), the page takes the screen's height and its foot is **Today** where
+  the map is (or where you were last on Now): the sun's and the moon's day across the hours over the horizon, golden and blue
+  hour marked along it, now; and Sunrise, Golden hour, Sunset, Moonrise or Moonset (", tomorrow" when not today) and the
+  moon's % lit, in the phone's time. A tap opens Now. It answers first, as Home should, instead of padding.
+- **A guide on a big upright window** is a centred 560 dp column, the picture up to 42% of the window's height, the words
+  larger, all of it in the middle of the screen.
+- **A resized window** (split screen dragged, a fold) fits the map and the sheet again on the root's own layout pass, not
+  only on the configuration change (which can come before the new size).
+- Not done then (done in 5.1.4): Settings and Saved's shelf in two columns on a tablet; not seen on a real tablet.
+
+## Decisions for 5.1.2 (2026-12-05)
+Owner: "Make sure the app is compatible with tablets as well and multiscreen situations". Claude's calls (not yet confirmed):
+- **The layouts follow the window, not the phone** (`Ui.windowDp`). **Wide** (`Ui.wide`) = the window at least 560 dp across
+  and either wider than tall or at least 640 dp across: the rail, the map's side panel, the pages' column, Home's two columns
+  and the trip's booklet. So an upright tablet has them, and a phone's split screen (about 400 dp) keeps the phone's layout.
+  **Sideways** (`Ui.sideways`) = wide and wider than tall: only then do the viewfinder, Build the shot and a guide put the
+  picture beside their controls (an upright tablet keeps the picture over them). The viewfinder's picture is landscape when
+  the window is (`Ui.landscape`), whatever the phone's turn.
+- **Measures on big screens**: Home's wide page is at most 1040 dp, centred (`HomeScreen.WIDE_MAX_DP`); the open booklet
+  at most 1120 dp (`Trip.SPREAD_MAX_DP`); pages stay 640 dp.
+- **A short window** (a split screen under 560 dp tall, upright layout): the viewfinder's picture keeps its share and the
+  controls under it scroll (`FrameScreen.SHORT_DP`).
+- **Resizing** (split screen dragged, a freeform window, a fold opened) lays the screen out again without a restart, as
+  turning does; Home and the trip book also when only the width changed. The manifest is resizeable, with a 320 dp floor,
+  and `keyboard|navigation` join `configChanges` (a keyboard or mouse plugged into a tablet restarts nothing).
+- **Settings, Screen: Upright** holds on phones only (`Ui.tablet`: smallest width 600 dp): Android ignores a fixed
+  orientation on large screens and in split screen anyway.
+- **Devices without GPS, a compass or a touch screen** can install it (`uses-feature required=false`): location, the
+  compass and the camera were already optional in the code.
+- **The camera in AR on a tablet**: its picture comes upright for the device's natural way, which is on its side on most
+  tablets; `CameraFeed.fit` now works from that natural way (it assumed a phone). Not seen on a tablet.
+- Tests: `TabletTest` (an upright tablet, a tablet on its side, a split screen, a window resized). Not seen on a real tablet.
+
+## Decisions for 5.1.1 (2026-12-04)
+Owner, with three phone screenshots of 5.1.0 on its side: the ? keys in Settings "a lot of bad alignments, even in portrait";
+Home "a very lazy implementation, remove the 3rd pane, make a better alternative"; the trip book "also lazy, a 3 pane can be
+good looking like a booklet, think of better ways for the landscape mode". Claude's calls (not yet confirmed):
+- **The ? follows its words** (`SettingsSheet.named`, `nameLine`; `Ui.withInfo`): every setting is its name with the ? right
+  after it, then its control across the whole card; a dropdown's own small label is hidden there (`Ui.unlabelled`: the name is
+  said above it, the label kept for TalkBack and the list). The same in Line up a street's and Find the spot's slider heads
+  (Sun height, Distance, Lens: the name, its ?, the value at the row's end, `Ui.fillEnd`). A switch's part stays on one line
+  (it shrinks; "Pocket map" was cut).
+- **Home on its side is one page beside the rail** (`HomeScreen.buildWide`): a masthead (the name, the cover's words, a small
+  Sun / Moon, the disc in its corner) over one rule, then the contents in two columns, as a booklet's contents page: what you
+  want to shoot and the AI planner (How it works, Which mode? under it) on the left, the manual planner's three tools and
+  Continue on the right. All of it shows without scrolling. 5.1.0's cover pane went.
+- **An open trip on its side is an open booklet** (`Trip.setSpread`): two pages on a desk with a fold between. The left page
+  (42%): Back, Share and ⋯, the trip's name and days (or its cover with the skyline), Change the plan and the maps. The right
+  page: the days and their shots, To plan. Each page scrolls on its own; opening a trip turns the right page in from the fold.
+  The shelf and Shots stay one column. (`MainActivity.fitPages` lets the trip spread across the room: `Trip.fit`.)
+- Not done: Saved's shelf as a grid, Settings in two columns on its side.
+
+## Decisions for 5.1.0 (2026-12-04)
+Owner: "I want a landscape mode, think thoroughly and make a proper one". Claude's calls (not yet confirmed):
+- **The app turns with the phone** (`screenOrientation="fullUser"`: the phone's rotation lock is obeyed). This reverses
+  3.23's "Portrait only" (B-06). The activity keeps `configChanges`, so a turn never restarts it: `onConfigurationChanged`
+  lays the same views out again (the step, the sheet, the viewfinder's time, a guide's page all stay). Settings, Look,
+  **Screen: Turns / Upright** (`portrait_only`) keeps it upright for those who want that.
+- **Wide** (`Ui.wide`: wider than tall) changes the shape, not the screens:
+  - The **tabs are a rail** on the left (`TabBar.setRail`, 80 dp), the same five, the shown one marked the same way.
+  - **Map steps**: the step bar and the sheet are a **column on the left** (46% of the room, 340 to 460 dp; `Sheet.setSide`:
+    no pulling, the whole sheet scrolls), the map takes the rest at full height, its keys on its right. The bar that says
+    what happened sits at the map's foot.
+  - **Home** is two panes: the cover (name, disc, words, Sun / Moon) on the left, the ask box and the cards on the right.
+  - **Pages** (Saved, People, Settings, the AI planner, search) keep a column no wider than 640 dp (`Ui.PAGE_MAX_DP`),
+    centred beside the rail. A **guide** puts its picture beside its words, the dots and keys in one row under them.
+  - **Build the shot**: the picture on the left, the settings and the answer (When, Stand here) together in a scrolling
+    column on the right: nothing folds, since there is room for both.
+  - **The viewfinder**: the picture on the left at the screen's full height, every word and scale in a column on the right
+    (scrolling when short), its keys pinned at the column's foot. The phone on its side is the camera on its side: the
+    picture turns to a landscape frame (Turn still swaps it). Walking and Calibrate open in that column. In AR the camera's
+    picture is turned for the screen's rotation (`CameraFeed.fit`).
+  - Dropdown lists and the map look open as a centred card, not across the whole width.
+- The system bars beside the screen (a phone's navigation bar on its side) are kept clear (`insetLeft`, `insetRight`).
+- Tests: `LandscapeTest` (eight: turning, Home, the map column, Your shot and the viewfinder, Build the shot, the pages, a
+  guide, a turn mid-tool and back). Not seen on a phone: the camera's turned picture in AR.
 
 ## Decisions for 5.0.1 (2026-12-04)
 Owner, with How you want it on the phone (the four choices as viewfinder pictures, "Lined up" tags over them): "Make the

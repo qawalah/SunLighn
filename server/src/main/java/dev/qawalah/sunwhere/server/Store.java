@@ -114,8 +114,10 @@ final class Store {
     }
 
     /** The account for a name and a recovery code, with a new token already stored; null when they do not match. */
-    Account recover(String name, String recovery, String newToken) {
-        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE (name=? OR handle=?) AND recovery_hash=?", name, name.toLowerCase(java.util.Locale.ROOT), Text.hash(recovery));
+    Account recover(String name, String password, String newToken) {
+        // a chosen password is kept exactly as typed; an older generated code is matched without dashes or case
+        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE (name=? OR handle=?) AND recovery_hash IN (?,?)", name,
+                name.toLowerCase(java.util.Locale.ROOT), Text.hash(password), Text.hash(Text.normaliseRecovery(password)));
         if (a == null) return null;
         try (Connection c = open(); PreparedStatement s = c.prepareStatement("UPDATE account SET token_hash=? WHERE id=?")) {
             s.setString(1, Text.hash(newToken));
@@ -125,6 +127,76 @@ final class Store {
             throw wrap(e);
         }
         return a;
+    }
+
+    // ---- email and password reset (5.6)
+
+    /** Sets (or, with null, clears) an account's email; false when another account has it. */
+    boolean setEmail(String id, String email) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement("UPDATE account SET email=? WHERE id=?")) {
+            s.setString(1, email);
+            s.setString(2, id);
+            s.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            if (e.getMessage() != null && e.getMessage().contains("UNIQUE")) return false;
+            throw wrap(e);
+        }
+    }
+
+    String emailOf(String id) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement("SELECT email FROM account WHERE id=?")) {
+            s.setString(1, id);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+    }
+
+    /** Keeps a hashed reset code for the account with this email (30 minutes); false when none has it. */
+    boolean startReset(String email, String code) {
+        try (Connection c = open(); PreparedStatement s = c.prepareStatement(
+                "UPDATE account SET reset_hash=?, reset_expires=?, reset_tries=0 WHERE email=? AND COALESCE(banned,0)=0")) {
+            s.setString(1, Text.hash(code));
+            s.setLong(2, now() + 30 * 60 * 1000L);
+            s.setString(3, email);
+            return s.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+    }
+
+    /** The account when the code is right and fresh (five tries a code); its password and token are then replaced. */
+    Account finishReset(String email, String code, String password, String newToken) {
+        try (Connection c = open()) {
+            String id;
+            try (PreparedStatement s = c.prepareStatement("SELECT id, reset_hash, reset_expires, reset_tries FROM account WHERE email=?")) {
+                s.setString(1, email);
+                try (ResultSet r = s.executeQuery()) {
+                    if (!r.next() || r.getString(2) == null || r.getLong(3) < now() || r.getInt(4) >= 5) return null;
+                    id = r.getString(1);
+                    if (!r.getString(2).equals(Text.hash(code))) {
+                        try (PreparedStatement u = c.prepareStatement("UPDATE account SET reset_tries=reset_tries+1 WHERE id=?")) {
+                            u.setString(1, id);
+                            u.executeUpdate();
+                        }
+                        return null;
+                    }
+                }
+            }
+            try (PreparedStatement u = c.prepareStatement(
+                    "UPDATE account SET recovery_hash=?, token_hash=?, reset_hash=NULL, reset_expires=0, reset_tries=0 WHERE id=?")) {
+                u.setString(1, Text.hash(password));
+                u.setString(2, Text.hash(newToken));
+                u.setString(3, id);
+                u.executeUpdate();
+            }
+            return account("SELECT " + ACCOUNT_COLS + " FROM account WHERE id=?", id);
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
     }
 
     static final String ACCOUNT_COLS = "id,name,created,handle,COALESCE(bio,''),COALESCE(handle_changed,0),COALESCE(banned,0)";
@@ -144,6 +216,11 @@ final class Store {
             if (!have.contains("bio")) s.execute("ALTER TABLE account ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
             if (!have.contains("handle_changed")) s.execute("ALTER TABLE account ADD COLUMN handle_changed INTEGER NOT NULL DEFAULT 0");
             if (!have.contains("banned")) s.execute("ALTER TABLE account ADD COLUMN banned INTEGER NOT NULL DEFAULT 0");
+            if (!have.contains("email")) s.execute("ALTER TABLE account ADD COLUMN email TEXT");
+            if (!have.contains("reset_hash")) s.execute("ALTER TABLE account ADD COLUMN reset_hash TEXT");
+            if (!have.contains("reset_expires")) s.execute("ALTER TABLE account ADD COLUMN reset_expires INTEGER NOT NULL DEFAULT 0");
+            if (!have.contains("reset_tries")) s.execute("ALTER TABLE account ADD COLUMN reset_tries INTEGER NOT NULL DEFAULT 0");
+            s.execute("CREATE UNIQUE INDEX IF NOT EXISTS account_email ON account(email) WHERE email IS NOT NULL");
             if (!have.contains("cameras")) s.execute("ALTER TABLE account ADD COLUMN cameras TEXT NOT NULL DEFAULT '[]'");
         }
         List<String[]> todo = new ArrayList<>();
@@ -402,6 +479,11 @@ final class Store {
     List<Guide> publicOf(String owner, long holdUntilCreatedBefore) {
         return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.owner=? AND g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?"
                 + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT 100", owner, holdUntilCreatedBefore);
+    }
+
+    /** Every guide a person made, any level, newest first (their own list: People, Me). */
+    List<Guide> mine(String owner) {
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.owner=? ORDER BY g.updated DESC LIMIT 100", owner);
     }
 
     /** City names with how many guides each: {slug, name, count}, the most guides first. */

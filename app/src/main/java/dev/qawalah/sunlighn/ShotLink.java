@@ -22,7 +22,7 @@ final class ShotLink {
     private ShotLink() {}
 
     /** The page that hands the code to the app (GitHub Pages of this repository); the code is after the #. */
-    static final String PAGE = "https://qawalah.github.io/SunLighn/s/";
+    static final String PAGE = "https://sunwhere.fly.dev/s/";
     static final String SCHEME = "sunwhere";
     private static final String VERSION = "1";
 
