@@ -8,7 +8,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.view.View;
 
-import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,7 +30,7 @@ import java.time.Duration;
 public class PlannerAnimTest {
     @Test public void everyStageDrawsItsIconAndSlidesIn() throws Exception {
         for (boolean moon : new boolean[]{false, true}) {
-            Context c = ApplicationProvider.getApplicationContext();
+            Context c = org.robolectric.RuntimeEnvironment.getApplication();
             PlannerAnim anim = new PlannerAnim(c, new Ui.Palette(c), moon);
             int w = Ui.dp(c, 328), h = Ui.dp(c, 168);
             anim.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
