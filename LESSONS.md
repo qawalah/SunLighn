@@ -375,3 +375,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   a spot stood in a building, over a 25 m square: in Seville's old town every street is narrower than that, so six of eight
   ideas were "inside a building or behind one". The buildings' outlines were already read for the same spot. When a check
   rejects nearly everything, look at what it measures before widening the search. (2026-12-07) → DevStore
+
+- **A search by name needs more than the map's own names** (2026-12-08). Nominatim matches OpenStreetMap's names only:
+  "Riyadh, Kingdom Tower" (Kingdom Centre on the map) and "big ben" (Elizabeth Tower) found nothing useful. Ask a fuzzy
+  search (Photon) and Wikipedia beside it, merge, and group by city with the city typed first. → DevStore

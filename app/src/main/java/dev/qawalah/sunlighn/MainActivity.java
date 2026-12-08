@@ -99,6 +99,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private GeoPoint you, subject;
     private String subjectName;                 // from the search, until the subject is moved
     private double subjectHeight;               // metres; 0 = not known
+    // 5.11 (owner: "tell me the guessed height based on the info available"): where the subject's height came from
+    static final String H_KIND = "kind", H_MAP = "map", H_OUTLINE = "outline", H_YOU = "you", H_LOOKING = "looking";
+    private String heightFrom = H_KIND;
     private int subjectKind = 3;                // into FrameMath.KINDS
     private GeoPoint backupYou, backupSubject;  // for Undo
     private int mode;                           // 0 = sun/moon behind the subject, 1 = behind you
@@ -1069,6 +1072,51 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         buildSheet();
     }
 
+    /** 5.11: the subject's height in words, with where it came from. */
+    String heightWords() {
+        String kind = FrameMath.KINDS[subjectKind].toLowerCase(Locale.ROOT);
+        double h = heightNow();
+        switch (heightFrom) {
+            case H_LOOKING: return "Looking up its height on the map\u2026";
+            case H_MAP: return Fmt.height(h) + " tall: its height on the map";
+            case H_OUTLINE: return "About " + Fmt.height(h) + ": a building with no height mapped, guessed";
+            case H_YOU: return Fmt.height(h) + " tall: as you set it";
+            default: return "About " + Fmt.height(h) + ": a guess for a " + kind + ", set what it is below";
+        }
+    }
+
+    private int heightAsk;                      // a newer subject drops an older answer
+
+    /**
+     * 5.11 (owner: "when I select a subject it should tell me what is the guessed height based on info available"): the
+     * building under the subject's pin, from the OpenStreetMap buildings the app reads anyway (OpenFreeMap tiles): its
+     * mapped height (or floors) when it has one, else a guess from it being a building; nothing there, the kind's usual.
+     */
+    private void lookUpHeight(GeoPoint pt) {
+        if (pt == null || flow.tool == Flow.LINE) return;
+        final int ask = ++heightAsk;
+        heightFrom = H_LOOKING;
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            Buildings.Raw b = Buildings.buildingAt(app, pt.getLatitude(), pt.getLongitude(), 6);
+            runOnUiThread(() -> {
+                if (ask != heightAsk || subject == null || Math.abs(subject.getLatitude() - pt.getLatitude()) > 1e-6 || Math.abs(subject.getLongitude() - pt.getLongitude()) > 1e-6) return;
+                if (b != null && !b.guessed) {
+                    subjectHeight = Math.round(b.height * 10) / 10.0;
+                    subjectKind = b.height >= 80 ? 4 : b.height >= 15 ? 3 : 2;   // a tall block reads as a tower
+                    heightFrom = H_MAP;
+                } else if (b != null) {
+                    subjectHeight = 9;                  // three floors: what the app guesses for any unmapped building
+                    subjectKind = 2;
+                    heightFrom = H_OUTLINE;
+                } else heightFrom = H_KIND;
+                saveState();
+                if (flow.current() == Flow.SUBJECT || flow.current() == Flow.SUN) buildSheet();
+                if (subjectHeight > 0 && you != null) map.redraw();
+            });
+        }, "subject-height").start();
+    }
+
     /** Puts the Subject (0) or You (1) at a point. */
     private void place(int which, GeoPoint pt) {
         held = null;
@@ -1081,6 +1129,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             subject = pt;
             subjectName = null;
             armed = 1;
+            lookUpHeight(pt);
         } else {
             you = pt;
             armed = 0;
@@ -3189,7 +3238,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.tool != Flow.LINE && (place.kind >= 0 || place.height > 0)) {
                 subjectKind = place.kind >= 0 ? place.kind : subjectKind;
                 subjectHeight = place.height > 0 ? place.height : FrameMath.KIND_HEIGHTS[subjectKind];
+                heightFrom = place.height > 0 ? H_MAP : H_KIND;
+                if (place.height <= 0) lookUpHeight(g);       // the building there may say more than its kind
             } else if (flow.tool == Flow.LINE && place.height > 0) subjectHeight = place.height;
+            else if (flow.tool != Flow.LINE) lookUpHeight(g);
         }
         mapLineId = MAP_LINE;
         saveState();
@@ -3255,6 +3307,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override public void subjectHeight(double metres, int kind) {
         subjectHeight = metres;
         subjectKind = kind;
+        heightFrom = H_YOU;
         saveState();
         if (trip == null && you != null && subject != null) buildSheet();
     }
@@ -4874,12 +4927,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(key, top(12));
         }
         if (!youStep && subject != null && !line) {
+            // 5.11 (owner): the height the app will use, and what it is worth: the map's, an outline's guess, a kind's usual
+            sheet.head.addView(note(Ui.Icon.HEIGHT, heightWords()), top(8));
+        }
+        if (!youStep && subject != null && !line) {
             // 3.10 (owner: "ask what target"): what the subject is gives its height; a person is not a tower.
             String[] names = new String[FrameMath.KINDS.length];
             for (int i = 0; i < names.length; i++) names[i] = FrameMath.KINDS[i] + " · about " + Fmt.height(FrameMath.KIND_HEIGHTS[i]);
             sheet.head.addView(Ui.dropdown(this, p, "What is it?", names, subjectKind, i -> {
                 subjectKind = i;
                 subjectHeight = FrameMath.KIND_HEIGHTS[i];
+                heightFrom = H_KIND;
                 saveFind();
                 saveState();
                 buildSheet();
@@ -6305,6 +6363,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         asideYou = load("aside");
         subjectName = prefs.getString("subject_name", null);
         subjectHeight = prefs.getFloat("subject_h", 0);
+        heightFrom = prefs.getString("subject_hfrom", H_KIND);
+        if (H_LOOKING.equals(heightFrom)) heightFrom = H_KIND;
         subjectKind = Math.max(0, Math.min(FrameMath.KINDS.length - 1, prefs.getInt("subject_kind", 3)));
         armed = subject != null ? 1 : 0;
         if (prefs.contains("cam_lat")) {
@@ -6330,7 +6390,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         put(e, "aside", asideYou);
         e.putString("map_line_id", mapLineId);
         if (subjectName == null) e.remove("subject_name"); else e.putString("subject_name", subjectName);
-        e.putFloat("subject_h", (float) subjectHeight).putInt("subject_kind", subjectKind);
+        e.putFloat("subject_h", (float) subjectHeight).putInt("subject_kind", subjectKind).putString("subject_hfrom", heightFrom);
         e.apply();
     }
 
@@ -6543,6 +6603,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     boolean wasYou = drag == 1;
                     drag = 0;
                     if (wasYou) dropPin();
+                    else lookUpHeight(subject);
                     mapLineId = MAP_LINE;
                     retimeShot = flow.current() == Flow.SHOT;   // dragged on Your shot: a new moment
                     mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);

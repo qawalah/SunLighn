@@ -153,6 +153,46 @@ final class SearchScreen extends FrameLayout {
         search();
     }
 
+    private LinearLayout.LayoutParams rowParams(Context c) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(c, 8);
+        return l;
+    }
+
+    private View row(Context c, Places.Place pl, double[] near) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
+        row.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        row.addView(Ui.text(c, pl.name, 16, 700, p.text));
+        // How far from the map: seven places called "London Eye" are told apart at a glance (Ali, 2026-11-15);
+        // 5.11: what the map calls it ("Mall", "Tower") and the district, short
+        StringBuilder d = new StringBuilder();
+        if (near != null && !pl.detail.equals("Coordinates"))
+            d.append(Fmt.distance(Astro.distance(near[0], near[1], pl.lat, pl.lon))).append(" away");
+        String type = pl.type == null || pl.type.equals("yes") ? "" : pl.type.replace('_', ' ');
+        if (!type.isEmpty()) d.append(d.length() > 0 ? " · " : "").append(Character.toUpperCase(type.charAt(0))).append(type.substring(1));
+        if (!pl.detail.isEmpty() && !pl.detail.equals("Coordinates")) d.append(d.length() > 0 ? " · " : "").append(pl.detail);
+        if (d.length() > 0) {
+            TextView t = Ui.text(c, d.toString(), 13, 400, p.muted);
+            t.setMaxLines(2);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.topMargin = Ui.dp(c, 3);
+            row.addView(t, dl);
+        }
+        row.setClickable(true);
+        Ui.pressable(row);
+        row.setContentDescription(pl.name + ", set as " + (asYou ? "You" : farEnd ? "Far end" : "Subject"));
+        row.setOnClickListener(v -> host.placePicked(pl, asYou));
+        return row;
+    }
+
+    /** For tests: the results for these words. */
+    void showFor(String words, List<Places.Place> places) {
+        field.setText(words);
+        show(places);
+    }
+
     /** For tests and for the host: the results as they came. */
     void show(List<Places.Place> places) {
         Context c = getContext();
@@ -162,37 +202,23 @@ final class SearchScreen extends FrameLayout {
             return;
         }
         if (places.isEmpty()) {
-            note("Nothing found by that name. Check the spelling, add the city, or type coordinates like 51.5007, -0.1246.");
+            note("Nothing found by that name. Try fewer words, the name in the local language, or coordinates like 51.5007, -0.1246.");
             return;
         }
         list.removeAllViews();
-        for (Places.Place pl : places) {
-            LinearLayout row = new LinearLayout(c);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
-            row.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
-            row.addView(Ui.text(c, pl.name, 16, 700, p.text));
-            double[] near = host.searchNear();
-            // How far from the map: seven places called "London Eye" are told apart at a glance (Ali, 2026-11-15)
-            String away = near == null || pl.detail.equals("Coordinates") ? ""
-                    : Fmt.distance(Astro.distance(near[0], near[1], pl.lat, pl.lon)) + " away";
-            String detail = away.isEmpty() ? pl.detail : pl.detail.isEmpty() ? away : away + " · " + pl.detail;
-            if (!detail.isEmpty()) {
-                TextView d = Ui.text(c, detail, 13, 400, p.muted);
-                d.setMaxLines(2);
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-                dl.topMargin = Ui.dp(c, 3);
-                row.addView(d, dl);
-            }
-            row.setClickable(true);
-            Ui.pressable(row);
-            row.setContentDescription(pl.name + ", set as " + (asYou ? "You" : farEnd ? "Far end" : "Subject"));
-            row.setOnClickListener(v -> host.placePicked(pl, asYou));
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-            l.topMargin = Ui.dp(c, 8);
-            list.addView(row, l);
+        // 5.11 (owner): grouped by city and country, the city named in the words first
+        String q = field.getText().toString();
+        double[] near = host.searchNear();
+        for (java.util.Map.Entry<String, List<Places.Place>> g : Places.grouped(places, q).entrySet()) {
+            TextView h = Ui.text(c, g.getKey(), 13, 700, p.muted);
+            if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
+            hl.topMargin = Ui.dp(c, list.getChildCount() == 0 ? 12 : 22);
+            hl.setMarginStart(Ui.dp(c, 4));
+            list.addView(h, hl);
+            for (Places.Place pl : g.getValue()) list.addView(row(c, pl, near), rowParams(c));
         }
-        TextView credit = Ui.text(c, "Search by OpenStreetMap", 11.5f, 400, p.muted);
+        TextView credit = Ui.text(c, "Search by OpenStreetMap (Nominatim, Photon by komoot)", 11.5f, 400, p.muted);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.topMargin = Ui.dp(c, 14);
         cl.bottomMargin = Ui.dp(c, 20);

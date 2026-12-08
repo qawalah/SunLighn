@@ -611,6 +611,9 @@ public class ScreensTest {
         shot("02-build-subject-step");
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
+        // 5.11: the subject says the height it is given and where it came from (no buildings here: its kind's usual)
+        waitForPrefix("About 30 m: a guess for a building");
+        shot("02b-build-subject-height");
         click(find("Next"));
         assertNotNull(ofType(root(), ComposeScreen.class));
         act.onBackPressed();
@@ -945,6 +948,15 @@ public class ScreensTest {
         s.show(Places.parse("[{\"name\":\"Tower Bridge\",\"display_name\":\"Tower Bridge, London, England\","
                 + "\"lat\":\"51.5055\",\"lon\":\"-0.0754\"}]"));
         shot("11-search");
+        // 5.11: three searches together, grouped by city, the city named in the words first
+        s.showFor("Riyadh, Kingdom Tower", Places.merge(Places.parseWiki(res("search/riyadh-wiki.json")),
+                Places.parse(res("search/riyadh-nominatim.json")), Places.parsePhoton(res("search/riyadh-photon.json"))));
+        idle();
+        assertNotNull(find("Riyadh, Saudi Arabia"));
+        assertNotNull(byDescription("Kingdom Centre, set as Subject"));
+        shot("11b-search-grouped");
+        s.show(Places.parse("[{\"name\":\"Tower Bridge\",\"display_name\":\"Tower Bridge, London, England\","
+                + "\"lat\":\"51.5055\",\"lon\":\"-0.0754\"}]"));
         click(byDescription("Tower Bridge, set as Subject"));
         assertNull(ofType(root(), SearchScreen.class));
         assertEquals(51.5055, Double.parseDouble(prefs().getString("subject_lat", "0")), 1e-9);
@@ -3290,6 +3302,12 @@ public class ScreensTest {
         dir.mkdirs();
         try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
             b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    private static String res(String name) throws Exception {
+        try (java.io.InputStream in = ScreensTest.class.getResourceAsStream("/" + name)) {
+            return Places.read(in);
         }
     }
 }

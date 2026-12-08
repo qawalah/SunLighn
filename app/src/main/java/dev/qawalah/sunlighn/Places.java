@@ -29,6 +29,10 @@ final class Places {
         final double lat, lon;
         int kind = -1;        // what it is, into FrameMath.KINDS, from the map's own type; -1 not known (3.25, B-05)
         double height;        // metres, from the map's height tag; 0 not known
+        String city = "", country = "";   // 5.11: the results are grouped by them
+        String type = "";     // "mall", "tower": the map's own word, shown on the row
+        int order;            // 5.11: its place in the answers (Wikipedia's, then Nominatim's, then Photon's)
+        boolean wiki;         // from Wikipedia: its city and country are taken from the map's places beside it
         Place(String name, String detail, double lat, double lon) {
             this.name = name;
             this.detail = detail;
@@ -66,35 +70,245 @@ final class Places {
         }
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            final List<Place> result = searchNow(query, near);
+            final List<Place> result = searchBoth(query, near);
             main.post(() -> cb.done(result));
         }).start();
     }
 
     /** The same search on this thread (4.2, the AI planner); null when it could not be made. Never on the main thread. */
+    /** 4.2: the planner's lookup: Nominatim alone (a loose match from Photon could move a landmark to the wrong place). */
     static List<Place> searchNow(String query, double[] near) {
+        Place typed = coordinates(query);
+        if (typed != null) return new ArrayList<>(java.util.Collections.singletonList(typed));
+        return merge(nominatim(query, near));
+    }
+
+    /** 5.11: the search screen's: Nominatim and Photon together. */
+    static List<Place> searchBoth(String query, double[] near) {
         Place typed = coordinates(query);
         if (typed != null) {
             List<Place> one = new ArrayList<>();
             one.add(typed);
             return one;
         }
-        List<Place> out = null;
+        // 5.11 (owner: "search is shit … I was unable to find the subject"): two OpenStreetMap searches at once, one
+        // request each per press. Nominatim knows the famous names; Photon (komoot) forgives a wrong or loose name
+        // ("Riyadh, Kingdom Tower" is "Kingdom Centre" on the map, which Nominatim cannot find from those words).
+        // And Wikipedia for the famous ones: "big ben" is Elizabeth Tower on the map, and neither map search finds it.
+        final List<List<Place>> got = new ArrayList<>(java.util.Arrays.asList(null, null, null));
+        Thread a = new Thread(() -> got.set(0, wikipedia(query)));
+        Thread b = new Thread(() -> got.set(1, nominatim(query, near)));
+        Thread c = new Thread(() -> got.set(2, photon(query)));
+        a.start();
+        b.start();
+        c.start();
+        try {
+            a.join(12000);
+            b.join(12000);
+            c.join(12000);
+        } catch (InterruptedException ignored) {
+        }
+        return merge(got.get(0), got.get(1), got.get(2));
+    }
+
+    private static List<Place> nominatim(String query, double[] near) {
         try {
             String box = near == null ? "" : String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f",
                     near[1] - 0.6, near[0] + 0.4, near[1] + 0.6, near[0] - 0.4);   // a bias, not a limit
-            URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q="
-                    + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
-            HttpURLConnection h = (HttpURLConnection) u.openConnection();
-            h.setRequestProperty("User-Agent", USER_AGENT);
-            h.setConnectTimeout(8000);
-            h.setReadTimeout(8000);
-            try (InputStream in = h.getInputStream()) {
-                out = parse(read(in));
+            URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&addressdetails=1"
+                    + "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
+            return parse(get(u));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static List<Place> photon(String query) {
+        try {
+            URL u = new URL("https://photon.komoot.io/api/?lang=en&limit=15&q=" + URLEncoder.encode(query, "UTF-8"));
+            return parsePhoton(get(u));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static List<Place> wikipedia(String query) {
+        try {
+            URL u = new URL("https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search"
+                    + "&gsrlimit=8&prop=coordinates%7Cdescription&gsrsearch=" + URLEncoder.encode(query, "UTF-8"));
+            return parseWiki(get(u));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static final Pattern WIKI_IN = Pattern.compile("^(.+?) in (?:the )?([^,]+)(?:, (.+))?$");
+
+    /** Wikipedia's articles that have a place ("Skyscraper in Riyadh, Saudi Arabia"), in the search's order. */
+    static List<Place> parseWiki(String json) throws org.json.JSONException {
+        List<Place> out = new ArrayList<>();
+        JSONObject q = new JSONObject(json).optJSONObject("query");
+        JSONArray pages = q == null ? null : q.optJSONArray("pages");
+        if (pages == null) return out;
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < pages.length(); i++) list.add(pages.getJSONObject(i));
+        list.sort((x, y) -> Integer.compare(x.optInt("index"), y.optInt("index")));
+        for (JSONObject pg : list) {
+            JSONArray co = pg.optJSONArray("coordinates");
+            String title = pg.optString("title", "");
+            if (co == null || co.length() == 0 || title.startsWith("List of") || title.contains("(disambiguation)")) continue;
+            JSONObject xy = co.getJSONObject(0);
+            Place pl = new Place(title.replaceAll("\\s*\\(.*\\)$", ""), "", xy.getDouble("lat"), xy.getDouble("lon"));
+            String desc = pg.optString("description", "");
+            Matcher m = WIKI_IN.matcher(desc);
+            if (m.matches()) {
+                pl.type = m.group(1).toLowerCase(Locale.ROOT);
+                if (m.group(3) != null) {
+                    pl.city = m.group(2).trim();
+                    pl.country = m.group(3).replaceAll(".*,\\s*", "").trim();
+                } else pl.country = m.group(2).trim();
             }
-        } catch (Exception ignored) {
+            pl.kind = kindOf("", pl.type, null, 0);
+            pl.wiki = true;
+            out.add(pl);
         }
         return out;
+    }
+
+    private static String get(URL u) throws java.io.IOException {
+        HttpURLConnection h = (HttpURLConnection) u.openConnection();
+        h.setRequestProperty("User-Agent", USER_AGENT);
+        h.setConnectTimeout(8000);
+        h.setReadTimeout(8000);
+        try (InputStream in = h.getInputStream()) {
+            return read(in);
+        }
+    }
+
+    /** Photon's answer (GeoJSON) as places. */
+    static List<Place> parsePhoton(String json) throws org.json.JSONException {
+        List<Place> out = new ArrayList<>();
+        JSONArray f = new JSONObject(json).optJSONArray("features");
+        if (f == null) return out;
+        for (int i = 0; i < f.length(); i++) {
+            JSONObject o = f.getJSONObject(i), pr = o.optJSONObject("properties"), g = o.optJSONObject("geometry");
+            if (pr == null || g == null) continue;
+            JSONArray xy = g.optJSONArray("coordinates");
+            String name = pr.optString("name", "");
+            if (xy == null || name.isEmpty()) continue;
+            String key = pr.optString("osm_key", ""), value = pr.optString("osm_value", "");
+            if (value.matches("bus_stop|platform|stop_position|station_entrance")) continue;   // never a subject
+            String near = first(pr, name, "district", "locality", "street");
+            Place pl = new Place(name, near == null ? "" : near, xy.getDouble(1), xy.getDouble(0));
+            pl.city = cleanCity(nz(first(pr, null, "city", "county", "state")));
+            pl.country = pr.optString("country", "");
+            pl.type = value;
+            pl.kind = kindOf(key, value, null, 0);
+            out.add(pl);
+        }
+        return out;
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    /**
+     * 5.11: Nominatim's places, then Photon's, each place once (the same name within 300 m, or anything within 30 m;
+     * Nominatim's kept, since it carries the height tag). Null only when neither search could be made.
+     */
+    @SafeVarargs
+    static List<Place> merge(List<Place>... lists) {
+        boolean any = false;
+        for (List<Place> l : lists) any |= l != null;
+        if (!any) return null;
+        List<Place> out = new ArrayList<>();
+        int n = 0;
+        for (List<Place> list : lists) {
+            if (list == null) continue;
+            outer:
+            for (Place pl : list) {
+                for (Place had : out) {
+                    double d = Astro.distance(had.lat, had.lon, pl.lat, pl.lon);
+                    boolean same = had.name.equalsIgnoreCase(pl.name);
+                    if (d < 30 || (d < 300 && same) || (had.wiki && d < 150 && pl.kind >= 0)) {
+                        if (had.height <= 0 && pl.height > 0) had.height = pl.height;     // the map's tag, on the famous name
+                        if (had.kind < 0) had.kind = pl.kind;
+                        if (had.wiki && !pl.city.isEmpty()) {                          // the map says the city the same way
+                            had.city = pl.city;
+                            had.country = pl.country;
+                        } else if (had.city.isEmpty()) {
+                            had.city = pl.city;
+                            if (had.country.isEmpty()) had.country = pl.country;
+                        }
+                        continue outer;
+                    }
+                }
+                pl.order = n++;
+                out.add(pl);
+            }
+        }
+        // A Wikipedia place with no map place on it takes the city of the nearest one within 3 km, for one heading
+        for (Place w : out) {
+            if (!w.wiki) continue;
+            Place best = null;
+            double bd = 3000;
+            for (Place o : out) {
+                if (o.wiki || o.city.isEmpty()) continue;
+                if (w.city.isEmpty() && o.city.equalsIgnoreCase(w.name)) { best = o; break; }   // the city's own article
+                double d = Astro.distance(w.lat, w.lon, o.lat, o.lon);
+                if (d < bd) { bd = d; best = o; }
+            }
+            if (best != null) {
+                w.city = best.city;
+                w.country = best.country;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 5.11: the places under "City, Country" headings. A city named in the words comes first, then a country named,
+     * then each group by its best place's order. Within a group, the answers' order.
+     */
+    static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query) {
+        String q = " " + fold(query).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
+        java.util.Map<String, List<Place>> by = new java.util.HashMap<>();
+        java.util.Map<String, Integer> score = new java.util.HashMap<>();
+        for (Place pl : places) {
+            String key = heading(pl);
+            if (!by.containsKey(key)) {
+                by.put(key, new ArrayList<>());
+                int s = pl.order;
+                if (named(q, pl.city)) s -= 2000;
+                else if (named(q, pl.country)) s -= 1000;
+                score.put(key, s);
+            }
+            by.get(key).add(pl);
+        }
+        List<String> keys = new ArrayList<>(by.keySet());
+        keys.sort((x, y) -> Integer.compare(score.get(x), score.get(y)));
+        java.util.LinkedHashMap<String, List<Place>> out = new java.util.LinkedHashMap<>();
+        for (String k : keys) {
+            List<Place> l = by.get(k);
+            l.sort((x, y) -> Boolean.compare(x.name.equalsIgnoreCase(x.city), y.name.equalsIgnoreCase(y.city)));  // the city itself last
+            out.put(k, l);
+        }
+        return out;
+    }
+
+    static String heading(Place pl) {
+        if (pl.city.isEmpty() && pl.country.isEmpty()) return pl.detail.equals("Coordinates") ? "Coordinates" : "Other places";
+        if (pl.city.isEmpty() || pl.city.equalsIgnoreCase(pl.country)) return pl.country;
+        return pl.country.isEmpty() ? pl.city : pl.city + ", " + pl.country;
+    }
+
+    private static boolean named(String q, String what) {
+        if (what == null || what.length() < 3) return false;
+        return q.contains(" " + fold(what).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ");
+    }
+
+    private static String fold(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
     }
 
     static List<Place> parse(String json) throws org.json.JSONException {
@@ -106,7 +320,17 @@ final class Places {
             String name = o.optString("name", "");
             if (name.isEmpty()) name = full.contains(",") ? full.substring(0, full.indexOf(',')) : full;
             String detail = full.startsWith(name + ", ") ? full.substring(name.length() + 2) : full;
+            JSONObject ad = o.optJSONObject("address");
+            if (ad != null) {                       // 5.11: short words for the row; the city and country head it
+                String near = first(ad, name, "suburb", "neighbourhood", "quarter", "road", "village");
+                detail = near == null ? "" : near;
+            }
             Place pl = new Place(name, detail, o.getDouble("lat"), o.getDouble("lon"));
+            if (ad != null) {
+                pl.city = cleanCity(nz(first(ad, null, "city", "town", "village", "municipality", "county", "state")));
+                pl.country = ad.optString("country", "");
+            }
+            pl.type = o.optString("type", "");
             JSONObject x = o.optJSONObject("extratags");
             pl.height = x == null ? 0 : metres(x.optString("height", ""));
             pl.kind = kindOf(o.optString("category", o.optString("class", "")), o.optString("type", ""), x, pl.height);
@@ -134,6 +358,7 @@ final class Places {
         if (cls.equals("natural") && type.matches("peak|volcano|hill|mountain_range|ridge|cliff|rock")) return 5;
         if (cls.equals("natural") && type.equals("tree")) return 1;
         if (type.matches("house|detached|bungalow|hut|cabin")) return 2;
+        if (type.matches(".*\\b(skyscraper|building|mosque|church|cathedral|palace|museum|hotel|stadium|castle|fort)\\b.*")) return 3;
         if (height > 0) {                               // the kind whose usual height is nearest, on a log scale
             int best = 0;
             for (int i = 0; i < FrameMath.KIND_HEIGHTS.length; i++)

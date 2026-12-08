@@ -264,6 +264,45 @@ final class Buildings {
         return false;
     }
 
+    /**
+     * 5.11 (owner: "when I select a subject it should tell me the guessed height from the info available"): the mapped
+     * building at a point (inside its outline, or within {@code margin} m of a wall, the nearest), or null: none there, the
+     * buildings switched off for tests, or no tile to be had. Read now: never on the main thread.
+     */
+    static Raw buildingAt(Context c, double lat, double lon, double margin) {
+        if (!enabled) return null;
+        List<Raw> raws;
+        try {
+            raws = tile(c.getApplicationContext(), tileX(lon), tileY(lat));
+        } catch (Exception e) {
+            return null;
+        }
+        return pick(raws, lat, lon, margin);
+    }
+
+    /** The building of the list whose outline holds the point, else the nearest within {@code margin} m; or null. */
+    static Raw pick(List<Raw> raws, double lat, double lon, double margin) {
+        if (raws == null) return null;
+        double mLat = Math.toRadians(1) * FrameMath.EARTH_R, mLon = mLat * Math.cos(Math.toRadians(lat));
+        Raw best = null;
+        double bestD = margin;
+        for (Raw r : raws) {
+            int k = r.lat.length;
+            double[] e = new double[k], n = new double[k];
+            for (int i = 0; i < k; i++) {
+                e[i] = (r.lon[i] - lon) * mLon;
+                n[i] = (r.lat[i] - lat) * mLat;
+            }
+            B b = new B(e, n, r.height, r.guessed);
+            double d = inside(b, 0, 0) ? 0 : distanceTo(b, 0, 0);
+            if (d < bestD || (d == 0 && best != null && bestD == 0 && r.height > best.height)) {
+                best = r;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
     /** Is the point inside the outline (even-odd)? */
     static boolean inside(B b, double pe, double pn) {
         boolean in = false;

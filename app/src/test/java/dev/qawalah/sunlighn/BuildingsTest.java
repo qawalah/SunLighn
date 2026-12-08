@@ -147,4 +147,19 @@ public class BuildingsTest {
         assertFalse(Buildings.standsIn(a, out[0], out[1], 2));
         assertFalse(Buildings.standsIn(null, in[0], in[1], 2));
     }
+
+    /** 5.11: the subject's pin on a building takes that building's height; beside it, the nearest within the margin. */
+    @Test public void theBuildingUnderAPinIsFound() {
+        double lat = 26.28, lon = 50.20, d = 20 / 111195.0, dl = d / Math.cos(Math.toRadians(lat));
+        Buildings.Raw tall = new Buildings.Raw(new double[]{lat, lat, lat + d, lat + d},
+                new double[]{lon, lon + dl, lon + dl, lon}, 42, false);
+        Buildings.Raw low = new Buildings.Raw(new double[]{lat + 3 * d, lat + 3 * d, lat + 4 * d, lat + 4 * d},
+                new double[]{lon, lon + dl, lon + dl, lon}, 9, true);
+        List<Buildings.Raw> all = new ArrayList<>();
+        all.add(tall);
+        all.add(low);
+        assertTrue(Buildings.pick(all, lat + d / 2, lon + dl / 2, 6) == tall);
+        assertTrue("4 m off its wall", Buildings.pick(all, lat + 3 * d - 4 / 111195.0, lon + dl / 2, 6) == low);
+        assertNull("in the street between", Buildings.pick(all, lat + 2 * d, lon + dl / 2, 6));
+    }
 }

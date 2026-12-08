@@ -204,8 +204,11 @@ are never in one list. Saved and Settings are on Home.
   by the viewfinder and by the 3D map's `shadows` layer; Settings, Shadows.
 - `Fmt.java` words for times, days, distances. `Zones.java` the place's time zone (Open-Meteo, free, no key,
   remembered per place; the phone's zone until the answer comes or without a network).
-- `Places.java` + `SearchScreen.java` search by name (OpenStreetMap Nominatim: one search per press, never while
-  typing, a real User-Agent) or typed coordinates; the result is the point the step asks for. `Places.reverse`
+- `Places.java` + `SearchScreen.java` search by name (since 5.11 three at once, one request each per press, never while
+  typing, a real User-Agent: Wikipedia's articles with a place, OpenStreetMap's Nominatim and Photon by komoot; merged,
+  each place once, under "City, Country" headings, the city or country named in the words first, `Places.grouped`,
+  tested in `SearchGroupsTest`; the AI planner still asks Nominatim alone) or typed coordinates; the result is the point
+  the step asks for. `Places.reverse`
   names a saved shot by its place (one request per save, only with a network).
 - `Trip.java` the **Saved** screen, two tabs, both grouped under city headings (3.29, `Trip.byCity`); since 4.12 trips are
   named and several (`TripDef`: a Trip dropdown, the days in one key, Rename, New trip…): **Shots** (saved
@@ -279,7 +282,7 @@ this table and add its row. A "words only" in the last column is a gap.
 |---|---|---|---|
 | Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height |
+| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height; a height note says the height used and where it came from (5.11: the map, a building with none mapped, its kind's usual, or yours) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
@@ -797,6 +800,36 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.11.0 (2026-12-08)
+Owner: "When I select a subject it should tell me what is the guessed height based on info available". Claude's calls (not
+yet confirmed):
+- **The building under the pin** (`Buildings.buildingAt`, `pick`, tested): when the subject is tapped, dragged or found by a
+  search with no height tag, the OpenStreetMap building there (inside its outline, or within 6 m of a wall) is read from the
+  OpenFreeMap tile the app already uses for buildings. With a mapped height (or floors) it becomes the subject's height and
+  kind (Tower from 80 m, Building from 15 m, else House); with an outline but no height, 9 m (the guess used everywhere,
+  about three floors); with none, the kind's usual height stays.
+- **One note on the subject step** (`MainActivity.heightWords`, the height icon) says the height and where it came from:
+  "42 m tall: its height on the map", "About 9 m: a building with no height mapped, guessed", "About 30 m: a guess for a
+  building, set what it is below", "… as you set it" (the viewfinder's Height), "Looking up its height on the map…" while it
+  reads. The source is kept (`subject_hfrom`). What is it? sets the kind's usual and says it is a guess.
+- Not done: the planner's own heights (4.7 already says their source on each card); Line up a street's far end (no height).
+
+Owner, the same day, with "Riyadh, Kingdom Tower" answered "Nothing found": "Search is shit, it should give me multiple
+results grouped by country or city, I was unable to find the subject I wanted, and it should be smarter to detect the city
+I am interested in". Claude's calls (not yet confirmed):
+- **Why nothing**: Nominatim matches the map's own names, and the map calls it Kingdom Centre; it also has no "Big Ben"
+  in London (the map's Elizabeth Tower).
+- **Three searches at once** (`Places.searchBoth`): **Wikipedia** (articles with coordinates; their description, "Skyscraper
+  in Riyadh, Saudi Arabia", gives the kind, the city and the country) for the famous names; **Nominatim** (10, with
+  addresses, in English) as before; **Photon** (komoot's OpenStreetMap search, free, no key, 15) for loose names and
+  typos. Merged in that order, each place once (anything within 30 m, the same name within 300 m, or a map place within
+  150 m of a Wikipedia one, whose height tag it takes); a Wikipedia place takes the map's city beside it. Bus stops and
+  platforms left out.
+- **Grouped by "City, Country"**; **the city named in the words** comes first, then a country named (accents and commas
+  ignored), then by the best answer; the city's own article last in its group. A row says how far, what the map calls
+  it ("Skyscraper", "Mall") and the district. The credit names the three.
+- The AI planner keeps Nominatim alone for its landmarks (a loose match could move a landmark).
+
 ## Decisions for 5.10.0 (2026-12-08)
 Owner, with four phone screenshots: "it says sun while it's a moon shot; Change is broken; when the AI planner starts from
 a trip it doesn't start from the beginning and you can't change the pre-selected settings; What do you want to shoot is
