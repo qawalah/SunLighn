@@ -149,7 +149,7 @@ final class ShareCard {
      * a dark block on it and the body at its height (behind the subject on its axis; behind you, the subject lit and the
      * body out of the picture, its glow at the edge).
      */
-    private static void scene(Canvas cv, Data d, RectF box) {
+    static void scene(Canvas cv, Data d, RectF box) {
         double alt = Double.isNaN(d.alt) ? 3 : d.alt;
         Light.Kind k = d.moon ? Light.Kind.NIGHT : Light.of(alt);
         int top, low;
@@ -171,7 +171,7 @@ final class ShareCard {
         float sw = box.width() * 0.09f, sh = box.height() * 0.30f;
         // the body: 30° and up reaches near the top
         float span = horizon - box.top - box.height() * 0.08f;
-        float r = box.width() * 0.075f;
+        float r = Math.min(box.width(), box.height() * 1.33f) * 0.075f;
         float by = (float) (horizon - Math.max(-0.3, Math.min(1, alt / 30.0)) * span) - (alt < 1 ? -r * 0.15f : r * 0.2f);
         int bodyColour = d.moon ? 0xFFF2EFE7 : k == Light.Kind.DAY ? 0xFFFFF3D6 : DISC;
         if (!d.behindYou) {

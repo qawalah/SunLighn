@@ -292,11 +292,6 @@ final class PeopleScreen extends FrameLayout {
         return (m >= 1 && m <= 12 ? names[m - 1] + " " : "") + (y > 0 ? String.valueOf(y) : "");
     }
 
-    /** Whether the guide shows its own picture (its card on the server; a friends-only guide has none on the web). */
-    private static boolean pictured(JSONObject g) {
-        return g.optBoolean("hasCard") && !"friends".equals(g.optString("level"));
-    }
-
     private String shotCount(JSONObject g) {
         JSONArray a = g.optJSONArray("shots");
         int n = a == null ? 0 : a.length();
@@ -980,29 +975,6 @@ final class PeopleScreen extends FrameLayout {
         return f;
     }
 
-    /** The guide's picture: kept per guide; until it comes (or when it has none) a quiet panel with the body's glyph. */
-    private void cardInto(ImageView iv, JSONObject g) {
-        Context c = getContext();
-        String id = g.optString("id");
-        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        Bitmap have = CARDS.get(id);
-        if (have != null) {
-            iv.setImageBitmap(have);
-            return;
-        }
-        // until the picture comes (or a friends-only guide, which has none on the web): the cover's paper and disc
-        iv.setImageDrawable(new PlaceholderCover(c, p, guideMoon(g), g.optString("city")));
-        if (!g.optBoolean("hasCard") || "friends".equals(g.optString("level"))) return;     // none on the web: nothing to fetch
-        final int gen = generation;
-        Social.cardImage(c, id, bm -> {
-            if (bm == null) return;
-            CARDS.put(id, bm);
-            if (gen != generation && guideOpen == null) return;
-            iv.setImageBitmap(bm);
-        });
-    }
-
     /** The like key: a heart and the count; lit when you liked it. Updates itself on the answer. */
     private LinearLayout likeKey(JSONObject g) {
         Context c = getContext();
@@ -1095,14 +1067,16 @@ final class PeopleScreen extends FrameLayout {
     }
 
     /**
-     * One guide in a list (5.7): a card, its picture across the top at the shape it was drawn in (16:9, whole), then the
-     * title, where and who, how many shots, and the like key. A tap opens it here (5.4).
+     * One guide in a list, as a feed's card (5.16, owner: "revamp the whole page, like a social app, feed like cards"): who
+     * made it and where, at the top; the picture the phone draws from its shots ({@link FeedMedia}: the landmarks' photos,
+     * the moment written on them); then the like key, the title and its words. Each thing said once; the server's old card
+     * is not used. A tap opens it here (5.4); a tap on its author opens their page (5.10).
      */
     private void guide(JSONObject g, boolean mine) {
         Context c = getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.shape(c, p.panel, p.line, 16, false));
+        card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
         card.setClipToOutline(true);
         card.setClickable(true);
         Ui.pressable(card);
@@ -1112,50 +1086,91 @@ final class PeopleScreen extends FrameLayout {
             body.post(() -> scroll.scrollTo(0, 0));
             render();
         });
-        ImageView pic = new Wide(c);
-        cardInto(pic, g);
-        card.addView(pic, new LinearLayout.LayoutParams(-1, -2));
-        View hair = new View(c);
-        hair.setBackgroundColor(p.line);
-        card.addView(hair, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
-        LinearLayout r = row();
-        r.setGravity(Gravity.TOP);
-        r.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 14));
-        LinearLayout words = new LinearLayout(c);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.setGravity(Gravity.CENTER_VERTICAL);
-        String by = g.optString("authorHandle").isEmpty() ? g.optString("author") : "@" + g.optString("authorHandle");
-        String month = monthYear(g);
-        if (pictured(g)) {
-            // 5.14 (owner: "too many repeated texts"): the picture already says the title, the place, the days and how
-            // many shots; under it only what it does not: who made it (or, yours, who sees it) and when
-            TextView who = Ui.text(c, mine ? levelWords(g.optString("level")) : by, 15, 600, p.text);
-            who.setSingleLine(true);
-            who.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.addView(who);
-            if (!month.isEmpty()) words.addView(Ui.text(c, month, 13, false, p.muted));
-        } else {
-            // no picture (friends only, or not come yet): the placeholder shows the city, so the title and the rest here
-            TextView title = Ui.text(c, g.optString("title"), 17, 700, p.text);
-            title.setMaxLines(2);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.addView(title);
-            TextView meta = Ui.text(c, shotCount(g) + (month.isEmpty() ? "" : " · " + month)
-                    + " · " + (mine ? levelWords(g.optString("level")) : by), 13, false, p.muted);
-            meta.setSingleLine(true);
-            meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
-            ml.topMargin = Ui.dp(c, 4);
-            words.addView(meta, ml);
-        }
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        r.addView(likeKey(g));
-        card.addView(r);
-        add(card, 12);
+        card.addView(byline(g, mine, 36));
+        card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
+        card.addView(caption(g, mine, false));
+        add(card, 16);
     }
 
-    // ---- an open guide (5.4) ----
+    /** The card's head: the author's stamp, their name, "@handle · City"; yours says who sees it on the right. */
+    private LinearLayout byline(JSONObject g, boolean mine, int stamp) {
+        Context c = getContext();
+        LinearLayout head = row();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
+        String handle = g.optString("authorHandle");
+        boolean me = mine || (!handle.isEmpty() && handle.equals(Social.handle(c)));
+        head.addView(avatar(g.optString("author"), stamp, me));
+        LinearLayout who = new LinearLayout(c);
+        who.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.text(c, me ? "You" : g.optString("author"), 15, 700, p.text);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        who.addView(name);
+        String where = (handle.isEmpty() || me ? "" : "@" + handle) ;
+        String city = g.optString("city");
+        if (!city.isEmpty()) where = where.isEmpty() ? city : where + " · " + city;
+        if (!where.isEmpty()) {
+            TextView w = Ui.text(c, where, 13, 400, p.muted);
+            w.setSingleLine(true);
+            w.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            who.addView(w);
+        }
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+        wl.setMarginStart(Ui.dp(c, 10));
+        head.addView(who, wl);
+        if (me) head.addView(Ui.text(c, levelWords(g.optString("level")), 13, 600, p.muted));
+        else if (!handle.isEmpty()) {
+            head.setClickable(true);
+            Ui.pressable(head);
+            head.setContentDescription("Open " + g.optString("author") + "'s page");
+            head.setOnClickListener(v -> {
+                try {
+                    openPerson(new JSONObject().put("handle", handle).put("name", g.optString("author")));
+                } catch (org.json.JSONException ignored) {
+                }
+            });
+        }
+        return head;
+    }
+
+    /** Under the picture: the like key, then the title and the guide's own words (two lines in a list). */
+    private LinearLayout caption(JSONObject g, boolean mine, boolean whole) {
+        Context c = getContext();
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 16));
+        LinearLayout actions = row();
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.addView(likeKey(g));
+        View fill = new View(c);
+        actions.addView(fill, new LinearLayout.LayoutParams(0, 1, 1f));
+        String month = monthYear(g);
+        if (!month.isEmpty()) actions.addView(Ui.text(c, month, 13, 400, p.muted));
+        col.addView(actions);
+        LinearLayout text = new LinearLayout(c);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(Ui.dp(c, 8), 0, 0, 0);
+        TextView title = Ui.text(c, g.optString("title"), whole ? 24 : 17, 700, p.text);
+        if (!whole) {
+            title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        } else if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        text.addView(title);
+        String summary = g.optString("summary").trim();
+        if (!summary.isEmpty()) {
+            TextView sm = Ui.text(c, summary, 14, 400, whole ? p.text : p.muted);
+            if (!whole) {
+                sm.setMaxLines(2);
+                sm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            }
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+            sl.topMargin = Ui.dp(c, 4);
+            text.addView(sm, sl);
+        }
+        col.addView(text);
+        return col;
+    }
 
     private void renderGuide(JSONObject g) {
         Context c = getContext();
@@ -1164,46 +1179,19 @@ final class PeopleScreen extends FrameLayout {
         back.setOnClickListener(v -> back());
         top.addView(back);
         add(top, 10);
-        ImageView pic = new Wide(c);
-        cardInto(pic, g);
-        pic.setBackground(Ui.shape(c, p.panel, 0, 16, false));
-        pic.setClipToOutline(true);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = Ui.dp(c, 8);
-        body.addView(pic, pl);
-        boolean pictured = pictured(g);
-        if (pictured) {
-            // 5.14: the picture is the title page; its words are read out, not set again under it
-            pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            pic.setContentDescription(g.optString("title") + ", " + g.optString("city") + ", " + shotCount(g));
-        } else {
-            TextView title = Ui.text(c, g.optString("title"), 28, 700, p.text);
-            if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-            add(title, 20);
-            add(Ui.text(c, g.optString("city") + (monthYear(g).isEmpty() ? "" : " · " + monthYear(g)) + " · " + shotCount(g),
-                    15, 500, p.muted), 6);
-        }
-        LinearLayout by = row();
-        String handle = g.optString("authorHandle");
-        by.addView(avatar(g.optString("author"), 32, handle.equals(Social.handle(c))));
-        LinearLayout bw = new LinearLayout(c);
-        bw.setOrientation(LinearLayout.VERTICAL);
-        bw.addView(Ui.text(c, g.optString("author"), 14, 600, p.text));
-        bw.addView(Ui.text(c, "@" + handle + " · " + levelWords(g.optString("level"))
-                + (pictured && !monthYear(g).isEmpty() ? " · " + monthYear(g) : ""), 12, false, p.muted));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
-        bl.setMarginStart(Ui.dp(c, 10));
-        by.addView(bw, bl);
-        by.addView(likeKey(g));
-        by.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
-        add(rule(), 16);
-        add(by, 0);
-        add(rule(), 0);
-        String summary = g.optString("summary");
-        if (!summary.isEmpty()) add(Ui.text(c, summary, 14, false, p.text), 12);
+        // 5.16: the guide open is its feed card made whole: who and where, the picture, the like key, the title and words
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
+        card.setClipToOutline(true);
+        boolean mine = g.optString("authorHandle").equals(Social.handle(c));
+        card.addView(byline(g, mine, 40));
+        card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
+        card.addView(caption(g, mine, true));
+        add(card, 8);
         JSONArray shots = g.optJSONArray("shots");
         int n = shots == null ? 0 : shots.length();
-        heading(n == 1 || pictured ? (n == 1 ? "The shot" : "The shots") : "The shots · " + n);
+        heading(n == 1 ? "The shot" : "The shots");
         if (n == 0) add(Ui.text(c, "This guide holds no shot.", 14, false, p.muted), 6);
         add(rule(), 8);
         for (int i = 0; i < n; i++) shotRow(shots.optJSONObject(i), i + 1);
