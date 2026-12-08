@@ -1807,13 +1807,15 @@ public class ScreensTest {
             signedInAs("Sara", srv.url());
             goHome();
             click(byDescription("People"));
+            click(tab("Me"));                                              // 5.21: People opens on Feed
             waitFor("@sara");                                              // Me
             waitForPrefix("Sunsets in the Gulf");
             waitForDescription("2 guides");                               // the numbers come with a second answer
             assertNotNull(byDescription("2 guides"));
             assertNotNull(byDescription("5 likes"));
-            assertNotNull(byDescription("3 followers, 4 following, 1 friend. Open Friends"));
-            waitFor("Your cameras");
+            assertNotNull(byDescription("3 followers"));                    // 5.21: four numbers in a row
+            assertNotNull(byDescription("4 following"));
+            waitFor("Your gear");
             assertNotNull(byDescription("Add a camera"));
             shot("20-people-me");
             click(tab("Friends"));
@@ -1824,7 +1826,7 @@ public class ScreensTest {
             click(byDescription("Accept @dina"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/dina/friend"); i++) { Thread.sleep(20); idle(); }
             assertTrue(srv.saw("POST /api/people/dina/friend"));
-            click(tab("Find"));
+            click(tab("Feed"));
             waitFor("Doha");                                              // the cities
             android.widget.EditText field = firstField(root());
             assertNotNull(field);
@@ -1842,7 +1844,7 @@ public class ScreensTest {
             click(byDescription("Open @omran's page"));
             waitForPrefix("Moonrises");
             waitForPrefix("No public guides yet");
-            assertNotNull(byDescription("Block @omran"));
+            assertNotNull(byDescription("More: block @omran"));             // 5.21: Block is under More
             shot("22b-people-person");
             click(byDescription("Ask @omran to be friends"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/friend"); i++) { Thread.sleep(20); idle(); }
@@ -1886,6 +1888,7 @@ public class ScreensTest {
             signedInAs("Sara", srv.url());
             goHome();
             click(byDescription("People"));
+            click(tab("Me"));                                              // 5.21: People opens on Feed
             waitFor("Your guides · 1");
             shot("23-people-me-guides");
             peopleScroll(1400);
@@ -1893,7 +1896,7 @@ public class ScreensTest {
             click(tab("Friends"));
             waitFor("No one here yet");
             shot("24-people-friends-empty");
-            click(tab("Find"));
+            click(tab("Feed"));
             waitFor("Khobar at sunset");
             waitFor("Doha");
             shot("25-people-find");

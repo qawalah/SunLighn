@@ -45,8 +45,14 @@ final class FeedMedia extends FrameLayout {
     private final float aspect;
     private final List<ImageView> photos = new ArrayList<>();
 
-    FeedMedia(Context c, Ui.Palette p, JSONObject g, float aspect) {
+    private final boolean compact;
+
+    FeedMedia(Context c, Ui.Palette p, JSONObject g, float aspect) { this(c, p, g, aspect, false); }
+
+    /** {@code compact}: a profile's grid tile; one small line on the picture, the credit smaller. */
+    FeedMedia(Context c, Ui.Palette p, JSONObject g, float aspect, boolean compact) {
         super(c);
+        this.compact = compact;
         this.aspect = aspect;
         setClipToOutline(true);
         setBackgroundColor(0xFF141B33);
@@ -86,8 +92,9 @@ final class FeedMedia extends FrameLayout {
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(c, 16);
-        words.setPadding(pad, 0, pad, Ui.dp(c, 14));
-        moment(c, words, shots);
+        if (compact) pad = Ui.dp(c, 10);
+        words.setPadding(pad, 0, pad, Ui.dp(c, compact ? 8 : 14));
+        moment(c, words, shots, compact);
         addView(words, new LayoutParams(-1, -2, Gravity.BOTTOM));
         String id = g.optString("id");
         boolean own = g.optInt("photos") > 0 && !"friends".equals(g.optString("level"));
@@ -130,7 +137,7 @@ final class FeedMedia extends FrameLayout {
         f.addView(iv, new LayoutParams(-1, -1));
         photos.add(iv);
         // the licence's credit: small, quiet, in the tile's top right corner over a faint shade
-        TextView credit = Ui.text(c, "", 9, 500, 0xBFFFFFFF);
+        TextView credit = Ui.text(c, "", compact ? 7 : 9, 500, 0xBFFFFFFF);
         credit.setShadowLayer(Ui.dp(c, 2), 0, 0, 0x99000000);
         credit.setSingleLine(true);
         credit.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -288,16 +295,17 @@ final class FeedMedia extends FrameLayout {
     }
 
     /** The moment on the picture: a shot's time large, its side of the day and its day; a trip's shots and days. */
-    private static void moment(Context c, LinearLayout words, List<Trip.Line> shots) {
+    private static void moment(Context c, LinearLayout words, List<Trip.Line> shots, boolean compact) {
         if (shots.isEmpty()) return;
         Trip.Line first = shots.get(0);
         TimeZone tz = Zones.of(c, first.subLat, first.subLon);
         if (shots.size() == 1 && first.timeMs > 0) {
             ShareCard.Data d = new ShareCard.Data();
             ShareCard.moment(c, d, first, tz);
-            TextView time = Ui.figures(c, Ui.text(c, d.time, 34, 700, 0xFFFFFFFF), 600);
+            TextView time = Ui.figures(c, Ui.text(c, d.time, compact ? 20 : 34, 700, 0xFFFFFFFF), 600);
             time.setShadowLayer(Ui.dp(c, 6), 0, Ui.dp(c, 1), 0x99000000);
             words.addView(time);
+            if (compact) return;
             TextView line = Ui.text(c, (d.side == null ? "" : d.side + " · ") + d.day, 14, 600, 0xF2FFFFFF);
             line.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), 0x99000000);
             line.setSingleLine(true);
@@ -315,9 +323,10 @@ final class FeedMedia extends FrameLayout {
                 hi = Math.max(hi, l.timeMs);
             }
         }
-        TextView count = Ui.text(c, shots.size() + " shots", 30, 700, 0xFFFFFFFF);
+        TextView count = Ui.text(c, shots.size() + " shots", compact ? 18 : 30, 700, 0xFFFFFFFF);
         count.setShadowLayer(Ui.dp(c, 6), 0, Ui.dp(c, 1), 0x99000000);
         words.addView(count);
+        if (compact) return;
         String days = hi > 0 ? Fmt.days(c, lo, hi, tz) : "";
         String bodies = sun > 0 && moon > 0 ? sun + " sun · " + moon + " moon" : "";
         String s = days + (days.isEmpty() || bodies.isEmpty() ? "" : " · ") + bodies;

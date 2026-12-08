@@ -826,6 +826,29 @@ Done with the impeccable skill. Claude's calls (not yet confirmed):
   only repeat its title ("Moon behind subject of Hejaz Railway Station") are not shown; the photo's credit is small and quiet
   in its tile's top right corner.
 
+## Decisions for 5.21.0 (2026-12-08)
+Owner, after 5.20's feed: "My cameras are at the bottom and out of place, there are no icons, the whole place is a mess.
+Revamp the whole thing!!! The whole social thing". Done with the impeccable skill (critique of every People page first:
+one plain card per page, the cover's orange disc on everything, keys as outlined words, grey letter discs, cameras last).
+Claude's calls (not yet confirmed):
+- **Feed, Friends, Me** (was Me, Friends, Find): a social app opens on its feed; a new phone's People opens on Feed (kept
+  as `people_tab` 2, 1, 0, so a phone's last tab stays). Find's search and cities are on Feed.
+- **One profile for you and everyone** (`PeopleScreen.profile`, `stats`): a banner (a drawn sky at golden hour; the moment
+  of their latest guide once it comes, `FeedMedia.Poster`), the person's disc standing over its foot ringed in paper, the
+  keys on the right, the name, @handle and line, then four numbers in a row (guides, followers, following, likes; on yours a
+  tap on the people opens Friends). Yours: **Edit profile** and **Share** (the server's `/u/handle` page). Theirs: **Follow**
+  (filled until you follow; then Following), the friend key (an icon alone until it asks to be accepted), **More** (Block).
+- **Your gear** (`cameras`, `gearTile`, owner: "out of place"): right under your profile, a strip of tiles, each its icon (a
+  phone or a camera), its name and its reach in mm; the last tile adds one.
+- **Guides on a profile are a grid** (`grid`), two to a row: the guide's picture square with its moment on it
+  (`FeedMedia` compact), the title, the likes (yours: who sees it). The feed keeps the full cards.
+- **Keys have icons** (`iconKey`, owner: "there are no icons"): Follow / Follow back (a person with a plus), Following /
+  Friends (a person with a tick), Accept (a tick, filled), Decline, Unfollow, Unfriend (a cross); headings have theirs
+  (people, gear, grid, globe). A follower you do not follow is offered **Follow back**; Block moved to their page's More.
+- **Discs in colour**: each person's own muted tone from their name, the letter in white.
+- **Cities are a strip of posters**: the city at golden hour with its own skyline when its cover was drawn.
+- New icons in the CrossPaths style: `ic_camera`, `ic_phone`, `ic_person_add`, `ic_person_check`, `ic_grid`.
+
 ## Decisions for 5.19.0 (2026-12-08)
 Owner, with People's guides on 5.15.0 (the old grey card circled, "that icon is shit"): "I don't see much improvement, revamp
 the whole page, like a social app, feed like cards". Done with the impeccable skill. Claude's calls (not yet confirmed):

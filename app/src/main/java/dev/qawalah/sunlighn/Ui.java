@@ -947,6 +947,7 @@ final class Ui {
         LIST(R.drawable.ic_list), CHART(R.drawable.ic_chart), CUBE(R.drawable.ic_cube),
         WARNING(R.drawable.ic_warning), INFO(R.drawable.ic_info), CLOCK(R.drawable.ic_clock), HILL(R.drawable.ic_hill), CHECK(R.drawable.ic_check), NORTH(R.drawable.ic_north), PEOPLE(R.drawable.ic_people), HEART(R.drawable.ic_heart),
         PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan), TOOL_PLAN(R.drawable.ic_tool_plan),
+        CAMERA(R.drawable.ic_camera), PHONE(R.drawable.ic_phone), PERSON_ADD(R.drawable.ic_person_add), PERSON_CHECK(R.drawable.ic_person_check), GRID(R.drawable.ic_grid),
         MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off), BOTH(R.drawable.ic_both);
         final int res;
         Icon(int res) { this.res = res; }
