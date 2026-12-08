@@ -35,6 +35,58 @@ public class CoversTest {
             + "{\"kind\":\"block\",\"x\":0.94,\"width\":0.05,\"height\":0.35,\"layer\":2},"
             + "{\"kind\":\"made-up\",\"x\":1.5,\"width\":-1,\"height\":9,\"layer\":7}]}";
 
+    /** 5.25 (owner: "attractions overlay on top of each other, separate them a bit, and limit them to 2"). */
+    @Test public void twoLandmarksAtMostAndNeverTouching() {
+        Covers.Design d = new Covers.Design();
+        String box = "M0 100 L0 0 L100 0 L100 100 Z";
+        double[][] lm = {{0.5, 0.2, 1.0, 1}, {0.55, 0.2, 0.6, 1}, {0.45, 0.2, 0.9, 0}, {0.6, 0.1, 0.4, 0}};
+        for (double[] v : lm) {
+            Covers.Landmark l = new Covers.Landmark();
+            l.x = v[0]; l.width = v[1]; l.height = v[2]; l.main = v[3] > 0; l.path = box; l.name = "L" + v[2];
+            d.landmarks.add(l);
+        }
+        java.util.List<Covers.Landmark> two = Covers.chosen(d);
+        assertEquals(2, two.size());
+        assertTrue(two.get(0).main && two.get(1).main);            // the main ones, not the taller minor one
+        assertTrue(two.get(0).x <= two.get(1).x);                 // left to right
+        // overlapping centres are moved apart with a clear gap, inside the span
+        float[] at = Covers.spread(new float[]{100, 110}, new float[]{60, 60}, 0, 400, 20);
+        assertEquals(1f, at[2], 0.001f);
+        assertTrue(at[1] - at[0] >= 60 + 20 - 0.01f);
+        assertTrue(at[0] - 30 >= 0 && at[1] + 30 <= 400);
+        // too wide for the span: both made smaller by the same share, still apart and inside
+        at = Covers.spread(new float[]{50, 60}, new float[]{200, 200}, 0, 300, 20);
+        assertTrue(at[2] < 1f);
+        float w = 200 * at[2];
+        assertTrue(at[1] - at[0] >= w + 20 - 0.01f);
+        assertTrue(at[0] - w / 2 >= -0.01f && at[1] + w / 2 <= 300.01f);
+
+        // drawn on a trip's cover as the owner saw them: three landmarks Claude put on one spot, two drawn, apart
+        Covers.Design riyadh = new Covers.Design();
+        String[][] three = {
+                {"0.5", "0.16", "1.0", "1", "M10 100 L30 0 L42 0 Q50 30 58 0 L70 0 L90 100 Z"},
+                {"0.56", "0.12", "0.85", "1", "M30 100 L50 0 L70 100 Z M44 20 A6 6 0 1 0 56 20 Z"},
+                {"0.6", "0.14", "0.5", "0", "M0 100 L0 30 L20 30 L20 10 L80 10 L80 30 L100 30 L100 100 Z"}};
+        for (String[] v : three) {
+            Covers.Landmark l = new Covers.Landmark();
+            l.x = Double.parseDouble(v[0]); l.width = Double.parseDouble(v[1]); l.height = Double.parseDouble(v[2]);
+            l.main = v[3].equals("1"); l.path = v[4]; l.name = "x";
+            riyadh.landmarks.add(l);
+        }
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(720, 360, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(Covers.PAPER);
+        Covers.skyline(cv, riyadh, 720 * 0.58f, 720 * 0.97f, 360 * 0.84f, 360 * 0.66f, 720 * 0.055f, 720);
+        File dir = new File("build/screens");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(dir, "cover-two-landmarks.png"))) {
+            b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     @Test public void aDesignIsReadAndDrawn() throws Exception {
         Covers.Design d = new ObjectMapper().readValue(RIYADH, Covers.Design.class);
         assertEquals(12, d.shapes.size());

@@ -221,7 +221,118 @@ final class Landmarks {
         try (OutputStream o = new FileOutputStream(txt)) {
             o.write(f.credit.getBytes(StandardCharsets.UTF_8));
         }
+        write(new File(dir, k + ".src"), f.file);
         return new Photo(out, f.credit);
+    }
+
+    private static void write(File f, String words) {
+        try (OutputStream o = new FileOutputStream(f)) {
+            o.write(words.getBytes(StandardCharsets.UTF_8));
+        } catch (java.io.IOException ignored) {
+        }
+    }
+
+    private static String read(File f) {
+        try {
+            return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim() : "";
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    // ---- 5.25: another photo, asked for by a press and hold on one ----
+
+    /** What {@link #another} found: the new photo, or null and the words that say why there is none. */
+    interface Another { void got(Photo photo, String why); }
+
+    /**
+     * 5.25 (owner: "allow me to request new photos for the attractions when I long press their photos"): the landmark's
+     * next photo, passing over every one shown before (kept per landmark, {@code <key>.skip}); the sources are the
+     * planner's (articles, then Commons photos named after it), also for the feed's, since it is asked for by hand. When
+     * all have been turned down the first comes round again; with only one, says so. The new photo replaces the kept one
+     * (the planner's, the trip's and Saved's read it). {@code done} runs on the main thread.
+     */
+    static void another(Context c, String name, String wiki, String city, double lat, double lon, boolean feed, Another done) {
+        final Context app = c.getApplicationContext();
+        final String k = (feed ? "s_" : "") + key(name, lat, lon);
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (!enabled || !online(app)) {
+            main.post(() -> done.got(null, "Another photo needs a network."));
+            return;
+        }
+        WORK.execute(() -> {
+            Photo out = null;
+            String why = null;
+            try {
+                File dir = new File(app.getFilesDir(), "landmarks");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File skipFile = new File(dir, k + ".skip");
+                java.util.LinkedHashSet<String> skip = new java.util.LinkedHashSet<>();
+                for (String line : read(skipFile).split("\n")) if (!line.trim().isEmpty()) skip.add(line.trim());
+                String shown = read(new File(dir, k + ".src"));
+                if (shown.isEmpty() && new File(dir, k + ".jpg").isFile()) {
+                    // a photo kept before 5.25 says not which it was: the search gives the same first, so that is it
+                    Found first = feed ? findArticle(name, city, lat, lon) : find(name, wiki, city, lat, lon);
+                    if (first != null) shown = first.file;
+                }
+                if (!shown.isEmpty()) skip.add(shown);
+                Found f = find(name, wiki, city, lat, lon, skip);
+                if (f == null && !shown.isEmpty() && skip.size() > 1) {
+                    skip.clear();                            // every one turned down: round again, from the first
+                    skip.add(shown);
+                    f = find(name, wiki, city, lat, lon, skip);
+                }
+                if (f == null) why = "No other photo of " + name + " was found.";
+                else {
+                    byte[] data = fetch(f.url);
+                    Bitmap raw = data == null ? null : BitmapFactory.decodeByteArray(data, 0, data.length);
+                    if (raw == null) why = "The photo could not be fetched. Try again.";
+                    else {
+                        Bitmap b = grade(raw);
+                        raw.recycle();
+                        try (OutputStream o = new FileOutputStream(new File(dir, k + ".jpg"))) {
+                            b.compress(Bitmap.CompressFormat.JPEG, 86, o);
+                        }
+                        write(new File(dir, k + ".txt"), f.credit);
+                        write(new File(dir, k + ".src"), f.file);
+                        //noinspection ResultOfMethodCallIgnored
+                        new File(dir, k + ".none").delete();
+                        write(skipFile, String.join("\n", skip));
+                        out = new Photo(b, f.credit);
+                        synchronized (MEMORY) {
+                            MEMORY.put(k, out);
+                        }
+                    }
+                }
+            } catch (Throwable e) {
+                CrashLog.caught(app, "another photo", e instanceof Exception ? (Exception) e : new RuntimeException(e));
+                why = "Another photo could not be found. Try again.";
+            }
+            final Photo got = out;
+            final String words = why;
+            main.post(() -> done.got(got, words));
+        });
+    }
+
+    /**
+     * The press and hold on a landmark's photo (5.25): a small list, "Find another photo"; while it looks the bar says so,
+     * then {@code shown} gets the new photo, or the bar says why there is none.
+     */
+    static void offerAnother(android.app.Activity a, Ui.Palette p, String name, String wiki, String city, double lat, double lon,
+                             boolean feed, java.util.function.Consumer<String> say, java.util.function.Consumer<Photo> shown) {
+        if (name == null || name.trim().isEmpty()) return;
+        PickSheet.open(a, p, "Photo of " + name, new String[]{"Find another photo"}, null,
+                new Ui.Icon[]{Ui.Icon.PHOTO}, new int[]{p.text}, -1, which -> {
+                    say.accept("Looking for another photo of " + name + "…");
+                    another(a, name, wiki, city, lat, lon, feed, (ph, why) -> {
+                        if (ph == null) say.accept(why);
+                        else {
+                            shown.accept(ph);
+                            say.accept("Another photo of " + name + ". Hold it again for the next.");
+                        }
+                    });
+                });
     }
 
     /** 4.20: photos found by the old rules (some of another place) are found again once. */
@@ -264,51 +375,68 @@ final class Landmarks {
      * 1 km; a Commons search. An article whose lead picture is not a photo gives its Wikidata picture instead.
      */
     static Found find(String name, String wiki, String city, double lat, double lon) throws Exception {
+        return find(name, wiki, city, lat, lon, java.util.Collections.emptySet());
+    }
+
+    /** 5.25: the same, passing over the photos in {@code skip} (file names already shown and turned down). */
+    static Found find(String name, String wiki, String city, double lat, double lon, java.util.Set<String> skip) throws Exception {
         String props = "&prop=pageimages|coordinates|pageprops&ppprop=wikibase_item&piprop=name&redirects=1";
         if (wiki != null && !wiki.isEmpty()) {
-            Found f = article(json(WP + props + "&titles=" + enc(wiki)), name, city, lat, lon, true);
+            Found f = article(json(WP + props + "&titles=" + enc(wiki)), name, city, lat, lon, true, skip);
             if (f != null) return f;
         }
         Found f = article(json(WP + "&generator=geosearch&ggsradius=1000&ggslimit=30&ggscoord=" + lat + "%7C" + lon + props),
-                name, city, lat, lon, false);
+                name, city, lat, lon, false, skip);
         if (f != null) return f;
         f = article(json(WP + "&generator=search&gsrlimit=10&gsrsearch=" + enc(name + (city == null || city.isEmpty() ? "" : " " + city))
-                + props), name, city, lat, lon, false);
+                + props), name, city, lat, lon, false, skip);
         if (f != null) return f;
         String files = "&prop=imageinfo|coordinates&iiprop=url|extmetadata&iiurlwidth=" + W;
         f = pickCommons(json(COMMONS + "&generator=geosearch&ggsradius=1000&ggsnamespace=6&ggslimit=50&ggscoord=" + lat + "%7C" + lon
-                + files), name, city, lat, lon);
+                + files), name, city, lat, lon, skip);
         if (f != null) return f;
         return pickCommons(json(COMMONS + "&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch="
-                + enc(name + (city == null || city.isEmpty() ? "" : " " + city)) + files), name, city, lat, lon);
+                + enc(name + (city == null || city.isEmpty() ? "" : " " + city)) + files), name, city, lat, lon, skip);
     }
 
     /** 5.20: Wikipedia articles only, by place and by name; each must name the landmark and stand near it. */
     static Found findArticle(String name, String city, double lat, double lon) throws Exception {
         String props = "&prop=pageimages|coordinates|pageprops&ppprop=wikibase_item&piprop=name&redirects=1";
         Found f = article(json(WP + "&generator=geosearch&ggsradius=1000&ggslimit=30&ggscoord=" + lat + "%7C" + lon + props),
-                name, city, lat, lon, false);
+                name, city, lat, lon, false, java.util.Collections.emptySet());
         if (f != null) return f;
         return article(json(WP + "&generator=search&gsrlimit=10&gsrsearch=" + enc(name + (city == null || city.isEmpty() ? "" : " " + city))
-                + props), name, city, lat, lon, false);
+                + props), name, city, lat, lon, false, java.util.Collections.emptySet());
     }
 
-    /** The photo of the best article in an answer (see {@link #pickArticle}), its Wikidata picture when its own is not one. */
-    private static Found article(JSONObject o, String name, String city, double lat, double lon, boolean named) {
-        JSONObject page = o == null ? null : pickArticle(o, name, city, lat, lon, named);
-        if (page == null) return null;
-        String file = page.optString("pageimage", "");
-        if (!isPhoto(file)) {
-            JSONObject pp = page.optJSONObject("pageprops");
-            file = pp == null ? null : wikidataPicture(pp.optString("wikibase_item", ""));
+    /**
+     * The photo of the best article in an answer (see {@link #pickArticles}), its Wikidata picture when its own is not one.
+     * 5.25: a photo in {@code skip} passes to the article's other picture, then to the next article.
+     */
+    private static Found article(JSONObject o, String name, String city, double lat, double lon, boolean named,
+                                 java.util.Set<String> skip) {
+        if (o == null) return null;
+        for (JSONObject page : pickArticles(o, name, city, lat, lon, named)) {
+            List<String> files = new ArrayList<>();
+            String lead = page.optString("pageimage", "");
+            if (isPhoto(lead)) files.add(lead);
+            if (files.isEmpty() || skip.contains(lead)) {
+                JSONObject pp = page.optJSONObject("pageprops");
+                String wd = pp == null ? null : wikidataPicture(pp.optString("wikibase_item", ""));
+                if (wd != null && isPhoto(wd) && !files.contains(wd)) files.add(wd);
+            }
+            for (String file : files) {
+                if (skip.contains(file)) continue;
+                try {
+                    JSONObject info = json(COMMONS + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=" + W + "&titles=" + enc("File:" + file));
+                    Found f = info == null ? null : imageInfo(firstPage(info), file);
+                    if (f != null) return f;
+                } catch (Exception ignored) {
+                }
+            }
+            if (skip.isEmpty()) return null;         // as before 5.25: the best article's photo or none
         }
-        if (file == null || !isPhoto(file)) return null;
-        try {
-            JSONObject info = json(COMMONS + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=" + W + "&titles=" + enc("File:" + file));
-            return info == null ? null : imageInfo(firstPage(info), file);
-        } catch (Exception e) {
-            return null;
-        }
+        return null;
     }
 
     /** The picture (P18) of a Wikidata item, a Commons file name, or null. */
@@ -329,10 +457,17 @@ final class Landmarks {
      * picture or Wikidata item is read by {@link #article}.
      */
     static JSONObject pickArticle(JSONObject o, String name, String city, double lat, double lon, boolean named) {
+        List<JSONObject> all = pickArticles(o, name, city, lat, lon, named);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** 5.25: every article that fits, the nearest first, then (when Claude named it) the one with no place. */
+    static List<JSONObject> pickArticles(JSONObject o, String name, String city, double lat, double lon, boolean named) {
+        List<JSONObject> out = new ArrayList<>();
         JSONArray pages = o.optJSONObject("query") == null ? null : o.optJSONObject("query").optJSONArray("pages");
-        if (pages == null) return null;
-        JSONObject best = null, unplaced = null;
-        double bestD = Double.MAX_VALUE;
+        if (pages == null) return out;
+        List<double[]> placed = new ArrayList<>();
+        JSONObject unplaced = null;
         for (int i = 0; i < pages.length(); i++) {
             JSONObject p = pages.optJSONObject(i);
             if (p == null || p.optBoolean("missing", false)) continue;
@@ -342,17 +477,21 @@ final class Landmarks {
             if (co != null && co.length() > 0) {
                 JSONObject c0 = co.optJSONObject(0);
                 double d = Astro.distance(lat, lon, c0.optDouble("lat"), c0.optDouble("lon"));
-                if (d <= NEAR && d < bestD) {
-                    best = p;
-                    bestD = d;
-                }
+                if (d <= NEAR) placed.add(new double[]{d, i});
             } else if (named && unplaced == null) unplaced = p;
         }
-        return best != null ? best : unplaced;
+        placed.sort((a, b) -> Double.compare(a[0], b[0]));
+        for (double[] d : placed) out.add(pages.optJSONObject((int) d[1]));
+        if (unplaced != null) out.add(unplaced);
+        return out;
     }
 
     /** The nearest Commons photo whose file name shares a word of the landmark's own name, within {@link #NEAR} when placed. */
     static Found pickCommons(JSONObject o, String name, String city, double lat, double lon) {
+        return pickCommons(o, name, city, lat, lon, java.util.Collections.emptySet());
+    }
+
+    static Found pickCommons(JSONObject o, String name, String city, double lat, double lon, java.util.Set<String> skip) {
         JSONArray pages = o == null || o.optJSONObject("query") == null ? null : o.optJSONObject("query").optJSONArray("pages");
         if (pages == null) return null;
         Found best = null;
@@ -361,7 +500,7 @@ final class Landmarks {
             JSONObject p = pages.optJSONObject(i);
             if (p == null) continue;
             String title = p.optString("title", "").replaceFirst("^File:", "");
-            if (!isPhoto(title) || !sharesWord(title, name, city)) continue;
+            if (!isPhoto(title) || !sharesWord(title, name, city) || skip.contains(title)) continue;
             double d = NEAR;                                   // a file with no place ranks after the placed ones
             JSONArray co = p.optJSONArray("coordinates");
             if (co != null && co.length() > 0) {

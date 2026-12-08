@@ -902,6 +902,15 @@ final class PlannerScreen extends FrameLayout {
         bl.setMarginEnd(Ui.dp(c, 4));
         bl.bottomMargin = Ui.dp(c, 10);
         card.addView(box, bl);
+        // 5.25 (owner: "request new photos for the attractions when I long press their photos"): hold for another
+        box.setOnLongClickListener(v -> {
+            Landmarks.offerAnother((android.app.Activity) c, p, i.name, i.wiki, Places.cleanCity(request.city), i.lat, i.lon,
+                    false, host::say, ph -> {
+                        img.setImageBitmap(ph.bitmap);
+                        credit.setText(ph.credit);
+                    });
+            return true;
+        });
         if (have != null) {
             img.setImageBitmap(have.bitmap);
             credit.setText(have.credit);

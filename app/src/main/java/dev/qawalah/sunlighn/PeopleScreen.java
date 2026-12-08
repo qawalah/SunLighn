@@ -77,13 +77,13 @@ final class PeopleScreen extends FrameLayout {
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body);
         addView(scroll, new LayoutParams(-1, -1));
+        // 5.25 (owner: "not coherent with the rest of the app, make it similar to the 5 tabs"): a bar docked at the foot,
+        // over the tab bar, drawn as the tab bar is (TabBar): a hairline, equal parts, an icon over each name
         switcher = new LinearLayout(c);
-        switcher.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = Ui.dp(c, 4);
-        switcher.setPadding(pad, pad, pad, pad);
-        switcher.setBackground(Ui.shape(c, p.panel, p.line, 28, false));
+        switcher.setOrientation(LinearLayout.VERTICAL);
+        switcher.setClickable(true);
         switcher.setElevation(Ui.dp(c, 6));
-        addView(switcher, new LayoutParams(-2, Ui.dp(c, 56), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        addView(switcher, new LayoutParams(-1, Ui.dp(c, TabBar.HEIGHT_DP), Gravity.BOTTOM));
         applyPadding();
         render();
     }
@@ -92,32 +92,44 @@ final class PeopleScreen extends FrameLayout {
     private static final Ui.Icon[] PART_ICONS = {Ui.Icon.GRID, Ui.Icon.PEOPLE, Ui.Icon.PERSON_CHECK};
 
     /**
-     * 5.23 (owner: "tabs should be down"): Feed, Friends and Me in a pill floating at the foot, over the page and above
-     * the tab bar, in reach of the thumb; the part shown filled in ink. Kept as 2, 1, 0 (Me, Friends, Find of before).
+     * 5.23 (owner: "tabs should be down"): Feed, Friends and Me at the foot, in reach of the thumb. 5.25: drawn as the
+     * app's tabs are (owner: "make it similar to the 5 tabs"): a hairline over a row of three equal parts, each an icon
+     * over its name; the part shown has the short accent line over its icon and its name in bold. Kept as 2, 1, 0.
      */
     private void paintSwitcher(boolean shown) {
         Context c = getContext();
         switcher.removeAllViews();
         switcher.setVisibility(shown ? VISIBLE : GONE);
         if (!shown) return;
+        switcher.setBackgroundColor(p.bg);
+        View rule = new View(c);
+        rule.setBackgroundColor(p.line);
+        switcher.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+        LinearLayout bar = row();
+        bar.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
+        switcher.addView(bar, new LinearLayout.LayoutParams(-1, 0, 1f));
         for (int i = 0; i < PARTS.length; i++) {
             final int part = i;
             boolean on = 2 - tab == i;
-            int ink = on ? p.bg : p.text;
-            LinearLayout k = row();
-            k.setGravity(Gravity.CENTER);
-            k.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 18), 0);
-            k.setBackground(on ? Ui.shape(c, p.text, 0, 24, false) : null);
+            LinearLayout k = new LinearLayout(c);
+            k.setOrientation(LinearLayout.VERTICAL);
+            k.setGravity(Gravity.CENTER_HORIZONTAL);
+            View line = new View(c);
+            line.setBackground(Ui.shape(c, on ? p.mark() : 0, 0, 2, false));
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 3));
+            ll.bottomMargin = Ui.dp(c, 8);
+            k.addView(line, ll);
             ImageView ic = new ImageView(c);
-            ic.setImageDrawable(Ui.icon(c, PART_ICONS[i], ink));
-            k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
-            TextView t = Ui.text(c, PARTS[i], 14, on ? 700 : 500, ink);
+            ic.setImageDrawable(Ui.icon(c, PART_ICONS[i], on ? p.mark() : p.muted));
+            k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+            TextView t = Ui.text(c, PARTS[i], 12, on ? 700 : 500, on ? p.text : p.muted);
             t.setSingleLine(true);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-            tl.setMarginStart(Ui.dp(c, 6));
+            tl.topMargin = Ui.dp(c, 3);
             k.addView(t, tl);
             k.setClickable(true);
-            if (!on) Ui.pressable(k);
+            k.setSelected(on);
+            Ui.pressable(k);
             k.setContentDescription(PARTS[i] + (on ? ", open" : ""));
             k.setOnClickListener(v -> {
                 if (2 - tab == part && guideOpen == null && personOpen == null) {
@@ -133,7 +145,7 @@ final class PeopleScreen extends FrameLayout {
                 body.post(() -> scroll.scrollTo(0, 0));
                 render();
             });
-            switcher.addView(k, new LinearLayout.LayoutParams(-2, -1));
+            bar.addView(k, new LinearLayout.LayoutParams(0, -1, 1f));
         }
     }
 
@@ -145,9 +157,9 @@ final class PeopleScreen extends FrameLayout {
 
     private void applyPadding() {
         int s = Ui.dp(getContext(), 16);
-        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), 96));   // clear of the pill
+        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), TabBar.HEIGHT_DP + 24));
         LayoutParams sl = (LayoutParams) switcher.getLayoutParams();
-        sl.bottomMargin = insetBottom + Ui.dp(getContext(), 12);
+        sl.bottomMargin = insetBottom;                  // on the app's tab bar
         switcher.setLayoutParams(sl);
     }
 
@@ -1747,6 +1759,24 @@ final class PeopleScreen extends FrameLayout {
         rise(card, cardsShown++);
     }
 
+    /**
+     * 5.25 (owner: "allow me to request new photos for the attractions when I long press their photos"): a press and hold
+     * on a landmark's photo offers another; a tap still opens the shot. Never on a photo someone took.
+     */
+    private void anotherOnHold(ImageView img, String subject, String city, Trip.Line l, TextView credit) {
+        View photo = (View) img.getParent();
+        View card = (View) photo.getParent();
+        photo.setOnClickListener(v -> card.performClick());
+        photo.setOnLongClickListener(v -> {
+            Landmarks.offerAnother((android.app.Activity) getContext(), p, subject, null, city, l.subLat, l.subLon, true,
+                    host::say, ph -> {
+                        fadeIn(img, ph.bitmap);
+                        credit.setText(ph.credit == null || ph.credit.isEmpty() ? "Photo from Wikipedia" : ph.credit);
+                    });
+            return true;
+        });
+    }
+
     /** The shot's picture: the author's own (said as theirs), else the landmark's (with its source), else the drawing stays. */
     private void photoInto(JSONObject g, JSONObject shot, Trip.Line l, String subject, String city, ImageView img,
                            LinearLayout badge, ImageView bi, TextView bt) {
@@ -1763,6 +1793,7 @@ final class PeopleScreen extends FrameLayout {
                 bt.setText(ph.credit == null || ph.credit.isEmpty() ? "Photo from Wikipedia" : ph.credit);
                 badge.setVisibility(VISIBLE);
                 img.setContentDescription("Photo of " + subject + ". " + bt.getText());
+                anotherOnHold(img, subject, city, l, bt);
             });
         };
         if (own <= 0) {

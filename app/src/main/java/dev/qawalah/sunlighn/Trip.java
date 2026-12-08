@@ -1559,6 +1559,15 @@ final class Trip extends FrameLayout {
         // 5.22: until (or unless) a photo comes, the moment drawn: its sky, the body at its height (FeedMedia.Poster)
         img.setImageDrawable(new FeedMedia.Poster(c, m.line, cityOf(m.line)));
         loadPhoto(img, subject, m.line);
+        // 5.25 (owner: "request new photos for the attractions when I long press their photos"): hold for another
+        if (subject != null && !subject.trim().isEmpty() && Landmarks.enabled) {
+            left.setOnClickListener(v -> card.performClick());
+            left.setOnLongClickListener(v -> {
+                Landmarks.offerAnother((android.app.Activity) c, p, subject, null, cityOf(m.line), m.line.subLat,
+                        m.line.subLon, false, host::say, ph -> img.setImageBitmap(ph.bitmap));
+                return true;
+            });
+        }
 
         LinearLayout right = new LinearLayout(c);
         right.setOrientation(LinearLayout.VERTICAL);

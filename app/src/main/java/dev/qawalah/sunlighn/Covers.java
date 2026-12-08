@@ -408,8 +408,8 @@ final class Covers {
                 "You are designing the cover of a printed pocket city map of %s (near %.3f, %.3f): a calm row of grey "
                         + "silhouettes standing on one ground line, in the spirit of a classic Braun-era folded map. The "
                         + "cover is small (a phone card about 160 dp tall), so FEW shapes, each one unmistakable.\n\n"
-                        + "1. Pick the city's TWO or THREE most representative landmarks: the one or two a visitor would "
-                        + "name first (main), and at most one more (minor). Real buildings or monuments known from photos "
+                        + "1. Pick the city's TWO most representative landmarks: the two a visitor would name first "
+                        + "(main; a second that is lower may be minor). Real buildings or monuments known from photos "
                         + "(for example Riyadh: Kingdom Centre and Al Faisaliah Tower; Dubai: Burj Khalifa and Burj Al Arab; "
                         + "Paris: the Eiffel Tower and the Arc de Triomphe; Madinah: the Prophet's Mosque with its green "
                         + "dome and its minarets).\n"
@@ -422,9 +422,9 @@ final class Covers {
                         + "Faisaliah's pyramid and golden sphere, a fort's crenellations, a TV tower's shaft and pod, a "
                         + "dome's true curve and finial. Openings are inner sub-paths (drawn even-odd). Use 40 to 160 "
                         + "path points; no strokes, only filled outlines; leave out small details that blur when small.\n"
-                        + "3. Place them in a skyline box 0 to 1 wide: the main ones near the middle and tallest (height "
-                        + "0.8 to 1), a minor one lower (0.35 to 0.6), with real proportions (width relative to height, the "
-                        + "box being about 2.6 times wider than tall), close together as one group.\n"
+                        + "3. Place them in a skyline box 0 to 1 wide: the taller near the middle (height 0.8 to 1), the "
+                        + "other beside it, never overlapping (a clear gap between them), with real proportions (width "
+                        + "relative to height, the box being about 2.6 times wider than tall).\n"
                         + "4. Add at most 4 plain filler shapes (low blocks or trees, height under 0.3, far layer), or "
                         + "none: the landmarks must read first. Leave the left end (x below 0.1) empty.",
                 city, lat, lon);
@@ -487,7 +487,7 @@ final class Covers {
         lm.put("additionalProperties", false);
         Map<String, Object> lms = new java.util.LinkedHashMap<>();
         lms.put("type", "array");
-        lms.put("description", "Two or three: the one or two most representative (main), at most one minor");
+        lms.put("description", "Two: the city's two most representative landmarks, side by side, not overlapping");
         lms.put("items", lm);
         Map<String, Object> top = new java.util.LinkedHashMap<>();
         top.put("landmarks", lms);
@@ -611,17 +611,25 @@ final class Covers {
             shape(cv, pt, s.kind.toLowerCase(Locale.ROOT), x, (float) (refW * sw * clamp(s.width, 0.01, 0.4)),
                     (float) (tall * clamp(s.height, 0.05, 1)), base);
         }
-        // the landmarks, minor then main, each its own silhouette at its own proportions
-        List<Landmark> lms = d.landmarks == null ? new ArrayList<>() : new ArrayList<>(d.landmarks);
-        lms.sort((a, b) -> Boolean.compare(a != null && a.main, b != null && b.main));
-        for (Landmark l : lms) {
-            if (l == null || l.path == null) continue;
+        // the landmarks (5.25, owner: "they overlay on top of each other, separate them a bit, and limit them to 2"):
+        // the two that matter most, side by side with a gap, each its own silhouette at its own proportions
+        List<Landmark> lms = chosen(d);
+        int n = lms.size();
+        float[] xs = new float[n], ws = new float[n];
+        for (int i = 0; i < n; i++) {
+            Landmark l = lms.get(i);
+            ws[i] = (float) (refW * clamp(l.width, 0.02, 0.35));
+            xs[i] = (float) (left + (right - left) * clamp(l.x, 0, 1));
+        }
+        float[] at = spread(xs, ws, left, lineTo - tall * 0.04f, tall * 0.14f);
+        float k = n == 0 ? 1 : at[n];
+        for (int i = 0; i < n; i++) {
+            Landmark l = lms.get(i);
             Path lp = svgPath(l.path);
             if (lp == null) continue;
-            float wd = (float) (refW * clamp(l.width, 0.02, 0.35));
-            float ht = (float) (tall * clamp(l.height, 0.1, 1));
-            float x = (float) (left + (right - left) * clamp(l.x, 0, 1));
-            x = Math.min(lineTo - wd / 2, x);              // never past the card's edge
+            float wd = ws[i] * k;
+            float ht = (float) (tall * clamp(l.height, 0.1, 1)) * k;
+            float x = at[i];
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(wd / 100f, ht / 100f);
             m.postTranslate(x - wd / 2, base - ht);
@@ -634,6 +642,58 @@ final class Covers {
         pt.setShader(null);
         pt.setColor(LINE);
         cv.drawRect(lineFrom, base, lineTo, base + Math.max(2, h / 180f), pt);
+    }
+
+    /** 5.25: a cover draws at most this many landmarks (owner: "limit them to 2"). */
+    static final int MOST_LANDMARKS = 2;
+
+    /**
+     * The landmarks a cover draws (5.25): the main ones first, then the tallest, at most {@link #MOST_LANDMARKS}, left
+     * to right. A design kept from before (three or four landmarks) is drawn with its two that matter most.
+     */
+    static List<Landmark> chosen(Design d) {
+        List<Landmark> all = new ArrayList<>();
+        if (d != null && d.landmarks != null)
+            for (Landmark l : d.landmarks) if (l != null && l.path != null && !l.path.trim().isEmpty()) all.add(l);
+        all.sort((a, b) -> a.main != b.main ? (a.main ? -1 : 1) : Double.compare(b.height, a.height));
+        List<Landmark> out = new ArrayList<>(all.subList(0, Math.min(MOST_LANDMARKS, all.size())));
+        out.sort((a, b) -> Double.compare(a.x, b.x));
+        return out;
+    }
+
+    /**
+     * Where shapes stand so none touches the next (5.25): centres {@code xs} (left to right) of widths {@code ws}, moved
+     * apart until each is {@code gap} clear of the next and all lie within {@code lo} to {@code hi}; when they cannot
+     * fit, every shape is made smaller by the same share. Returns the centres, then that share (1 when they fit).
+     */
+    static float[] spread(float[] xs, float[] ws, float lo, float hi, float gap) {
+        int n = xs.length;
+        float[] out = new float[n + 1];
+        float total = gap * Math.max(0, n - 1);
+        for (float w : ws) total += w;
+        float k = total <= 0 || total <= hi - lo ? 1f : Math.max(0.2f, (hi - lo - gap * Math.max(0, n - 1)) / (total - gap * Math.max(0, n - 1)));
+        float[] w = new float[n];
+        for (int i = 0; i < n; i++) { w[i] = ws[i] * k; out[i] = xs[i]; }
+        if (n == 0) { out[0] = 1; return out; }
+        // keep the group's middle where it was, then push each apart from its neighbour
+        for (int i = 1; i < n; i++) {
+            float need = out[i - 1] + w[i - 1] / 2 + gap + w[i] / 2;
+            if (out[i] < need) {
+                float push = (need - out[i]) / 2;
+                for (int j = 0; j < i; j++) out[j] -= push;
+                out[i] += push;
+            }
+        }
+        for (int i = n - 1; i >= 0; i--) {                       // inside the right edge
+            float max = i == n - 1 ? hi - w[i] / 2 : out[i + 1] - w[i + 1] / 2 - gap - w[i] / 2;
+            if (out[i] > max) out[i] = max;
+        }
+        for (int i = 0; i < n; i++) {                            // and the left
+            float min = i == 0 ? lo + w[i] / 2 : out[i - 1] + w[i - 1] / 2 + gap + w[i] / 2;
+            if (out[i] < min) out[i] = min;
+        }
+        out[n] = k;
+        return out;
     }
 
     /**

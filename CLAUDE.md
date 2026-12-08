@@ -297,7 +297,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
-| People (5.24) | Feed, Friends, Me (the pill at the foot); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit in the pill; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
+| People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit (its accent line); a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -314,6 +314,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
 | A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
+| A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me |
 | Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
@@ -325,6 +326,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Sun / Moon / Both (4.10, cycles since 5.14), Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | A line with a cloud (4.22) | The forecast at the shot's hour, green good, red bad | Plan cards, a trip's shot cards |
+| A press and hold on a landmark's photo (5.25) | Find another photo of it | A plan card, a trip's shot card, a guide's shot card |
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
@@ -802,6 +804,24 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.25.0 (2026-12-08)
+Owner, with People's floating Feed / Friends / Me pill and a guide's cover (its skyline's landmarks drawn over each other)
+circled: "The tabs are not coherent with the rest of the app design, make it similar to the 5 tabs, allow me to request new
+photos for the attractions when I long press their photos. Attractions overlay on top of each other's, separate them a bit,
+and limit them to 2 attractions". Claude's calls (not yet confirmed):
+- **Feed, Friends, Me are a tab bar** (`PeopleScreen.paintSwitcher`): docked on the app's tabs, full width, drawn as `TabBar`
+  is (a hairline, three equal parts, an icon over each name, the shown one with the short accent line over its icon and its
+  name in bold). The 5.24 pill went.
+- **Another photo on a press and hold** (`Landmarks.another`, `offerAnother`): on a landmark's photo on a guide's shot card
+  (People; never a photo someone took), a trip's shot card and a plan's card, a small list "Find another photo"; the bar says
+  it looks, then the new photo takes the old one's place everywhere it is kept. Every photo shown is remembered per landmark
+  (`<key>.src`, `<key>.skip`), so each hold gives the next; when all were turned down the first comes round again; with only
+  one, "No other photo of … was found". The sources are the planner's (articles, then Commons photos named after it), for
+  the feed's too, since it is asked for by hand. A tap still opens the shot.
+- **Two landmarks on a cover, apart** (`Covers.chosen`, `spread`, `CoversTest`): a cover draws at most two (the main ones
+  first, then the tallest), moved apart until a clear gap stands between them, both made smaller alike when they do not fit;
+  covers drawn before keep their design and are drawn with their two. Claude is asked for two, side by side, not overlapping.
 
 ## Decisions for 5.24.0 and the server 0.6 (2026-12-08)
 Owner, with People's Feed (the Feed, Friends, Me tabs circled, and the empty foot) and an open trip guide: "Tabs should be
