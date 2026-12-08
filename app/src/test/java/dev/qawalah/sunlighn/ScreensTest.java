@@ -207,7 +207,7 @@ public class ScreensTest {
         click(tab("Trip"));
         openTrip();
         idle();
-        View title = find("Riyadh, Dec 2 to 4");
+        View title = find("Riyadh");   // 5.22: said without the dates in its name
         assertNotNull(title);
         assertTrue("the name is inside the cover", title.getParent().getParent() instanceof android.widget.FrameLayout);
         shot("13i-trip-title-in-cover");
@@ -1714,7 +1714,7 @@ public class ScreensTest {
         // own corner, the landmarks at their own shape), not the old banner picture
         click(cover);
         idle();
-        assertNotNull("the book's head names the trip", find("Madinah, Dec 21 to 25"));
+        assertNotNull("the book's head names the trip", find("Madinah"));   // 5.22: said without the dates in its name
         shot("51f-trip-book-head");
         act.onBackPressed();
         idle();
@@ -1742,7 +1742,7 @@ public class ScreensTest {
         waitFor("Big Ben");
         click(describedFrom("More for Big Ben"));
         idle();
-        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, false));
+        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, true));
         waitFor("Reschedule Big Ben");                               // the list's title
         shot("52-reschedule-list");
         View sheet = act.getWindow().getDecorView().findViewWithTag("pick-sheet");
@@ -2917,12 +2917,12 @@ public class ScreensTest {
         if (describedFrom(root(), "Days: ") == null) click(describedFrom("Settings: "));
         click(describedFrom("Days: "));
         assertNotNull(byDescription("Pick the days\u2026"));
-        assertNull("trips folded", walk(root(), "London, Dec 11 to 14", true, false));
+        assertNull("trips folded", walk(root(), "London · ", true, false));
         shot("18b-days-list");
         click(byDescription("One of your trips (1) \u203a"));
-        click(byDescription("London, Dec 11 to 14"));
+        click(describedFrom("London · "));   // 5.22: the name, then its own days
         idle();
-        assertNotNull(describedFrom("Days: London, Dec 11 to 14"));
+        assertNotNull(describedFrom("Days: London · "));
         pick("Days", "The coming year");
         waitForPrefix(" of Big Ben");
         pick("Light", "Sunset");

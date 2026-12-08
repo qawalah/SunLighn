@@ -1142,7 +1142,7 @@ public class SweepTest {
         waitFor("Thames sunset");
         click(describedFrom("More for Thames sunset"));
         idle();
-        click(walk(root().findViewWithTag("pick-sheet"), "Remove", false, false));
+        click(walk(root().findViewWithTag("pick-sheet"), "Remove", false, true));
         assertEquals(0, Trip.loadLines(act).size());
         assertEquals(0, Reminders.all(act).size());
         click(find("Undo"));
@@ -1177,7 +1177,7 @@ public class SweepTest {
         idle();
         click(describedFrom("More for Big Ben"));
         idle();
-        click(walk(root().findViewWithTag("pick-sheet"), "Remove", false, false));
+        click(walk(root().findViewWithTag("pick-sheet"), "Remove", false, true));
         act.onBackPressed();     // Saved closes with Undo still showing
         idle();
         assertTrue(onHome());

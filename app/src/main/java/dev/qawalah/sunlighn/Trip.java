@@ -355,8 +355,8 @@ final class Trip extends FrameLayout {
         if (name == null) return "";
         String n = name.trim();
         String mon = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
-        String bare = n.replaceAll("[,·\\s]+(?:" + mon + " \\d{1,2}|\\d{1,2} " + mon + ")"
-                + "(?: to (?:" + mon + " )?\\d{1,2}(?: " + mon + ")?)?(?:,? \\d{4})?$", "");
+        String bare = n.replaceAll("[,·\\s]+(?:" + mon + " \\d{1,2}(?: to (?:" + mon + " )?\\d{1,2})?"
+                + "|\\d{1,2}(?: " + mon + ")?(?: to \\d{1,2})? " + mon + ")(?:,? \\d{4})?$", "");
         return bare.isEmpty() ? n : bare;
     }
 
@@ -1973,7 +1973,7 @@ final class Trip extends FrameLayout {
         if (open) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             if (!lines.isEmpty()) lp.setMarginStart(Ui.dp(c, 8));
-            row.addView(Ui.iconKey(c, p, Ui.Icon.SAVED, "Open a file", "Open a file", false, host::openFile), lp);
+            row.addView(Ui.iconKey(c, p, Ui.Icon.SAVED, "Open a file", "Shots from a file: pick one to open", false, host::openFile), lp);
         }
         return row;
     }
