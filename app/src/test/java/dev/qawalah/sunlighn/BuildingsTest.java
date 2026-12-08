@@ -127,6 +127,20 @@ public class BuildingsTest {
         assertNull(Buildings.cover(null, LAT, LON, sLat, LON, 30));
     }
 
+    @Test public void aTallTowerByThePinIsTheSubjectItself() {
+        // 5.13 (owner, Kingdom Centre "hidden" by a 302 m building: itself): the pin on the plaza, the tower 80 m in front
+        double sLat = LAT + 2200 / mLat();
+        assertNull(Buildings.cover(area(square(2100, 30, 302)), LAT, LON, sLat, LON, 302));
+        // a low block 80 m in front of the same subject is not the subject: it still counts when it hides it
+        Buildings.Cover low = Buildings.cover(area(square(2100, 30, 40)), LAT, LON, sLat, LON, 302);
+        assertNotNull(low);                                   // still counted, but it hides only the foot
+        assertFalse(Buildings.blocks(low, 302, Spots.ON_TOP));
+        Buildings.Cover c = Buildings.cover(area(square(1000, 30, 200)), LAT, LON, sLat, LON, 302);
+        assertNotNull(c);                                     // a tall tower far from the pin is another building
+        // a short subject: a tall block 60 m in front is not its own
+        assertNotNull(Buildings.cover(area(square(40, 20, 40)), LAT, LON, LAT + 100 / mLat(), LON, 20));
+    }
+
     @Test public void theTallestShadowOverTheSubjectWins() {
         double sLat = LAT + 200 / mLat();
         Buildings.Cover c = Buildings.cover(area(square(20, 10, 8), square(100, 10, 30)), LAT, LON, sLat, LON, 0);

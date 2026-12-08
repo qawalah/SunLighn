@@ -63,7 +63,7 @@ final class Window {
         if (v.equals("w6")) return "Next 6 weeks";
         if (v.startsWith("trip:")) {
             Trip.TripDef t = trip(c, v.substring(5));
-            if (t != null) return t.name + " · " + Fmt.days(c, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
+            if (t != null) return tripLabel(c, t, tz);
         }
         if (v.startsWith("dates:")) {
             long[] w = of(c, v, 0);
@@ -72,35 +72,89 @@ final class Window {
         return "The coming year";
     }
 
-    /** The list a Days dropdown offers: the three spans, each trip not yet over, the dates chosen, Pick the days…. */
+    /**
+     * 5.13 (owner: the dates were said twice, "Casablanca, Jan 1 to 5 · Jan 1 to 5"): a trip's name alone when it already
+     * holds a date (the planner names trips "City, Jan 1 to 5"), else its name and its days.
+     */
+    static String tripLabel(Context c, Trip.TripDef t, TimeZone tz) {
+        String days = Fmt.days(c, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
+        if (t.name == null || t.name.trim().isEmpty()) return days;
+        return t.name.matches(".*\\d.*") ? t.name : t.name + " · " + days;
+    }
+
+    /** The trips not yet over, soonest first as kept. */
+    static List<Trip.TripDef> trips(Context c) {
+        List<Trip.TripDef> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (Trip.TripDef t : Trip.loadTrips(c)) if (t.start + t.days * Spots.DAY > now) out.add(t);
+        return out;
+    }
+
+    /**
+     * The main list a Days dropdown offers (5.13, owner: "group the trips, collapsed by default; make Pick the days clear,
+     * it's a main one"): the three spans, the choice now when it is a trip or dates of your own, then Pick the days… and,
+     * with trips, one row that opens them.
+     */
     static List<String> values(Context c, String current) {
         List<String> out = new ArrayList<>();
         out.add("w2");
         out.add("w6");
         out.add("");
-        long now = System.currentTimeMillis();
-        for (Trip.TripDef t : Trip.loadTrips(c)) if (t.start + t.days * Spots.DAY > now) out.add("trip:" + t.id);
-        if (current.startsWith("dates:")) out.add(current);
+        if (current.startsWith("dates:") || (current.startsWith("trip:") && trip(c, current.substring(5)) != null)) out.add(current);
         return out;
     }
 
-    static final String PICK = "Pick the days…";
+    static final String PICK = "Pick the days\u2026", TRIPS = "One of your trips";
 
-    /** The Days dropdown: a pick is kept and {@code changed} runs; Pick the days… asks the first day, then the last. */
+    /**
+     * The Days dropdown: a pick is kept and {@code changed} runs; Pick the days… asks the first day, then the last; One of
+     * your trips opens a second list, the trips.
+     */
     static android.widget.LinearLayout dropdown(Context c, Ui.Palette p, String key, TimeZone tz, Runnable changed) {
         String cur = get(c, key);
         List<String> vals = values(c, cur);
         if (!vals.contains(cur)) vals.add(cur);
-        String[] names = new String[vals.size() + 1];
-        for (int i = 0; i < vals.size(); i++) names[i] = label(c, vals.get(i), tz);
-        names[vals.size()] = PICK;
-        android.widget.LinearLayout d = Ui.dropdown(c, p, "Days", names, vals.indexOf(cur), k -> {
-            if (k < vals.size()) {
-                set(c, key, vals.get(k));
-                changed.run();
-            } else pickDays(c, key, tz, changed);
+        List<Trip.TripDef> trips = trips(c);
+        int n = vals.size();
+        String[] names = new String[n + (trips.isEmpty() ? 1 : 2)];
+        Ui.Icon[] icons = new Ui.Icon[names.length];
+        for (int i = 0; i < n; i++) names[i] = label(c, vals.get(i), tz);
+        names[n] = PICK;
+        icons[n] = Ui.Icon.EDIT;
+        if (!trips.isEmpty()) {
+            names[n + 1] = TRIPS + " (" + trips.size() + ") \u203a";
+            icons[n + 1] = Ui.Icon.TRIP;
+        }
+        int sel = vals.indexOf(cur);
+        android.widget.LinearLayout d = Ui.dropdown(c, p, "Days", names, sel, k -> {});
+        d.setOnClickListener(v -> {
+            if (!(c instanceof android.app.Activity)) return;
+            int[] colors = new int[names.length];
+            java.util.Arrays.fill(colors, p.accent);
+            PickSheet.open((android.app.Activity) c, p, "Days", names, null, icons, colors, sel, k -> {
+                if (k < n) {
+                    set(c, key, vals.get(k));
+                    changed.run();
+                } else if (k == n) pickDays(c, key, tz, changed);
+                else pickTrip(c, p, key, tz, trips, cur, changed);
+            });
         });
         return d;
+    }
+
+    /** The second list: the trips not yet over. */
+    private static void pickTrip(Context c, Ui.Palette p, String key, TimeZone tz, List<Trip.TripDef> trips, String cur,
+                                 Runnable changed) {
+        String[] names = new String[trips.size()];
+        int sel = -1;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = tripLabel(c, trips.get(i), tz);
+            if (cur.equals("trip:" + trips.get(i).id)) sel = i;
+        }
+        PickSheet.open((android.app.Activity) c, p, "Your trips", names, null, sel, k -> {
+            set(c, key, "trip:" + trips.get(k).id);
+            changed.run();
+        });
     }
 
     private static void pickDays(Context c, String key, TimeZone tz, Runnable changed) {

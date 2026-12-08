@@ -46,4 +46,19 @@ public class WindowTest {
         assertEquals(4, w[1]);
         assertEquals(true, Window.label(c, "trip:t1", TimeZone.getTimeZone("UTC")).startsWith("Casablanca · "));
     }
+
+    @Test public void aTripsDateIsSaidOnceAndTripsAreFolded() throws Exception {
+        // 5.13 (owner): "Casablanca, Jan 1 to 5 · Jan 1 to 5" said its dates twice; the trips sat among the spans
+        Context c = RuntimeEnvironment.getApplication();
+        long start = System.currentTimeMillis() + 3 * Spots.DAY;
+        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trips",
+                "[{\"id\":\"t1\",\"name\":\"Casablanca, Jan 1 to 5\",\"start\":" + start + ",\"days\":4},"
+                        + "{\"id\":\"t2\",\"name\":\"Seville\",\"start\":" + start + ",\"days\":4}]").apply();
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        assertEquals("Casablanca, Jan 1 to 5", Window.label(c, "trip:t1", utc));
+        assertEquals(true, Window.label(c, "trip:t2", utc).startsWith("Seville · "));
+        assertEquals("the spans only", 3, Window.values(c, "w6").size());
+        assertEquals("the trip chosen shows", 4, Window.values(c, "trip:t2").size());
+        assertEquals(2, Window.trips(c).size());
+    }
 }

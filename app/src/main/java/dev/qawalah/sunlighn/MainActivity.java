@@ -1073,16 +1073,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         buildSheet();
     }
 
-    /** 5.11: the subject's height in words, with where it came from. */
-    String heightWords() {
-        String kind = FrameMath.KINDS[subjectKind].toLowerCase(Locale.ROOT);
+    /** 5.13: the height in the What is it? menu's chosen line: "205 m, on the map", "about 9 m, a guess", "42 m, yours". */
+    String kindHeightWords() {
         double h = heightNow();
         switch (heightFrom) {
-            case H_LOOKING: return "Looking up its height on the map\u2026";
-            case H_MAP: return Fmt.height(h) + " tall: its height on the map";
-            case H_OUTLINE: return "About " + Fmt.height(h) + ": a building with no height mapped, guessed";
-            case H_YOU: return Fmt.height(h) + " tall: as you set it";
-            default: return "About " + Fmt.height(h) + ": a guess for a " + kind + ", set what it is below";
+            case H_LOOKING: return "looking it up\u2026";
+            case H_MAP: return Fmt.height(h) + ", on the map";
+            case H_OUTLINE: return "about " + Fmt.height(h) + ", a guess (no height mapped)";
+            case H_YOU: return Fmt.height(h) + ", as you set it";
+            default: return "about " + Fmt.height(h);
         }
     }
 
@@ -2065,6 +2064,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String coverWords() {
         if (you == null || subject == null || !Buildings.on(this) || street()) return "";   // 3.24: no subject to hide
         if (drone && (flow.tool == Flow.BUILD || flow.tool == Flow.FIND)) return "";   // 3.25 (B-04): a drone flies over them
+        if (coverIgnored(subject.getLatitude(), subject.getLongitude())) return "";   // 5.13: the owner said it does not
         Buildings.Area a = Buildings.get(this, you.getLatitude(), you.getLongitude(), lineBearing());
         return Buildings.coverWords(Buildings.cover(a, you.getLatitude(), you.getLongitude(),
                 subject.getLatitude(), subject.getLongitude(), heightNow()));
@@ -4974,14 +4974,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(key, top(12));
         }
         if (!youStep && subject != null && !line) {
-            // 5.11 (owner): the height the app will use, and what it is worth: the map's, an outline's guess, a kind's usual
-            sheet.head.addView(note(Ui.Icon.HEIGHT, heightWords()), top(8));
-        }
-        if (!youStep && subject != null && !line) {
             // 3.10 (owner: "ask what target"): what the subject is gives its height; a person is not a tower.
-            String[] names = new String[FrameMath.KINDS.length];
-            for (int i = 0; i < names.length; i++) names[i] = FrameMath.KINDS[i] + " · about " + Fmt.height(FrameMath.KIND_HEIGHTS[i]);
+            // 5.13 (owner: "it should be in the same menu, unless I change the height"): the chosen line says the height
+            // the app uses and where it came from (the map's, a guess for a building, as you set it); the others, a
+            // kind's usual; the last row sets a height of your own.
+            int n = FrameMath.KINDS.length;
+            String[] names = new String[n + 1];
+            for (int i = 0; i < n; i++) names[i] = FrameMath.KINDS[i] + " · about " + Fmt.height(FrameMath.KIND_HEIGHTS[i]);
+            names[subjectKind] = FrameMath.KINDS[subjectKind] + " · " + kindHeightWords();
+            names[n] = "Set the height\u2026";
             sheet.head.addView(Ui.dropdown(this, p, "What is it?", names, subjectKind, i -> {
+                if (i == n) {
+                    HeightDialog.show(this, p, heightNow(), subjectKind, false, (h, k) -> {
+                        subjectHeight(h, k);
+                        saveFind();
+                        buildSheet();
+                    });
+                    return;
+                }
                 subjectKind = i;
                 subjectHeight = FrameMath.KIND_HEIGHTS[i];
                 heightFrom = H_KIND;
@@ -5317,6 +5327,35 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }).start();
     }
 
+    /** 5.13 (owner: "give me an option to override the building covering"): the subjects whose cover is ignored. */
+    private static String coverKey(double lat, double lon) { return String.format(Locale.US, "%.4f,%.4f", lat, lon); }
+
+    private boolean coverIgnored(double lat, double lon) {
+        return ("\n" + prefs.getString("cover_ignored", "") + "\n").contains("\n" + coverKey(lat, lon) + "\n");
+    }
+
+    private void setCoverIgnored(boolean ignore) {
+        if (subject == null) return;
+        String k = coverKey(subject.getLatitude(), subject.getLongitude());
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (String x : prefs.getString("cover_ignored", "").split("\n")) if (!x.isEmpty()) set.add(x);
+        if (ignore) set.add(k); else set.remove(k);
+        prefs.edit().putString("cover_ignored", android.text.TextUtils.join("\n", set)).apply();
+    }
+
+    /** Ignore the building in the way for this subject, with Undo. */
+    private void ignoreCover() {
+        setCoverIgnored(true);
+        findCover = null;
+        buildSheet();
+        map.redraw();
+        say("Buildings in the way are ignored for this subject.", "Undo", () -> {
+            setCoverIgnored(false);
+            checkFindGround();
+            buildSheet();
+        });
+    }
+
     private static boolean bad(int ground, Buildings.Cover cover) {
         return ground == Ground.WATER || ground == Ground.BUILDING || cover != null;
     }
@@ -5332,7 +5371,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 4.11.1 (owner: "you're making spots inside buildings"): the outlines, not only the map's colours
             in = Buildings.standsIn(area, sp.lat, sp.lon, 2);
             outlines = area != null;
-            if (Buildings.on(MainActivity.this)) cv = Buildings.cover(area, sp.lat, sp.lon, sla, slo, h);
+            if (Buildings.on(MainActivity.this) && !coverIgnored(sla, slo)) cv = Buildings.cover(area, sp.lat, sp.lon, sla, slo, h);
         } catch (RuntimeException e) {
             CrashLog.caught(MainActivity.this, "find cover", e);
         }
@@ -5407,7 +5446,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         if (!drone && findCover != null) {                 // 4.9: the subject cannot be seen from there
-            say(Buildings.coverWords(findCover) + " Pick other days or change the distance.");
+            say(Buildings.coverWords(findCover) + " Pick other days or change the distance.", "Ignore it", this::ignoreCover);
             return;
         }
         Spots.Spot s = nextDay(r);
@@ -5604,10 +5643,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             keys.addView(build, bl);
             sheet.head.addView(keys, top(12));
             if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
+            {
                 sheet.head.addView(note(Ui.Icon.WARNING, Buildings.coverWords(findCover) + " Pick other days or change the distance.")
                         .color(p.bad).size(13, 600), top(8));
+                // 5.13 (owner): the map's buildings can be wrong; the person can say it is not in the way
+                TextView ign = Ui.button(this, p, "Ignore this building", false);
+                ign.setContentDescription("Ignore this building: it does not hide the subject");
+                ign.setOnClickListener(v -> ignoreCover());
+                sheet.head.addView(ign, top(8));
+            }
             else if (bad) sheet.head.addView(note(Ui.Icon.WARNING, "This spot is " + (findGround == Ground.WATER ? "on water" : "inside a building")
                     + ": pick other days, or change the distance or the height.").color(p.bad).size(13, 600), top(8));
+            else if (!drone && subject != null && coverIgnored(subject.getLatitude(), subject.getLongitude())) {
+                TextView again = Ui.button(this, p, "Count buildings in the way again", false);
+                again.setContentDescription("Buildings in the way are ignored for this subject. Count them again");
+                again.setOnClickListener(v -> {
+                    setCoverIgnored(false);
+                    checkFindGround();
+                    buildSheet();
+                });
+                sheet.head.addView(note(Ui.Icon.CUBE, "Buildings in the way are ignored for this subject"), top(8));
+                sheet.head.addView(again, top(6));
+            }
         }
 
         LinearLayout sb = sheet.body;

@@ -162,7 +162,7 @@ final class Buildings {
         Cover best = null;
         for (B b : a.list) {
             if (b.height <= FrameMath.EYE) continue;
-            if (inside(b, pe, pn) || inside(b, se, sn) || distanceTo(b, se, sn) < SUBJECT_WITHIN) continue;
+            if (inside(b, pe, pn) || ownBuilding(b, se, sn, subjectHeight)) continue;
             double d = rayHit(b, pe, pn, de, dn);
             if (Double.isNaN(d) || d >= dist - SUBJECT_WITHIN) continue;
             // the line from your eye over the building's top, at the subject: what lies under it is hidden
@@ -170,6 +170,21 @@ final class Buildings {
             if (best == null || hides > best.hides) best = new Cover(d, b.height, hides, b.guessed, subjectHeight > 0 && hides >= subjectHeight);
         }
         return best;
+    }
+
+    /**
+     * 5.13 (owner, Kingdom Centre "hidden" by a 302 m building 2.2 km away: itself): is this the subject's own building?
+     * It holds the subject point or comes within {@link #SUBJECT_WITHIN} m of it, or it is nearly as tall as the subject
+     * and stands close to the point (a pin on a tower's podium or plaza is that tower's): within 40% of the subject's
+     * height (at most 200 m) and at least 60% as tall.
+     */
+    static boolean ownBuilding(B b, double se, double sn, double subjectHeight) {
+        if (inside(b, se, sn)) return true;
+        double near = distanceTo(b, se, sn);
+        if (near < SUBJECT_WITHIN) return true;
+        if (subjectHeight <= 0) return false;
+        double reach = Math.min(200, subjectHeight * 0.4);
+        return near < reach && b.height >= subjectHeight * 0.6;
     }
 
     /**

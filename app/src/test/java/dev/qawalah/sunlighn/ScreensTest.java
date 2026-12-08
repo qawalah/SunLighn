@@ -611,8 +611,8 @@ public class ScreensTest {
         shot("02-build-subject-step");
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
-        // 5.11: the subject says the height it is given and where it came from (no buildings here: its kind's usual)
-        waitForPrefix("About 30 m: a guess for a building");
+        // 5.11, 5.13: What is it? says the height it is given and where it came from (no buildings here: its kind's usual)
+        waitForPrefix("Building · about 30 m");
         shot("02b-build-subject-height");
         click(find("Next"));
         assertNotNull(ofType(root(), ComposeScreen.class));
@@ -2888,7 +2888,9 @@ public class ScreensTest {
                 .putString("subject_name", "Big Ben").putFloat("subject_h", 96).putInt("subject_kind", 4)
                 .putBoolean("drone", true)   // anywhere will do: the ground under the spot is not this test's business
                 .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15")
-                .putString("flow", "3,0,1").apply();
+                .putString("flow", "3,0,1")
+                .putString("trips", "[{\"id\":\"t9\",\"name\":\"London, Dec 11 to 14\",\"start\":"
+                        + (System.currentTimeMillis() + 3 * Spots.DAY) + ",\"days\":4}]").apply();
         open();
         waitForPrefix(" of Big Ben");
         // In London in November the sun never climbs past about 20 degrees: higher is shaded and says why.
@@ -2905,6 +2907,18 @@ public class ScreensTest {
         pick("Days", "The coming year");
         waitForPrefix(" of Big Ben");
         shot("18-build-the-shot-sunrise-year");
+        // 5.13 (owner): the trips fold under one row, Pick the days… is a main choice, a trip's date is said once
+        if (describedFrom(root(), "Days: ") == null) click(describedFrom("Settings: "));
+        click(describedFrom("Days: "));
+        assertNotNull(byDescription("Pick the days\u2026"));
+        assertNull("trips folded", walk(root(), "London, Dec 11 to 14", true, false));
+        shot("18b-days-list");
+        click(byDescription("One of your trips (1) \u203a"));
+        click(byDescription("London, Dec 11 to 14"));
+        idle();
+        assertNotNull(describedFrom("Days: London, Dec 11 to 14"));
+        pick("Days", "The coming year");
+        waitForPrefix(" of Big Ben");
         pick("Light", "Sunset");
         waitForPrefix(" of Big Ben");
         // Back from the height dialog changes nothing; "Fly here" makes the line and opens the viewfinder.

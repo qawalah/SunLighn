@@ -282,11 +282,11 @@ this table and add its row. A "words only" in the last column is a gap.
 |---|---|---|---|
 | Home (the Plan tab) | What do you want to shoot? (5.0: your words, Go: the mode that answers them, filled in), the AI planner (first, 4.8) or a tool (three cards under Manual planner), Continue, How it works, Which mode?; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height) | the pin; "Your subject: Big Ben."; the map key names the kind and height; a height note says the height used and where it came from (5.11: the map, a building with none mapped, its kind's usual, or yours) |
+| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
-| Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
+| Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
@@ -370,6 +370,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 5.13.0: **One of your trips** = the Days row that opens the trips; **Set the height…** = What is it?'s last row;
+**Ignore this building** = the key under a building-in-the-way warning.
 Added in 5.12.0: **Days** = the days a manual tool looks in (was **Look in** in Build the shot); **Any day of the trip…**
 = the plan card's date picker (was Any date…).
 Added in 5.1.3: **Today** = Home's day panel on a tablet (the day's light where the map is).
@@ -803,6 +805,24 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.13.0 (2026-12-08)
+Owner, with three screenshots: "It should be in the same menu, unless I change the height. Group the trips, collapsed by
+default. Make Pick the days more clear, it's a main one. I am not sure if the app is considering the subject itself as a
+barrier covering the subject, and give me an option to override the building covering." Claude's calls (not yet confirmed):
+- **The height is in What is it?**: the separate note went; the chosen line says the height in use and its source ("Tower ·
+  205 m, on the map", "Building · about 9 m, a guess (no height mapped)", "… as you set it", "looking it up…"); the other
+  kinds say their usual height; **Set the height…** (the last row) opens the height dialog.
+- **Days**: Next 2 weeks, Next 6 weeks, The coming year, the choice now when it is a trip or your own dates, **Pick the
+  days…** (with the pencil icon), and **One of your trips (N) ›**, which opens the trips in a second list. A trip's name
+  already holding a date is said alone (`Window.tripLabel`: the planner names trips "City, Jan 1 to 5").
+- **The subject was its own cover**: a building counted as the subject's own only within 15 m of the pin; Kingdom Centre's
+  pin on its plaza left its tower out of that. Now also a building within 40% of the subject's height (at most 200 m) of
+  the pin and at least 60% as tall is the subject (`Buildings.ownBuilding`, tested).
+- **Ignore this building** under Find the spot's cover warning (and on Stand here's refusal, "Ignore it"): the cover is
+  ignored for this subject (kept per ~11 m, pref `cover_ignored`), Stand here goes on, Undo in the bar; while ignored a note
+  and **Count buildings in the way again**. The viewfinder's and When's cover words are silent for it too. Not done: the
+  AI planner still judges covers for itself.
+
 ## Decisions for 5.12.0 (2026-12-08)
 Owner: "It should be more clear to set dates limits in manual planning, and when I edit a shot from AI planning the
 applicable date was outside my trip days. The Back button when opening a shot from friends gets me home, or goes back to

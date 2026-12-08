@@ -387,3 +387,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A date a trip owns stays inside the trip on every path** (2026-12-08). The edit page kept to the trip's days, but Any
   date…, Reschedule and the viewfinder's Save did not, and a shot slipped off its trip. Bound every picker and search by
   the trip, and say the days on the page.
+- **"The subject's own building" is decided by the subject's size, not a fixed few metres** (2026-12-08). The cover check
+  left out only buildings within 15 m of the pin, so Kingdom Centre (302 m, the pin on its plaza) was "hidden" by itself
+  from 2.2 km. A building near the pin and nearly as tall as the subject is the subject; and any judgement read from
+  map data (a building in the way, water) needs a way for the person to overrule it. → DevStore
+- **One value, one place** (2026-12-08). The height note said "205 m, on the map" above a menu that said "Tower · about
+  100 m": two answers to one question. The chosen line of a choice says the value in use and where it came from. → DevStore
