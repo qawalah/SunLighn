@@ -132,6 +132,13 @@ final class HomeScreen extends FrameLayout {
 
     void setInsets(int top, int bottom) {
         if (top == insetTop && bottom == insetBottom && content.getChildCount() > 0) return;
+        if (top == insetTop && content.getChildCount() > 0) {
+            // 5.10: only the foot moved (the keyboard came or went): no rebuild, so the ask box keeps its focus and words
+            insetBottom = bottom;
+            content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(),
+                    bottom + Ui.dp(getContext(), wide ? 20 : 24));
+            return;
+        }
         insetTop = top;
         insetBottom = bottom;
         build();
@@ -147,6 +154,10 @@ final class HomeScreen extends FrameLayout {
     private void build() {
         Context c = getContext();
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
+        if (askField != null) {              // 5.10: a rebuild keeps what was being typed, and the keyboard
+            askDraft = askField.getText().toString();
+            askFocused = askField.hasFocus();
+        }
         content.removeAllViews();
         target = content;
         if (wide) {
@@ -671,6 +682,10 @@ final class HomeScreen extends FrameLayout {
      * 5.0 (owner: "implement all": one question instead of four cards): what you want to shoot, in your words; the app
      * picks the mode ({@link Ask}): a landmark, a street, a city with its days, or now. The cards stay under it.
      */
+    private android.widget.EditText askField;
+    private String askDraft = "";
+    private boolean askFocused;
+
     private View askBox() {
         Context c = getContext();
         LinearLayout bar = new LinearLayout(c);
@@ -688,6 +703,20 @@ final class HomeScreen extends FrameLayout {
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         field.setContentDescription("What do you want to shoot? A landmark, a street, a city and your days, or now");
+        askField = field;
+        if (!askDraft.isEmpty()) {
+            field.setText(askDraft);
+            field.setSelection(askDraft.length());
+        }
+        if (askFocused) {
+            askFocused = false;
+            field.post(() -> {
+                field.requestFocus();
+                android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                        c.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (im != null) im.showSoftInput(field, 0);
+            });
+        }
         Runnable go = () -> {
             String w = field.getText().toString().trim();
             if (w.isEmpty()) {
@@ -697,6 +726,9 @@ final class HomeScreen extends FrameLayout {
             android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
                     c.getSystemService(Context.INPUT_METHOD_SERVICE);
             if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            askDraft = "";
+            field.setText("");
+            field.clearFocus();
             host.ask(w);
         };
         field.setOnEditorActionListener((v, a, e) -> {

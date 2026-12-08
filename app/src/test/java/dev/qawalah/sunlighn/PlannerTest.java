@@ -295,4 +295,20 @@ public class PlannerTest {
         assertTrue("not the spot on water", p.shots.get(0).spot().timeMs != wet);
         for (Spots.Spot d : p.shots.get(0).days) assertTrue("not offered again", d.timeMs != wet);
     }
+
+    /** 5.10 (owner: "it says sun while it's a moon shot"): a shot turned to the moon after planning reopens as the moon's. */
+    @Test public void aShotChangedToTheMoonReopensAsTheMoon() {
+        Planner.Idea kept = new Planner.Idea();
+        kept.name = "Big Ben";
+        kept.lat = 51.5007;
+        kept.lon = -0.1246;
+        kept.height = 96;
+        kept.moon = false;
+        Trip.Line l = new Trip.Line("m1", "Big Ben", 51.4990, -0.1300, 51.5007, -0.1246, 0);
+        l.moon = true;
+        l.timeMs = 1_797_000_000_000L;
+        Planner.fromLine(l, kept, l.timeMs - 86_400_000L, 3, new double[]{24, 120}, false);
+        assertTrue(kept.moon);
+        assertFalse(kept.behindYou);
+    }
 }

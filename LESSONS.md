@@ -11,6 +11,21 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A screen that holds a text field never rebuilds itself on an inset change.** Home rebuilt on every change of its
+  bottom inset; the keyboard is one, so the field was replaced as soon as the keyboard came up and the keyboard closed
+  ("I can't enter any text"). Only pad for the new inset; and if a rebuild must happen, carry the words and the focus
+  over. (2026-12-08) → DevStore
+- **A bar that moves pages to the front must keep the tab bar on top, and nothing that hides "what is under the top
+  page" may hide the tabs.** The message bar brought People over the tabs, then the layer under it was made invisible:
+  any message in People took the tabs away. (2026-12-08) → DevStore
+- **A key that can only refuse is not a key.** Your own guide's heart was a dimmed key that said "You cannot like your
+  own guide"; show the count instead. A Follow or Friend key that does not know the state offers what is already done:
+  each row asks the network and names the state (Following, Asked, Friends). (2026-12-08) → DevStore
+- **A form dialog stays open until its answer is in.** A taken name closed Make an account and lost what was typed,
+  password included; the dialog now keeps it and says why under the fields. (2026-12-08) → DevStore
+- **A kept copy of a thing follows the thing.** The planner kept each shot's idea; a shot turned to the moon later kept
+  the sun's idea, and its edit page said Sun. When the shot and its kept idea disagree, the shot wins. (2026-12-08)
+
 - **Keep what a picture was drawn from, not only the picture, when it is shown at more than one size.** The trips'
   covers reused the city's 3:1 banner with the sun disc baked in: on the shelf the disc started halfway down the card (the
   corner looked wrong) and on its side the card grew to half the screen. 5.2.0 keeps Claude's design and draws the skyline

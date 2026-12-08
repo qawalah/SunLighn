@@ -48,11 +48,14 @@ final class PeopleScreen extends FrameLayout {
 
     /** Back inside People: an open guide closes first. True when it did. */
     boolean back() {
-        if (guideOpen == null) return false;
-        guideOpen = null;
+        if (guideOpen != null) guideOpen = null;          // a guide closes onto the page it was opened from
+        else if (personOpen != null) personOpen = null;   // 5.10: a person's page closes onto its list
+        else return false;
         render();
         return true;
     }
+
+    private JSONObject personOpen;   // 5.10: a person's page ({handle, name}), opened by tapping them
 
     PeopleScreen(Context c, Ui.Palette p, Host host) {
         super(c);
@@ -107,6 +110,10 @@ final class PeopleScreen extends FrameLayout {
         }
         if (guideOpen != null) {
             renderGuide(guideOpen);
+            return;
+        }
+        if (personOpen != null) {
+            renderPerson(personOpen);
             return;
         }
         if (tab == 0) renderMe();
@@ -620,6 +627,16 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
         wl.setMarginStart(Ui.dp(c, 12));
         r.addView(words, wl);
+        String h = who.optString("handle");
+        if (!h.isEmpty()) {                   // 5.10 (Ali): a person opens their page; you open Me
+            View opener = r.getChildAt(0);
+            for (View v : new View[]{opener, words}) {
+                v.setClickable(true);
+                v.setOnClickListener(x -> openPerson(who));
+            }
+            words.setContentDescription("Open @" + h + "'s page");
+            Ui.pressable(words);
+        }
         if (k1 != null) {
             TextView k = key(k1, d1, r1);
             if ("Accept".equals(k1)) {                          // the one answer a request waits for
@@ -631,6 +648,161 @@ final class PeopleScreen extends FrameLayout {
         }
         if (k2 != null) r.addView(key(k2, d2, r2), keyParams());
         return r;
+    }
+
+    /** Where you stand with people (5.10): from your network, the keys a row or a person's page offers. */
+    private final class Relations {
+        final java.util.Set<String> following = new java.util.HashSet<>(), friends = new java.util.HashSet<>(),
+                askedOut = new java.util.HashSet<>(), askedIn = new java.util.HashSet<>();
+        Relations(JSONObject n) {
+            if (n == null) return;
+            fill(n, "following", following);
+            fill(n, "friends", friends);
+            fill(n, "requests_out", askedOut);
+            fill(n, "requests_in", askedIn);
+        }
+        Relations(JSONObject rel, String handle) {
+            if (rel == null) return;
+            if (rel.optBoolean("following")) following.add(handle);
+            if (rel.optBoolean("friend")) friends.add(handle);
+            if (rel.optBoolean("pending_out")) askedOut.add(handle);
+            if (rel.optBoolean("pending_in")) askedIn.add(handle);
+        }
+        private void fill(JSONObject n, String key, java.util.Set<String> into) {
+            JSONArray a = n.optJSONArray(key);
+            for (int i = 0; a != null && i < a.length(); i++) into.add(a.optJSONObject(i).optString("handle"));
+        }
+        String[] followKey(String h) {
+            return following.contains(h) ? new String[]{"Following", "You follow @" + h + ". Tap to unfollow"}
+                    : new String[]{"Follow", "Follow @" + h};
+        }
+        Runnable followAction(Context c, String h) {
+            return following.contains(h) ? () -> Social.unfollow(c, h, then("You no longer follow @" + h + "."))
+                    : () -> Social.follow(c, h, then("Following @" + h + "."));
+        }
+        String[] friendKey(String h) {
+            if (friends.contains(h)) return new String[]{"Friends", "You are friends with @" + h + ". Tap to unfriend"};
+            if (askedOut.contains(h)) return new String[]{"Asked", "You asked @" + h + " to be friends. Tap to cancel"};
+            if (askedIn.contains(h)) return new String[]{"Accept", "Accept @" + h + " as a friend"};
+            return new String[]{"Ask to be friends", "Ask @" + h + " to be friends"};
+        }
+        Runnable friendAction(Context c, String h) {
+            if (friends.contains(h)) return () -> confirm("Unfriend @" + h + "?", "Unfriend",
+                    () -> Social.unfriend(c, h, then("You are no longer friends with @" + h + ".")));
+            if (askedOut.contains(h)) return () -> Social.unfriend(c, h, then("Request to @" + h + " cancelled."));
+            if (askedIn.contains(h)) return () -> Social.befriend(c, h, then("You are friends with @" + h + "."));
+            return () -> Social.befriend(c, h, then("Asked @" + h + " to be friends: they see it in Friends."));
+        }
+    }
+
+    private void confirm(String question, String yes, Runnable go) {
+        new android.app.AlertDialog.Builder(getContext()).setMessage(question)
+                .setPositiveButton(yes, (d, w) -> go.run()).setNegativeButton("Cancel", null).show();
+    }
+
+    private void openPerson(JSONObject who) {
+        if (who.optString("handle").equals(Social.handle(getContext()))) {     // yourself: Me
+            tab = 0;
+            prefs.edit().putInt("people_tab", tab).apply();
+            personOpen = null;
+        } else personOpen = who;
+        body.post(() -> scroll.scrollTo(0, 0));
+        render();
+    }
+
+    /**
+     * A person's page (5.10, Ali: "I can't open anyone's profile"): Back, their cover (disc, name, @handle, line, figures),
+     * where you stand with them as two keys, then their guides (public, and friends-only once friends), and Block.
+     */
+    private void renderPerson(JSONObject who) {
+        Context c = getContext();
+        String handle = who.optString("handle");
+        LinearLayout up = row();
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").small();
+        back.setOnClickListener(v -> back());
+        up.addView(back);
+        TextView t = Ui.text(c, "@" + handle, 17, 600, p.text);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.setMarginStart(Ui.dp(c, 4));
+        up.addView(t, tl);
+        add(up, 10);
+        loading();
+        final int gen = generation;
+        Social.profile(c, handle, (error, json, cached) -> {
+            if (gen != generation) return;
+            body.removeViewAt(body.getChildCount() - 1);
+            if (!status(error, json, cached)) return;
+            JSONObject pr = (JSONObject) json;
+            FrameLayout card = coverBox(16);
+            card.addView(new CornerDisc(c, p.moon() ? p.violet : p.amber, 0.62f),
+                    new FrameLayout.LayoutParams(Ui.dp(c, 120), Ui.dp(c, 120), Gravity.END | Gravity.TOP));
+            LinearLayout in = new LinearLayout(c);
+            in.setOrientation(LinearLayout.VERTICAL);
+            int pad = Ui.dp(c, 20);
+            in.setPadding(pad, pad, pad, pad);
+            String name = pr.optString("name", who.optString("name"));
+            in.addView(avatar(name, 64, false));
+            TextView nm = Ui.text(c, name, 28, 700, p.text);
+            nm.setMaxLines(2);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+            nl.topMargin = Ui.dp(c, 16);
+            in.addView(nm, nl);
+            in.addView(Ui.text(c, "@" + handle, 15, 500, p.muted));
+            String bio = pr.optString("bio");
+            if (!bio.isEmpty()) {
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+                bl.topMargin = Ui.dp(c, 12);
+                in.addView(Ui.text(c, bio, 15, 400, p.text), bl);
+            }
+            Relations rel = new Relations(pr.optJSONObject("relation"), handle);
+            LinearLayout keys = row();
+            String[] f = rel.followKey(handle), fr = rel.friendKey(handle);
+            TextView k1 = key(f[0], f[1], rel.followAction(c, handle));
+            TextView k2 = key(fr[0], fr[1], rel.friendAction(c, handle));
+            if ("Accept".equals(fr[0])) {
+                k2.setTextColor(p.ink);
+                k2.setTypeface(Ui.font(c, 700));
+                k2.setBackground(Ui.shape(c, p.accent, 0, p.keyRadius(), false));
+            }
+            keys.addView(k1);
+            keys.addView(k2, keyParams());
+            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+            kl.topMargin = Ui.dp(c, 16);
+            in.addView(keys, kl);
+            JSONObject st = pr.optJSONObject("stats");
+            if (st != null) {
+                LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+                sl.topMargin = Ui.dp(c, 16);
+                in.addView(Ui.text(c, plural(st.optInt("guides"), "guide") + " · " + plural(st.optInt("followers"), "follower")
+                        + " · " + plural(st.optInt("friends"), "friend"), 14, 500, p.muted), sl);
+            }
+            card.addView(in, new FrameLayout.LayoutParams(-1, -2));
+            add(card, 12);
+            final int gen2 = generation;
+            Social.personGuides(c, handle, (e2, j2, c2) -> {
+                if (gen2 != generation) return;
+                if (j2 instanceof JSONArray) {
+                    JSONArray list = (JSONArray) j2;
+                    heading("Guides" + (list.length() > 0 ? " · " + list.length() : ""));
+                    if (list.length() == 0) add(Ui.text(c, rel.friends.contains(handle) ? "No guides yet."
+                            : "No public guides yet. Friends also see friends-only ones.", 14, false, p.muted), 6);
+                    for (int i = 0; i < list.length(); i++) guide(list.optJSONObject(i), false);
+                } else if (e2 != null) status(e2, null, false);
+                TextView block = key("Block", "Block @" + handle, () -> confirm("Block @" + handle
+                        + "? You stop following each other and are no longer friends.", "Block", () -> Social.block(c, handle, (er, js, ca) -> {
+                    if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+                    else {
+                        host.say("Blocked @" + handle + ".");
+                        personOpen = null;
+                    }
+                    render();
+                })));
+                LinearLayout br = row();
+                br.addView(block);
+                add(br, 28);
+            });
+        });
     }
 
     // ---- Find ----
@@ -677,13 +849,21 @@ final class PeopleScreen extends FrameLayout {
                 body.removeViewAt(body.getChildCount() - 1);
                 if (!status(error, json, cached)) return;
                 JSONArray list = (JSONArray) json;
-                if (list.length() == 0) add(Ui.text(c, "Nobody with that handle.", 14, false, p.muted), 6);
-                for (int i = 0; i < list.length(); i++) {
-                    JSONObject h = list.optJSONObject(i);
-                    String handle = h.optString("handle");
-                    person(h, "Follow", "Follow @" + handle, () -> Social.follow(c, handle, then("Following @" + handle + ".")),
-                            "Friend", "Ask @" + handle + " to be friends", () -> Social.befriend(c, handle, then("Asked @" + handle + ".")));
+                if (list.length() == 0) {
+                    add(Ui.text(c, "Nobody with that handle.", 14, false, p.muted), 6);
+                    return;
                 }
+                // 5.10 (Ali): each row says where you stand with them (Following, Asked, Friends), from your network
+                Social.network(c, (e2, j2, c2) -> {
+                    if (gen != generation) return;
+                    Relations rel = new Relations(j2 instanceof JSONObject ? (JSONObject) j2 : null);
+                    for (int i = 0; i < list.length(); i++) {
+                        JSONObject h = list.optJSONObject(i);
+                        String handle = h.optString("handle");
+                        String[] fk = rel.followKey(handle), fr = rel.friendKey(handle);
+                        person(h, fk[0], fk[1], rel.followAction(c, handle), fr[0], fr[1], rel.friendAction(c, handle));
+                    }
+                });
             });
             return;
         }
@@ -825,29 +1005,28 @@ final class PeopleScreen extends FrameLayout {
         k.setMinimumHeight(Ui.dp(c, 48));
         k.setMinimumWidth(Ui.dp(c, 48));
         k.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 4), 0);
-        k.setClickable(true);
-        Ui.pressable(k);
+        boolean mine = g.optString("authorHandle").equals(Social.handle(c));
+        if (!mine) {                       // 5.10: your own guide's likes are a count, not a key that refuses
+            k.setClickable(true);
+            Ui.pressable(k);
+        }
         ImageView heart = new ImageView(c);
         TextView count = Ui.text(c, "", 13, 600, p.text);
         k.addView(heart, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
         cl.setMarginStart(Ui.dp(c, 6));
         k.addView(count, cl);
-        boolean mine = g.optString("authorHandle").equals(Social.handle(c));
         Runnable paint = () -> {
             boolean on = g.optBoolean("liked");
             heart.setImageDrawable(Ui.icon(c, Ui.Icon.HEART, on ? p.accent : p.muted));
             count.setText(String.valueOf(g.optInt("likes")));
             count.setTextColor(on ? p.text : p.muted);
-            k.setContentDescription((on ? "Unlike" : "Like") + " the guide " + g.optString("title") + ", " + plural(g.optInt("likes"), "like"));
+            k.setContentDescription(mine ? plural(g.optInt("likes"), "like")
+                    : (on ? "Unlike" : "Like") + " the guide " + g.optString("title") + ", " + plural(g.optInt("likes"), "like"));
         };
         paint.run();
-        k.setAlpha(mine ? 0.5f : 1f);
+        if (mine) return k;
         k.setOnClickListener(v -> {
-            if (mine) {
-                host.say("You cannot like your own guide.");
-                return;
-            }
             boolean wasLiked = g.optBoolean("liked");
             Social.Answer done = (error, json, cached) -> {
                 if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error);

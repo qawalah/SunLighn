@@ -1292,7 +1292,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (int i = 0; i < root.getChildCount(); i++) {
             View v = root.getChildAt(i);
             if (i < top) {
-                if (v.getVisibility() == View.VISIBLE && v != sideKeys) {   // the keys show or hide by the map's room
+                if (v.getVisibility() == View.VISIBLE && v != sideKeys && v != tabs) {   // the keys show or hide by the map's room; 5.10: never the tabs
                     v.setVisibility(View.INVISIBLE);
                     underPage.add(v);
                 }
@@ -1399,6 +1399,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         snack.setVisibility(View.VISIBLE);
         snack.bringToFront();
         for (View over : new View[]{trip, people, planner, settings, search, compose, frame, tutorial}) if (over != null) over.bringToFront();
+        if (tabsShown) tabs.bringToFront();       // 5.10 (Ali): the pages came over the tabs, which were then hidden under them
         if (frame != null || trip != null || people != null || planner != null || search != null || compose != null) snack.bringToFront();   // said from those screens
         placeSnack();
         hideUnderPages();                          // the order changed: what is under the top page now

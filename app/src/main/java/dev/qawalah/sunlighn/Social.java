@@ -631,6 +631,9 @@ final class Social {
 
     static void profile(Context c, String handle, Answer cb) { get(c, "/api/people/" + enc(handle), cb); }
 
+    /** A person's guides you may see (5.10): public ones, and friends-only ones once you are friends. */
+    static void personGuides(Context c, String handle, Answer cb) { get(c, "/api/people/" + enc(handle) + "/guides", cb); }
+
     static void me(Context c, Answer cb) { get(c, "/api/me", cb); }
 
     static void network(Context c, Answer cb) { get(c, "/api/me/network", cb); }

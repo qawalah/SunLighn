@@ -48,7 +48,7 @@ final class Presets {
             LinearLayout tile = new LinearLayout(c);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 6));
-            tile.setBackground(Ui.shape(c, p.panel, k == on ? p.accent : p.line, 16, false));
+            tile.setBackground(Ui.shape(c, p.panel, k == on ? (moon ? p.violet : p.amber) : p.line, 16, false));
             View pic = picture(c, p, moon, k);
             pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             tile.addView(pic, new LinearLayout.LayoutParams(-1, Ui.dp(c, 56)));
@@ -74,7 +74,7 @@ final class Presets {
      * horizon, the subject and the body where the preset puts it.
      */
     static View picture(Context c, Ui.Palette p, boolean moon, int k) {
-        final int ink = p.text, line = p.line, body = p.accent, bg = p.panel;
+        final int ink = p.text, line = p.line, body = moon ? p.violet : p.amber, bg = p.panel;   // the shot's body, not the app's accent
         return new View(c) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas cv) {

@@ -23,6 +23,14 @@ final class People {
     void routes(Javalin web) {
         web.get("/api/people", this::search);
         web.get("/api/people/{handle}", ctx -> ctx.json(profile(target(ctx, app.viewer(ctx), false), app.viewer(ctx))));
+        web.get("/api/people/{handle}/guides", ctx -> {     // 5.10: a person's page in the app shows their guides
+            String viewer = app.viewer(ctx);
+            Store.Account t = target(ctx, viewer, false);
+            boolean friend = viewer != null && store.areFriends(viewer, t.id);
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Store.Guide g : store.seenBy(t.id, viewer, friend, app.holdBefore())) out.add(app.describe(g, viewer));
+            ctx.json(out);
+        });
         web.post("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> store.follow(me.id, t.id, true)));
         web.delete("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> store.follow(me.id, t.id, false)));
         web.post("/api/people/{handle}/friend", ctx -> {

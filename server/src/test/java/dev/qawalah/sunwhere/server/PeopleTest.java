@@ -191,4 +191,19 @@ class PeopleTest {
         assertTrue(refused >= 5, "refused " + refused);
         assertNotNull(b);
     }
+
+    @Test
+    void aPersonsGuidesShowByLevel() throws Exception {
+        String a = account("amal"), b = account("basim"), c = account("chadi");
+        assertEquals(201, call("PUT", "/api/guides/guide-0101", a, guide("public")).status());
+        assertEquals(201, call("PUT", "/api/guides/guide-0102", a, guide("friends")).status());
+        assertEquals(201, call("PUT", "/api/guides/guide-0103", a, guide("link")).status());
+        assertEquals(1, call("GET", "/api/people/amal/guides", null, null).j().size());     // a stranger, signed out
+        assertEquals(1, call("GET", "/api/people/amal/guides", c, null).j().size());        // not a friend
+        call("POST", "/api/people/amal/friend", b, null);
+        call("POST", "/api/people/basim/friend", a, null);                                 // both asking is accepting
+        assertEquals(2, call("GET", "/api/people/amal/guides", b, null).j().size());        // a friend: friends-level too
+        assertEquals(3, call("GET", "/api/people/amal/guides", a, null).j().size());        // yourself: every one
+        assertEquals(404, call("GET", "/api/people/nobody/guides", a, null).status());
+    }
 }

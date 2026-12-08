@@ -209,6 +209,11 @@ final class PlannerScreen extends FrameLayout {
 
     /** Back: from the plan or a question, the form (kept); from the form, out. True when it stepped back here. */
     boolean back() {
+        if (stage == FORM && editing && plan != null) {           // 5.10: a trip's form goes back to its plan
+            stage = PLAN;
+            render();
+            return true;
+        }
         if (stage == FORM) return false;
         // 4.28.4 (audit: Back while the plan was being made dropped it without a word): asked first
         if (stage == WORKING) {
@@ -569,7 +574,12 @@ final class PlannerScreen extends FrameLayout {
         row.addView(s, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView change = Ui.smallButton(c, p, "Change");
         change.setContentDescription("Change the form");
-        change.setOnClickListener(v -> back());
+        change.setOnClickListener(v -> {                    // 5.10: the form, whether the plan is new or a trip's
+            generation++;
+            stage = FORM;
+            render();
+            scroll.scrollTo(0, 0);
+        });
         row.addView(change);
         add(row, 6);
         Trip.TripDef again = editing ? replacing(c) : null;
@@ -1231,9 +1241,26 @@ final class PlannerScreen extends FrameLayout {
      * shots using AI"): the trip's shots as the plan, each with its keys (Another day, Sunset / Sunrise, Height, Remove);
      * Change it by asking adds or changes shots with Claude; Save the changes keeps each shot's id.
      */
+    /** The city a trip is in: its shots' city most named, else its name without the dates ("Dubai, Dec 2 to 4" is Dubai). */
+    static String tripCity(Context c, Trip.TripDef t) {
+        java.util.Map<String, Integer> n = new java.util.HashMap<>();
+        String best = null;
+        for (Trip.Line l : Trip.loadLines(c)) {
+            if (!Trip.holds(t, l) || l.city == null || l.city.trim().isEmpty()) continue;
+            int k = n.merge(l.city.trim(), 1, Integer::sum);
+            if (best == null || k > n.get(best)) best = l.city.trim();
+        }
+        if (best != null) return best;
+        String name = t.name == null ? "" : t.name.trim();
+        int comma = name.indexOf(',');
+        return comma > 0 ? name.substring(0, comma).trim() : name;
+    }
+
     private void openTrip(Trip.TripDef t) {
         Context c = getContext();
         List<Cameras.Camera> cams = Cameras.load(c);
+        // 5.10 (owner: the plan of a Dubai trip said "Marakesh", the city last typed in the form): the trip's own city
+        city = tripCity(c, t);
         Planner.Request r = new Planner.Request();
         r.city = city.trim();
         r.days = t.days;
@@ -1276,6 +1303,12 @@ final class PlannerScreen extends FrameLayout {
         days = t.days;
         editing = true;
         stage = PLAN;
+        // 5.10 (owner: "it doesn't start from beginning"): a trip with nothing to change opens on the form, its city and
+        // days filled in, every choice open
+        if (pl.shots.isEmpty() && pl.leftOut.isEmpty()) {
+            plan = null;
+            stage = FORM;
+        }
         // 4.21: the trip's Edit key on one shot opens that shot's edit page straight away
         String one = prefs.getString("plan_edit_shot", null);
         if (one != null) {

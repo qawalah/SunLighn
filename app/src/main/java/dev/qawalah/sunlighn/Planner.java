@@ -493,6 +493,15 @@ final class Planner {
         double[] later = l.moon ? Astro.moon(l.timeMs + 600000, l.subLat, l.subLon) : Astro.sun(l.timeMs + 600000, l.subLat, l.subLon);
         boolean rises = later[1] > at[1];
         Idea i = kept;
+        if (i != null && (i.moon != l.moon || i.behindYou != (l.mode == 1))) {
+            // 5.10 (owner: "it says sun while it's a moon shot"): the shot was changed after it was planned (the other body
+            // on Your shot or in the viewfinder, Replace it); the shot itself is the truth, the kept idea follows it
+            i.moon = l.moon;
+            i.behindYou = l.mode == 1;
+            i.lo = Math.max(0, at[1] - 1);
+            i.hi = Math.max(i.lo + 0.5, at[1] + 1);
+            i.light = rises ? Spots.RISES : Spots.SETS;
+        }
         if (i == null) {
             i = new Idea();
             i.name = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name;

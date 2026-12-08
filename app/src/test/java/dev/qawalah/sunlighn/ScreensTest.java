@@ -322,6 +322,35 @@ public class ScreensTest {
     }
 
     /** The app opens on Home: two tools, simplest first (3.6: Where to stand is part of Build the shot). */
+    /** 5.10 (owner: "the keyboard keeps disappearing"): the keyboard moving Home's foot keeps the ask box and its words. */
+    @Test public void askBoxSurvivesTheKeyboard() throws Exception {
+        goHome();
+        HomeScreen home = findHome(root());
+        assertNotNull(home);
+        android.widget.EditText field = firstField(home);
+        assertNotNull(field);
+        field.setText("Big Ben at sun");
+        home.setInsets(0, 900);                 // the keyboard came up
+        idle();
+        assertTrue(field == firstField(home));  // not rebuilt: the field and its focus stay
+        assertEquals("Big Ben at sun", field.getText().toString());
+        home.setInsets(40, 900);                // a rebuild all the same keeps the words
+        idle();
+        assertEquals("Big Ben at sun", firstField(home).getText().toString());
+    }
+
+    private HomeScreen findHome(View v) {
+        if (v instanceof HomeScreen) return (HomeScreen) v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                HomeScreen h = findHome(g.getChildAt(i));
+                if (h != null) return h;
+            }
+        }
+        return null;
+    }
+
     @Test public void opensOnHome() throws Exception {
         fresh(null, null, null);
         assertNotNull(byDescription("Line up a street"));
@@ -1749,8 +1778,12 @@ public class ScreensTest {
                             + "\"friends\":[{\"handle\":\"bader\",\"name\":\"Bader\"}],"
                             + "\"requests_in\":[{\"handle\":\"dina\",\"name\":\"Dina\"}],\"requests_out\":[],\"blocked\":[]}")
                     .on("POST /api/people/dina/friend", 200, "{\"state\":\"friends\"}")
-                    .on("GET /api/people?q=om", 200, "[{\"handle\":\"omar\",\"name\":\"Omar\"}]")
-                    .on("POST /api/people/omar/follow", 204, "")
+                    .on("GET /api/people?q=om", 200, "[{\"handle\":\"omar\",\"name\":\"Omar\"},{\"handle\":\"omran\",\"name\":\"Omran\"}]")
+                    .on("POST /api/people/omran/follow", 204, "")
+                    .on("GET /api/people/omran", 200, "{\"handle\":\"omran\",\"name\":\"Omran\",\"bio\":\"Moonrises\","
+                            + "\"stats\":{\"guides\":0,\"followers\":2,\"friends\":0},\"relation\":{\"self\":false}}")
+                    .on("GET /api/people/omran/guides", 200, "[]")
+                    .on("POST /api/people/omran/friend", 200, "{\"state\":\"pending\"}")
                     .on("GET /api/feed", 200, "[]")
                     .on("GET /api/cities", 200, "[{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
             signedInAs("Sara", srv.url());
@@ -1780,10 +1813,26 @@ public class ScreensTest {
             field.setText("om");
             click(byDescription("Search people"));
             waitFor("@omar");
-            click(byDescription("Follow @omar"));
-            for (int i = 0; i < 100 && !srv.saw("POST /api/people/omar/follow"); i++) { Thread.sleep(20); idle(); }
-            assertTrue(srv.saw("POST /api/people/omar/follow"));
+            waitForDescription("Follow @omran");                         // 5.10: the rows say where you stand
+            assertNotNull(byDescription("You follow @omar. Tap to unfollow"));
+            assertNotNull(byDescription("Ask @omran to be friends"));
+            click(byDescription("Follow @omran"));
+            for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/follow"); i++) { Thread.sleep(20); idle(); }
+            assertTrue(srv.saw("POST /api/people/omran/follow"));
             shot("22-people-find");
+            waitForDescription("Open @omran's page");                    // 5.10 (Ali): a person opens their page
+            click(byDescription("Open @omran's page"));
+            waitForPrefix("Moonrises");
+            waitForPrefix("No public guides yet");
+            assertNotNull(byDescription("Block @omran"));
+            shot("22b-people-person");
+            click(byDescription("Ask @omran to be friends"));
+            for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/friend"); i++) { Thread.sleep(20); idle(); }
+            assertTrue(srv.saw("POST /api/people/omran/friend"));
+            assertTrue(byDescription("People").isShown());                // the tabs stay after the bar spoke (Ali)
+            act.onBackPressed();
+            idle();
+            waitFor("@omar");                                             // Back: the list it was opened from
         } finally {
             srv.stop();
         }

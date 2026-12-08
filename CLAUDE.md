@@ -291,6 +291,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Both (4.10: the other body too, in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (the clock: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
+| A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -356,6 +357,7 @@ other end.
 | Home | Leaves the app (the system default for the first screen) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
+| People, a person's page (5.10) | Back to the list it was opened from (a guide opened from it closes onto it first); the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
 Entering Build the shot or Find the spot sets You aside (they exist to find it): "Stand here" places a new You,
@@ -795,6 +797,29 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.10.0 (2026-12-08)
+Owner, with four phone screenshots: "it says sun while it's a moon shot; Change is broken; when the AI planner starts from
+a trip it doesn't start from the beginning and you can't change the pre-selected settings; What do you want to shoot is
+broken, the keyboard keeps disappearing; and fix the findings from Ali's run for the social features". Claude's calls (not
+yet confirmed):
+- **A moon shot's edit page says Moon**: when a saved shot and the idea kept for it disagree (body, side), the shot wins
+  (`Planner.fromLine`); the four ready-made pictures take the shot's body colour, not the app's accent (`Presets`).
+- **The planner from a trip**: **Change** (the form) works again: it called Back, which does nothing on a trip's plan;
+  Back from that form returns to the plan. The form names the trip's own city (`PlannerScreen.tripCity`), not the city
+  typed last; a trip with nothing to plan opens on the form.
+- **Home's ask box keeps the keyboard**: the keyboard changes Home's bottom inset, and every inset change rebuilt Home,
+  replacing the field. Now only the padding follows the foot; a rebuild for any other reason keeps the words and the focus.
+- **People, from Ali's run** (5.7.1 report): a **person's page** (a tap on anyone's row: their cover, line, figures, Follow /
+  Following and Ask to be friends / Asked / Friends / Accept, their guides, Block; you open Me), over a new server call
+  `GET /api/people/{handle}/guides` (public guides; friends-only ones for a friend; all for yourself); **Find's rows say where
+  you stand** (from your network); **Friend is "Ask to be friends"**, then "Asked" (a tap cancels); Unfriend and Block ask
+  first; **the tab bar stays** (the message bar had brought the page over the tabs and the tabs were hidden under it);
+  **Make an account keeps what was typed** on a taken name or a short password and says why in the dialog, and asks
+  before making an account with no email ("a forgotten password cannot be reset"); **your own guide's heart is a count**.
+- Left for the owner: shots belong to the phone, not the account (Ali's last finding).
+- **Redeploy the server** for the person's guides (the page shows "Guides" empty with an older server). The server tests
+  could not run here (Maven Central refused the session, 429); the server code compiled.
+
 ## Decisions for 5.9.0 (2026-12-07)
 Owner: "use impeccable to animate the Home screen too" (after the planner's 5.7.2 scene). Claude's calls (not yet confirmed):
 - **One entrance, once a launch** (`HomeScreen.entrance`, `pose`): the cover's disc swings down into its corner from past the

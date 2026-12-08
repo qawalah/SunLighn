@@ -398,30 +398,63 @@ final class SettingsSheet extends FrameLayout {
         mail.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         mail.setHint("Email, to reset the password (optional)");
         if (!recover) w.addView(mail);
-        dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
+        TextView problem = Ui.text(c, "", 14, 500, p.bad);   // 5.10: what went wrong, said in the dialog, which stays open
+        problem.setVisibility(android.view.View.GONE);
+        problem.setPadding(0, Ui.dp(c, 8), 0, 0);
+        w.addView(problem);
+        android.app.AlertDialog dlg = dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
                 .setMessage(recover ? null : "A name and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
                 .setView(w)
-                .setPositiveButton(recover ? "Sign in" : "Make it", (d, i) -> {
-                    String n = name.getText().toString().trim();
-                    if (!Social.validName(n)) {
-                        android.widget.Toast.makeText(c, "A name is 2 to 30 letters, digits, spaces, dots or dashes.", android.widget.Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    String pw = code.getText().toString();
-                    if (!recover && pw.length() < 8) {
-                        android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    Social.Done done = (err, extra) -> onMain(() -> {
-                        if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
-                        else if (extra != null) showRecovery(c, extra);
-                        build();
-                    });
-                    if (recover) Social.recover(c, n, pw, done);
-                    else Social.signUp(c, n, pw, mail.getText().toString(), done);
-                })
+                .setPositiveButton(recover ? "Sign in" : "Make it", null)
                 .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
                 .setNegativeButton("Cancel", null).show();
+        android.widget.Button go = dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+        // 5.10 (Ali): a taken name, a short password or no network kept nothing: the dialog closed and the words went.
+        // Now it stays open with what was typed, and says why under the fields.
+        Runnable[] send = new Runnable[1];
+        send[0] = () -> {
+            String n = name.getText().toString().trim();
+            java.util.function.Consumer<String> say = words -> {
+                problem.setText(words);
+                problem.setVisibility(android.view.View.VISIBLE);
+                go.setEnabled(true);
+            };
+            if (!Social.validName(n)) {
+                say.accept("A name is 2 to 30 letters, digits, spaces, dots or dashes.");
+                return;
+            }
+            String pw = code.getText().toString();
+            if (!recover && pw.length() < 8) {
+                say.accept("A password is 8 or more characters.");
+                return;
+            }
+            go.setEnabled(false);
+            problem.setText(recover ? "Signing in\u2026" : "Making it\u2026");
+            problem.setVisibility(android.view.View.VISIBLE);
+            Social.Done done = (err, extra) -> onMain(() -> {
+                if (err != null) {
+                    say.accept(err);
+                    return;
+                }
+                dlg.dismiss();
+                if (extra != null) showRecovery(c, extra);
+                build();
+            });
+            if (recover) Social.recover(c, n, pw, done);
+            else Social.signUp(c, n, pw, mail.getText().toString(), done);
+        };
+        go.setOnClickListener(v -> {
+            if (!recover && mail.getText().toString().trim().isEmpty() && Social.validName(name.getText().toString().trim())
+                    && code.getText().length() >= 8) {
+                // 5.10 (Ali): without an email a forgotten password is the end of the account: said before, not after
+                dialog(c).setTitle("No email?")
+                        .setMessage("Without an email, a forgotten password cannot be reset and the account and its guides are lost. You can add one later in Settings.")
+                        .setPositiveButton("Make it without", (d, i) -> send[0].run())
+                        .setNegativeButton("Add an email", (d, i) -> mail.requestFocus()).show();
+                return;
+            }
+            send[0].run();
+        });
     }
 
     /** 5.6: the email on the account, so a forgotten password can be reset by mail. */

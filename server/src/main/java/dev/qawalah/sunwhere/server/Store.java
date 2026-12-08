@@ -481,6 +481,14 @@ final class Store {
                 + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT 100", owner, holdUntilCreatedBefore);
     }
 
+    /** A person's guides another sees (5.10, People's profile page): public ones, and friends-level ones for a friend. */
+    List<Guide> seenBy(String owner, String viewer, boolean friend, long holdUntilCreatedBefore) {
+        if (owner.equals(viewer)) return mine(owner);
+        String levels = friend ? "g.level IN ('public','friends')" : "g.level='public'";
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.owner=? AND " + levels + " AND g.hidden=0 AND a.banned=0 AND a.created<=?"
+                + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT 100", owner, holdUntilCreatedBefore);
+    }
+
     /** Every guide a person made, any level, newest first (their own list: People, Me). */
     List<Guide> mine(String owner) {
         return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.owner=? ORDER BY g.updated DESC LIMIT 100", owner);

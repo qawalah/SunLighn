@@ -541,7 +541,7 @@ public final class App {
 
     // ------------------------------------------------------------------ small things
 
-    private long holdBefore() { return Store.now() - cfg.holdSeconds; }
+    long holdBefore() { return Store.now() - cfg.holdSeconds; }
 
     private void writeLimit(Store.Account a) {
         if (!limits.allow("write:" + a.id, 300, DAY)) throw ApiError.tooMany();
