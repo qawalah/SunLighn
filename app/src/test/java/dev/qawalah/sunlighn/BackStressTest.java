@@ -327,6 +327,7 @@ public class BackStressTest {
         click(describedFrom("Silhouette"));
         click(find("Farther"));
         back();
+        waitUntil(this::inBook, 15000);                 // the book may still be working its shots out
         assertTrue("Back from the edit page: the book; planner " + inPlanner() + ", texts " + shownTexts(), inBook());
         assertEquals("nothing was saved", before, shotTime());
         click(byDescription("Edit Big Ben"));

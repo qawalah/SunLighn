@@ -20,6 +20,11 @@ public final class Config {
     /** Resend (resend.com) key and the From address for password reset mail; without them reset says it is not set up. */
     public String resendKey = "";
     public String mailFrom = "SunWhere <onboarding@resend.dev>";
+    /** Server 0.4: the owner's Anthropic key (a Fly secret); without it /api/claude says it is not set up. */
+    public String anthropicKey = "";
+    public String claudeUrl = "https://api.anthropic.com";
+    /** Claude requests a day: per account, per address without one, and for everyone together. */
+    public int claudePerAccount = 60, claudePerAddress = 20, claudePerDay = 600;
 
     public static Config fromEnv() {
         Config c = new Config();
@@ -31,6 +36,11 @@ public final class Config {
         c.trustProxy = "true".equalsIgnoreCase(env("TRUST_PROXY", "false"));
         c.resendKey = env("RESEND_API_KEY", "");
         c.mailFrom = env("MAIL_FROM", c.mailFrom);
+        c.anthropicKey = env("ANTHROPIC_API_KEY", "");
+        c.claudeUrl = trimSlash(env("CLAUDE_URL", c.claudeUrl));
+        c.claudePerAccount = intEnv("CLAUDE_PER_ACCOUNT", c.claudePerAccount);
+        c.claudePerAddress = intEnv("CLAUDE_PER_ADDRESS", c.claudePerAddress);
+        c.claudePerDay = intEnv("CLAUDE_PER_DAY", c.claudePerDay);
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);
         return c;
     }

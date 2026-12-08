@@ -101,6 +101,9 @@ public final class App {
         });
 
         web.get("/healthz", ctx -> ctx.result("ok"));
+        // Server 0.4: Claude for the app, with the owner's key kept here (Claude.java)
+        Claude claude = new Claude(cfg, limits, json);
+        web.post("/api/claude/v1/messages", ctx -> claude.messages(ctx, viewer(ctx), ip(ctx)));
         web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
         web.get("/sitemap.xml", this::sitemap);
 

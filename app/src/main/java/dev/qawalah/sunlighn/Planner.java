@@ -1148,7 +1148,7 @@ final class Planner {
     /** One request to Claude, on this thread. */
     static Answer ask(String apiKey, Request r) throws JSONException {
         if (fake != null) return fake.answer(r);
-        AnthropicClient client = AnthropicOkHttpClient.builder().apiKey(apiKey).build();
+        AnthropicClient client = Covers.client(apiKey);
         try {
             MessageCreateParams params = MessageCreateParams.builder()
                     .model(Covers.CLAUDE_MODEL)
@@ -1181,7 +1181,7 @@ final class Planner {
      */
     static String debugAsk(String apiKey, String context, List<String[]> history, String question) {
         if (fake != null) return "(test) " + question;
-        AnthropicClient client = AnthropicOkHttpClient.builder().apiKey(apiKey).build();
+        AnthropicClient client = Covers.client(apiKey);
         try {
             MessageCreateParams.Builder b = MessageCreateParams.builder()
                     .model(Covers.CLAUDE_MODEL)

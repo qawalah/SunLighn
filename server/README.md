@@ -22,6 +22,8 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `PUBLIC_URL` | `http://localhost:8080` | the address people reach it by (links, og:image, sitemap) |
 | `APP_LINK` | the existing share page | the page that opens a shot in the app |
 | `ADMIN_TOKEN` | empty (admin off) | header `X-Admin-Token` for hide / unhide |
+| `ANTHROPIC_API_KEY` | empty (Claude off) | the owner's Anthropic key: the app asks Claude through `/api/claude` (0.4) |
+| `CLAUDE_PER_ACCOUNT`, `CLAUDE_PER_ADDRESS`, `CLAUDE_PER_DAY` | 60, 20, 600 | Claude requests a day: per signed-in account, per address without one, for everyone together |
 | `RESEND_API_KEY`, `MAIL_FROM` | empty (reset by email off) | password reset mail through resend.com; `MAIL_FROM` like `SunWhere <hello@yourdomain.com>` on a domain verified there |
 | `TRUST_PROXY` | false | true behind Fly or any proxy: the client's address comes from `Fly-Client-IP` / `X-Forwarded-For` |
 | `HOLD_SECONDS` | 600 | a new account's listed guides show in city pages after this long |
@@ -66,6 +68,13 @@ Accounts have no email: `POST /api/accounts {name}` gives a **token** (kept on t
 | `DELETE /api/me` | the account, its guides and media, gone |
 | `GET /`, `/c/{city}`, `/g/{id}`, `/g/{id}/card.png`, `/sitemap.xml` | the web pages |
 | `POST /api/admin/guides/{id}/hide` and `/unhide` | with `X-Admin-Token` |
+
+## Claude (server 0.4)
+
+`POST /api/claude/v1/messages` takes the Anthropic Messages API's own body (the app's SDK only changes its base address)
+and forwards it with `ANTHROPIC_API_KEY`; the key never leaves the server. A token (`Authorization: Bearer`) counts against
+the account's day, else the address's. Only `claude-*` models, no streaming, `max_tokens` at most 16000. An answer that
+takes over 20 s comes as 200 with spaces before the JSON, so Fly's proxy keeps the connection open.
 
 ## People (server 0.2)
 

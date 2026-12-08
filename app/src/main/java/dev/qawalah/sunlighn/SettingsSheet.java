@@ -278,13 +278,13 @@ final class SettingsSheet extends FrameLayout {
     private void addCovers(Context c) {
         nextColumn();
         card("Claude");
-        boolean has = !Covers.key(c, Covers.CLAUDE).isEmpty();
+        boolean has = !Covers.ownKey(c).isEmpty();
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
         key.setContentDescription(has ? "Change the Anthropic key" : "Enter the Anthropic key");
         key.setOnClickListener(v -> Covers.askKey(c, p, this::build, false));
-        row(key, "The Anthropic key", "Your own Anthropic API key, kept only on this phone and sent only to Anthropic. The AI "
-                + "planner and City covers use it, and spend a little of its credit (not a chat plan): a plan, or about "
-                + "2 US cents a city cover.");
+        row(key, "Your own key (optional)", "Without a key, the AI planner and City covers ask Claude through SunWhere's "
+                + "server, a few times a day. Your own Anthropic API key has no such limit: it is kept only on this phone, "
+                + "sent only to Anthropic, and spends a little of its credit (not a chat plan).");
         if (has) {
             TextView clear = Ui.button(c, p, "Remove the key", false);
             clear.setOnClickListener(v -> {

@@ -462,8 +462,8 @@ final class PlannerScreen extends FrameLayout {
         go.setOnClickListener(v -> start(null));
         add(go, 16);
         // 4.15: one note under the key (each was a line of its own); the rest is in its bubble
-        add(Ui.note(c, p, Ui.Icon.INFO, "Sent to Anthropic: the city, the days, the camera, your words and your plans, never "
-                + "where you are. Claude picks the places; every time and spot is worked out by the app. The microphones use "
+        add(Ui.note(c, p, Ui.Icon.INFO, (Covers.ownKey(c).isEmpty() ? "Sent to Anthropic through SunWhere's server: " : "Sent to Anthropic: ")
+                + "the city, the days, the camera, your words and your plans, never where you are. Claude picks the places; every time and spot is worked out by the app. The microphones use "
                 + "your phone's voice typing; the speaker key reads the plan aloud."), 12);
     }
 

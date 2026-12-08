@@ -80,8 +80,34 @@ final class Covers {
         lastError = null;
     }
 
+    /**
+     * The key Claude is asked with: your own when one is kept here, else SunWhere's server (5.17, owner: "embed the api
+     * key into the app"; a key inside a public app is taken, so the owner's stays a secret on the server, which asks
+     * Claude for the app). Never empty for Claude: pass it to {@link #client}.
+     */
     static String key(Context c, int s) {
-        return s == CLAUDE ? prefs(c).getString("claude_key", "") : "";
+        if (s != CLAUDE) return "";
+        String own = ownKey(c);
+        if (!own.isEmpty()) return own;
+        return VIA + Social.base(c) + "\n" + prefs(c).getString("social_token", "");
+    }
+
+    /** The key typed in Settings, or "" (then Claude is asked through the server). */
+    static String ownKey(Context c) { return prefs(c).getString("claude_key", ""); }
+
+    private static final String VIA = "via-server:";
+
+    /** Whether Claude is asked through the server (no key of your own). */
+    static boolean viaServer(String key) { return key.startsWith(VIA); }
+
+    /** An Anthropic client for {@link #key}'s answer: straight to Anthropic, or through the server with your account. */
+    static com.anthropic.client.AnthropicClient client(String key) {
+        AnthropicOkHttpClient.Builder b = AnthropicOkHttpClient.builder().timeout(java.time.Duration.ofMinutes(9));
+        if (!viaServer(key)) return b.apiKey(key).build();
+        String[] parts = key.substring(VIA.length()).split("\n", 2);
+        b.baseUrl(parts[0] + "/api/claude").apiKey("sunwhere-server");
+        if (parts.length > 1 && !parts[1].isEmpty()) b.putHeader("Authorization", "Bearer " + parts[1]);
+        return b.build();
     }
 
     static void setKey(Context c, int s, String k) {
@@ -255,7 +281,11 @@ final class Covers {
      * Asks for the Anthropic API key (Settings, and Saved's Add city covers). Saved, it turns covers on and runs
      * {@code then}.
      */
-    static void askKey(Context c, Ui.Palette p, Runnable then) { askKey(c, p, then, true); }
+    /** Turns City covers on: Claude is always there (your key, or the server's since 5.17). */
+    static void askKey(Context c, Ui.Palette p, Runnable then) {
+        setSource(c, CLAUDE);
+        if (then != null) then.run();
+    }
 
     /**
      * The same key for the AI planner (4.1, {@code covers} false): its own words, and covers are left as they are (asking
@@ -308,7 +338,8 @@ final class Covers {
     static boolean expected(Throwable e) {
         return e instanceof com.anthropic.errors.UnauthorizedException || e instanceof com.anthropic.errors.PermissionDeniedException
                 || e instanceof com.anthropic.errors.RateLimitException || e instanceof IOException
-                || e instanceof com.anthropic.errors.AnthropicIoException;
+                || e instanceof com.anthropic.errors.AnthropicIoException
+                || String.valueOf(e.getMessage()).contains("not set up on this server");
     }
 
     /**
@@ -328,6 +359,11 @@ final class Covers {
                     + "). Check it at console.anthropic.com, API keys.";
         if (e instanceof com.anthropic.errors.PermissionDeniedException || m.contains("403"))
             return "The key may not use " + CLAUDE_MODEL + ". Check the key's workspace in the Anthropic Console.";
+        // 5.17: the server's own answers when Claude is asked through it
+        if (m.contains("are used up") || m.contains("busy for today"))
+            return "Today's Claude requests are used up. Try again tomorrow, or add your own key in Settings, Claude.";
+        if (m.contains("not set up on this server"))
+            return "Claude is not set up on SunWhere's server yet. Add your own key in Settings, Claude.";
         if (e instanceof com.anthropic.errors.RateLimitException || m.contains("429"))
             return "The service is busy or the account is out of credit. It is tried again next time Saved opens.";
         if (e instanceof IOException || e instanceof com.anthropic.errors.AnthropicIoException)
@@ -367,7 +403,7 @@ final class Covers {
     }
 
     static Design claude(String apiKey, String city, double lat, double lon) {
-        AnthropicClient client = AnthropicOkHttpClient.builder().apiKey(apiKey).build();
+        AnthropicClient client = client(apiKey);
         String prompt = String.format(Locale.US,
                 "You are designing the cover of a printed pocket city map of %s (near %.3f, %.3f): a calm row of grey "
                         + "silhouettes standing on one ground line, in the spirit of a classic Braun-era folded map. The "

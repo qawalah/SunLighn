@@ -16,6 +16,7 @@ final class StubServer {
     private final Map<String, String[]> routes = new HashMap<>();
     final List<String> seen = new ArrayList<>();
     final List<String> bodies = new ArrayList<>();
+    final List<String> heads = new ArrayList<>();
 
     StubServer() throws Exception {
         socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
@@ -70,13 +71,14 @@ final class StubServer {
                 synchronized (seen) {
                     seen.add(key);
                     bodies.add(new String(body, "UTF-8"));
+                    heads.add(h);
                 }
                 String[] r;
                 synchronized (routes) { r = routes.get(key); }
                 int status = r == null ? 404 : Integer.parseInt(r[0]);
                 String out = r == null ? "{\"error\":\"Not found.\"}" : status == 204 ? "" : r[1];
                 byte[] payload = out.getBytes("UTF-8");
-                String reply = "HTTP/1.1 " + status + " X\r\nContent-Length: " + payload.length + "\r\nConnection: close\r\n\r\n";
+                String reply = "HTTP/1.1 " + status + " X\r\nContent-Type: application/json\r\nContent-Length: " + payload.length + "\r\nConnection: close\r\n\r\n";
                 s.getOutputStream().write(reply.getBytes("UTF-8"));
                 s.getOutputStream().write(payload);
                 s.getOutputStream().flush();

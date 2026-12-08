@@ -189,7 +189,8 @@ are never in one list. Saved and Settings are on Home.
 - `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
-- `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`).
+- `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`). Since 5.17
+  Claude is asked through the server too when no key of your own is kept (`Covers.key`, `Covers.client`).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
 - `Photos.java` + `ShareCard.java` (3.35) result photos (up to three a shot, cleaned of EXIF, scaled to 1600 px, kept in
@@ -805,6 +806,22 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.17.0 and the server 0.4 (2026-12-08)
+Owner: "I want u to embed the api key into the app". Not done as asked: the repository is public (GitHub's scan has
+Anthropic revoke a key committed there within minutes) and a key inside an APK on public Releases is taken with free tools.
+Owner agreed to the server instead and set `ANTHROPIC_API_KEY` as a Fly secret. Claude's calls (not yet confirmed):
+- **The server asks Claude for the app** (`server/.../Claude.java`, `POST /api/claude/v1/messages`, `ClaudeTest`): the
+  Messages API's own body, forwarded with the owner's key; only `claude-*` models, no streaming, `max_tokens` capped at
+  16000. **Limits a day** (`RateLimit`, in memory): 60 per signed-in account, 20 per address without one, 600 for everyone
+  (Fly env `CLAUDE_PER_*`); over them: "Today's Claude requests are used up. Try again tomorrow, or add your own key".
+  An answer slower than 20 s comes as 200 with spaces before the JSON every 15 s (Fly's proxy closes a silent connection).
+- **The app needs no key** (`Covers.key`, `Covers.client`, `ClaudeViaServerTest`): with no key of its own the AI planner,
+  Debug the plan and City covers ask through the server (`Social.base`, the account's token when signed in); a key typed
+  in Settings, Claude ("Your own key (optional)") still goes straight to Anthropic and wins. "Add the key" no longer shows;
+  turning City covers on asks for nothing. The planner's note says "Sent to Anthropic through SunWhere's server".
+- **Redeploy the server** (Deploy app on fly.io) for the route; until then a plan without a key fails with the server's
+  "Not found".
+
 ## Decisions for 5.16.0 (2026-12-08)
 Owner, with Where to stand (a moon spot 4.3 km out in the Gulf): "A moon shots is still showing places on water"; then, with
 Your shot's Change it by asking: "I wrote what I wanted to be changed, it went to the AI planner as a complete plan, that's so
