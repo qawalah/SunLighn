@@ -3,7 +3,14 @@ package dev.qawalah.sunlighn;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -19,33 +26,33 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TimeZone;
 
 /**
- * 5.16 (owner, of People's guides: "revamp the whole page, like a social app, feed like cards; that icon is shit"): a
- * guide's picture, drawn by the phone from the guide's own shots, never the card the server keeps (old cards were drawn
- * by older apps). A shot: its landmark's real photo (Wikipedia, Commons, as the planner's cards), or the guide's own
- * result photo when it has one; a trip: up to three of its landmarks as a mosaic. Until a photo comes, or with none, the
- * shot is drawn as the share card draws it (the sky by the light, the horizon, the subject, the body at its height). The
- * moment is written on the picture, over a shade at its foot: a shot's time large with its side of the day and day; a
- * trip's count of shots with its days. 4:3, the shape a feed shows on a phone.
+ * A guide's picture in People's feed (5.19; 5.20, owner: "the pictures pulled are shit"). Drawn by the phone from the
+ * guide's own shots, never the card the server keeps. In order: the guide's own result photo; else a photo of the
+ * landmark from a Wikipedia article that names it and stands near it (`Landmarks.strict`: never a Commons file found by
+ * place or words, which can be any photo taken there); else a drawn poster of the moment ({@link Poster}: the sky in its
+ * light, the body glowing at its height, stars at night, and the city's own skyline as a silhouette when its cover was
+ * drawn). A trip shows up to three landmarks as a mosaic. The moment is written on it over a shade; a photo fades in when
+ * it comes; the open guide's picture drifts slowly ({@link #drift}). 4:3.
  */
 final class FeedMedia extends FrameLayout {
-    /** Photos already fetched, kept for the session: a guide's own photo by its id, a landmark by its key. */
     private static final Map<String, Bitmap> PHOTOS = new HashMap<>();
     private static final Map<String, String> CREDITS = new HashMap<>();
 
     private final float aspect;
+    private final List<ImageView> photos = new ArrayList<>();
 
     FeedMedia(Context c, Ui.Palette p, JSONObject g, float aspect) {
         super(c);
         this.aspect = aspect;
         setClipToOutline(true);
-        setBackground(Ui.shape(c, 0xFF141B33, 0, 0, false));
+        setBackgroundColor(0xFF141B33);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         List<Trip.Line> shots = shots(g);
         String city = g.optString("city");
-        // the tiles: one landmark each, up to three
         List<Trip.Line> tiles = new ArrayList<>();
         for (Trip.Line l : shots) {
             if (tiles.size() >= 3) break;
@@ -56,53 +63,46 @@ final class FeedMedia extends FrameLayout {
         LinearLayout row = new LinearLayout(c);
         addView(row, new LayoutParams(-1, -1));
         int gap = Math.max(1, Ui.dp(c, 2));
-        List<ImageView> views = new ArrayList<>();
         List<TextView> credits = new ArrayList<>();
-        if (tiles.isEmpty()) {
-            views.add(tile(c, row, null, 1f, 0, credits));
-        } else if (tiles.size() == 1) {
-            views.add(tile(c, row, tiles.get(0), 1f, 0, credits));
+        if (tiles.size() <= 1) {
+            tile(c, row, tiles.isEmpty() ? null : tiles.get(0), city, 1f, 0, credits);
         } else {
-            views.add(tile(c, row, tiles.get(0), tiles.size() == 3 ? 2f : 1f, 0, credits));
-            if (tiles.size() == 2) {
-                views.add(tile(c, row, tiles.get(1), 1f, gap, credits));
-            } else {
+            tile(c, row, tiles.get(0), city, tiles.size() == 3 ? 2f : 1f, 0, credits);
+            if (tiles.size() == 2) tile(c, row, tiles.get(1), city, 1f, gap, credits);
+            else {
                 LinearLayout col = new LinearLayout(c);
                 col.setOrientation(LinearLayout.VERTICAL);
                 LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
                 cl.setMarginStart(gap);
                 row.addView(col, cl);
-                views.add(tile(c, col, tiles.get(1), 1f, 0, credits));
-                views.add(tile(c, col, tiles.get(2), 1f, gap, credits));
+                tile(c, col, tiles.get(1), city, 1f, 0, credits);
+                tile(c, col, tiles.get(2), city, 1f, gap, credits);
             }
         }
-        // the shade and the words at the foot
         View shade = new View(c);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xB3000000, 0x4D000000, 0x00000000, 0x00000000}));
+                new int[]{0xB3000000, 0x40000000, 0x00000000, 0x00000000}));
         addView(shade, new LayoutParams(-1, -1));
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(c, 16);
         words.setPadding(pad, 0, pad, Ui.dp(c, 14));
-        moment(c, words, shots, city);
+        moment(c, words, shots);
         addView(words, new LayoutParams(-1, -2, Gravity.BOTTOM));
-        // the photos, when they come: the guide's own first, else each landmark
         String id = g.optString("id");
         boolean own = g.optInt("photos") > 0 && !"friends".equals(g.optString("level"));
         if (own) {
             Bitmap have = PHOTOS.get("g:" + id);
-            if (have != null) views.get(0).setImageBitmap(have);
+            if (have != null) show(photos.get(0), have, false);
             else Social.guidePhoto(c, id, 1, bm -> {
                 if (bm == null) return;
                 PHOTOS.put("g:" + id, bm);
-                views.get(0).setImageBitmap(bm);
-                credits.get(0).setText("");
+                show(photos.get(0), bm, true);
             });
         }
         for (int i = 0; i < tiles.size(); i++) {
             if (i == 0 && own) continue;
-            landmark(c, tiles.get(i), city, views.get(i), credits.get(i), own && i == 0);
+            landmark(c, tiles.get(i), city, photos.get(i), credits.get(i));
         }
     }
 
@@ -112,77 +112,183 @@ final class FeedMedia extends FrameLayout {
                 MeasureSpec.makeMeasureSpec(Math.round(width / aspect), MeasureSpec.EXACTLY));
     }
 
-    private ImageView tile(Context c, LinearLayout into, Trip.Line l, float weight, int gapBefore, List<TextView> credits) {
+    /** The open guide's picture: a slow push in on the photos and posters (12 s, once); nothing with animations off. */
+    void drift() {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        for (ImageView iv : photos) {
+            View tile = (View) iv.getParent();
+            tile.animate().scaleX(1.07f).scaleY(1.07f).setDuration(12000)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    private void tile(Context c, LinearLayout into, Trip.Line l, String city, float weight, int gapBefore, List<TextView> credits) {
         FrameLayout f = new FrameLayout(c);
-        f.setBackground(new Scene(l));                // drawn at the tile's own shape until a photo covers it
+        f.setBackground(new Poster(c, l, city));
         ImageView iv = new ImageView(c);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         f.addView(iv, new LayoutParams(-1, -1));
-        TextView credit = Ui.text(c, "", 9, 500, 0xE6FFFFFF);
-        credit.setShadowLayer(Ui.dp(c, 3), 0, 0, 0xCC000000);
+        photos.add(iv);
+        // the licence's credit: small, quiet, in the tile's top right corner over a faint shade
+        TextView credit = Ui.text(c, "", 9, 500, 0xBFFFFFFF);
+        credit.setShadowLayer(Ui.dp(c, 2), 0, 0, 0x99000000);
         credit.setSingleLine(true);
         credit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        credit.setGravity(Gravity.END);
         credit.setPadding(Ui.dp(c, 8), Ui.dp(c, 6), Ui.dp(c, 8), 0);
-        f.addView(credit, new LayoutParams(-1, -2, Gravity.TOP));
+        LayoutParams crl = new LayoutParams(-1, -2, Gravity.TOP | Gravity.END);
+        crl.leftMargin = Ui.dp(c, 64);
+        f.addView(credit, crl);
         credits.add(credit);
+        // the tile's clip holds the drift inside it
+        FrameLayout clip = new FrameLayout(c);
+        clip.setClipChildren(true);
+        clip.addView(f, new LayoutParams(-1, -1));
         boolean vertical = into.getOrientation() == LinearLayout.VERTICAL;
         LinearLayout.LayoutParams lp = vertical ? new LinearLayout.LayoutParams(-1, 0, weight)
                 : new LinearLayout.LayoutParams(0, -1, weight);
         if (vertical) lp.topMargin = gapBefore;
         else lp.setMarginStart(gapBefore);
-        into.addView(f, lp);
-        return iv;
+        into.addView(clip, lp);
     }
 
-    /** The shot drawn plain, as the share card draws it, at whatever shape the tile is: what shows until a photo comes. */
-    private static final class Scene extends android.graphics.drawable.Drawable {
-        private final ShareCard.Data d = new ShareCard.Data();
-        Scene(Trip.Line l) {
-            if (l == null) return;
-            d.moon = l.moon;
-            d.behindYou = l.mode != 0;
-            if (l.timeMs > 0) {
-                double[] a = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
-                d.alt = a[1];
+    private static void show(ImageView iv, Bitmap b, boolean fade) {
+        iv.setImageBitmap(b);
+        if (!fade || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        iv.setAlpha(0f);
+        iv.animate().alpha(1f).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    private static void landmark(Context c, Trip.Line l, String city, ImageView iv, TextView credit) {
+        if (l == null || l.subjectName == null || l.subjectName.trim().isEmpty()) return;
+        String k = "s_" + Landmarks.key(l.subjectName, l.subLat, l.subLon);
+        Bitmap have = PHOTOS.get(k);
+        if (have != null) {
+            show(iv, have, false);
+            credit.setText(CREDITS.get(k));
+            return;
+        }
+        Landmarks.strict(c, l.subjectName, city, l.subLat, l.subLon, ph -> {
+            if (ph == null || ph.bitmap == null) return;
+            PHOTOS.put(k, ph.bitmap);
+            CREDITS.put(k, ph.credit);
+            show(iv, ph.bitmap, true);
+            credit.setText(ph.credit);
+        });
+    }
+
+    /**
+     * The moment drawn, when there is no photo: a sky in the moment's light (day, golden hour, blue hour, night), the sun
+     * or moon glowing at its height a little right of the middle, stars at night, and along the foot the city's own
+     * skyline as a silhouette (its cover's design, when Saved has drawn one) or a low line of land. Drawn at the tile's
+     * own shape.
+     */
+    static final class Poster extends android.graphics.drawable.Drawable {
+        private final boolean moon, behindYou;
+        private final double alt;
+        private final Covers.Design design;
+        private final long seed;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Poster(Context c, Trip.Line l, String city) {
+            moon = l != null && l.moon;
+            behindYou = l != null && l.mode != 0;
+            double a = 3;
+            if (l != null && l.timeMs > 0) {
+                double[] pos = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
+                a = pos[1];
             }
+            alt = a;
+            Covers.Design d = null;
+            try {
+                d = city == null || city.isEmpty() ? null : Covers.design(c, city);
+            } catch (RuntimeException ignored) {
+            }
+            design = d;
+            seed = l == null ? 7 : Math.round(l.subLat * 1000) * 31 + Math.round(l.subLon * 1000);
         }
+
         @Override public void draw(Canvas cv) {
-            android.graphics.Rect b = getBounds();
+            Rect b = getBounds();
             if (b.isEmpty()) return;
-            cv.save();
-            cv.clipRect(b);
-            ShareCard.scene(cv, d, new RectF(b));
-            cv.restore();
+            float w = b.width(), h = b.height();
+            Light.Kind k = moon ? (alt > 6 ? Light.Kind.BLUE : Light.Kind.NIGHT) : Light.of(alt);
+            int top, mid, low;
+            switch (k) {
+                case DAY: top = 0xFF4F86B8; mid = 0xFF8FB7D6; low = 0xFFDCE6EA; break;
+                case GOLDEN: top = 0xFF3B4E7A; mid = 0xFFC9826A; low = 0xFFF4C27E; break;
+                case BLUE: top = 0xFF141E40; mid = 0xFF2C3E73; low = 0xFF6E7BAA; break;
+                default: top = 0xFF070B1C; mid = 0xFF111A3A; low = 0xFF27315C; break;
+            }
+            float horizon = b.top + h * 0.74f;
+            paint.setShader(new LinearGradient(0, b.top, 0, horizon, new int[]{top, mid, low}, new float[]{0f, 0.55f, 1f},
+                    Shader.TileMode.CLAMP));
+            cv.drawRect(b.left, b.top, b.right, horizon, paint);
+            paint.setShader(null);
+            boolean dark = k == Light.Kind.NIGHT || k == Light.Kind.BLUE;
+            if (dark) {                                       // stars, the same each time for a place
+                Random r = new Random(seed);
+                paint.setColor(0xFFFFFFFF);
+                int n = (int) (w * h / 2600);
+                for (int i = 0; i < n; i++) {
+                    float x = b.left + r.nextFloat() * w, y = b.top + r.nextFloat() * (horizon - b.top) * 0.85f;
+                    paint.setAlpha(60 + r.nextInt(150));
+                    cv.drawCircle(x, y, Math.max(0.8f, r.nextFloat() * 1.8f) * (w / 360f), paint);
+                }
+                paint.setAlpha(255);
+            }
+            // the body, glowing, at its height: the horizon at 0°, near the top at 30° and above
+            float span = horizon - b.top - h * 0.14f;
+            float r = Math.min(w, h * 1.33f) * 0.055f;
+            float bx = b.left + w * (behindYou ? 0.86f : 0.62f);
+            float by = (float) (horizon - Math.max(0, Math.min(1, alt / 30.0)) * span) - r * 0.6f;
+            int glow = moon ? 0xFFE9ECF8 : k == Light.Kind.DAY ? 0xFFFFF6DA : 0xFFFFC46B;
+            int disc = moon ? 0xFFF4F1E8 : k == Light.Kind.DAY ? 0xFFFFF8E6 : 0xFFFFD58A;
+            paint.setShader(new RadialGradient(bx, by, r * 7, new int[]{(glow & 0x00FFFFFF) | 0x80000000,
+                    (glow & 0x00FFFFFF) | 0x26000000, 0}, new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+            cv.drawCircle(bx, by, r * 7, paint);
+            paint.setShader(null);
+            paint.setColor(disc);
+            cv.drawCircle(bx, by, r, paint);
+            if (moon) {                                      // a soft shadow side, so it reads as the moon
+                paint.setColor(0x2E2B3561);
+                cv.drawCircle(bx + r * 0.35f, by - r * 0.1f, r * 0.82f, paint);
+            }
+            // the land: the city's skyline as a silhouette, else a low line of hills
+            int land = dark ? 0xFF05070F : k == Light.Kind.GOLDEN ? 0xFF1B1820 : 0xFF2A2E36;
+            if (design != null) {
+                int layer = cv.saveLayer(b.left, b.top, b.right, b.bottom, null);
+                Covers.skyline(cv, design, b.left + w * 0.04f, b.right - w * 0.04f, horizon, h * 0.42f, b.left, b.right);
+                Paint tint = new Paint();
+                tint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+                tint.setColor(land);
+                cv.drawRect(b.left, b.top, b.right, b.bottom, tint);
+                cv.restoreToCount(layer);
+            } else {
+                android.graphics.Path hills = new android.graphics.Path();
+                hills.moveTo(b.left, horizon);
+                Random rr = new Random(seed + 3);
+                int steps = 7;
+                for (int i = 0; i <= steps; i++) {
+                    float x = b.left + w * i / steps, y = horizon - h * (0.02f + rr.nextFloat() * 0.05f);
+                    hills.lineTo(x, y);
+                }
+                hills.lineTo(b.right, horizon);
+                hills.close();
+                paint.setColor(land);
+                cv.drawPath(hills, paint);
+            }
+            paint.setColor(land);
+            cv.drawRect(b.left, horizon - 1, b.right, b.bottom, paint);
         }
+
         @Override public void setAlpha(int a) {}
         @Override public void setColorFilter(android.graphics.ColorFilter f) {}
         @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
     }
 
-    private static void landmark(Context c, Trip.Line l, String city, ImageView iv, TextView credit, boolean skip) {
-        if (skip || l.subjectName == null || l.subjectName.trim().isEmpty()) return;
-        String k = Landmarks.key(l.subjectName, l.subLat, l.subLon);
-        Bitmap have = PHOTOS.get(k);
-        if (have != null) {
-            iv.setImageBitmap(have);
-            credit.setText(CREDITS.get(k));
-            return;
-        }
-        Planner.Idea i = new Planner.Idea();
-        i.name = l.subjectName;
-        i.lat = l.subLat;
-        i.lon = l.subLon;
-        Landmarks.get(c, i, city, ph -> {
-            if (ph == null || ph.bitmap == null) return;
-            PHOTOS.put(k, ph.bitmap);
-            CREDITS.put(k, ph.credit);
-            iv.setImageBitmap(ph.bitmap);
-            credit.setText(ph.credit);
-        });
-    }
-
     /** The moment on the picture: a shot's time large, its side of the day and its day; a trip's shots and days. */
-    private static void moment(Context c, LinearLayout words, List<Trip.Line> shots, String city) {
+    private static void moment(Context c, LinearLayout words, List<Trip.Line> shots) {
         if (shots.isEmpty()) return;
         Trip.Line first = shots.get(0);
         TimeZone tz = Zones.of(c, first.subLat, first.subLon);

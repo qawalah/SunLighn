@@ -58,8 +58,7 @@ final class ShareCard {
         double[] b = l.moon ? Astro.moon(l.timeMs + 300_000, l.youLat, l.youLon) : Astro.sun(l.timeMs + 300_000, l.youLat, l.youLon);
         d.alt = a[1];
         d.time = Fmt.time(c, l.timeMs, tz);
-        String wd = Fmt.weekday(c, l.timeMs, tz);
-        d.day = (wd.isEmpty() ? "" : wd + ", ") + Fmt.day(c, l.timeMs, tz);
+        d.day = Fmt.day(c, l.timeMs, tz);       // 5.20: it says the weekday itself ("Friday, Friday 1 Jan")
         d.side = Fmt.side(l.moon, b[1] > a[1], a[1]) + " · " + Fmt.up(a[1]);
     }
 

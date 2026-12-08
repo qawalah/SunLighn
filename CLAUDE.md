@@ -807,6 +807,25 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.20.0 (2026-12-08)
+Owner, with three screenshots of People's feed on 5.19.0 (a cloudy sky for the Bahrain causeway, a good photo of the Hejaz
+station): "The pictures pulled are shit, there is no animations when I open a guide, I don't like it at all, do a better job".
+Done with the impeccable skill. Claude's calls (not yet confirmed):
+- **Only photos of the landmark** (`Landmarks.strict`, `findArticle`): the feed takes a landmark's photo only from a Wikipedia
+  article whose title names it and that stands near it (the article's lead picture is chosen by people); never a Commons file
+  found by place or by words, which was any photo taken there. Kept apart from the planner's photos (`s_` keys), which keep
+  4.20's wider search.
+- **A drawn poster when there is no photo** (`FeedMedia.Poster`): the sky in the moment's light (day, golden hour, blue hour,
+  night), the sun or moon glowing at its height, stars at night (the same each time for a place), and along the foot the
+  city's own skyline as a dark silhouette when its cover was drawn (`Covers.design`), else a low line of land.
+- **Motion** (impeccable's one authored moment, exponential ease-out, no bounce; nothing with animations off): the feed's
+  cards rise into place one after another (20 dp, 380 ms, 50 ms apart, the first five); opening a guide scales its card up
+  into place (0.94 to 1, 460 ms) and then the picture pushes in slowly (7% over 12 s); a photo fades in as it comes (420 ms);
+  the guide's shots rise after its card.
+- **Words**: "Friday, Friday 1 Jan" was the weekday said twice (`ShareCard.moment`; the share card too); a guide's words that
+  only repeat its title ("Moon behind subject of Hejaz Railway Station") are not shown; the photo's credit is small and quiet
+  in its tile's top right corner.
+
 ## Decisions for 5.19.0 (2026-12-08)
 Owner, with People's guides on 5.15.0 (the old grey card circled, "that icon is shit"): "I don't see much improvement, revamp
 the whole page, like a social app, feed like cards". Done with the impeccable skill. Claude's calls (not yet confirmed):

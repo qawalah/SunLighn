@@ -146,7 +146,54 @@ final class Landmarks {
         });
     }
 
+    /**
+     * 5.20 (owner, of the feed's pictures: "the pictures pulled are shit"): a landmark's photo for People's feed, only
+     * from a Wikipedia article whose title names it and that stands near it (its lead picture is curated); never a
+     * Commons file found by place or by words, which can be any photo taken there (a cloudy sky). Kept apart from the
+     * planner's photos. {@code done} runs on the main thread, with null when there is none.
+     */
+    static void strict(Context c, String name, String city, double lat, double lon, Consumer<Photo> done) {
+        final Context app = c.getApplicationContext();
+        final String k = "s_" + key(name, lat, lon);
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        synchronized (MEMORY) {
+            if (MEMORY.containsKey(k)) {
+                Photo ph = MEMORY.get(k);
+                main.post(() -> done.accept(ph));
+                return;
+            }
+            List<Consumer<Photo>> w = WAITING.get(k);
+            if (w != null) {
+                w.add(done);
+                return;
+            }
+            w = new ArrayList<>();
+            w.add(done);
+            WAITING.put(k, w);
+        }
+        WORK.execute(() -> {
+            Photo ph = null;
+            try {
+                ph = load(app, k, name, null, city, lat, lon, true);
+            } catch (Throwable e) {
+                CrashLog.caught(app, "feed photo", e instanceof Exception ? (Exception) e : new RuntimeException(e));
+            }
+            final Photo out = ph;
+            final List<Consumer<Photo>> told;
+            synchronized (MEMORY) {
+                told = WAITING.remove(k);
+                if (out != null || !enabled) MEMORY.put(k, out);
+            }
+            main.post(() -> { if (told != null) for (Consumer<Photo> d : told) d.accept(out); });
+        });
+    }
+
     private static Photo load(Context c, String k, String name, String wiki, String city, double lat, double lon) throws Exception {
+        return load(c, k, name, wiki, city, lat, lon, false);
+    }
+
+    private static Photo load(Context c, String k, String name, String wiki, String city, double lat, double lon,
+                              boolean strictOnly) throws Exception {
         File dir = new File(c.getFilesDir(), "landmarks");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
@@ -158,7 +205,7 @@ final class Landmarks {
         }
         if (!enabled) return null;
         if (none.exists() && System.currentTimeMillis() - none.lastModified() < NONE_FOR) return null;
-        Found f = find(name, wiki, city, lat, lon);
+        Found f = strictOnly ? findArticle(name, city, lat, lon) : find(name, wiki, city, lat, lon);
         if (f == null) {
             if (online(c)) new FileOutputStream(none).close();   // offline is not "no photo"
             return null;
@@ -234,6 +281,16 @@ final class Landmarks {
         if (f != null) return f;
         return pickCommons(json(COMMONS + "&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch="
                 + enc(name + (city == null || city.isEmpty() ? "" : " " + city)) + files), name, city, lat, lon);
+    }
+
+    /** 5.20: Wikipedia articles only, by place and by name; each must name the landmark and stand near it. */
+    static Found findArticle(String name, String city, double lat, double lon) throws Exception {
+        String props = "&prop=pageimages|coordinates|pageprops&ppprop=wikibase_item&piprop=name&redirects=1";
+        Found f = article(json(WP + "&generator=geosearch&ggsradius=1000&ggslimit=30&ggscoord=" + lat + "%7C" + lon + props),
+                name, city, lat, lon, false);
+        if (f != null) return f;
+        return article(json(WP + "&generator=search&gsrlimit=10&gsrsearch=" + enc(name + (city == null || city.isEmpty() ? "" : " " + city))
+                + props), name, city, lat, lon, false);
     }
 
     /** The photo of the best article in an answer (see {@link #pickArticle}), its Wikidata picture when its own is not one. */

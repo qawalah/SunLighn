@@ -96,6 +96,7 @@ final class PeopleScreen extends FrameLayout {
     private void render() {
         Context c = getContext();
         generation++;
+        cardsShown = 0;
         body.removeAllViews();
         body.addView(Ui.pageTitle(c, p, "People"));  // 4.13: a tab's page has its title only
         body.addView(Ui.tabs(c, p, new String[]{"Me", "Friends", "Find"}, tab, t -> {
@@ -1090,6 +1091,31 @@ final class PeopleScreen extends FrameLayout {
         card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
         card.addView(caption(g, mine, false));
         add(card, 16);
+        rise(card, cardsShown++);
+    }
+
+    private int cardsShown;              // cards risen in since the last render, for the stagger
+
+    /**
+     * 5.20 (owner: "there is no animation when I open a guide"): a card or a block of an open guide rises into place,
+     * faded up and lifted 20 dp, 380 ms, exponential ease-out, each 50 ms after the one before (the first five; the rest
+     * at once, as they are below the screen). Nothing with animations off.
+     */
+    private void rise(View v, int index) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled() || index > 5) return;
+        v.setAlpha(0f);
+        v.setTranslationY(Ui.dp(getContext(), 20));
+        v.animate().alpha(1f).translationY(0).setStartDelay(60L + index * 50L).setDuration(380)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)).start();
+    }
+
+    /** Whether a guide's words only say its title, or the side of the subject the body is on, again. */
+    private static boolean says(String summary, String title) {
+        if (summary.isEmpty()) return true;
+        String s = summary.toLowerCase(java.util.Locale.ROOT), t = title.toLowerCase(java.util.Locale.ROOT).trim();
+        if (!t.isEmpty() && s.contains(t)) return s.length() < t.length() + 40;
+        return s.matches("^(sun|moon) (behind|in front of) (the )?subject\\.?$")
+                || s.matches("^\\d+ shots?,? .*") && s.length() < 40;
     }
 
     /** The card's head: the author's stamp, their name, "@handle · City"; yours says who sees it on the right. */
@@ -1158,6 +1184,7 @@ final class PeopleScreen extends FrameLayout {
         } else if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         text.addView(title);
         String summary = g.optString("summary").trim();
+        if (says(summary, g.optString("title"))) summary = "";     // 5.20: "Moon behind subject of <title>." says nothing new
         if (!summary.isEmpty()) {
             TextView sm = Ui.text(c, summary, 14, 400, whole ? p.text : p.muted);
             if (!whole) {
@@ -1189,6 +1216,17 @@ final class PeopleScreen extends FrameLayout {
         card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
         card.addView(caption(g, mine, true));
         add(card, 8);
+        FeedMedia hero = (FeedMedia) card.getChildAt(1);
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            card.setAlpha(0f);
+            card.setScaleX(0.94f);
+            card.setScaleY(0.94f);
+            card.setTranslationY(Ui.dp(c, 28));
+            card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setDuration(460)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f))
+                    .withEndAction(hero::drift).start();
+        }
+        cardsShown = 2;                   // the shots' rows rise after the card
         JSONArray shots = g.optJSONArray("shots");
         int n = shots == null ? 0 : shots.length();
         heading(n == 1 ? "The shot" : "The shots");
@@ -1270,6 +1308,7 @@ final class PeopleScreen extends FrameLayout {
             else host.openShot(code);
         });
         add(r, 0);
+        rise(r, cardsShown++);
         add(rule(), 0);
     }
 }
