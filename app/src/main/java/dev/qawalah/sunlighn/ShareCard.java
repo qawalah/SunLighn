@@ -219,7 +219,10 @@ final class ShareCard {
         float pad = story ? 72 : 56;
         float headW = story ? w - 2 * pad : w * 0.36f;
         TextPaint p = paint(c, 700, story ? 88 : 64, INK);
-        Layout name = layout(title == null || title.isEmpty() ? "My trip" : title, p, (int) headW, 3, story ? 52 : 36);
+        // 5.14 (owner: "too many repeated texts"): each thing said once. The planner names trips "Jeddah, Dec 18 to 22":
+        // the days have their own line under it, so the name drops them; one city named by the title is not said again.
+        String head = withoutDates(title == null || title.isEmpty() ? "My trip" : title, dates);
+        Layout name = layout(head, p, (int) headW, 3, story ? 52 : 36);
         canvas(cv, name, pad, pad);
         float y = pad + name.getHeight() + 8;
         // 5.2.0 (owner): "Trip guide" is said here, on the picture shared out, not on every cover in the app
@@ -230,7 +233,9 @@ final class ShareCard {
         canvas(cv, dl, pad, y);
         y += dl.getHeight() + 10;
         StringBuilder where = new StringBuilder(count == 1 ? "1 shot" : count + " shots");
-        for (int i = 0; i < cities.size(); i++) {
+        boolean oneCity = cities.size() == 1;
+        boolean named = oneCity && head.toLowerCase(Locale.ROOT).contains(cities.get(0).name.toLowerCase(Locale.ROOT));
+        if (!named) for (int i = 0; i < cities.size(); i++) {
             where.append(i == 0 ? " in " : i == cities.size() - 1 ? " and " : ", ").append(cities.get(i).name);
         }
         Layout wl = layout(where.toString(), paint(c, 500, story ? 36 : 28, MUTED), (int) headW, 4, 20);
@@ -241,7 +246,7 @@ final class ShareCard {
         float gap = 16, th = (area.height() - gap * (n - 1)) / n;
         for (int i = 0; i < Math.min(3, cities.size()); i++) {
             RectF r = new RectF(area.left, area.top + i * (th + gap), area.right, area.top + i * (th + gap) + th);
-            cityTile(c, cv, cities.get(i), r);
+            cityTile(c, cv, cities.get(i), r, !oneCity);     // one city: the words on the left already name it
         }
         if (cities.size() > 3) {
             TextPaint mp = paint(c, 600, 26, MUTED);
@@ -253,7 +258,7 @@ final class ShareCard {
     }
 
     /** A city's tile: its landmarks (cover or photo) filling it, its name and shots on it. */
-    private static void cityTile(Context c, Canvas cv, City city, RectF r) {
+    private static void cityTile(Context c, Canvas cv, City city, RectF r, boolean words) {
         float rad = 22;
         Path clip = new Path();
         clip.addRoundRect(r, rad, rad, Path.Direction.CW);
@@ -263,6 +268,10 @@ final class ShareCard {
         boolean paper = city.cover != null;
         if (pic != null) cropped(cv, pic, r);
         else cv.drawColor(0xFFDCDAD4);
+        if (!words) {
+            cv.restore();
+            return;
+        }
         if (!paper && pic != null) {                       // a photo: a shade so white words read
             Paint sh = new Paint();
             sh.setShader(new android.graphics.LinearGradient(r.left, 0, r.left + r.width() * 0.7f, 0, 0x99000000, 0x00000000,
@@ -278,6 +287,18 @@ final class ShareCard {
         canvas(cv, nm, tx, top);
         canvas(cv, ct, tx, top + nm.getHeight() + 6);
         cv.restore();
+    }
+
+    /** The trip's name without the days at its end when they are said on their own line ("Jeddah, Dec 18 to 22"). */
+    static String withoutDates(String name, String dates) {
+        if (name == null) return "";
+        String n = name.trim();
+        if (dates != null && !dates.trim().isEmpty() && n.length() > dates.trim().length()
+                && n.toLowerCase(Locale.ROOT).endsWith(dates.trim().toLowerCase(Locale.ROOT))) {
+            String rest = n.substring(0, n.length() - dates.trim().length()).replaceAll("[\\s,·\\-–]+$", "");
+            if (!rest.isEmpty()) return rest;
+        }
+        return n;
     }
 
     // ---- sending ----
