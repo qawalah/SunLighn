@@ -436,6 +436,8 @@ public final class App {
             ObjectNode o = clean.addObject().put("name", clip(s.path("name").asText("Shot"), 100)).put("code", code);
             int photo = s.path("photo").asInt(0);           // 0.6: the guide's photo that is this shot's own (1 to 20)
             if (photo >= 1 && photo <= PHOTO_MAX) o.put("photo", photo);
+            String about = clip(s.path("about").asText("").trim(), 400);   // 0.7: the picture the shot is, in words
+            if (!about.isEmpty()) o.put("about", about);
         }
         g.shotsJson = clean.toString();
         g.created = old != null ? old.created : Store.now();

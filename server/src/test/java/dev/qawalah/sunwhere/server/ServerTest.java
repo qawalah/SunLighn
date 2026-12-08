@@ -176,13 +176,15 @@ class ServerTest {
         String t = signUp("Nora");
         Map<String, Object> g = Map.of("title", "Jeddah", "city", "Jeddah", "month", 12, "year", 2026, "level", "public",
                 "shots", java.util.List.of(Map.of("name", "Fountain", "code", "AbC_1", "photo", 1),
-                        Map.of("name", "Flagpole", "code", "AbC_2"), Map.of("name", "Tower", "code", "AbC_3", "photo", 12)));
+                        Map.of("name", "Flagpole", "code", "AbC_2"), Map.of("name", "Tower", "code", "AbC_3", "photo", 12, "about", "A slim tower beside a low red sun.")));
         assertEquals(201, call("PUT", "/api/guides/guide-0102", t, g).status());
         assertEquals(204, call("PUT", "/api/guides/guide-0102/photos/12", t, jpeg()).status());
         JsonNode shots = call("GET", "/api/me/guides", t, null).j().get(0).get("shots");
         assertEquals(1, shots.get(0).get("photo").asInt());
         assertFalse(shots.get(1).has("photo"));
         assertEquals(12, shots.get(2).get("photo").asInt());
+        assertEquals("A slim tower beside a low red sun.", shots.get(2).get("about").asText());   // 0.7
+        assertFalse(shots.get(0).has("about"));
         assertArrayEquals(jpeg(), call("GET", "/g/guide-0102/photo/12.jpg", null, null).bytes());
     }
 

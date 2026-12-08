@@ -1755,8 +1755,29 @@ final class PeopleScreen extends FrameLayout {
         Ui.pressable(card);
         card.setContentDescription("Open the shot " + shot.optString("name"));
         card.setOnClickListener(v -> host.openShot(code));
-        add(card, 12);
-        rise(card, cardsShown++);
+        // 5.26: the planner's words for the shot (the picture it is), in full under it, when the guide carries them
+        String about = shot.optString("about", "").trim();
+        View shown = card;
+        if (!about.isEmpty()) {
+            LinearLayout shell = new LinearLayout(c);
+            shell.setOrientation(LinearLayout.VERTICAL);
+            shell.setBackground(card.getBackground());
+            shell.setClipToOutline(true);
+            card.setBackground(null);
+            card.setClipToOutline(false);
+            shell.addView(card, new LinearLayout.LayoutParams(-1, -2));
+            View hair = new View(c);
+            hair.setBackgroundColor(p.line);
+            shell.addView(hair, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+            TextView words = Ui.text(c, about, 14, 400, p.text);
+            words.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 12));
+            words.setLineSpacing(Ui.dp(c, 2), 1f);
+            words.setOnClickListener(v -> host.openShot(code));
+            shell.addView(words, new LinearLayout.LayoutParams(-1, -2));
+            shown = shell;
+        }
+        add(shown, 12);
+        rise(shown, cardsShown++);
     }
 
     /**

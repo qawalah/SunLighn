@@ -1866,7 +1866,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         if (flow.current() == Flow.HERE) {
-            if (here != null) map.view().post(() -> map.animateTo(here, Double.NaN));
+            // 5.26 (owner: "when starting the Now tab the map is too far zoomed out"): this refit, when the sheet settles,
+            // cut short the zoom in that opening Now (or a location) had started, and kept the map where it had got to;
+            // a map further out than a city's (the day's paths are drawn at the screen's size) is brought in
+            if (here != null) map.view().post(() -> map.animateTo(here, map.zoom() < NOW_LEAST_ZOOM ? NOW_ZOOM : Double.NaN));
             return;
         }
         if (you == null || subject == null) return;
@@ -6090,6 +6093,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private GeoPoint here;                       // where Now looks from: your location, or a tap on the map
     private boolean pendingSetHere;              // the location asked for is where Now looks from
+    /** 5.26: Now opens at a street's zoom, and is never left further out than a city's when its sheet settles. */
+    static final double NOW_ZOOM = 15.0, NOW_LEAST_ZOOM = 11.0;
     private TextView nowRead;                    // the time on the chart, in words
     private Ui.GlyphView nowGlyph;
 
@@ -6107,7 +6112,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         enterStep();
         fetchHere();
         guideOnce(Tutorial.Kind.NOW);
-        if (here != null) map.view().post(() -> map.animateTo(here, Math.max(map.zoom(), 15.0)));
+        if (here != null) map.view().post(() -> map.animateTo(here, Math.max(map.zoom(), NOW_ZOOM)));
         boolean allowed = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         if (allowed) {
@@ -6168,7 +6173,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         sheet.setPullable(true);
         sheet.setHalfShare(0.5f);
-        sheet.setMoreWords("Pull up for the day");
+        sheet.setMoreWords("Pull up for the whole day");
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 10));
         buildDayAt(here.getLatitude(), here.getLongitude(), cursorMs);
         double[] pos = nowBody();
@@ -6199,22 +6204,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         cl.setMarginStart(Ui.dp(this, 12));
         row.addView(col, cl);
         sheet.head.addView(row);
-        LinearLayout keys = new LinearLayout(this);
+        // 5.26 (owner: "the Now button should not be next to Look through the camera"): the camera alone, across; Now
+        // went to the day's row, beside the days it moves between
         TextView cam = Ui.button(this, p, "Look through the camera", true);
         cam.setContentDescription("Look through the camera: the " + bn + "'s path over what you see");
         cam.setOnClickListener(v -> showNowFrame());
-        keys.addView(cam, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView back = Ui.button(this, p, "Now", false);
-        back.setContentDescription("Back to the time now");
-        back.setAlpha(isNow ? 0.5f : 1f);
-        back.setOnClickListener(v -> {
-            cursorMs = System.currentTimeMillis();
-            buildSheet();
-        });
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
-        bl.setMarginStart(Ui.dp(this, 8));
-        keys.addView(back, bl);
-        sheet.head.addView(keys, top(12));
+        sheet.head.addView(cam, top(12));
         updateNowRead();
         nowFollow = isNow ? cursorMs : Long.MIN_VALUE;
         if (isNow) root.postDelayed(nowTick, 30000);
@@ -6237,6 +6232,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         dl.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         nav.addView(date, dl);
         nav.addView(next);
+        TextView back = Ui.smallButton(this, p, "Now");
+        back.setContentDescription("Back to the time now");
+        back.setAlpha(isNow ? 0.5f : 1f);
+        back.setOnClickListener(v -> {
+            cursorMs = System.currentTimeMillis();
+            buildSheet();
+        });
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
+        nl.setMarginStart(Ui.dp(this, 8));
+        nav.addView(back, nl);
+        // 5.26 (owner: "it can be hidden in an info bubble"): how to use the chart and the map, behind a ?
+        nav.addView(Ui.infoKey(this, p, "the day chart",
+                "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time.\n"
+                        + "Tilt the map (the cube key) to see the shadows of the buildings at that time.\n"
+                        + "Tap the map to look from somewhere else.\n" + zoneNote()));
         sb.addView(nav, top(4));
         DayChart chart = new DayChart(this, p);
         dayChart = chart;
@@ -6252,16 +6262,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             map.redraw();
         });
         sb.addView(chart, top(6));
-        // 4.10 (owner: "when expanding the timeline remove the text beneath unless pulled further up"): the half height
-        // ends at the chart; the notes show only when the sheet is pulled all the way up
-        LinearLayout notes = new LinearLayout(this);
-        notes.setOrientation(LinearLayout.VERTICAL);
-        notes.addView(note(Ui.Icon.MOVE, "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time."), top(10));
-        notes.addView(note(Ui.Icon.CUBE, "Tilt the map (the cube key) to see the shadows of the buildings at that time."), top(6));
-        notes.addView(note(Ui.Icon.LOCATE, "Tap the map to look from somewhere else."), top(6));
-        notes.addView(note(Ui.Icon.CLOCK, zoneNote()), top(6));
-        sb.addView(notes, new LinearLayout.LayoutParams(-1, -2));
-        sheet.setHalfMark(notes);
+        // 5.26 (owner: "Pull up for the day is not correct here"): the notes went behind the day row's ?, so the sheet's
+        // half height holds the whole day and says nothing about pulling (4.10's half stop under the chart went with them)
+        View end = new View(this);
+        sb.addView(end, new LinearLayout.LayoutParams(-1, Ui.dp(this, 8)));
+        sheet.setHalfMark(end);
     }
 
     /** The time on the chart, and the body then: how high, which way, the light, how long a shadow is. */

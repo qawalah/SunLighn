@@ -827,9 +827,12 @@ final class PlannerScreen extends FrameLayout {
             card.addView(mine, ml2);
         }
         if (!i.why.isEmpty()) {
-            Ui.Note why = Ui.note(c, p, Ui.Icon.INFO, i.why);   // 4.14: one line, all of it in its bubble
+            // 5.26 (owner: "this paragraph is important to show, it must not be hidden as an info bubble"): the picture
+            // Claude has in mind, in full (4.14 had made it one line, the rest in a bubble); kept on the trip's card
+            TextView why = Ui.text(c, i.why, 14, 400, p.text);
+            why.setLineSpacing(Ui.dp(c, 2), 1f);
             LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-            wl.topMargin = Ui.dp(c, 4);
+            wl.topMargin = Ui.dp(c, 8);
             card.addView(why, wl);
         }
         // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date

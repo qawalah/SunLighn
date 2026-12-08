@@ -363,6 +363,8 @@ final class Social {
             body.put("listed", LISTED.equals(level));              // a 0.1 server reads only this flag
             JSONObject one = new JSONObject().put("name", l.name == null ? "Shot" : l.name).put("code", ShotLink.encode(l));
             if (!Photos.list(c, l.id).isEmpty()) one.put("photo", 1);     // 5.23: the shot's own photo, shown before the landmark's
+            String about = Trip.about(c, l);                              // 5.26: the planner's words for the shot (server 0.7)
+            if (!about.isEmpty()) one.put("about", about);
             body.put("shots", new JSONArray().put(one));
         } catch (JSONException ex) {
             return 0;
@@ -426,6 +428,8 @@ final class Social {
                 JSONObject o = new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l));
                 File own = ownPhoto(c, l);
                 if (own != null && next <= TRIP_PHOTOS) o.put("photo", next++);   // 5.23: each shot's own photo, by its number
+                String about = Trip.about(c, l);                          // 5.26: the planner's words for the shot (server 0.7)
+                if (!about.isEmpty()) o.put("about", about);
                 arr.put(o);
             }
             body.put("title", name);

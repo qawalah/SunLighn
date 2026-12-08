@@ -83,8 +83,8 @@ Each tool starts from something else (3.24): a line, a subject and a height, a p
    in it continues here, `Flow.decode`.)
 
 **Now** (3.24, `Flow.NOW`, one step `Flow.HERE`; since 4.10 its step bar offers **Sun / Moon / Both**, Both the default: both
-paths on the map, both curves on the day chart, a readout line for each, the camera's view with both; the sheet's half
-stop ends under the chart and the notes show only pulled all the way up, `Sheet.setHalfMark`): the fourth mode card on Home (3.24.2; it was a key under the tools). Where you are (your location, or a tap or a drag of
+paths on the map, both curves on the day chart, a readout line for each, the camera's view with both; since 5.26 the half
+height holds the whole day, the notes behind the day row's ?, and Now sits in that row): the fourth mode card on Home (3.24.2; it was a key under the tools). Where you are (your location, or a tap or a drag of
 its pin on the map; `here`, kept apart from every tool's You and subject, never "continued"), the body's day path round
 it and the body at the time on the **day chart** (drag the chart or the body on the map), Now (back to the time now),
 the shadows of the buildings on the 3D map at that time, and **Look through the camera**: the viewfinder with no subject
@@ -291,7 +291,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
-| Now | Look through the camera, Now | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
+| Now | Look through the camera; Now (in the day's row, 5.26) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
@@ -804,6 +804,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.26.0 and the server 0.7 (2026-12-09)
+Owner, with a plan card (the line "A slim lattice tower beside a low red sun, seen across the Nile from the east bank" cut to
+one line and opened in a bubble) and Now (Now beside Look through the camera; "Pull up for the day" over the chart; the map at
+1000 km): "This paragraph is important to show, must not be hidden as info bubble and it should be maintained after the plan
+is fixed to be shown in the guide. Pull for the day is not correct here, and it can be hidden in an info bubble, the now button
+should not be next to look through camera. When starting the now tab the map is too far zoomed out". Claude's calls (not yet
+confirmed):
+- **The planner's words for a shot are shown whole** (`Idea.why`): on the plan's card, in full (4.14's one line went); on the
+  trip's shot card, under a hairline across its foot (`Trip.about`, read from the idea kept with the shot); and on a published
+  guide's shot card in People (sent as `about`, server 0.7: redeploy for it).
+- **Now's sheet**: Look through the camera alone across the head; **Now** went to the day's row (‹ day › Now) with a ? whose
+  bubble holds the four notes (drag the chart or the body, tilt for shadows, tap to look from elsewhere, the time zone). The
+  half height holds the whole day, so "Pull up for the day" no longer shows over the chart.
+- **Now opens close in**: the refit when the sheet settled cut short the zoom in that opening Now (or a location) had started,
+  leaving the map far out; Now's map is never left further out than zoom 11 (`NOW_LEAST_ZOOM`) when its sheet settles, and
+  opens at 15 (`NOW_ZOOM`).
 
 ## Decisions for 5.25.0 (2026-12-08)
 Owner, with People's floating Feed / Friends / Me pill and a guide's cover (its skyline's landmarks drawn over each other)

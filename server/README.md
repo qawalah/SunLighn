@@ -103,3 +103,6 @@ A 0.1 database is migrated when 0.2 starts (handles are made from the names; `li
 
 0.6 (app 5.24): a guide holds up to 20 photos, and each shot may name its own (`"photo": n` in `shots`); a friends-only
 guide's photos are served to its friends when the app sends its token.
+
+0.7 (app 5.26): a shot in `shots` may carry `"about"` (up to 400 characters: the AI planner's words for the picture),
+kept and given back with the guide.

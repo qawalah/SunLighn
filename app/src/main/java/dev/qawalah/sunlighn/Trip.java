@@ -1639,7 +1639,37 @@ final class Trip extends FrameLayout {
         card.setContentDescription(subject + ", " + side(m) + " at " + time(m) + ". Opens the shot");
         card.setOnClickListener(v -> openMoment(m));
         right.setOnClickListener(v -> openMoment(m));
-        return card;
+        // 5.26 (owner: "this paragraph is important to show … it should be maintained after the plan is fixed, to be shown
+        // in the guide"): the picture Claude had in mind, in full, across the card's foot
+        String about = about(c, m.line);
+        if (about.isEmpty()) return card;
+        LinearLayout shell = new LinearLayout(c);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackground(card.getBackground());
+        shell.setClipToOutline(true);
+        card.setBackground(null);
+        card.setClipToOutline(false);
+        shell.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        TextView words = Ui.text(c, about, 14, 400, ink);
+        words.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 12));
+        words.setLineSpacing(Ui.dp(c, 2), 1f);
+        View hair = new View(c);
+        hair.setBackgroundColor(ro ? p.readoutLine : p.line);
+        shell.addView(hair, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+        shell.addView(words, new LinearLayout.LayoutParams(-1, -2));
+        words.setOnClickListener(v -> openMoment(m));
+        if (past) {
+            card.setAlpha(1f);
+            shell.setAlpha(0.55f);
+        }
+        return shell;
+    }
+
+    /** 5.26: the words the AI planner gave a shot (the picture it had in mind), kept with its idea; "" when none. */
+    static String about(Context c, Line l) {
+        if (l == null || l.id == null) return "";
+        Planner.Idea idea = Planner.kept(c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("plan_idea_" + l.id, null));
+        return idea == null || idea.why == null ? "" : idea.why.trim();
     }
 
     /** The landmark's photo into its place: from the phone, or found online (4.11's photos); none leaves the plain panel. */
