@@ -656,6 +656,21 @@ final class Social {
         });
     }
 
+    /** 5.16: a guide's own result photo (1 to 3), from its public page; null when it has none or there is no network. */
+    static void guidePhoto(Context c, String guideId, int n, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                Reply r = call(app, "GET", "/g/" + guideId + "/photo/" + n + ".jpg", null, null, null);
+                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+            } catch (IOException | RuntimeException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> got.accept(bm));
+        });
+    }
+
     static void feed(Context c, Answer cb) { get(c, "/api/feed", cb); }
 
     static void cities(Context c, Answer cb) { get(c, "/api/cities", cb); }

@@ -805,6 +805,20 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.16.0 (2026-12-08)
+Owner, with People's guides on 5.15.0 (the old grey card circled, "that icon is shit"): "I don't see much improvement, revamp
+the whole page, like a social app, feed like cards". Done with the impeccable skill. Claude's calls (not yet confirmed):
+- **A guide is a feed card** (`PeopleScreen.guide`, `byline`, `caption`): who made it (their stamp, name, "@handle · City";
+  a tap opens their page; yours says "You" and who sees it), then **the picture**, then the like key with the month, the
+  title and the guide's own words (two lines). Each thing once. The open guide is the same card made whole, then its shots.
+- **The picture is drawn by the phone** (`FeedMedia`, 4:3), never the card the server keeps (cards drawn by older apps
+  looked old whatever the app did): a shot's landmark photo (`Landmarks`, as the planner's cards, with its credit), or the
+  guide's own result photo when it has one (`Social.guidePhoto`); a trip, up to three of its landmarks as a mosaic. Until a
+  photo comes, or with none (offline, a place with no free photo), the shot drawn plain as the share card draws it, at the
+  tile's own shape. Written on it over a shade: a shot's time large with its side of the day and day; a trip's shots, days
+  and how many sun and moon.
+- The server's card stays the picture other apps (X, WhatsApp) unfold from the link.
+
 ## Decisions for 5.15.0 (2026-12-08)
 Owner, with two screenshots of People's guides: "The trip doesn't look good in the public guides, and the shots as well, use
 impeccable to enhance. There are too many repeated texts" (marked: "Jeddah, Dec 18 to 22" three times, "Jeddah" and "5 shots"
