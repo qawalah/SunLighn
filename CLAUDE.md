@@ -805,6 +805,20 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.14.0 (2026-12-08)
+Owner, with two screenshots of People's guides: "The trip doesn't look good in the public guides, and the shots as well, use
+impeccable to enhance. There are too many repeated texts" (marked: "Jeddah, Dec 18 to 22" three times, "Jeddah" and "5 shots"
+twice). Done with the impeccable skill. Claude's calls (not yet confirmed):
+- **A guide's card says under its picture only what the picture does not** (`PeopleScreen.guide`, `pictured`): who made it
+  (yours: Public, Friends only, Link only) and the month; the like key. The title, place and count are on the picture. A guide
+  with no picture (friends only, or not come yet) keeps its title, then "N shots · month · who" (the placeholder names the city).
+- **The open guide** with a picture sets no title or "city · month · shots" under it (the picture is read out to TalkBack); the
+  month joins the author's line; the heading is "The shots" without its count.
+- **The trip's card** (`ShareCard.trip`): the name drops the days at its end when they have their own line
+  (`ShareCard.withoutDates`: "Jeddah, Dec 18 to 22" → "Jeddah"); the count names the cities only when the title does not; a
+  one-city trip's skyline carries no name or count. "Trip guide" stays (5.2.0).
+- Not done: cards already on the server are as they were drawn; a guide published again draws the new card.
+
 ## Decisions for 5.13.0 (2026-12-08)
 Owner, with three screenshots: "It should be in the same menu, unless I change the height. Group the trips, collapsed by
 default. Make Pick the days more clear, it's a main one. I am not sure if the app is considering the subject itself as a

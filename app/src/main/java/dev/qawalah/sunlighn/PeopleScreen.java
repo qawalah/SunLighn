@@ -292,6 +292,11 @@ final class PeopleScreen extends FrameLayout {
         return (m >= 1 && m <= 12 ? names[m - 1] + " " : "") + (y > 0 ? String.valueOf(y) : "");
     }
 
+    /** Whether the guide shows its own picture (its card on the server; a friends-only guide has none on the web). */
+    private static boolean pictured(JSONObject g) {
+        return g.optBoolean("hasCard") && !"friends".equals(g.optString("level"));
+    }
+
     private String shotCount(JSONObject g) {
         JSONArray a = g.optJSONArray("shots");
         int n = a == null ? 0 : a.length();
@@ -1118,19 +1123,32 @@ final class PeopleScreen extends FrameLayout {
         r.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 14));
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.text(c, g.optString("title"), 17, 700, p.text);
-        title.setMaxLines(2);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        words.addView(title);
+        words.setGravity(Gravity.CENTER_VERTICAL);
         String by = g.optString("authorHandle").isEmpty() ? g.optString("author") : "@" + g.optString("authorHandle");
-        TextView where = Ui.text(c, g.optString("city") + (mine ? "" : " · " + by), 14, 500, p.text);
-        where.setSingleLine(true);
-        where.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams wl2 = new LinearLayout.LayoutParams(-2, -2);
-        wl2.topMargin = Ui.dp(c, 4);
-        words.addView(where, wl2);
-        words.addView(Ui.text(c, shotCount(g) + (monthYear(g).isEmpty() ? "" : " · " + monthYear(g))
-                + (mine ? " · " + levelWords(g.optString("level")) : ""), 13, false, p.muted));
+        String month = monthYear(g);
+        if (pictured(g)) {
+            // 5.14 (owner: "too many repeated texts"): the picture already says the title, the place, the days and how
+            // many shots; under it only what it does not: who made it (or, yours, who sees it) and when
+            TextView who = Ui.text(c, mine ? levelWords(g.optString("level")) : by, 15, 600, p.text);
+            who.setSingleLine(true);
+            who.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(who);
+            if (!month.isEmpty()) words.addView(Ui.text(c, month, 13, false, p.muted));
+        } else {
+            // no picture (friends only, or not come yet): the placeholder shows the city, so the title and the rest here
+            TextView title = Ui.text(c, g.optString("title"), 17, 700, p.text);
+            title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(title);
+            TextView meta = Ui.text(c, shotCount(g) + (month.isEmpty() ? "" : " · " + month)
+                    + " · " + (mine ? levelWords(g.optString("level")) : by), 13, false, p.muted);
+            meta.setSingleLine(true);
+            meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
+            ml.topMargin = Ui.dp(c, 4);
+            words.addView(meta, ml);
+        }
+        r.setGravity(Gravity.CENTER_VERTICAL);
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
         r.addView(likeKey(g));
         card.addView(r);
@@ -1153,18 +1171,26 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
         pl.topMargin = Ui.dp(c, 8);
         body.addView(pic, pl);
-        TextView title = Ui.text(c, g.optString("title"), 28, 700, p.text);
-        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        add(title, 20);
-        add(Ui.text(c, g.optString("city") + (monthYear(g).isEmpty() ? "" : " · " + monthYear(g)) + " · " + shotCount(g),
-                15, 500, p.muted), 6);
+        boolean pictured = pictured(g);
+        if (pictured) {
+            // 5.14: the picture is the title page; its words are read out, not set again under it
+            pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            pic.setContentDescription(g.optString("title") + ", " + g.optString("city") + ", " + shotCount(g));
+        } else {
+            TextView title = Ui.text(c, g.optString("title"), 28, 700, p.text);
+            if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+            add(title, 20);
+            add(Ui.text(c, g.optString("city") + (monthYear(g).isEmpty() ? "" : " · " + monthYear(g)) + " · " + shotCount(g),
+                    15, 500, p.muted), 6);
+        }
         LinearLayout by = row();
         String handle = g.optString("authorHandle");
         by.addView(avatar(g.optString("author"), 32, handle.equals(Social.handle(c))));
         LinearLayout bw = new LinearLayout(c);
         bw.setOrientation(LinearLayout.VERTICAL);
         bw.addView(Ui.text(c, g.optString("author"), 14, 600, p.text));
-        bw.addView(Ui.text(c, "@" + handle + " · " + levelWords(g.optString("level")), 12, false, p.muted));
+        bw.addView(Ui.text(c, "@" + handle + " · " + levelWords(g.optString("level"))
+                + (pictured && !monthYear(g).isEmpty() ? " · " + monthYear(g) : ""), 12, false, p.muted));
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
         bl.setMarginStart(Ui.dp(c, 10));
         by.addView(bw, bl);
@@ -1177,7 +1203,7 @@ final class PeopleScreen extends FrameLayout {
         if (!summary.isEmpty()) add(Ui.text(c, summary, 14, false, p.text), 12);
         JSONArray shots = g.optJSONArray("shots");
         int n = shots == null ? 0 : shots.length();
-        heading(n == 1 ? "The shot" : "The shots · " + n);
+        heading(n == 1 || pictured ? (n == 1 ? "The shot" : "The shots") : "The shots · " + n);
         if (n == 0) add(Ui.text(c, "This guide holds no shot.", 14, false, p.muted), 6);
         add(rule(), 8);
         for (int i = 0; i < n; i++) shotRow(shots.optJSONObject(i), i + 1);

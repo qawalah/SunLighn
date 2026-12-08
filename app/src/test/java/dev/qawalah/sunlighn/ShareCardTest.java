@@ -106,6 +106,21 @@ public class ShareCardTest {
         save(s, "trip-cities-story");
     }
 
+    /** 5.14 (owner: "too many repeated texts"): one city's trip says the city and its days once each. */
+    @Test public void oneCityTripSaysEachThingOnce() throws Exception {
+        assertEquals("Jeddah", ShareCard.withoutDates("Jeddah, Dec 18 to 22", "Dec 18 to 22"));
+        assertEquals("West coast", ShareCard.withoutDates("West coast", "Dec 1 to 4"));
+        assertEquals("Dec 18 to 22", ShareCard.withoutDates("Dec 18 to 22", "Dec 18 to 22"));
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        ShareCard.City jeddah = new ShareCard.City();
+        jeddah.name = "Jeddah";
+        jeddah.shots = 5;
+        jeddah.cover = Covers.drawn(sampleDesign());
+        List<ShareCard.City> one = new ArrayList<>(java.util.Collections.singletonList(jeddah));
+        save(ShareCard.trip(c, "Jeddah, Dec 18 to 22", "Dec 18 to 22", 5, one, false), "trip-one-city");
+        save(ShareCard.trip(c, "Jeddah, Dec 18 to 22", "Dec 18 to 22", 5, one, true), "trip-one-city-story");
+    }
+
     private static Covers.Design sampleDesign() throws Exception {
         return new com.fasterxml.jackson.databind.ObjectMapper().readValue(CoversTest.RIYADH, Covers.Design.class);
     }
