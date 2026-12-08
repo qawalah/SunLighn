@@ -49,29 +49,19 @@ Run Ali on the USB phone for SunWhere <version> (dev.qawalah.sunlighn), two roun
 
 4. Bring `REVIEW.md` (and the screenshots, if asked) to the coding session and ask for the findings to be fixed.
 
-## A Back and "change my mind" round (stress test)
-Paste this instead of the two rounds above (or after them). Do not clear the data: it needs saved shots and a trip.
+## A short phone check after the Back stress test
+The Back paths are tested on the computer (`BackStressTest`, `docs/back-stress-2026-12-08.md`). Only what a computer
+cannot see is left for the phone: paste this when wanted.
 
 ```
-Run a Back stress test on the USB phone for SunWhere <version>. No Ali needed: you are the tester. For each scenario
-press Back at every screen, and check where it lands against the Back table in CLAUDE.md. Once per scenario, turn the
-phone on its side and back. Write each wrong landing, lost choice, stuck keyboard or crash with screenshots to
-Documents\SunLighn UX Review <date>\BACK.md. Do not change the code.
-1. AI planner: make a 2-day plan, Back while it works (Keep waiting / Stop), Back from the plan (the form kept).
-2. Save the trip. In its book, open a shot, open the viewfinder, Back, Back, Close.
-3. In the book, Edit a shot, change it, Back (nothing saved). Edit again, Save to the trip (back to the book).
-4. Your shot of a trip shot: Change it by asking ("make it later"). Back, then again with Save. Both return to Your shot.
-5. Change the plan from the book, Back. Then a new plan from Home: no old plan comes back.
-6. Find the spot: subject, How you want it, Where to stand, Change, Back, Back, Back (Home). Again to Your shot, Close.
-7. Build the shot: drag the sun, Settings open, Back; Stand here, Back, Back.
-8. Line up a street: every step, Back each time; points and choices kept.
-9. Home's question ("Big Ben at sunset"), Back; ("3 days in Amman"), Back.
-10. Now: move the time, Look through the camera, Back, Back (Home); a tool's points untouched.
-11. A trip's To plan, Plan it, Back (the book); Plan it, Save (the book).
-12. People: open a guide, open a shot, Back (the guide), Close (the guide); a person's page the same.
-13. Saved: Reschedule, Back; rename (hold), Back; delete a trip, Undo.
-14. Viewfinder: Move, Calibrate, AR, the share menu: Back closes each, nothing lost.
-15. In the middle of any tool, switch to another app, wait a minute, come back: the same step, and Back still works.
+Short phone check for SunWhere <version> on the USB phone (no Ali; you are the tester; do not clear the data).
+1. Keyboard: type in Home's question, the AI planner's city and words, search, rename a shot. The keyboard stays
+   open while typing, never covers the field, and Back first closes the keyboard, then the screen.
+2. Map: in Find the spot and Line up a street, drag a pin, pinch, tilt the 3D map, turn it. Pins land under the
+   finger; nothing sits under the map's keys or the system bars.
+3. Finger sizes: every small key (?, three dots, bell, clock, bin, the tabs) is easy to hit once.
+4. Turn the phone on its side on Home, a tool's step and the trip's book, then back: the same screen.
+Write what is wrong, with screenshots, to Documents\SunLighn UX Review <date>\PHONE.md. Do not change the code.
 ```
 
 ## Good to know

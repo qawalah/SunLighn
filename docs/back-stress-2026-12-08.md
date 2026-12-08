@@ -17,9 +17,20 @@ scenarios at the end of `docs/ali-on-a-phone.md`).
 - `SweepTest`, `ScreensTest`: pass. `polarNightTromso` fails only when the whole suite runs, and passes alone. It was
   already known to be flaky.
 
+- Round 2 (7 more, 22 in all, all pass): a trip's To plan (Plan it, Back, Back to the book; Plan it, Stand here,
+  Save: the shot takes the landmark's place, Back is the book); Saved's Reschedule then Back (nothing moved); Delete
+  trip then Undo (the trip and its shots back, each still in it); Line up a street every step with Back, a restart and
+  Continue; Build the shot back and forth with a restart; leaving the app mid-tool and the process killed (the same
+  step, Back still steps back); Back while the planner works (Keep waiting, then Stop: nothing saved, no plan comes
+  back later).
+- Already covered elsewhere: People's guides and a person's page (`ScreensTest.peopleWithGuides`), the viewfinder's
+  Move, Calibrate and share menu (`SweepTest`).
+
 ## Found
 - No new app bug. The two failures were mistakes in the test: `tab("Now")` pressed the tab's label instead of the tab.
   `bookEditBackChangesNothing` failed once in the full run and passed three times alone, so it may be timing (the edit
   page redraws on the next frame).
+- Round 2 found no app bug either. Its two failures were the test again: it pressed the "Save" label instead of its key,
+  and counted Home as shown while the planner lay over it.
 - What the computer cannot check (real map, 3D, camera, compass, finger sizes, system bars, the keyboard) is left
   for Ali on the phone.

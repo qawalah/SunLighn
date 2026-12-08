@@ -187,6 +187,7 @@ public class BackStressTest {
 
     private boolean onHome() {
         return ofType(root(), HomeScreen.class) != null && ofType(root(), Trip.class) == null
+                && ofType(root(), PlannerScreen.class) == null
                 && ofType(root(), SettingsSheet.class) == null && ofType(root(), Tutorial.class) == null;
     }
 
@@ -589,6 +590,220 @@ public class BackStressTest {
         assertTrue("Back from Now: Home", onHome());
         assertEquals("You untouched", "" + YOU_LAT, prefs().getString("you_lat", null));
         assertBackLeaves("now camera");
+    }
+
+
+    // ---------------------------------------------------------------- more "ifs" (round 2)
+
+    /** A trip's To plan: Plan it → Next → Back → Back: the book. Plan it → Stand here → Save: the shot takes its place. */
+    @Test public void todoPlanItBackAndSave() throws Exception {
+        launch(null, null, null);
+        Trip.TripDef t = Trip.addTrip(act, "London, a week", System.currentTimeMillis() - 3_600_000L, 7);
+        Trip.Line todo = new Trip.Line("todo", "Big Ben", SUB_LAT, SUB_LON, SUB_LAT, SUB_LON, 0);
+        todo.subjectName = "Big Ben";
+        todo.height = 96;
+        todo.kind = 4;
+        todo.trip = t.id;
+        todo.todo = true;
+        todo.city = "London";
+        Trip.Line saved = Trip.addShot(act, todo);
+        prefs().edit().putInt("saved_tab3", 1).putBoolean("trip_reading", false).commit();
+        click(tab("Saved"));
+        click(tab("Trip"));
+        openTrip();
+        click(byDescription("Plan Big Ben by hand"));
+        assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 2"));
+        click(find("Next"));
+        waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
+        assertTrue("Where to stand: " + stepBar(), stepBar().startsWith("Step 3"));
+        back();
+        assertTrue("Back: How you want it, " + stepBar(), stepBar().startsWith("Step 2"));
+        back();
+        assertNotNull("Back from its first step: the book", findOrNull("To plan"));
+
+        click(byDescription("Plan Big Ben by hand"));
+        click(find("Next"));
+        waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
+        clickWhenReady("Stand here");
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        idle();
+        closeDialogs();
+        if (ofType(root(), FrameScreen.class) != null) back();
+        assertTrue("Your shot: " + stepBar(), onYourShot());
+        click(byDescription("Save this shot"));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        idle();
+        closeDialogs();
+        Trip.Line now = null;
+        for (Trip.Line l : Trip.loadLines(act)) if (l.id.equals(saved.id)) now = l;
+        assertNotNull("the shot kept the landmark's place", now);
+        StringBuilder dump = new StringBuilder();
+        for (Trip.Line x : Trip.loadLines(act)) dump.append(x.id).append(" todo=").append(x.todo).append(" t=").append(x.timeMs).append("; ");
+        assertFalse("planned now: " + dump + " origin " + prefs().getString("origin_shot", null) + " from_todo " + prefs().getString("from_todo", null) + " texts " + shownTexts(), now.todo);
+        assertTrue("with a moment", now.timeMs > 0);
+        assertEquals("one line, not two", 1, Trip.loadLines(act).size());
+        back();
+        assertNull("Back after Save: the book, not the steps (" + stepBar() + ")", findOrNull("Where to stand"));
+        assertBackLeaves("to plan");
+    }
+
+    /** Saved → Reschedule → Back: the list closes, the shot is as it was; Back: Home. */
+    @Test public void rescheduleBackChangesNothing() throws Exception {
+        launch(null, null, null);
+        long day = System.currentTimeMillis() + 2 * Spots.DAY;
+        java.util.List<Spots.Spot> one = Spots.find(false, SUB_LAT, SUB_LON, 4, 700, false, false, day, 1, 0);
+        assertFalse(one.isEmpty());
+        Trip.Line l = new Trip.Line("r", "Big Ben", one.get(0).lat, one.get(0).lon, SUB_LAT, SUB_LON, 0);
+        l.timeMs = one.get(0).timeMs;
+        l.tool = Flow.FIND;
+        l.city = "London";
+        Trip.saveLines(act, java.util.Collections.singletonList(l));
+        prefs().edit().putInt("saved_tab3", 0).apply();
+        click(tab("Saved"));
+        waitFor("Big Ben");
+        click(byDescription("Reschedule Big Ben"));
+        waitFor("Reschedule Big Ben");
+        back();
+        assertNull("the list closed", root().findViewWithTag("pick-sheet"));
+        assertNotNull("still Saved", ofType(root(), Trip.class));
+        assertEquals("the moment is as it was", l.timeMs, Trip.loadLines(act).get(0).timeMs);
+        back();
+        assertTrue("Back: Home", onHome());
+        assertBackLeaves("reschedule");
+    }
+
+    /** Delete a trip, then Undo in the bar: the trip and its shots come back, each still in it. */
+    @Test public void deleteTripThenUndo() throws Exception {
+        plannedTrip();
+        int trips = Trip.loadTrips(act).size();
+        int shots = Trip.loadLines(act).size();
+        Trip book = (Trip) ofType(root(), Trip.class);
+        java.lang.reflect.Field curF = Trip.class.getDeclaredField("cur");
+        curF.setAccessible(true);
+        Object cur = curF.get(book);
+        java.lang.reflect.Method del = Trip.class.getDeclaredMethod("confirmDelete", cur.getClass());
+        del.setAccessible(true);
+        del.invoke(book, cur);
+        idle();
+        assertEquals("deleted", trips - 1, Trip.loadTrips(act).size());
+        assertEquals("its shots went", 0, Trip.loadLines(act).size());
+        click(find("Undo"));
+        assertEquals("the trip is back", trips, Trip.loadTrips(act).size());
+        assertEquals("its shots are back", shots, Trip.loadLines(act).size());
+        for (Trip.Line x : Trip.loadLines(act)) assertNotNull("still in the trip", x.trip);
+        assertBackLeaves("delete undo");
+    }
+
+    /** Line up a street: far end → you → When; Back at each keeps the points; Close the tool, Continue, Back. */
+    @Test public void lineUpAStreetEveryStep() throws Exception {
+        launch(null, null, null);
+        click(byDescription("Line up a street"));
+        assertTrue("the far end: " + stepBar(), stepBar().startsWith("Step 1"));
+        act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
+        idle();
+        click(find("Next"));
+        assertTrue("where you stand: " + stepBar(), stepBar().startsWith("Step 2"));
+        act.tapMap(new GeoPoint(YOU_LAT, YOU_LON));
+        idle();
+        click(find("Next"));
+        assertTrue("When: " + stepBar(), stepBar().startsWith("Step 3"));
+        back();
+        assertTrue("Back: where you stand, " + stepBar(), stepBar().startsWith("Step 2"));
+        assertNotNull("You kept", prefs().getString("you_lat", null));
+        back();
+        assertTrue("Back: the far end, " + stepBar(), stepBar().startsWith("Step 1"));
+        assertNotNull("the far end kept", prefs().getString("subject_lat", null));
+        click(find("Next"));
+        click(find("Next"));
+        assertTrue("forward again: When, " + stepBar(), stepBar().startsWith("Step 3"));
+        recreate();
+        assertTrue("a restart keeps When: " + stepBar(), stepBar().startsWith("Step 3"));
+        back();
+        back();
+        back();
+        assertTrue("Back from step 1: Home", onHome());
+        View cont = describedFrom(root(), "Continue");
+        assertNotNull("Continue offered", cont);
+        click(cont);
+        assertFalse("Continue opens a step", onHome());
+        assertBackLeaves("line up a street");
+    }
+
+    /** Build the shot: subject → the picture; Back: the subject, kept; forward again; Back to Home. */
+    @Test public void buildTheShotBackAndForth() throws Exception {
+        launch(null, null, null);
+        click(byDescription("Build the shot"));
+        act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
+        idle();
+        click(find("Next"));
+        assertNotNull("the compose view", ofType(root(), ComposeScreen.class));
+        back();
+        assertNull("Back: the compose view went", ofType(root(), ComposeScreen.class));
+        assertTrue("Back: your subject, " + stepBar(), stepBar().startsWith("Step 1"));
+        assertNotNull("the subject stays", prefs().getString("subject_lat", null));
+        click(find("Next"));
+        assertNotNull("forward again", ofType(root(), ComposeScreen.class));
+        recreate();
+        assertNotNull("a restart keeps the compose view", ofType(root(), ComposeScreen.class));
+        assertBackLeaves("build the shot");
+    }
+
+    /** Leaving the app mid-tool (Home key, another app) and coming back, or the process killed: the same step. */
+    @Test public void leaveAndComeBackMidTool() throws Exception {
+        launch(null, null, null);
+        click(byDescription("Find the spot"));
+        act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
+        idle();
+        click(find("Next"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 2"));
+        ctl.pause().stop();
+        idle();
+        ctl.restart().start().resume();
+        idle();
+        assertTrue("back from another app: the same step, " + stepBar(), stepBar().startsWith("Step 2"));
+        back();
+        assertTrue("Back still steps back: " + stepBar(), stepBar().startsWith("Step 1"));
+        click(find("Next"));
+        processDeath();
+        assertTrue("after the process was killed: the same step, " + stepBar(), stepBar().startsWith("Step 2"));
+        assertBackLeaves("leave and come back");
+    }
+
+    /** The planner: Back while it works asks (Keep waiting / Stop); Stop: the form, nothing saved. */
+    @Test public void plannerBackWhileWorking() throws Exception {
+        launch(null, null, null);
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        Planner.fake = r -> {
+            try { hold.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+            return Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"ideas\":[" + String.format(IDEA, "sunset") + "]}", r.bodies);
+        };
+        prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
+        click(byDescription("AI planner"));
+        click(find("Make the plan"));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500));
+        act.onBackPressed();
+        idle();
+        Dialog d = ShadowDialog.getLatestDialog();
+        assertTrue("Back while working asks", d != null && d.isShowing());
+        d.dismiss();                                    // Back on the question: keep waiting
+        idle();
+        assertTrue("still in the planner", inPlanner());
+        act.onBackPressed();
+        idle();
+        d = ShadowDialog.getLatestDialog();
+        assertTrue(d != null && d.isShowing());
+        View stop = null;
+        for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof TextView && "Stop".contentEquals(((TextView) v).getText())) stop = v;
+        if (stop == null && d instanceof android.app.AlertDialog) stop = ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+        assertNotNull("a Stop key", stop);
+        click(stop);
+        hold.countDown();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        idle();
+        assertTrue("Stop: the form or Home", findOrNull("Make the plan") != null || onHome());
+        assertEquals("nothing saved", 0, Trip.loadLines(act).size());
+        assertNull("no plan came back after Stop", walk(root(), "Save the trip · ", true, false));
+        assertBackLeaves("planner while working");
     }
 
     /** A picture of the screen, for the write-up: app/build/sweep/NAME.png. */
