@@ -48,14 +48,12 @@ final class ComposeScreen extends FrameLayout {
     // Golden hour is a light of its own for the sun (owner, 3.4): the sun no higher than 6° (Light.GOLDEN_TOP)
     private static final String[] SUN_LIGHTS = {"Sunset", "Sunrise", "Sunset golden hour", "Sunrise golden hour", "Any"},
             MOON_LIGHTS = {"Moonset", "Moonrise", "Any"};
-    private static final String[] LOOK_IN = {"Next 2 weeks", "Next 6 weeks", "Next year"};
     // Where the sun sits (from Where to stand, folded in here in 3.6): keys that snap the body there
     private static final String[] SITS = {"Horizon", "Middle", "On top"};
     private static final String[] SITS_WORDS = {"On the horizon", "Behind the middle", "Just on top"};
     // How full the moon must be (from Where to stand, 3.6): Any, half or more, nearly full
     private static final String[] FULL = {"Any", "Half or more", "Nearly full"};
     private static final double[] FULL_LIT = {0, 0.5, 0.9};
-    private static final int[] LOOK_DAYS = {14, 42, 365};
 
     private final Ui.Palette p;
     private final Host host;
@@ -87,7 +85,11 @@ final class ComposeScreen extends FrameLayout {
     // The picture
     private final boolean moonBody;          // the tool's body: the sun or the moon, never both
     private int light;                       // 0 setting, 1 rising
-    private int lookIn = 1;                  // into LOOK_IN
+    /** 5.12: the days looked in (Window, Build the shot's own): {from, days}; days 0 when they are past. */
+    private long[] look() {
+        long[] w = Window.of(getContext(), Window.get(getContext(), Window.BUILD), from);
+        return w;
+    }
     private boolean[] possible;              // per degree of height: can the body be there (Sky.possible)
     private int skyGeneration;
     private final Runnable skyLater = this::workOutSky;
@@ -597,7 +599,7 @@ final class ComposeScreen extends FrameLayout {
         String lights = (moonBody ? MOON_LIGHTS : SUN_LIGHTS)[light];
         // 3.22: plain words ("75 m away", not "Distance 75 m"); open, the row is just a heading
         String summary = lights + (moonBody ? " · " + (moonFull == 0 ? "Any phase" : FULL[moonFull]) : "") + " · "
-                + Fmt.distance(distance()) + " away · " + LOOK_IN[lookIn] + " · " + (drone ? "Drone" : "On foot");
+                + Fmt.distance(distance())  + " away · " + Window.label(getContext(), Window.get(getContext(), Window.BUILD), tz) + " · " + (drone ? "Drone" : "On foot");
         settingsWords.setText(settingsOpen ? "Settings" : summary);
         settingsWords.setTextSize(settingsOpen ? 16 : 14);
         settingsRow.setContentDescription("Settings: " + summary + (settingsOpen ? ", open" : ""));
@@ -630,11 +632,13 @@ final class ComposeScreen extends FrameLayout {
         }), half);
         LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, -2, 1f);
         half2.setMarginStart(Ui.dp(c, 8));
-        first.addView(Ui.dropdown(c, p, "Look in", LOOK_IN, lookIn, k -> {
-            lookIn = k;
+        // 5.12 (owner: "more clear to set dates limits in manual planning"): Days, as on Find the spot: the next 2 or 6
+        // weeks, the year, a trip's days or days you pick (was Look in: 2 weeks, 6 weeks, a year)
+        first.addView(Window.dropdown(c, p, Window.BUILD, tz, () -> {
             buildKinds();
             changed(true);
             skyChanged();
+            showSettings();
         }), half2);
         if (settingsWords != null) showSettings();
     }
@@ -719,7 +723,8 @@ final class ComposeScreen extends FrameLayout {
         final Run r = runs.get(Math.min(pick, runs.size() - 1));
         final boolean fly = drone, gold = golden(), moon = moon();
         final double tall = height, rs = rise();
-        final int sit = sits, days = LOOK_DAYS[lookIn];
+        final int sit = sits, days = (int) look()[1];
+        final long from = look()[0];
         new Thread(() -> {
             double reach = sit >= 0 && !gold ? Sky.highest(moon, subLat, subLon, from, days) : 90;
             boolean[] ok = new boolean[101];
@@ -830,7 +835,8 @@ final class ComposeScreen extends FrameLayout {
         final int g = ++skyGeneration;
         final boolean moon = moon(), setting = setting();
         final double dist = distance(), off = bodyOff;
-        final int days = LOOK_DAYS[lookIn];
+        final int days = (int) look()[1];
+        final long from = look()[0];
         final boolean both = any();
         new Thread(() -> {
             boolean[] ok = Sky.possible(moon, both || setting, subLat, subLon, from, days, dist, off, drone,
@@ -1033,7 +1039,7 @@ final class ComposeScreen extends FrameLayout {
                 if (a < at) lower = true;
                 if (a > at) higher = true;
             }
-            if (!lower && !higher) return "The " + body + " does not get that high here in these days. Try Look in: Next year, or another light.";
+            if (!lower && !higher) return "The " + body + " does not get that high here in these days. Try Days: The coming year, or another light.";
             if (!lower) return "Put the " + body + " higher in the picture, or try another light.";
         }
         return "Put the " + body + " lower in the picture, or try another light.";
@@ -1121,11 +1127,13 @@ final class ComposeScreen extends FrameLayout {
         words();                          // the old answer greys at once (sweep S1)
         final boolean both = any();
         final double minLit = FULL_LIT[moonFull];
+        final long[] win = look();
         new Thread(() -> {
             List<Run> out = new ArrayList<>();
             for (int side = 0; side < (both ? 2 : 1); side++) {
             boolean sets = both ? side == 0 : setting;
-            List<Astro.Hit> hits = Astro.upcomingPasses(moon, subLat, subLon, alt, sets, from, LOOK_DAYS[lookIn]);
+            List<Astro.Hit> hits = win[1] <= 0 ? new ArrayList<>()
+                    : Astro.upcomingPasses(moon, subLat, subLon, alt, sets, win[0], (int) win[1]);
             double firstBearing = 0;
             int start = out.size();
             for (Astro.Hit h : hits) {

@@ -854,7 +854,7 @@ final class PlannerScreen extends FrameLayout {
         card.addView(sides, sl2);
         String[] other = new String[shot.days.size() + 1];
         for (int k = 0; k < shot.days.size(); k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
-        other[shot.days.size()] = "Any date…";
+        other[shot.days.size()] = "Any day of the trip…";   // 5.12: never a day off the trip
         LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
             if (k == shot.days.size()) {
                 pickAnyDate(shot, cam);
@@ -1024,7 +1024,16 @@ final class PlannerScreen extends FrameLayout {
                 .show();
     }
 
-    /** Any date (4.4), not only the trip's: the shot that day, on its side of the day. */
+    /**
+     * Any date (4.4): the shot that day, on its side of the day. 5.12 (owner: "the applicable date was outside my trip
+     * days"): only a day of the trip (a shot off its days left the trip's book); to go further, change the trip's days.
+     */
+    private LinearLayout.LayoutParams segL2() {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = Ui.dp(getContext(), 12);
+        return l;
+    }
+
     private void pickAnyDate(Planner.Shot shot, double[] cam) {
         Calendar k = Calendar.getInstance(request.tz);
         k.setTimeInMillis(shot.spot().timeMs);
@@ -1039,7 +1048,11 @@ final class PlannerScreen extends FrameLayout {
             }
             rescheduled(shot);
         }, k.get(Calendar.YEAR), k.get(Calendar.MONTH), k.get(Calendar.DAY_OF_MONTH));
-        d.getDatePicker().setMinDate(Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault()));
+        long today = Planner.midnight(System.currentTimeMillis(), TimeZone.getDefault());
+        long tripEnd = request.firstDay + request.days * Spots.DAY - 1;
+        d.getDatePicker().setMinDate(Math.min(tripEnd, Math.max(today, request.firstDay)));
+        d.getDatePicker().setMaxDate(tripEnd);
+        d.setTitle("A day of the trip");
         d.setOnCancelListener(x -> render());
         d.show();
     }
@@ -1615,6 +1628,10 @@ final class PlannerScreen extends FrameLayout {
             editWant = 0;
             redrawEdit();
         }), segL);
+        // 5.12 (owner): the days it looks in, said, so a day is never thought to be off the trip
+        simple.addView(Ui.note(c, p, Ui.Icon.CLOCK, (editOnly ? "Your trip: " : "Your days: ")
+                + Fmt.days(c, request.firstDay, request.firstDay + (request.days - 1) * Spots.DAY, request.tz)
+                + " · only these days"), segL2());
         if (!found.isEmpty()) {
             String[] dayWords = new String[found.size()];
             int pick = 0;

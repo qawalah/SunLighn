@@ -156,6 +156,9 @@ public class ToolsTest {
         assertNotNull(find("How do you want the sun?"));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
+        // 5.12 (owner: "more clear to set dates limits"): the days looked in, open above the choices
+        assertNotNull(describedFrom("Days: The coming year"));
+        shot("43a-find-days");
         // 5.0: ready-made choices first ("Sun on top", "Silhouette"…), the rest under More choices
         assertNotNull(describedFrom("Sun on top"));
         click(find("More choices ▾"));

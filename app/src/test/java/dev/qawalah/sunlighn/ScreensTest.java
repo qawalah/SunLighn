@@ -1565,9 +1565,14 @@ public class ScreensTest {
             // 5.8: How you want it's four ready-made choices are a quick edit here
             assertNotNull("the four choices", find("Silhouette"));
             assertNotNull(find("Lit by low sun"));
+            assertDaysInTrip("on opening");
             click(describedFrom("Silhouette"));
             idle();
             assertNotNull("Silhouette is chosen", describedFrom("Silhouette, chosen"));
+            assertDaysInTrip("after Silhouette");
+            click(describedFrom("Sunset behind"));
+            idle();
+            assertDaysInTrip("after Sunset behind");
             shot("46-flow-edit");
             click(find("More choices ▾"));
             idle();
@@ -1896,6 +1901,25 @@ public class ScreensTest {
             click(byDescription("Open the guide Khobar at sunset"));
             waitFor("Two evenings on the corniche.");
             shot("26-people-guide");
+            // 5.12 (owner: "Back from a shot opened from friends gets me home, or to the steps"): Back, and Close, come
+            // back to the guide it was opened from, as it was
+            click(byDescription("Open the shot Water tower"));
+            idle();
+            assertNull(ofType(root(), PeopleScreen.class));
+            act.onBackPressed();
+            idle();
+            assertNotNull(ofType(root(), PeopleScreen.class));
+            waitFor("Two evenings on the corniche.");
+            assertTrue(byDescription("People").isShown());
+            click(byDescription("Open the shot Corniche mosque"));
+            idle();
+            click(find("Close"));
+            idle();
+            waitFor("Two evenings on the corniche.");
+            act.onBackPressed();                                          // then the guide closes onto its list
+            idle();
+            assertNotNull(ofType(root(), PeopleScreen.class));
+            assertFalse(act.isFinishing());
         } finally {
             srv.stop();
         }
@@ -2878,7 +2902,7 @@ public class ScreensTest {
         assertFalse(before.equals(((TextView) walk(root(), " of Big Ben", true, false)).getText().toString()));
         pick("Light", "Sunrise");
         waitForPrefix(" of Big Ben");
-        pick("Look in", "Next year");
+        pick("Days", "The coming year");
         waitForPrefix(" of Big Ben");
         shot("18-build-the-shot-sunrise-year");
         pick("Light", "Sunset");
@@ -3309,5 +3333,21 @@ public class ScreensTest {
         try (java.io.InputStream in = ScreensTest.class.getResourceAsStream("/" + name)) {
             return Places.read(in);
         }
+    }
+
+    /** 5.12 (owner: "I edit a shot from AI planning and the applicable date was outside my trip days"). */
+    private void assertDaysInTrip(String when) throws Exception {
+        PlannerScreen ps = (PlannerScreen) ofType(root(), PlannerScreen.class);
+        java.lang.reflect.Field rf = PlannerScreen.class.getDeclaredField("request");
+        rf.setAccessible(true);
+        Planner.Request r = (Planner.Request) rf.get(ps);
+        Trip.TripDef t = Trip.loadTrips(act).get(0);
+        assertEquals(when + ": the request's first day is the trip's", t.start, r.firstDay);
+        assertEquals(when + ": the request's days are the trip's", t.days, r.days);
+        java.lang.reflect.Field ef = PlannerScreen.class.getDeclaredField("editShot");
+        ef.setAccessible(true);
+        Planner.Shot sh = (Planner.Shot) ef.get(ps);
+        for (Spots.Spot sp : sh.days) assertTrue(when + ": a day outside the trip " + new java.util.Date(sp.timeMs)
+                + " (trip " + new java.util.Date(t.start) + " + " + t.days + ")", sp.timeMs >= t.start && sp.timeMs < t.start + t.days * Spots.DAY);
     }
 }

@@ -872,14 +872,14 @@ public class SweepTest {
         waitForPrefix(" of Big Ben", "never gets there");
         String[] lights = moon ? new String[]{"Moonset", "Moonrise", "Any"}
                 : new String[]{"Sunset", "Sunrise", "Sunset golden hour", "Sunrise golden hour", "Any"};
-        String[] looks = {"Next 2 weeks", "Next 6 weeks", "Next year"};
+        String[] looks = {"Next 2 weeks", "Next 6 weeks", "The coming year"};
         String[] fulls = {"Any", "Half or more", "Nearly full"};
         for (String light : lights) {
             for (String look : looks) {
                 for (String full : moon ? fulls : new String[]{null}) {
                     openSettings();
                     pickIn("Light", light);
-                    pickIn("Look in", look);
+                    pickIn("Days", look);
                     if (full != null) pickIn("How full", full);
                     click(byDescription("Done: show the answer"));
                     // 3.23: the old answer stays (dimmed, Fly here greyed) while the new one is worked out

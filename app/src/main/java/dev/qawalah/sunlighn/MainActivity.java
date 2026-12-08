@@ -197,7 +197,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             continueTool();
             // 3.23 (sweep S8, S9): a restart keeps where Back goes from a shot opened in Saved, and the viewfinder open
             fromSaved = savedInstanceState.getBoolean("from_saved") && flow.current() == Flow.SHOT;
-            fromTodo = prefs.getString("from_todo", null);         // 4.27.1: Back still goes to the trip of To plan
+            fromTodo = prefs.getString("from_todo", null);
+            fromPeople = prefs.getBoolean("from_people", false) && flow.tool != Flow.HOME;   // 5.12         // 4.27.1: Back still goes to the trip of To plan
             if (savedInstanceState.getBoolean("frame")) {
                 final long at = savedInstanceState.getLong("frame_ms", 0);
                 root.post(() -> { if (flow.current() == Flow.SHOT) showFrame(at > 0 ? at : shotMs); });
@@ -1386,6 +1387,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** A tab pressed: the screens over Home close, then the one asked for opens (Saved, People, Settings over Home). */
     private void onTab(int t) {
         if (t == tabs.selected() && tabsShown) return;
+        setFromPeople(false);
         closeSettings();
         closePeople();
         closeTrip();
@@ -3451,6 +3453,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double[] pos = flow.moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
         String body = flow.moon ? "moon" : "sun";
         if (pos[1] < -0.5) return "The " + body + " is below the horizon then.";
+        // 5.12 (owner: "the date was outside my trip days"): a trip's shot moved off the trip's days says so first
+        Trip.Line from = originShot();
+        if (from != null && from.trip != null) for (Trip.TripDef t : Trip.loadTrips(this)) {
+            if (!t.id.equals(from.trip)) continue;
+            if (ms < t.start || ms >= t.start + t.days * Spots.DAY)
+                return "That day is not on " + t.name + " (" + Fmt.days(this, t.start, t.start + (t.days - 1) * Spots.DAY, tz)
+                        + "): the shot would leave the trip.";
+        }
         if (flow.tool == Flow.BUILD) return null;
         double off = Math.abs(FrameMath.diff(pos[0], lineBearing()));
         if (off >= 1.5) return "The " + body + " is " + Math.round(off) + "° off the line then: it does not sit "
@@ -3660,6 +3670,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable()) sheet.setStop(Sheet.HALF, true);
+        else if (fromPeople && flow.tool != Flow.HOME) backToPeople();
         else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
                 || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
         else if (fromSaved && flow.current() == Flow.SHOT) {
@@ -3718,6 +3729,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         setOrigin(null);                           // 4.23: a tool started from Home makes a new shot
+        setFromPeople(false);
         setFromTodo(null);
         if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
             prefs.edit().remove("plan_replace").apply();   // 4.17: from Home it makes a new trip
@@ -3923,12 +3935,43 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         // 5.4.2 (owner: "u are asking to save a shot before I see"): a guide's shot opens at once, as a shot of Saved does;
         // Save on Your shot keeps it. It is nobody's saved shot yet, so a Save makes a new one and asks nothing.
-        closePeople();
+        // 5.12 (owner: "Back from a shot opened from friends gets me home, or to the steps … take me back to where I came
+        // from; the same lesson again"): People is set aside as it is (its guide or person page open), not closed.
+        PeopleScreen keep = people;
+        if (people != null) {
+            root.removeView(people);
+            people = null;
+        }
         openShot(l);
         setSavedShot(null);
         setOrigin(null);
         fromSaved = false;
+        setFromPeople(true);
+        peopleAside = keep;
         say("Save puts it in your shots.");
+    }
+
+    private boolean fromPeople;        // 5.12: the shot open came from People; Back and Close go back there
+    private PeopleScreen peopleAside;  // the page it came from, as it was
+
+    private void setFromPeople(boolean on) {
+        fromPeople = on;
+        if (!on) peopleAside = null;
+        prefs.edit().putBoolean("from_people", on).apply();
+    }
+
+    /** Back (or Close) from a shot opened in People: the page it was opened from, as it was. */
+    private void backToPeople() {
+        PeopleScreen keep = peopleAside;
+        setFromPeople(false);
+        flow.tool = Flow.HOME;
+        enterStep();
+        if (keep != null) {
+            people = keep;
+            people.setInsets(insetTop, insetBottom);
+            root.addView(people, new FrameLayout.LayoutParams(-1, -1));
+        } else showPeople();                 // after a restart: the People tab as it opens
+        updateTabs();
     }
 
     @Override public void closePeople() {
@@ -4524,6 +4567,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     /** Close on Your shot: the tool is done; Home, with Continue to come back (3.9). */
     private void closeTool() {
+        if (fromPeople) {                          // 5.12: a guide's shot closes back onto the guide
+            backToPeople();
+            return;
+        }
         if (fromTodo != null) {                    // 4.27.1: a shot planned from a trip's To plan closes back into it
             backToTodoTrip();
             return;
@@ -5107,7 +5154,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private long[] findWindow() {
         long now = System.currentTimeMillis();
         Trip.TripDef t = todoTrip();
-        if (t == null) return new long[]{now, 366, Long.MAX_VALUE};
+        if (t == null) {                           // 5.12: the days chosen on How you want it
+            long[] w = Window.of(this, Window.get(this, Window.FIND), now);
+            return w[1] <= 0 ? null : w;
+        }
         long end = t.start + t.days * Spots.DAY;
         if (end <= now) return null;
         long from = Math.max(t.start, now);
@@ -5131,7 +5181,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** "for the coming year", or "on your trip, Mar 7 to 11". */
     private String findWhenWords() {
         Trip.TripDef t = todoTrip();
-        return t == null ? "the coming year" : "your trip, " + Fmt.days(this, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
+        if (t == null) {
+            String v = Window.get(this, Window.FIND);
+            String l = Window.label(this, v, tz);
+            return v.startsWith("trip:") || v.startsWith("dates:") ? l : v.isEmpty() ? "the coming year"
+                    : "the " + l.toLowerCase(Locale.ROOT);
+        }
+        return "your trip, " + Fmt.days(this, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
     }
 
     /** Works out every spot of the coming year in the background, if the choice changed. */
@@ -5144,7 +5200,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final double minLit = moon ? FIND_FULL_LIT[findFull] : 0;
         String key = lat + "|" + lon + "|" + ask.sits + "|" + ask.behindYou + "|" + ask.height + "|" + Math.round(ask.lo * 100) + "|"
                 + Math.round(ask.hi * 100) + "|" + Math.round(ask.dMin) + "|" + Math.round(ask.dMax) + "|" + moon + "|" + light + "|" + minLit
-                + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID() + "|" + fromTodo;
+                + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID() + "|" + fromTodo
+                + "|" + Window.get(this, Window.FIND);
         if (key.equals(findKey) && findRuns != null) return;
         findKey = key;
         final int g = ++findGen;
@@ -5405,7 +5462,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout sb = sheet.body;
         // 5.0 (owner: "implement all": ready-made choices): four pictures, one tap each fills every choice; the rest
         // folds under More choices (3.24.1's "every choice open" stays one tap away)
-        sb.addView(findPresets(bn), top(4));
+        // 5.12 (owner: "it should be more clear to set dates limits in manual planning"): the days looked in, open, first
+        if (todoTrip() != null) sb.addView(note(Ui.Icon.CLOCK, "Days: " + findWhenWords() + " · only these days"), top(4));
+        else sb.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), top(4));
+        sb.addView(findPresets(bn), top(12));
         TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
         more.setContentDescription(findMore ? "Fold the other choices"
                 : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
@@ -5501,7 +5561,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     "Every spot round the subject, for " + findWhenWords() + ".", moreKey()));
         } else if (r == null) {
             sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), todoTrip() != null ? "Not on your trip's days"
-                    : "Not in the coming year",
+                    : "Not in " + findWhenWords(),
                     findSummary() + ": never" + (findLight == Spots.ANY ? "" : " at " + findSideName(findLight == Spots.RISES)
                             .toLowerCase(Locale.ROOT)) + ".", moreKey()));
             // "Never" comes with the nearest thing that works
@@ -5771,7 +5831,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 addSpotRow(sb, r, i, r == picked, i == soon);
             }
             if (count == 0) sb.addView(note(Ui.Icon.INFO, "No " + findSideName(rises).toLowerCase(Locale.ROOT)
-                    + " in the coming year puts the " + bodyWord() + " there.").color(p.text), top(8));
+                    + " in " + findWhenWords() + " puts the " + bodyWord() + " there.").color(p.text), top(8));
         }
     }
 
@@ -5834,7 +5894,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final TimeZone zone = tz;
         final long[] win = findWindow();
         if (win == null) {
-            say("Your trip's days are past.");
+            say(todoTrip() != null ? "Your trip's days are past." : "The days chosen are past: choose others on How you want it.");
             return;
         }
         final long from = win[0];

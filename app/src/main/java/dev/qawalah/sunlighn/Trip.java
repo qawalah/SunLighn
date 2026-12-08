@@ -2378,12 +2378,27 @@ final class Trip extends FrameLayout {
         final int g = generation;
         long from = Math.max(System.currentTimeMillis(), Math.min(startDay, l.timeMs - Spots.DAY));
         from = midnight(Math.max(System.currentTimeMillis(), from)).getTimeInMillis();
-        final long start = from, tripTo = endMs(), tripFrom = startDay;
-        host.say("Finding other days for " + l.name + "…");
+        long tFrom = startDay, tTo = endMs();
+        int span = RESCHEDULE_DAYS;
+        // 5.12 (owner: "the applicable date was outside my trip days"): a trip's shot moves within its own trip's days only
+        TripDef own = null;
+        if (l.trip != null) for (TripDef t : loadTrips(c)) if (t.id.equals(l.trip)) own = t;
+        if (own != null) {
+            tFrom = own.start;
+            tTo = own.start + own.days * Spots.DAY;
+            from = Math.max(midnight(System.currentTimeMillis()).getTimeInMillis(), own.start);
+            span = (int) Math.max(0, Math.ceil((tTo - from) / (double) Spots.DAY));
+        }
+        final long start = from, tripTo = tTo, tripFrom = tFrom;
+        final int lookDays = span;
+        final boolean inOwn = own != null;
+        final String ownName = own == null ? "" : own.name;
+        host.say("Finding other days for " + l.name + (inOwn ? " on " + ownName : "") + "…");
         new Thread(() -> {
             List<Reschedule.Option> opts;
             try {
-                opts = Reschedule.options(l, start, RESCHEDULE_DAYS, tripFrom, tripTo);
+                opts = lookDays <= 0 ? new ArrayList<>() : Reschedule.options(l, start, lookDays, tripFrom, tripTo);
+                if (inOwn) opts.removeIf(o -> !o.inTrip);
             } catch (RuntimeException e) {
                 CrashLog.caught(c, "reschedule", e);
                 opts = new ArrayList<>();
@@ -2392,7 +2407,8 @@ final class Trip extends FrameLayout {
             post(() -> {
                 if (!isAttachedToWindow()) return;
                 if (found.isEmpty()) {
-                    host.say("No other day in the next " + RESCHEDULE_DAYS + " days gives this picture.");
+                    host.say(inOwn ? "No other day of " + ownName + " gives this picture. Change the trip's days to look further."
+                            : "No other day in the next " + RESCHEDULE_DAYS + " days gives this picture.");
                     return;
                 }
                 String[] names = new String[found.size()];
@@ -2400,7 +2416,7 @@ final class Trip extends FrameLayout {
                 for (int i = 0; i < names.length; i++) {
                     Reschedule.Option o = found.get(i);
                     names[i] = Fmt.whenShort(c, o.timeMs, tz) + (l.moon ? " · " + Math.round(o.lit * 100) + "% lit" : "")
-                            + (o.inTrip ? " · on your trip" : "");
+                            + (o.inTrip && !inOwn ? " · on your trip" : "");
                 }
                 android.app.Activity a = Ui.activity(c);
                 if (a == null) return;

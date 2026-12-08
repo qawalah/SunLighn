@@ -379,3 +379,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A search by name needs more than the map's own names** (2026-12-08). Nominatim matches OpenStreetMap's names only:
   "Riyadh, Kingdom Tower" (Kingdom Centre on the map) and "big ben" (Elizabeth Tower) found nothing useful. Ask a fuzzy
   search (Photon) and Wikipedia beside it, merge, and group by city with the city typed first. → DevStore
+
+- **Every door into a screen names its way back, and a test walks each door** (2026-12-08). A shot opened from a People
+  guide closed People and cleared `fromSaved`, so Back fell to the tool's steps or Home: the 4.27.1 and 3.2.2 lessons again,
+  for a new door. Rule: when a screen opens a tool's step, keep the opener (set aside, not destroyed) and a flag that Back
+  and Close read first; add the door to CLAUDE.md's Back table and a screen test that presses Back from it. → DevStore
+- **A date a trip owns stays inside the trip on every path** (2026-12-08). The edit page kept to the trip's days, but Any
+  date…, Reschedule and the viewfinder's Save did not, and a shot slipped off its trip. Bound every picker and search by
+  the trip, and say the days on the page.
