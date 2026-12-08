@@ -297,6 +297,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
+| People (5.24) | Feed, Friends, Me (the pill at the foot); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit in the pill; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -363,6 +364,7 @@ other end.
 | Home | Leaves the app (the system default for the first screen) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
+| People, a search (5.24) | Clears it: the page it was typed on |
 | People, a person's page (5.10) | Back to the list it was opened from (a guide opened from it closes onto it first); the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
@@ -800,6 +802,35 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.24.0 and the server 0.6 (2026-12-08)
+Owner, with People's Feed (the Feed, Friends, Me tabs circled, and the empty foot) and an open trip guide: "Tabs should be
+down, find friends should also be in friends tab. I should be able to add an avatar, guides should be similar to the trip
+having pictures of the shots when expanded and shots list when collapsed, start expanded, the cover is the drawn one not
+compilations of pictures, and if I uploaded pictures for the shot display my picture instead of the online one with
+distinction of user right and source". Claude's calls (not yet confirmed):
+- **Feed, Friends, Me at the foot** (`PeopleScreen.paintSwitcher`): a pill floating over the page above the tab bar, each
+  part its icon and name, the one shown filled in ink; a tap on the one shown goes back to its top; a tap on another closes
+  an open guide or person. The title stays "People" (its first tab "Feed" was cut at the screen's edge).
+- **The search for people is on Friends too** (`searchBox`), over the lists; a search shows its answer in place of the page,
+  with a cross to clear it; Back clears it first.
+- **Avatars** (server 0.6, `PUT/DELETE /api/me/avatar`, `GET /u/{handle}/avatar.jpg`; `Social.avatar`, `setAvatar`): a tap
+  on your disc on Me (a small camera on it), or Edit profile's Picture, picks a picture with the phone's picker; it is cut to a
+  square from its middle, 480 px, without its EXIF. Shown in a circle wherever a person is (profiles, rows, a guide's
+  byline); the initial on its tone until it comes, or with none. Kept on the phone per version.
+- **A guide's cover is drawn** (`guideCover`): a trip's booklet cover (`Trip.CoverArt`: paper, the disc turning sun and
+  moon, the city's skyline when drawn, asked once otherwise), with the title, the days and the sun and moon count (one shot:
+  its side of the day and time) on its paper; in the feed card, the open guide and the profile's grid. The photo mosaic went;
+  the title is no longer repeated under it.
+- **The open guide's shots are picture cards** (`shotCard`, as a trip's book): the photo on the left with the shot's number,
+  the time large with its day, the side of the day, the landmark, where the body is and the forecast. **List** in the
+  heading folds them to the rows (`guideList`); **Pictures** opens them again. A guide always opens on the cards.
+- **Your own photo first**: a published shot names its own photo (`"photo": n`; a trip sends each shot's first photo, up to
+  20); a card shows it marked "Taken by @handle" (yours: "Your photo", a camera icon); else the landmark's free photo marked
+  with its source and licence ("Photo: … · CC BY-SA 4.0 · Wikimedia Commons", a globe icon); else the moment drawn.
+  Guides published before keep their photos unnamed: publish them again for this.
+- **Redeploy the server** (Deploy app on fly.io) for avatars and a shot's own photo; until then the app says the server
+  needs its update, and every card shows the landmark's photo.
 
 ## Decisions for 5.7.2 (2026-12-07)
 Owner, with the AI planner's working screen: "I want drawn icons of each stage sliding in from right to left, and other elements roaming around, like sliding buildings, a hover magnifier, a map icon, for each stage". Claude's calls (not yet confirmed):

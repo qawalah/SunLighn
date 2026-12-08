@@ -361,7 +361,9 @@ final class Social {
             body.put("summary", (l.moon ? "Moon " : "Sun ") + l.where() + (l.subjectName == null ? "" : " of " + l.subjectName) + ".");
             body.put("level", level);
             body.put("listed", LISTED.equals(level));              // a 0.1 server reads only this flag
-            body.put("shots", new JSONArray().put(new JSONObject().put("name", l.name == null ? "Shot" : l.name).put("code", ShotLink.encode(l))));
+            JSONObject one = new JSONObject().put("name", l.name == null ? "Shot" : l.name).put("code", ShotLink.encode(l));
+            if (!Photos.list(c, l.id).isEmpty()) one.put("photo", 1);     // 5.23: the shot's own photo, shown before the landmark's
+            body.put("shots", new JSONArray().put(one));
         } catch (JSONException ex) {
             return 0;
         }
@@ -419,7 +421,13 @@ final class Social {
         JSONObject body = new JSONObject();
         try {
             JSONArray arr = new JSONArray();
-            for (Trip.Line l : shots) arr.put(new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l)));
+            int next = 1;
+            for (Trip.Line l : shots) {
+                JSONObject o = new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l));
+                File own = ownPhoto(c, l);
+                if (own != null && next <= TRIP_PHOTOS) o.put("photo", next++);   // 5.23: each shot's own photo, by its number
+                arr.put(o);
+            }
             body.put("title", name);
             body.put("city", city);
             body.put("month", cal.get(Calendar.MONTH) + 1);
@@ -467,13 +475,11 @@ final class Social {
             CrashLog.caught(c, "social trip card", t);
         }
         if (card != null && card.length <= CARD_MAX) mediaPut(c, "/api/guides/" + guideId + "/card", tok, card, "image/png");
-        int slot = 1;
+        int slot = 1;                       // 5.23: the first photo of each shot that has one, in the order the shots name them
         for (Trip.Line l : shots) {
-            for (File f : Photos.list(c, l.id)) {
-                if (slot > Photos.MAX) break;
-                if (f.length() > PHOTO_MAX) continue;
-                mediaPut(c, "/api/guides/" + guideId + "/photos/" + slot++, tok, Files.readAllBytes(f.toPath()), "image/jpeg");
-            }
+            File f = ownPhoto(c, l);
+            if (f == null || slot > TRIP_PHOTOS) continue;
+            mediaPut(c, "/api/guides/" + guideId + "/photos/" + slot++, tok, Files.readAllBytes(f.toPath()), "image/jpeg");
         }
         try {
             String url = new JSONObject(r.text()).optString("url", base(c) + "/g/" + guideId);
@@ -501,6 +507,121 @@ final class Social {
             prefs(c).edit().putString("social_done", all.toString()).apply();
         }
         return 0;
+    }
+
+    static final int TRIP_PHOTOS = 20;
+
+    /** A shot's first photo small enough to send, or null. */
+    private static File ownPhoto(Context c, Trip.Line l) {
+        for (File f : Photos.list(c, l.id)) if (f.length() <= PHOTO_MAX) return f;
+        return null;
+    }
+
+    // ---- 5.23 (owner: "I should be able to add an avatar"): a square JPEG, public on your page
+
+    private static final java.util.Map<String, android.graphics.Bitmap> AVATARS = new java.util.HashMap<>();
+    private static final java.util.Set<String> AVATAR_ASKING = new java.util.HashSet<>();
+    private static final java.util.Map<String, java.util.List<java.util.function.Consumer<android.graphics.Bitmap>>> AVATAR_WAIT = new java.util.HashMap<>();
+
+    private static File avatarFile(Context c, String handle, long version) {
+        return new File(new File(c.getFilesDir(), "avatars"), handle + "-" + version + ".jpg");
+    }
+
+    /** A person's avatar (version 0: none): from memory, this phone, or the server; null when none can be had. */
+    static void avatar(Context c, String handle, long version, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        if (handle == null || handle.isEmpty() || version <= 0) return;
+        String key = handle + "-" + version;
+        android.graphics.Bitmap have = AVATARS.get(key);
+        if (have != null) {
+            got.accept(have);
+            return;
+        }
+        synchronized (AVATAR_WAIT) {
+            AVATAR_WAIT.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(got);
+            if (!AVATAR_ASKING.add(key)) return;
+        }
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            File f = avatarFile(app, handle, version);
+            try {
+                if (f.isFile()) b = android.graphics.BitmapFactory.decodeFile(f.getPath());
+                if (b == null) {
+                    Reply r = call(app, "GET", "/u/" + enc(handle) + "/avatar.jpg", null, null, null);
+                    if (r.status == 200) {
+                        b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+                        if (b != null) {
+                            File[] old = f.getParentFile().listFiles((d, n) -> n.startsWith(handle + "-"));
+                            if (old != null) for (File o : old) o.delete();
+                            f.getParentFile().mkdirs();
+                            Files.write(f.toPath(), r.body);
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> {
+                java.util.List<java.util.function.Consumer<android.graphics.Bitmap>> waiting;
+                synchronized (AVATAR_WAIT) {
+                    AVATAR_ASKING.remove(key);
+                    waiting = AVATAR_WAIT.remove(key);
+                }
+                if (bm != null) AVATARS.put(key, bm);
+                if (bm != null && waiting != null) for (java.util.function.Consumer<android.graphics.Bitmap> w : waiting) w.accept(bm);
+            });
+        });
+    }
+
+    /** The picture chosen, cut to a square from its middle, 480 px, without its EXIF. */
+    static byte[] avatarJpeg(Context c, android.net.Uri src) {
+        try (java.io.InputStream in = c.getContentResolver().openInputStream(src)) {
+            byte[] clean = in == null ? null : Photos.clean(in);
+            if (clean == null) return null;
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(clean, 0, clean.length);
+            if (b == null) return null;
+            int side = Math.min(b.getWidth(), b.getHeight());
+            android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(b, (b.getWidth() - side) / 2, (b.getHeight() - side) / 2, side, side);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createScaledBitmap(sq, Math.min(480, side), Math.min(480, side), true);
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, o);
+            return o.toByteArray();
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /** Puts your avatar on the server (null: takes it off); the answer is {avatar: version}. */
+    static void setAvatar(Context c, byte[] jpeg, Answer cb) {
+        Context app = c.getApplicationContext();
+        if (!signedIn(app)) {
+            toMain(() -> cb.answer("Make an account in Settings, Sharing online.", null, false));
+            return;
+        }
+        async(() -> {
+            String error = null;
+            Object json = null;
+            try {
+                Reply r = call(app, jpeg == null ? "DELETE" : "PUT", "/api/me/avatar", token(app), jpeg, jpeg == null ? null : "image/jpeg");
+                if (r.status >= 200 && r.status < 300) {
+                    json = r.body.length == 0 ? new JSONObject() : parse(r.text());
+                    long v = json instanceof JSONObject ? ((JSONObject) json).optLong("avatar") : 0;
+                    String h = handle(app);
+                    if (jpeg != null && v > 0 && !h.isEmpty()) {
+                        File f = avatarFile(app, h, v);
+                        File[] old = f.getParentFile() == null ? null : f.getParentFile().listFiles((d, n) -> n.startsWith(h + "-"));
+                        if (old != null) for (File o : old) o.delete();
+                        f.getParentFile().mkdirs();
+                        Files.write(f.toPath(), jpeg);
+                    }
+                } else error = r.status == 404 ? "The server does not take avatars yet: it needs its update." : failure(r);
+            } catch (IOException e) {
+                error = NEEDS_NETWORK;
+            }
+            final String er = error;
+            final Object js = json;
+            toMain(() -> cb.answer(er, js, false));
+        });
     }
 
     private static void mediaPut(Context c, String path, String tok, byte[] bytes, String type) throws IOException {
@@ -676,7 +797,8 @@ final class Social {
         async(() -> {
             android.graphics.Bitmap b = null;
             try {
-                Reply r = call(app, "GET", "/g/" + guideId + "/photo/" + n + ".jpg", null, null, null);
+                String tk = signedIn(app) ? token(app) : null;      // 5.23: a friends-only guide's photos too
+                Reply r = call(app, "GET", "/g/" + guideId + "/photo/" + n + ".jpg", tk, null, null);
                 if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
             } catch (IOException | RuntimeException ignored) {
             }

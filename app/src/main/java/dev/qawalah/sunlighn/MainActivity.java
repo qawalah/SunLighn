@@ -303,6 +303,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    static final int PICK_PICTURE = 48;
+    private java.util.function.Consumer<android.net.Uri> pictureChosen;
+
+    /** 5.23: People, your avatar: the phone's picker for one picture (no permission: the system's screen picks). */
+    @Override public void pickPicture(java.util.function.Consumer<android.net.Uri> got) {
+        android.content.Intent pick = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/*");
+        pictureChosen = got;
+        try {
+            startActivityForResult(pick, PICK_PICTURE);
+        } catch (android.content.ActivityNotFoundException e) {
+            pictureChosen = null;
+            say("No app on this phone can pick a picture.");
+        }
+    }
+
     // ---- voice typing for the AI planner (4.5) ----
 
     static final int REQ_SPEECH = 47;
@@ -332,6 +348,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     : data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
             if (result == RESULT_OK && got != null && words != null && !words.isEmpty()) got.accept(words.get(0));
             else if (result == RESULT_OK) say("Nothing was heard. Try again, closer to the phone.");
+            return;
+        }
+        if (request == PICK_PICTURE) {
+            java.util.function.Consumer<android.net.Uri> got = pictureChosen;
+            pictureChosen = null;
+            if (result == RESULT_OK && got != null && data != null && data.getData() != null) got.accept(data.getData());
             return;
         }
         if (request == PICK_FILE && result == RESULT_OK && data != null && data.getData() != null) openShotFile(data.getData());

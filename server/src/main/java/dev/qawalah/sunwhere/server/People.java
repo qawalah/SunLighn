@@ -87,6 +87,7 @@ final class People {
         m.put("handle", t.handle);
         m.put("name", t.name);
         m.put("bio", t.bio);
+        m.put("avatar", t.avatar);
         m.put("joined", t.created);
         m.put("stats", store.stats(t.id));
         Map<String, Object> rel = new LinkedHashMap<>();
@@ -106,28 +107,28 @@ final class People {
         String viewer = app.viewer(ctx);
         List<Map<String, Object>> out = new ArrayList<>();
         String v = viewer == null ? "" : viewer;
-        for (String[] p : store.people("SELECT handle, name FROM account WHERE handle LIKE ? ESCAPE '\\' AND banned=0 AND id<>?"
+        for (String[] p : store.people("SELECT handle, name, avatar FROM account WHERE handle LIKE ? ESCAPE '\\' AND banned=0 AND id<>?"
                 + " AND id NOT IN (SELECT blocked FROM block WHERE blocker=?) AND id NOT IN (SELECT blocker FROM block WHERE blocked=?)"
                 + " ORDER BY handle LIMIT 20", q + "%", v, v, v))
-            out.add(Map.of("handle", p[0], "name", p[1]));
+            out.add(Map.of("handle", p[0], "name", p[1], "avatar", Long.parseLong(p[2])));
         ctx.json(out);
     }
 
     private Map<String, Object> network(Store.Account me) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("followers", refs("SELECT a.handle,a.name FROM follow f JOIN account a ON a.id=f.follower WHERE f.followee=? AND a.banned=0 ORDER BY a.handle", me.id));
-        m.put("following", refs("SELECT a.handle,a.name FROM follow f JOIN account a ON a.id=f.followee WHERE f.follower=? AND a.banned=0 ORDER BY a.handle", me.id));
-        m.put("friends", refs("SELECT a.handle,a.name FROM friend f JOIN account a ON a.id=CASE WHEN f.a=? THEN f.b ELSE f.a END"
+        m.put("followers", refs("SELECT a.handle,a.name,a.avatar FROM follow f JOIN account a ON a.id=f.follower WHERE f.followee=? AND a.banned=0 ORDER BY a.handle", me.id));
+        m.put("following", refs("SELECT a.handle,a.name,a.avatar FROM follow f JOIN account a ON a.id=f.followee WHERE f.follower=? AND a.banned=0 ORDER BY a.handle", me.id));
+        m.put("friends", refs("SELECT a.handle,a.name,a.avatar FROM friend f JOIN account a ON a.id=CASE WHEN f.a=? THEN f.b ELSE f.a END"
                 + " WHERE f.state='accepted' AND (f.a=? OR f.b=?) AND a.banned=0 ORDER BY a.handle", me.id, me.id, me.id));
-        m.put("requests_in", refs("SELECT a.handle,a.name FROM friend f JOIN account a ON a.id=f.a WHERE f.b=? AND f.state='pending' AND a.banned=0 ORDER BY f.created", me.id));
-        m.put("requests_out", refs("SELECT a.handle,a.name FROM friend f JOIN account a ON a.id=f.b WHERE f.a=? AND f.state='pending' AND a.banned=0 ORDER BY f.created", me.id));
-        m.put("blocked", refs("SELECT a.handle,a.name FROM block b JOIN account a ON a.id=b.blocked WHERE b.blocker=? ORDER BY a.handle", me.id));
+        m.put("requests_in", refs("SELECT a.handle,a.name,a.avatar FROM friend f JOIN account a ON a.id=f.a WHERE f.b=? AND f.state='pending' AND a.banned=0 ORDER BY f.created", me.id));
+        m.put("requests_out", refs("SELECT a.handle,a.name,a.avatar FROM friend f JOIN account a ON a.id=f.b WHERE f.a=? AND f.state='pending' AND a.banned=0 ORDER BY f.created", me.id));
+        m.put("blocked", refs("SELECT a.handle,a.name,a.avatar FROM block b JOIN account a ON a.id=b.blocked WHERE b.blocker=? ORDER BY a.handle", me.id));
         return m;
     }
 
     private List<Map<String, Object>> refs(String sql, Object... args) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (String[] p : store.people(sql, args)) out.add(Map.of("handle", p[0], "name", p[1]));
+        for (String[] p : store.people(sql, args)) out.add(Map.of("handle", p[0], "name", p[1], "avatar", Long.parseLong(p[2])));
         return out;
     }
 }

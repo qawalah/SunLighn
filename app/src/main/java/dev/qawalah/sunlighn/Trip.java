@@ -1298,7 +1298,7 @@ final class Trip extends FrameLayout {
     }
 
     /** "5 sun · 3 moon shots", the body's words in its colour (as Saved's rows, 3.10); "No shots yet". */
-    private static CharSequence shotCount(int sun, int moon) {
+    static CharSequence shotCount(int sun, int moon) {
         if (sun + moon == 0) return "No shots yet";
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
         if (sun > 0) {

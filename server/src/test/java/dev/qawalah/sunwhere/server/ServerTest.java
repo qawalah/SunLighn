@@ -150,6 +150,42 @@ class ServerTest {
         assertEquals(429, call("POST", "/api/accounts", null, Map.of("name", "User9")).status());
     }
 
+    // ---- 0.6: avatars and a shot's own photo
+
+    @Test
+    void anAvatarIsSetShownAndTakenOff() throws Exception {
+        String t = signUp("Hamza");
+        String handle = call("GET", "/api/me", t, null).j().get("handle").asText();
+        assertEquals(0, call("GET", "/api/me", t, null).j().get("avatar").asLong());
+        assertEquals(404, call("GET", "/u/" + handle + "/avatar.jpg", null, null).status());
+        assertEquals(400, call("PUT", "/api/me/avatar", t, png()).status());
+        R put = call("PUT", "/api/me/avatar", t, jpeg());
+        assertEquals(200, put.status(), put.body());
+        long v = put.j().get("avatar").asLong();
+        assertTrue(v > 0);
+        assertArrayEquals(jpeg(), call("GET", "/u/" + handle + "/avatar.jpg", null, null).bytes());
+        assertEquals(v, call("GET", "/api/people/" + handle, null, null).j().get("avatar").asLong());
+        call("PUT", "/api/guides/guide-0101", t, guide("Corniche", "Al Khobar", true));
+        assertEquals(v, call("GET", "/api/me/guides", t, null).j().get(0).get("authorAvatar").asLong());
+        assertEquals(204, call("DELETE", "/api/me/avatar", t, null).status());
+        assertEquals(404, call("GET", "/u/" + handle + "/avatar.jpg", null, null).status());
+    }
+
+    @Test
+    void aTripsShotsKeepTheirOwnPhotos() throws Exception {
+        String t = signUp("Nora");
+        Map<String, Object> g = Map.of("title", "Jeddah", "city", "Jeddah", "month", 12, "year", 2026, "level", "public",
+                "shots", java.util.List.of(Map.of("name", "Fountain", "code", "AbC_1", "photo", 1),
+                        Map.of("name", "Flagpole", "code", "AbC_2"), Map.of("name", "Tower", "code", "AbC_3", "photo", 12)));
+        assertEquals(201, call("PUT", "/api/guides/guide-0102", t, g).status());
+        assertEquals(204, call("PUT", "/api/guides/guide-0102/photos/12", t, jpeg()).status());
+        JsonNode shots = call("GET", "/api/me/guides", t, null).j().get(0).get("shots");
+        assertEquals(1, shots.get(0).get("photo").asInt());
+        assertFalse(shots.get(1).has("photo"));
+        assertEquals(12, shots.get(2).get("photo").asInt());
+        assertArrayEquals(jpeg(), call("GET", "/g/guide-0102/photo/12.jpg", null, null).bytes());
+    }
+
     // ---- guides
 
     @Test
@@ -246,7 +282,7 @@ class ServerTest {
         call("PUT", "/api/guides/guide-0007", t, guide("M", "Doha", true));
         assertEquals(400, call("PUT", "/api/guides/guide-0007/card", t, jpeg()).status());
         assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/1", t, png()).status());
-        assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/4", t, jpeg()).status());
+        assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/21", t, jpeg()).status());
         byte[] big = new byte[3_100_000];
         System.arraycopy(jpeg(), 0, big, 0, jpeg().length);
         assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/2", t, big).status());

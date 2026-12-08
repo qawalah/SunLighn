@@ -18,6 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * People (3.37): a place to manage who you are and who you know: Me (handle, name, bio, the numbers), Friends (requests,
@@ -30,6 +31,8 @@ final class PeopleScreen extends FrameLayout {
         void say(String words);
         /** Open a guide's shot in the app (its link code), offering to save it. */
         void openShot(String code);
+        /** 5.23: the phone's picker for a picture (your avatar); the uri chosen, or nothing. */
+        void pickPicture(java.util.function.Consumer<Uri> got);
     }
 
     private final Ui.Palette p;
@@ -44,12 +47,15 @@ final class PeopleScreen extends FrameLayout {
     private String cityOpen;         // Find: the city whose guides show, by slug
     private String cityName;
     private JSONObject guideOpen;    // 5.4: a guide opened here, in the app (it used to open its web page)
+    private boolean guideList;       // 5.23: the open guide's shots as a list (folded) rather than picture cards
+    private final LinearLayout switcher;   // 5.23 (owner: "tabs should be down"): Feed, Friends, Me at the foot
     private static final java.util.HashMap<String, Bitmap> CARDS = new java.util.HashMap<>();   // guide id -> its picture
 
     /** Back inside People: an open guide closes first. True when it did. */
     boolean back() {
         if (guideOpen != null) guideOpen = null;          // a guide closes onto the page it was opened from
         else if (personOpen != null) personOpen = null;   // 5.10: a person's page closes onto its list
+        else if (!query.isEmpty()) query = "";            // 5.23: a search closes onto its page
         else return false;
         render();
         return true;
@@ -71,8 +77,64 @@ final class PeopleScreen extends FrameLayout {
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body);
         addView(scroll, new LayoutParams(-1, -1));
+        switcher = new LinearLayout(c);
+        switcher.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Ui.dp(c, 4);
+        switcher.setPadding(pad, pad, pad, pad);
+        switcher.setBackground(Ui.shape(c, p.panel, p.line, 28, false));
+        switcher.setElevation(Ui.dp(c, 6));
+        addView(switcher, new LayoutParams(-2, Ui.dp(c, 56), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         applyPadding();
         render();
+    }
+
+    private static final String[] PARTS = {"Feed", "Friends", "Me"};
+    private static final Ui.Icon[] PART_ICONS = {Ui.Icon.GRID, Ui.Icon.PEOPLE, Ui.Icon.PERSON_CHECK};
+
+    /**
+     * 5.23 (owner: "tabs should be down"): Feed, Friends and Me in a pill floating at the foot, over the page and above
+     * the tab bar, in reach of the thumb; the part shown filled in ink. Kept as 2, 1, 0 (Me, Friends, Find of before).
+     */
+    private void paintSwitcher(boolean shown) {
+        Context c = getContext();
+        switcher.removeAllViews();
+        switcher.setVisibility(shown ? VISIBLE : GONE);
+        if (!shown) return;
+        for (int i = 0; i < PARTS.length; i++) {
+            final int part = i;
+            boolean on = 2 - tab == i;
+            int ink = on ? p.bg : p.text;
+            LinearLayout k = row();
+            k.setGravity(Gravity.CENTER);
+            k.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 18), 0);
+            k.setBackground(on ? Ui.shape(c, p.text, 0, 24, false) : null);
+            ImageView ic = new ImageView(c);
+            ic.setImageDrawable(Ui.icon(c, PART_ICONS[i], ink));
+            k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+            TextView t = Ui.text(c, PARTS[i], 14, on ? 700 : 500, ink);
+            t.setSingleLine(true);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.setMarginStart(Ui.dp(c, 6));
+            k.addView(t, tl);
+            k.setClickable(true);
+            if (!on) Ui.pressable(k);
+            k.setContentDescription(PARTS[i] + (on ? ", open" : ""));
+            k.setOnClickListener(v -> {
+                if (2 - tab == part && guideOpen == null && personOpen == null) {
+                    scroll.smoothScrollTo(0, 0);          // the part shown again: back to its top
+                    return;
+                }
+                tab = 2 - part;
+                prefs.edit().putInt("people_tab", tab).apply();
+                guideOpen = null;
+                personOpen = null;
+                query = "";
+                cityOpen = null;
+                body.post(() -> scroll.scrollTo(0, 0));
+                render();
+            });
+            switcher.addView(k, new LinearLayout.LayoutParams(-2, -1));
+        }
     }
 
     void setInsets(int top, int bottom) {
@@ -83,7 +145,10 @@ final class PeopleScreen extends FrameLayout {
 
     private void applyPadding() {
         int s = Ui.dp(getContext(), 16);
-        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), 24));
+        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, insetBottom + Ui.dp(getContext(), 96));   // clear of the pill
+        LayoutParams sl = (LayoutParams) switcher.getLayoutParams();
+        sl.bottomMargin = insetBottom + Ui.dp(getContext(), 12);
+        switcher.setLayoutParams(sl);
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -99,12 +164,7 @@ final class PeopleScreen extends FrameLayout {
         cardsShown = 0;
         body.removeAllViews();
         body.addView(Ui.pageTitle(c, p, "People"));  // 4.13: a tab's page has its title only
-        // 5.21: Feed, Friends, Me on screen (a social app opens on its feed); kept as 2, 1, 0 (Me, Friends, Find of before)
-        body.addView(Ui.tabs(c, p, new String[]{"Feed", "Friends", "Me"}, 2 - tab, t -> {
-            tab = 2 - t;
-            prefs.edit().putInt("people_tab", tab).apply();
-            render();
-        }), new LinearLayout.LayoutParams(-2, -2));
+        paintSwitcher(Social.signedIn(c));           // 5.23: Feed, Friends, Me at the foot (owner: "tabs should be down")
         if (!Social.signedIn(c)) {
             emptyState("Share your shots", "Make an account in Settings, Sharing online, to publish guides and add friends.",
                     null, null, null);
@@ -229,17 +289,58 @@ final class PeopleScreen extends FrameLayout {
     /** 5.21: each person's own colour, from their name: muted tones that sit on paper and on the night page alike. */
     private static final int[] TONES = {0xFF5B7290, 0xFF8A6A52, 0xFF4F7F6E, 0xFF84638A, 0xFF9A7440, 0xFF5A6F9E, 0xFF8E5A5A, 0xFF5F7F48};
 
-    private View avatar(String name, int sizeDp, boolean me) {
+    /**
+     * 5.23 (owner: "I should be able to add an avatar"): the person's own picture in a circle once it comes ({@code
+     * version}: when they set it, 0 for none); until then, or with none, their initial on their own tone.
+     */
+    private View avatar(String name, String handle, long version, int sizeDp) {
         Context c = getContext();
         String n = name == null ? "" : name.trim();
+        FrameLayout f = new FrameLayout(c);
+        int tone = TONES[Math.floorMod(n.toLowerCase(Locale.ROOT).hashCode(), TONES.length)];
+        f.setBackground(Ui.shape(c, tone, 0, sizeDp, false));
+        f.setClipToOutline(true);
+        f.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
         TextView t = Ui.text(c, n.isEmpty() ? "?" : n.substring(0, n.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT),
                 sizeDp * 0.42f, 700, 0xFFFFFFFF);
         t.setGravity(Gravity.CENTER);
-        int tone = TONES[Math.floorMod(n.toLowerCase(Locale.ROOT).hashCode(), TONES.length)];
-        t.setBackground(Ui.shape(c, tone, 0, sizeDp, false));
-        t.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, sizeDp), Ui.dp(c, sizeDp)));
-        t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return t;
+        f.addView(t, new FrameLayout.LayoutParams(-1, -1));
+        ImageView pic = new ImageView(c);
+        pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        f.addView(pic, new FrameLayout.LayoutParams(-1, -1));
+        Social.avatar(c, handle, version, b -> {
+            pic.setImageBitmap(b);
+            t.setVisibility(INVISIBLE);
+        });
+        f.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, sizeDp), Ui.dp(c, sizeDp)));
+        f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return f;
+    }
+
+    /** Your avatar: choose a picture (cut to a square from its middle), or take it off. */
+    private void avatarMenu(boolean has) {
+        Context c = getContext();
+        Runnable choose = () -> host.pickPicture(uri -> {
+            host.say("Putting up your picture…");
+            new Thread(() -> {                                  // read and cut off the main thread
+                byte[] jpeg = Social.avatarJpeg(c, uri);
+                post(() -> {
+                    if (jpeg == null) host.say("That picture could not be used.");
+                    else Social.setAvatar(c, jpeg, then("Your picture is on your profile."));
+                });
+            }).start();
+        });
+        if (!has) {
+            choose.run();
+            return;
+        }
+        PickSheet.open((android.app.Activity) c, p, "Your picture", new String[]{"Choose another picture", "Take it off"}, null, -1,
+                i -> {
+                    if (i == 0) choose.run();
+                    else Social.setAvatar(c, null, then("Your picture is off your profile."));
+                });
     }
 
     /** 5.7: a quarter disc in a box's top corner, the booklet cover's mark (Home, a trip's cover), in the body's colour. */
@@ -397,7 +498,7 @@ final class PeopleScreen extends FrameLayout {
      * @handle and line, then four numbers in a row (guides, followers, following, likes; a tap on the people opens
      * Friends).
      */
-    private Profile profile(String name, String handle, String bio, boolean me, View... keys) {
+    private Profile profile(String name, String handle, long avatarVersion, String bio, boolean me, View... keys) {
         Context c = getContext();
         Profile pr = new Profile();
         LinearLayout card = new LinearLayout(c);
@@ -415,8 +516,20 @@ final class PeopleScreen extends FrameLayout {
         card.setClipChildren(false);
         FrameLayout ring = new FrameLayout(c);                 // the disc stands over the banner's foot, ringed in paper
         ring.setBackground(Ui.shape(c, p.panel, 0, 50, false));
-        View av = avatar(name, 84, me);
+        View av = avatar(name, handle, avatarVersion, 84);
         ring.addView(av, new FrameLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 84), Gravity.CENTER));
+        if (me) {                                              // 5.23: your disc takes a picture; a small camera says so
+            ring.setClickable(true);
+            ring.setContentDescription(avatarVersion > 0 ? "Change your picture" : "Add your picture");
+            ring.setOnClickListener(v -> avatarMenu(avatarVersion > 0));
+            FrameLayout badge = new FrameLayout(c);
+            badge.setBackground(Ui.shape(c, p.text, p.panel, 16, false));
+            ImageView cam = new ImageView(c);
+            cam.setImageDrawable(Ui.icon(c, Ui.Icon.CAMERA, p.bg));
+            badge.addView(cam, new FrameLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.CENTER));
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ring.addView(badge, new FrameLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30), Gravity.BOTTOM | Gravity.END));
+        }
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Ui.dp(c, 92), Ui.dp(c, 92));
         rl.topMargin = -Ui.dp(c, 46);
         head.addView(ring, rl);
@@ -517,7 +630,7 @@ final class PeopleScreen extends FrameLayout {
             FrameLayout clip = new FrameLayout(c);
             clip.setBackground(Ui.shape(c, p.raised, 0, 14, false));
             clip.setClipToOutline(true);
-            clip.addView(new FeedMedia(c, p, g, 1f, true), new FrameLayout.LayoutParams(-1, -2));
+            clip.addView(guideCover(g, true), new FrameLayout.LayoutParams(-1, -2));
             cell.addView(clip, new LinearLayout.LayoutParams(-1, -2));
             TextView t = Ui.text(c, g.optString("title"), 14, 700, p.text);
             t.setSingleLine(true);
@@ -539,6 +652,7 @@ final class PeopleScreen extends FrameLayout {
             cell.setContentDescription("Open the guide " + g.optString("title"));
             cell.setOnClickListener(v -> {
                 guideOpen = g;
+                guideList = false;
                 body.post(() -> scroll.scrollTo(0, 0));
                 render();
             });
@@ -573,7 +687,7 @@ final class PeopleScreen extends FrameLayout {
                     host.say("No app on this phone can share text.");
                 }
             });
-            Profile pr = profile(me.optString("name"), handle, me.optString("bio"), true, edit, share);
+            Profile pr = profile(me.optString("name"), handle, me.optLong("avatar"), me.optString("bio"), true, edit, share);
             add(pr.card, 16);
             rise(pr.card, cardsShown++);
             final int gen2 = generation;
@@ -622,6 +736,7 @@ final class PeopleScreen extends FrameLayout {
                             bio.getText().toString().trim(), then("Profile saved."));
                 })
                 .setNegativeButton("Cancel", null)
+                .setNeutralButton("Picture", (d, i) -> avatarMenu(me.optLong("avatar") > 0))
                 .show();
     }
 
@@ -638,6 +753,7 @@ final class PeopleScreen extends FrameLayout {
 
     private void renderFriends() {
         Context c = getContext();
+        if (searchBox()) return;
         loading();
         final int gen = generation;
         Social.network(c, (error, json, cached) -> {
@@ -647,24 +763,20 @@ final class PeopleScreen extends FrameLayout {
             JSONObject n = (JSONObject) json;
             boolean lonely = size(n, "friends") + size(n, "following") + size(n, "followers") + size(n, "requests_in") + size(n, "requests_out") == 0;
             if (lonely) {
-                emptyState("No one here yet", "Follow people for their public guides. Friends see each other's friends-only ones too.",
-                        "Find people", "Go to the feed", () -> {
-                            tab = 2;
-                            prefs.edit().putInt("people_tab", tab).apply();
-                            render();
-                        });
+                emptyState("No one here yet", "Search a handle above. Follow people for their public guides; friends see "
+                        + "each other's friends-only ones too.", null, null, null);
                 return;
             }
             JSONArray asked = n.optJSONArray("requests_in");
             if (asked != null && asked.length() > 0) requests(asked);
             Relations rel = new Relations(n);
-            people("Friends", n.optJSONArray("friends"), "No friends yet. Search for people in Feed.", h -> {
+            people("Friends", n.optJSONArray("friends"), "No friends yet. Search a handle above.", h -> {
                 person(h, "Unfriend", "Unfriend @" + h.optString("handle"), () -> Social.unfriend(c, h.optString("handle"), then(null)), null, null, null);
             });
             people("Asked, waiting", n.optJSONArray("requests_out"), null, h -> {
                 person(h, "Cancel", "Cancel the request to @" + h.optString("handle"), () -> Social.unfriend(c, h.optString("handle"), then(null)), null, null, null);
             });
-            people("Following", n.optJSONArray("following"), "You follow nobody. Search for people in Feed.", h -> {
+            people("Following", n.optJSONArray("following"), "You follow nobody yet.", h -> {
                 person(h, "Unfollow", "Unfollow @" + h.optString("handle"), () -> Social.unfollow(c, h.optString("handle"), then(null)), null, null, null);
             });
             // 5.21: a follower you do not follow yet is offered Follow back; Block is on their page (More)
@@ -791,7 +903,7 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout r = row();
         r.setMinimumHeight(Ui.dp(c, 64));
         r.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
-        r.addView(avatar(who.optString("name"), 44, who.optString("handle").equals(Social.handle(c))));
+        r.addView(avatar(who.optString("name"), who.optString("handle"), who.optLong("avatar"), 44));
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView nm = Ui.text(c, who.optString("name"), 16, 600, p.text);
@@ -919,7 +1031,7 @@ final class PeopleScreen extends FrameLayout {
                 }
                 render();
             })));
-            Profile view = profile(name, handle, pr.optString("bio"), false, k1, k2, more);
+            Profile view = profile(name, handle, pr.optLong("avatar"), pr.optString("bio"), false, k1, k2, more);
             add(view.card, 8);
             rise(view.card, cardsShown++);
             JSONObject st = pr.optJSONObject("stats");
@@ -941,7 +1053,11 @@ final class PeopleScreen extends FrameLayout {
 
     // ---- Find ----
 
-    private void renderFind() {
+    /**
+     * The search for people by handle (5.23: on Feed and Friends both, owner: "find friends should also be in friends
+     * tab"); with words searched, their answer instead of the page. True when the answer shows.
+     */
+    private boolean searchBox() {
         Context c = getContext();
         LinearLayout search = row();
         search.setBackground(Ui.shape(c, p.panel, p.line, p.keyRadius() > 20 ? 24 : 12, false));
@@ -970,11 +1086,21 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, Ui.dp(c, 48), 1f);
         fl.setMarginStart(Ui.dp(c, 8));
         search.addView(f, fl);
-        TextView sk = key("Search", "Search people", go);
-        sk.setMinHeight(Ui.dp(c, 40));
-        search.addView(sk, keyParams());
-        add(search, 14);
         if (!query.isEmpty()) {
+            Ui.IconButton clear = new Ui.IconButton(c, p, Ui.Icon.CLOSE, "Clear the search").small();
+            clear.setOnClickListener(v -> {
+                query = "";
+                render();
+            });
+            search.addView(clear);
+        } else {
+            TextView sk = key("Search", "Search people", go);
+            sk.setMinHeight(Ui.dp(c, 40));
+            search.addView(sk, keyParams());
+        }
+        add(search, 14);
+        if (query.isEmpty()) return false;
+        {
             heading("People matching “" + query + "”");
             loading();
             final int gen = generation;
@@ -999,8 +1125,13 @@ final class PeopleScreen extends FrameLayout {
                     }
                 });
             });
-            return;
         }
+        return true;
+    }
+
+    private void renderFind() {
+        Context c = getContext();
+        if (searchBox()) return;
         if (cityOpen != null) {
             LinearLayout up = row();
             Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to all cities").small();
@@ -1228,11 +1359,12 @@ final class PeopleScreen extends FrameLayout {
         card.setContentDescription("Open the guide " + g.optString("title"));
         card.setOnClickListener(v -> {
             guideOpen = g;
+            guideList = false;
             body.post(() -> scroll.scrollTo(0, 0));
             render();
         });
         card.addView(byline(g, mine, 36));
-        card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
+        card.addView(inset(guideCover(g, false)));
         card.addView(caption(g, mine, false));
         add(card, 16);
         rise(card, cardsShown++);
@@ -1270,7 +1402,7 @@ final class PeopleScreen extends FrameLayout {
         head.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
         String handle = g.optString("authorHandle");
         boolean me = mine || (!handle.isEmpty() && handle.equals(Social.handle(c)));
-        head.addView(avatar(g.optString("author"), stamp, me));
+        head.addView(avatar(g.optString("author"), handle, g.optLong("authorAvatar"), stamp));
         LinearLayout who = new LinearLayout(c);
         who.setOrientation(LinearLayout.VERTICAL);
         TextView name = Ui.text(c, me ? "You" : g.optString("author"), 15, 700, p.text);
@@ -1321,12 +1453,8 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         text.setPadding(Ui.dp(c, 8), 0, 0, 0);
-        TextView title = Ui.text(c, g.optString("title"), whole ? 24 : 17, 700, p.text);
-        if (!whole) {
-            title.setMaxLines(2);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        } else if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        text.addView(title);
+        // 5.23: the title is on the drawn cover; said here only to TalkBack
+        col.setContentDescription(g.optString("title"));
         String summary = g.optString("summary").trim();
         if (says(summary, g.optString("title"))) summary = "";     // 5.20: "Moon behind subject of <title>." says nothing new
         if (!summary.isEmpty()) {
@@ -1336,7 +1464,7 @@ final class PeopleScreen extends FrameLayout {
                 sm.setEllipsize(android.text.TextUtils.TruncateAt.END);
             }
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
-            sl.topMargin = Ui.dp(c, 4);
+            sl.topMargin = Ui.dp(c, 2);
             text.addView(sm, sl);
         }
         col.addView(text);
@@ -1350,33 +1478,46 @@ final class PeopleScreen extends FrameLayout {
         back.setOnClickListener(v -> back());
         top.addView(back);
         add(top, 10);
-        // 5.16: the guide open is its feed card made whole: who and where, the picture, the like key, the title and words
+        // 5.16: the guide open is its feed card made whole: who and where, the cover, the like key and its words.
+        // 5.23 (owner: "the cover is the drawn one"): the booklet cover a trip has, never a mosaic of photos
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
         card.setClipToOutline(true);
         boolean mine = g.optString("authorHandle").equals(Social.handle(c));
         card.addView(byline(g, mine, 40));
-        card.addView(new FeedMedia(c, p, g, 4f / 3f), new LinearLayout.LayoutParams(-1, -2));
+        card.addView(inset(guideCover(g, false)));
         card.addView(caption(g, mine, true));
         add(card, 8);
-        FeedMedia hero = (FeedMedia) card.getChildAt(1);
         if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
             card.setAlpha(0f);
             card.setScaleX(0.94f);
             card.setScaleY(0.94f);
             card.setTranslationY(Ui.dp(c, 28));
             card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setDuration(460)
-                    .setInterpolator(new android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f))
-                    .withEndAction(hero::drift).start();
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f)).start();
         }
-        cardsShown = 2;                   // the shots' rows rise after the card
+        cardsShown = 2;                   // the shots rise after the card
         JSONArray shots = g.optJSONArray("shots");
         int n = shots == null ? 0 : shots.length();
-        heading(n == 1 ? "The shot" : "The shots");
+        // 5.23 (owner: "pictures of the shots when expanded, the shots list when collapsed, start expanded"): the heading
+        // carries the key that folds the cards into a list and opens them again
+        LinearLayout fold = null;
+        if (n > 0) {
+            fold = iconKey(guideList ? Ui.Icon.GRID : Ui.Icon.LIST, guideList ? "Pictures" : "List",
+                    guideList ? "Show the shots as pictures" : "Show the shots as a list", false, () -> {
+                        guideList = !guideList;
+                        int y = scroll.getScrollY();
+                        render();
+                        body.post(() -> scroll.scrollTo(0, y));
+                    });
+        }
+        heading(Ui.Icon.CAMERA, n == 1 ? "The shot" : "The shots", fold);
         if (n == 0) add(Ui.text(c, "This guide holds no shot.", 14, false, p.muted), 6);
-        add(rule(), 8);
-        for (int i = 0; i < n; i++) shotRow(shots.optJSONObject(i), i + 1);
+        if (guideList) {
+            add(rule(), 8);
+            for (int i = 0; i < n; i++) shotRow(shots.optJSONObject(i), i + 1);
+        } else for (int i = 0; i < n; i++) shotCard(g, shots.optJSONObject(i), i + 1);
         if (!"friends".equals(g.optString("level"))) {          // a friends-only guide has no page on the web
             LinearLayout web = row();
             TextView k = key("Open the web page", "Open this guide's page in the browser", () -> {
@@ -1389,6 +1530,268 @@ final class PeopleScreen extends FrameLayout {
             web.addView(k);
             add(web, 18);
         }
+    }
+
+    /** A cover inside a card: a margin round it, so it reads as the booklet lying on the card. */
+    private View inset(View cover) {
+        FrameLayout f = new FrameLayout(getContext());
+        int m = Ui.dp(getContext(), 12);
+        f.setPadding(m, 0, m, Ui.dp(getContext(), 4));
+        f.addView(cover, new FrameLayout.LayoutParams(-1, -2));
+        return f;
+    }
+
+    /**
+     * A guide's cover (5.23, owner: "the cover is the drawn one, not compilations of pictures"): the booklet cover a trip
+     * has in Saved ({@link Trip.CoverArt}): paper, the body's quarter disc in its corner (turning sun and moon when it holds
+     * both), the city's skyline on its ruled line when this phone has drawn it (asked once otherwise), and in the paper's
+     * left part the title, the days and how many sun and moon shots. {@code compact}: a profile's grid tile.
+     */
+    private View guideCover(JSONObject g, boolean compact) {
+        Context c = getContext();
+        final int ink = 0xFF1C1B19, soft = 0xFF5E5B55;
+        List<Trip.Line> shots = FeedMedia.shots(g);
+        int sun = 0, moon = 0;
+        long lo = Long.MAX_VALUE, hi = 0;
+        for (Trip.Line l : shots) {
+            if (l.moon) moon++;
+            else sun++;
+            if (l.timeMs > 0) {
+                lo = Math.min(lo, l.timeMs);
+                hi = Math.max(hi, l.timeMs);
+            }
+        }
+        String city = g.optString("city");
+        Covers.Design design = null;
+        try {
+            design = city.isEmpty() ? null : Covers.design(c, city);
+        } catch (RuntimeException ignored) {
+        }
+        final boolean both = sun > 0 && moon > 0, moonOnly = moon > 0 && sun == 0;
+        LinearLayout words = new LinearLayout(c);
+        final float share = compact ? 0.62f : Trip.CoverArt.WORDS;
+        FrameLayout box = new FrameLayout(c) {
+            @Override protected void onMeasure(int w, int h) {
+                int width = MeasureSpec.getSize(w);
+                int ht = compact ? Math.round(width * 0.8f)
+                        : Math.max(Ui.dp(c, 148), Math.min(Ui.dp(c, 200), Math.round(width * 0.5f)));
+                words.getLayoutParams().width = Math.round(width * share);
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(ht, MeasureSpec.EXACTLY));
+            }
+        };
+        box.setBackground(Ui.shape(c, Covers.PAPER, 0xFFD3D0C9, compact ? 14 : 12, false));
+        box.setClipToOutline(true);
+        boolean motion = android.animation.ValueAnimator.areAnimatorsEnabled();
+        Trip.CoverArt art = new Trip.CoverArt(c, design, both, moonOnly, motion);
+        art.words = share;
+        art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(art, new FrameLayout.LayoutParams(-1, -1));
+        if (design == null && !city.isEmpty() && !shots.isEmpty() && !Covers.current(c, city)) {
+            Trip.Line first = shots.get(0);               // the city's skyline, drawn once, then put in place
+            Covers.make(c, city, first.subLat, first.subLon, Covers.online(c), b -> {
+                Covers.Design d = Covers.design(c, city);
+                if (d == null || !box.isAttachedToWindow()) return;
+                Trip.CoverArt drawn = new Trip.CoverArt(c, d, both, moonOnly, motion);
+                drawn.words = share;
+                drawn.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                box.removeView(art);
+                box.addView(drawn, 0, new FrameLayout.LayoutParams(-1, -1));
+            });
+        }
+        words.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(c, compact ? 10 : 18);
+        words.setPadding(pad, Ui.dp(c, compact ? 10 : 16), Ui.dp(c, 6), 0);
+        TextView title = Ui.text(c, Trip.shownName(g.optString("title")), compact ? 15 : 22, 700, ink);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setLineSpacing(0, 0.95f);
+        words.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        TimeZone tz = shots.isEmpty() ? TimeZone.getDefault() : Zones.of(c, shots.get(0).subLat, shots.get(0).subLon);
+        String days = hi == 0 ? monthYear(g) : lo / 86_400_000L == hi / 86_400_000L && shots.size() == 1
+                ? Fmt.day(c, lo, tz) : Fmt.days(c, lo, hi, tz);
+        if (!compact && !days.isEmpty()) {
+            TextView d = Ui.text(c, days, 13, 500, soft);
+            d.setSingleLine(true);
+            d.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.topMargin = Ui.dp(c, 4);
+            words.addView(d, dl);
+        }
+        TextView count = Ui.text(c, "", compact ? 12 : 13, 600, soft);
+        count.setSingleLine(true);
+        count.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (shots.size() == 1 && shots.get(0).timeMs > 0) {      // one shot: its side of the day and its time
+            Trip.Line l = shots.get(0);
+            double[] a = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
+            double[] b = l.moon ? Astro.moon(l.timeMs + 300_000, l.youLat, l.youLon) : Astro.sun(l.timeMs + 300_000, l.youLat, l.youLon);
+            count.setText(Fmt.side(l.moon, b[1] > a[1], a[1]) + " · " + Fmt.time(c, l.timeMs, tz));
+            count.setTextColor(l.moon ? Trip.CoverArt.MOON_INK : Trip.CoverArt.SUN_INK);
+        } else count.setText(Trip.shotCount(sun, moon));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(c, compact ? 2 : 4);
+        words.addView(count, cl);
+        box.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+        box.setContentDescription(g.optString("title") + (days.isEmpty() ? "" : ", " + days) + ", " + count.getText());
+        return box;
+    }
+
+    private static final java.util.Map<String, Bitmap> OWN = new java.util.HashMap<>();   // "guide:n" -> its own photo
+
+    /**
+     * One shot of an open guide as a picture card (5.23, owner: "guides should be similar to the trip, having pictures of
+     * the shots"): as a trip's book has it, the photo on the left with the shot's number, and on the right its time
+     * large, the side of the day in the body's colour, the landmark, where the body is and the sky's forecast. The photo is
+     * the author's own when they added one to the shot (owner: "display my picture instead of the online one"), marked
+     * "Taken by @handle"; else the landmark's free photo with its source and licence; else the moment drawn.
+     */
+    private void shotCard(JSONObject g, JSONObject shot, int number) {
+        Context c = getContext();
+        String code = shot.optString("code");
+        Trip.Line l = ShotLink.decode(code);
+        if (l == null) {
+            shotRow(shot, number);
+            return;
+        }
+        boolean moon = l.moon;
+        int bodyColour = moon ? p.violet : p.amber;
+        String subject = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : shot.optString("name");
+        String city = g.optString("city");
+        TimeZone tz = Zones.of(c, l.subLat, l.subLon);
+        LinearLayout card = new LinearLayout(c);
+        card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
+        card.setClipToOutline(true);
+        card.setMinimumHeight(Ui.dp(c, 156));
+
+        FrameLayout left = new FrameLayout(c);
+        ImageView img = new ImageView(c);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setImageDrawable(new FeedMedia.Poster(c, l, city));
+        img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        left.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        TextView num = Ui.text(c, String.valueOf(number), 13, 700, 0xFFFFFFFF);
+        num.setGravity(Gravity.CENTER);
+        num.setBackground(Ui.shape(c, bodyColour, 0, 99, false));
+        num.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.TOP | Gravity.START);
+        nl.setMargins(Ui.dp(c, 8), Ui.dp(c, 8), 0, 0);
+        left.addView(num, nl);
+        LinearLayout badge = row();
+        badge.setPadding(Ui.dp(c, 7), Ui.dp(c, 3), Ui.dp(c, 8), Ui.dp(c, 3));
+        badge.setBackground(Ui.shape(c, 0xA6000000, 0, 10, false));
+        badge.setVisibility(GONE);
+        ImageView bi = new ImageView(c);
+        badge.addView(bi, new LinearLayout.LayoutParams(Ui.dp(c, 12), Ui.dp(c, 12)));
+        TextView bt = Ui.text(c, "", 10, 600, 0xF2FFFFFF);
+        bt.setMaxLines(2);
+        bt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(-2, -2);
+        btl.setMarginStart(Ui.dp(c, 4));
+        badge.addView(bt, btl);
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        bl.setMargins(Ui.dp(c, 6), 0, Ui.dp(c, 6), Ui.dp(c, 6));
+        left.addView(badge, bl);
+        card.addView(left, new LinearLayout.LayoutParams(0, -1, 0.9f));
+        photoInto(g, shot, l, subject, city, img, badge, bi, bt);
+
+        LinearLayout right = new LinearLayout(c);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12));
+        double alt = 0;
+        boolean rising = false;
+        if (l.timeMs > 0) {
+            double[] a = moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
+            double[] b = moon ? Astro.moon(l.timeMs + 600_000, l.youLat, l.youLon) : Astro.sun(l.timeMs + 600_000, l.youLat, l.youLon);
+            alt = a[1];
+            rising = b[1] > a[1];
+            TextView time = Ui.figures(c, Ui.text(c, Fmt.time(c, l.timeMs, tz), 26, 700, p.text), 500);
+            time.setSingleLine(true);
+            right.addView(Ui.withMark(c, p, time, alt, moon));
+            TextView day = Ui.text(c, Fmt.day(c, l.timeMs, tz), 12.5f, 500, p.muted);
+            day.setSingleLine(true);
+            day.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            right.addView(day);
+        }
+        double dist = Astro.distance(l.youLat, l.youLon, l.subLat, l.subLon);
+        TextView side = Ui.text(c, l.timeMs > 0 ? Fmt.shotLine(moon, rising, alt, moon ? Astro.moonLit(l.timeMs) : 0, dist, "")
+                : (moon ? "Moon " : "Sun ") + l.where(), 13.5f, 700, bodyColour);
+        side.setMaxLines(2);
+        side.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams sdl = new LinearLayout.LayoutParams(-1, -2);
+        sdl.topMargin = Ui.dp(c, 4);
+        right.addView(side, sdl);
+        View rl = rule();
+        LinearLayout.LayoutParams rll = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+        rll.topMargin = Ui.dp(c, 8);
+        rll.bottomMargin = Ui.dp(c, 8);
+        right.addView(rl, rll);
+        TextView what = Ui.text(c, subject, 14.5f, 700, p.text);
+        what.setMaxLines(2);
+        what.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        right.addView(what);
+        TextView where = Ui.text(c, (moon ? "Moon " : "Sun ") + l.whereAt(), 12.5f, 400, p.muted);
+        where.setSingleLine(true);
+        where.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        right.addView(where);
+        if (l.timeMs > System.currentTimeMillis()) {
+            Ui.Note sky = Weather.note(c, p, l.subLat, l.subLon, l.timeMs, tz, moon, p.muted);
+            LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
+            skl.topMargin = Ui.dp(c, 3);
+            right.addView(sky, skl);
+        }
+        card.addView(right, new LinearLayout.LayoutParams(0, -2, 1.1f));
+        card.setClickable(true);
+        Ui.pressable(card);
+        card.setContentDescription("Open the shot " + shot.optString("name"));
+        card.setOnClickListener(v -> host.openShot(code));
+        add(card, 12);
+        rise(card, cardsShown++);
+    }
+
+    /** The shot's picture: the author's own (said as theirs), else the landmark's (with its source), else the drawing stays. */
+    private void photoInto(JSONObject g, JSONObject shot, Trip.Line l, String subject, String city, ImageView img,
+                           LinearLayout badge, ImageView bi, TextView bt) {
+        Context c = getContext();
+        int own = shot.optInt("photo");
+        String handle = g.optString("authorHandle");
+        boolean mine = handle.equals(Social.handle(c));
+        Runnable landmark = () -> {
+            if (subject == null || subject.trim().isEmpty()) return;
+            Landmarks.strict(c, subject, city, l.subLat, l.subLon, ph -> {
+                if (ph == null || ph.bitmap == null) return;
+                fadeIn(img, ph.bitmap);
+                bi.setImageDrawable(Ui.icon(c, Ui.Icon.GLOBE, 0xF2FFFFFF));
+                bt.setText(ph.credit == null || ph.credit.isEmpty() ? "Photo from Wikipedia" : ph.credit);
+                badge.setVisibility(VISIBLE);
+                img.setContentDescription("Photo of " + subject + ". " + bt.getText());
+            });
+        };
+        if (own <= 0) {
+            landmark.run();
+            return;
+        }
+        String key = g.optString("id") + ":" + own;
+        java.util.function.Consumer<Bitmap> shown = bm -> {
+            if (bm == null) {
+                landmark.run();                  // not come (no network, an older server): the landmark's, as before
+                return;
+            }
+            OWN.put(key, bm);
+            fadeIn(img, bm);
+            bi.setImageDrawable(Ui.icon(c, Ui.Icon.CAMERA, 0xF2FFFFFF));
+            bt.setText(mine ? "Your photo" : "Taken by @" + handle);
+            badge.setVisibility(VISIBLE);
+            img.setContentDescription("Photo of " + subject + ", " + bt.getText());
+        };
+        Bitmap have = OWN.get(key);
+        if (have != null) shown.accept(have);
+        else Social.guidePhoto(c, g.optString("id"), own, shown);
+    }
+
+    private static void fadeIn(ImageView iv, Bitmap b) {
+        iv.setImageBitmap(b);
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        iv.setAlpha(0f);
+        iv.animate().alpha(1f).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     /**

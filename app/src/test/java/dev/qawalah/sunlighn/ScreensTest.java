@@ -1828,6 +1828,7 @@ public class ScreensTest {
             click(byDescription("Accept @dina"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/dina/friend"); i++) { Thread.sleep(20); idle(); }
             assertTrue(srv.saw("POST /api/people/dina/friend"));
+            assertNotNull("5.23: the search is in Friends too", firstField(root()));
             click(tab("Feed"));
             waitFor("Doha");                                              // the cities
             android.widget.EditText field = firstField(root());
@@ -1907,6 +1908,13 @@ public class ScreensTest {
             click(byDescription("Open the guide Khobar at sunset"));
             waitFor("Two evenings on the corniche.");
             shot("26-people-guide");
+            peopleScroll(900);
+            shot("26b-people-guide-cards");                               // 5.23: the shots as picture cards
+            click(byDescription("Show the shots as a list"));
+            waitForDescription("Show the shots as pictures");
+            shot("26c-people-guide-list");                                // folded: the list
+            click(byDescription("Show the shots as pictures"));
+            waitForDescription("Show the shots as a list");
             // 5.12 (owner: "Back from a shot opened from friends gets me home, or to the steps"): Back, and Close, come
             // back to the guide it was opened from, as it was
             click(byDescription("Open the shot Water tower"));

@@ -86,6 +86,7 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 |---|---|
 | `PUT /api/me/profile {handle?, name?, bio?}`, `GET /api/me` | my profile |
 | `GET /api/me/cameras`, `PUT /api/me/cameras [..]` | my cameras for the AI planner (0.3): a JSON list of at most 12, 8 KB, private to the account |
+| `PUT /api/me/avatar` (JPEG, 1 MB), `DELETE /api/me/avatar`, `GET /u/{handle}/avatar.jpg` | your picture (0.6): public; `avatar` (when it was set, 0 for none) rides on `/api/me`, a person, the network's rows and a guide's `authorAvatar` |
 | `GET /api/me/saved`, `PUT /api/me/saved {lines, trips, gone}` | my saved shots and trips (0.5): one document the phones merge (each item's `u` is when it changed, `gone` the ids removed and when), at most 5000 shots, 500 trips, 3 MB, private to the account |
 | `GET /api/people?q=` | search by handle prefix (20) |
 | `GET /api/people/{handle}` | profile, stats and my relation (404 when blocked either way) |
@@ -99,3 +100,6 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 | `GET /admin` | the owner's page (asks for `ADMIN_TOKEN`); `GET /api/admin/stats`, `POST /api/admin/accounts/{handle}/ban` and `/unban` |
 
 A 0.1 database is migrated when 0.2 starts (handles are made from the names; `listed` becomes `level`).
+
+0.6 (app 5.24): a guide holds up to 20 photos, and each shot may name its own (`"photo": n` in `shots`); a friends-only
+guide's photos are served to its friends when the app sends its token.

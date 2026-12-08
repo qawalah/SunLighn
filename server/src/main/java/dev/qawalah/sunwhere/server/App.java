@@ -3,6 +3,7 @@ package dev.qawalah.sunwhere.server;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -37,7 +38,7 @@ public final class App {
     });
 
     static final long HOUR = 3_600_000L, DAY = 86_400_000L;
-    static final int PHOTO_MAX = 3, PHOTO_BYTES = 3_000_000, CARD_BYTES = 3_000_000;
+    static final int PHOTO_MAX = 20, PHOTO_BYTES = 3_000_000, CARD_BYTES = 3_000_000, AVATAR_BYTES = 1_000_000;   // 0.6: a trip's photo per shot
 
     public App(Config cfg) throws SQLException, IOException {
         this.cfg = cfg;
@@ -129,8 +130,10 @@ public final class App {
         web.get("/g/{id}/card.png", ctx -> serve(ctx, visible(ctx.pathParam("id"), null).id, "card.png", "image/png"));
         web.get("/g/{id}/photo/{file}", ctx -> {
             String f = ctx.pathParam("file");
-            if (!f.matches("[1-3]\\.jpg")) throw ApiError.notFound();
-            serve(ctx, visible(ctx.pathParam("id"), null).id, "photo-" + f.charAt(0) + ".jpg", "image/jpeg");
+            if (!f.matches("([1-9]|1[0-9]|20)\\.jpg")) throw ApiError.notFound();
+            Store.Guide g = visible(ctx);                     // 0.6: a friends-only guide's photos for its friends (the app sends its token)
+            serve(ctx, g.id, "photo-" + f.substring(0, f.indexOf('.')) + ".jpg", "image/jpeg");
+            if (!"public".equals(g.level) && !"link".equals(g.level)) ctx.header("Cache-Control", "private, max-age=86400");
         });
 
         web.post("/api/accounts", this::createAccount);
@@ -196,8 +199,33 @@ public final class App {
             store.setSaved(a, text);
             ctx.contentType("application/json").result(text);
         });
+        // 0.6 (owner, 2026-12-08: "I should be able to add an avatar"): a square JPEG, public on the person's page
+        web.put("/api/me/avatar", ctx -> {
+            Store.Account a = account(ctx);
+            writeLimit(a);
+            byte[] b = ctx.bodyAsBytes();
+            if (b.length > AVATAR_BYTES || !isJpeg(b)) throw ApiError.bad("An avatar must be a JPEG of at most 1 MB.");
+            write(avatarFile(a.id), b);
+            long now = Store.now();
+            store.setAvatar(a.id, now);
+            ctx.json(Map.of("avatar", now));
+        });
+        web.delete("/api/me/avatar", ctx -> {
+            Store.Account a = account(ctx);
+            Files.deleteIfExists(avatarFile(a.id));
+            store.setAvatar(a.id, 0);
+            ctx.status(204);
+        });
+        web.get("/u/{handle}/avatar.jpg", ctx -> {
+            Store.Account a = store.byHandle(ctx.pathParam("handle"));
+            if (a == null || a.banned || a.avatar == 0) throw ApiError.notFound();
+            Path p = avatarFile(a.id);
+            if (!Files.isRegularFile(p)) throw ApiError.notFound();
+            ctx.contentType("image/jpeg").header("Cache-Control", "public, max-age=86400").result(Files.readAllBytes(p));
+        });
         web.delete("/api/me", ctx -> {
             Store.Account a = account(ctx);
+            Files.deleteIfExists(avatarFile(a.id));
             for (String gid : store.deleteAccount(a.id)) deleteMedia(gid);
             ctx.status(204);
         });
@@ -368,6 +396,7 @@ public final class App {
         m.put("name", a.name);
         m.put("handle", a.handle);
         m.put("bio", a.bio);
+        m.put("avatar", a.avatar);
         return m;
     }
 
@@ -404,7 +433,9 @@ public final class App {
         for (JsonNode s : shots) {
             String code = s.path("code").asText("");
             if (!Text.CODE.matcher(code).matches()) throw ApiError.bad("A shot's code is not right.");
-            clean.addObject().put("name", clip(s.path("name").asText("Shot"), 100)).put("code", code);
+            ObjectNode o = clean.addObject().put("name", clip(s.path("name").asText("Shot"), 100)).put("code", code);
+            int photo = s.path("photo").asInt(0);           // 0.6: the guide's photo that is this shot's own (1 to 20)
+            if (photo >= 1 && photo <= PHOTO_MAX) o.put("photo", photo);
         }
         g.shotsJson = clean.toString();
         g.created = old != null ? old.created : Store.now();
@@ -470,6 +501,7 @@ public final class App {
         m.put("summary", g.summary);
         m.put("author", g.ownerName);
         m.put("authorHandle", g.ownerHandle);
+        m.put("authorAvatar", g.ownerAvatar);
         m.put("listed", g.listed);
         m.put("level", g.level);
         m.put("rating", Math.round(g.avg * 10) / 10.0);
@@ -532,6 +564,8 @@ public final class App {
         if (!Files.isRegularFile(p)) throw ApiError.notFound();
         ctx.contentType(type).header("Cache-Control", "public, max-age=86400").result(Files.readAllBytes(p));
     }
+
+    private Path avatarFile(String account) { return cfg.dataDir.resolve("media").resolve("avatars").resolve(account + ".jpg"); }
 
     private Path media(String guide, String name) { return cfg.dataDir.resolve("media").resolve(guide).resolve(name); }
 
@@ -600,7 +634,7 @@ public final class App {
         } catch (NumberFormatException e) {
             // falls to the error
         }
-        throw ApiError.bad("A photo's number is 1 to 3.");
+        throw ApiError.bad("A photo's number is 1 to " + PHOTO_MAX + ".");
     }
 
     private static boolean isPng(byte[] b) {

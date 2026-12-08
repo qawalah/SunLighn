@@ -22,6 +22,7 @@ final class Store {
         String id, name, handle, bio;
         long created, handleChanged;
         boolean banned;
+        long avatar;          // 0.6: when the avatar was set (0: none); the app asks for it again when this changes
     }
 
     static final class Guide {
@@ -34,6 +35,7 @@ final class Store {
         int votes, reports;
         long ownerCreated;
         String ownerHandle;
+        long ownerAvatar;
     }
 
     Store(Path dir) throws SQLException, IOException {
@@ -199,7 +201,7 @@ final class Store {
         }
     }
 
-    static final String ACCOUNT_COLS = "id,name,created,handle,COALESCE(bio,''),COALESCE(handle_changed,0),COALESCE(banned,0)";
+    static final String ACCOUNT_COLS = "id,name,created,handle,COALESCE(bio,''),COALESCE(handle_changed,0),COALESCE(banned,0),COALESCE(avatar,0)";
 
     Account byHandle(String handle) {
         return handle == null ? null : account("SELECT " + ACCOUNT_COLS + " FROM account WHERE handle=?", handle.toLowerCase(java.util.Locale.ROOT));
@@ -223,6 +225,7 @@ final class Store {
             s.execute("CREATE UNIQUE INDEX IF NOT EXISTS account_email ON account(email) WHERE email IS NOT NULL");
             if (!have.contains("cameras")) s.execute("ALTER TABLE account ADD COLUMN cameras TEXT NOT NULL DEFAULT '[]'");
             if (!have.contains("saved")) s.execute("ALTER TABLE account ADD COLUMN saved TEXT NOT NULL DEFAULT '{}'");
+            if (!have.contains("avatar")) s.execute("ALTER TABLE account ADD COLUMN avatar INTEGER NOT NULL DEFAULT 0");
         }
         List<String[]> todo = new ArrayList<>();
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id,name FROM account WHERE handle IS NULL ORDER BY created,id")) {
@@ -372,6 +375,7 @@ final class Store {
                 a.bio = r.getString(5);
                 a.handleChanged = r.getLong(6);
                 a.banned = r.getInt(7) != 0;
+                a.avatar = r.getLong(8);
                 return a;
             }
         } catch (SQLException e) {
@@ -405,7 +409,7 @@ final class Store {
             + "g.listed,g.hidden,g.created,g.updated,a.created,"
             + "COALESCE((SELECT AVG(stars) FROM rating WHERE guide_id=g.id),0),"
             + "(SELECT COUNT(*) FROM rating WHERE guide_id=g.id),"
-            + "(SELECT COUNT(*) FROM report WHERE guide_id=g.id),COALESCE(g.level,'link'),a.handle";
+            + "(SELECT COUNT(*) FROM report WHERE guide_id=g.id),COALESCE(g.level,'link'),a.handle,COALESCE(a.avatar,0)";
     static final String GUIDE_FROM = " FROM guide g JOIN account a ON a.id=g.owner ";
 
     private static Guide readGuide(ResultSet r) throws SQLException {
@@ -431,6 +435,7 @@ final class Store {
         g.reports = r.getInt(19);
         g.level = r.getString(20);
         g.ownerHandle = r.getString(21);
+        g.ownerAvatar = r.getLong(22);
         g.listed = "public".equals(g.level);
         return g;
     }
@@ -611,7 +616,8 @@ final class Store {
         try (Connection c = open(); PreparedStatement p = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
             try (ResultSet r = p.executeQuery()) {
-                while (r.next()) out.add(new String[]{r.getString(1), r.getString(2)});
+                boolean third = r.getMetaData().getColumnCount() >= 3;
+                while (r.next()) out.add(new String[]{r.getString(1), r.getString(2), third ? String.valueOf(r.getLong(3)) : "0"});
             }
         } catch (SQLException e) {
             throw wrap(e);
@@ -634,6 +640,9 @@ final class Store {
     int likesReceived(String id) {
         return count("SELECT COUNT(*) FROM like_ l JOIN guide g ON g.id=l.guide WHERE g.owner=?", id);
     }
+
+    /** 0.6: the time the avatar was set, or 0 when it was taken off. */
+    void setAvatar(String id, long when) { update("UPDATE account SET avatar=? WHERE id=?", when, id); }
 
     // ---- likes (task 4)
 
