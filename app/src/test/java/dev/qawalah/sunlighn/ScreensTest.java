@@ -1386,24 +1386,24 @@ public class ScreensTest {
         assertNotNull(dc);
         assertTrue("4.11: Now's chart draws the moon too", dc.showsBoth());
         sheetTo(Sheet.HALF);
-        View note = find("Tap the map to look from somewhere else.");
-        android.graphics.Rect r = new android.graphics.Rect();
         View sheet = ofType(root(), Sheet.class);
-        int[] at = new int[2], sat = new int[2];
-        note.getLocationInWindow(at);
+        int[] sat = new int[2], cat = new int[2];
         sheet.getLocationInWindow(sat);
-        Sheet sh = (Sheet) sheet;
-        int[] cat = new int[2];
         View chartV = ofType(root(), DayChart.class);
         chartV.getLocationInWindow(cat);
         assertTrue("half: the whole chart shows above the tabs", cat[1] + chartV.getHeight() <= sat[1] + sheet.getHeight() - act.navBottomForTest());
-        assertTrue("half: the notes are below what shows", at[1] >= sat[1] + sheet.getHeight() - act.navBottomForTest() - Ui.dp(act, 44));
+        // 5.26 (owner: "Pull up for the day is not correct here, it can be hidden in an info bubble; the Now button should
+        // not be next to Look through the camera"): no pull line, the notes behind a ?, Now in the day's row
+        assertNull("5.26: no 'Pull up' line on Now", walk(root(), "Pull up", true, false));
+        assertNull("5.26: the notes are not on the sheet", walk(root(), "Tap the map to look from somewhere else.", true, false));
+        View now = byDescription("Back to the time now");
+        View cam = find("Look through the camera");
+        assertTrue("5.26: Now is not in the camera's row", cam.getParent() != now.getParent());
+        assertNotNull("5.26: the notes' ?", byDescription("What the day chart means"));
         shot("56-now-both-half");
-        sheetTo(Sheet.FULL);
-        note.getLocationInWindow(at);
-        sheet.getLocationInWindow(sat);
-        assertTrue("full: the notes show", at[1] + note.getHeight() <= sat[1] + sheet.getHeight());
-        shot("57-now-both-full");
+        click(byDescription("What the day chart means"));
+        idle();
+        shot("57-now-both-notes");
         click(find("Look through the camera"));
         // 5.14 (owner): one key through Sun, Moon and Both, saying what shows
         click(byDescription("Showing: the sun and the moon. Press for the sun"));
@@ -1552,6 +1552,8 @@ public class ScreensTest {
             View card = describedFrom("Big Ben, Sunset");
             assertNotNull("the trip's book shows the sunset", card);
             assertNotNull("the trip's card says it the same way", walk(root(), "Sunset · ", true, false));
+            // 5.26 (owner: "maintained after the plan is fixed, to be shown in the guide"): the planner's words, in full
+            assertNotNull("5.26: the planner's words stay on the trip's card", find("The sun going down by the tower."));
             shot("45-flow-book");
             click(card);
             idle();
