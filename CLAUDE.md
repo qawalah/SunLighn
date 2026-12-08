@@ -350,7 +350,7 @@ other end.
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
 | Find the spot, How you want it / Where to stand | One step back (Your subject / How you want it); the choices stay |
 | Now | Home. The tools' points and Continue are untouched; a restart stays on Now |
-| AI planner | From the plan or a question, the form (kept); while a plan is being worked out, it asks first (Keep waiting / Stop, 4.29); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. A shot's edit page: the plan, or the trip when opened from it, nothing changed (4.21). Nothing is saved until Save the trip; a restart goes to Home |
+| AI planner | From the plan or a question, the form (kept); while a plan is being worked out, it asks first (Keep waiting / Stop, 4.29); from the form, Home. Opened from a trip's Change the plan (4.20): from its plan, the trip's book; from the form or a question, its plan. Debug the plan: back to the plan. A shot's edit page: the plan, or the trip when opened from it, nothing changed (4.21); opened by Change it by asking on Your shot, Your shot (5.16), on Save too. Nothing is saved until Save the trip; a restart goes to Home |
 | Search | Back to the step, nothing set |
 | Find the spot opened from a trip's To plan (Plan it, 4.27.1) | From How you want it (its first step), or from Your shot once saved or Closed: the trip's book; between the later steps, the step before |
 | Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
@@ -805,6 +805,21 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.16.0 (2026-12-08)
+Owner, with Where to stand (a moon spot 4.3 km out in the Gulf): "A moon shots is still showing places on water"; then, with
+Your shot's Change it by asking: "I wrote what I wanted to be changed, it went to the AI planner as a complete plan, that's so
+wrong, and when pressing back it pulled a previous result of another AI planner request; once again, the back button is
+broken". Claude's calls (not yet confirmed):
+- **The ground is read at any distance**: Find the spot read the map's colours only within 3 km, so a spot farther out passed
+  as land in silence. Now every spot is read.
+- **The soonest on land is picked for you**: when the soonest run was picked by the app (not by a tap) and neither its spot
+  nor any other on its line is clear, the runs are tried in time order (up to 24) and the first on land (and not inside or
+  behind a building) is picked; the bar says "The soonest spot is on water. The soonest you can stand at: Dec 12."
+- **A thin moon shot opens its edit page**: a saved moon shot under half lit could not be worked out again (the planner's
+  half-lit rule), so the planner showed the trip's whole plan. A saved shot keeps its own moon (`Idea.minLit` 0 when it was
+  thinner than half), and a shot that still cannot be worked out stands as it is, at its own moment (`Planner.fromLine`).
+- **Back and Save from Change it by asking come back to Your shot** (`plan_from_shot`), not to the trip's book.
+
 ## Decisions for 5.15.0 (2026-12-08)
 Owner, with two screenshots of People's guides: "The trip doesn't look good in the public guides, and the shots as well, use
 impeccable to enhance. There are too many repeated texts" (marked: "Jeddah, Dec 18 to 22" three times, "Jeddah" and "5 shots"

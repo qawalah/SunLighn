@@ -11,6 +11,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A check limited by distance says what it skipped, or checks everything.** The ground check stopped at 3 km and returned
+  "unknown", which the screen read as fine: a spot 4 km out at sea showed with no warning and Stand here allowed it.
+  (2026-12-08) → DevStore
+- **A door into another screen remembers where it was opened, and Back returns there.** Change it by asking on Your shot
+  opened the AI planner's trip page; Back went to the trip's book (looking like an old plan), and when the shot's edit page
+  could not open, the whole plan showed. The same lesson as 4.27.1 and 5.12: every new door needs its own way back.
+  (2026-12-08) → DevStore
 - **A screen that holds a text field never rebuilds itself on an inset change.** Home rebuilt on every change of its
   bottom inset; the keyboard is one, so the field was replaced as soon as the keyboard came up and the keyboard closed
   ("I can't enter any text"). Only pad for the new inset; and if a rebuild must happen, carry the words and the focus

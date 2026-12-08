@@ -311,4 +311,17 @@ public class PlannerTest {
         assertTrue(kept.moon);
         assertFalse(kept.behindYou);
     }
+
+    /** 5.15 (owner: a 0% lit moon shot asked "make it later" got the whole plan): a thin moon shot reopens on its edit page. */
+    @Test public void aThinMoonShotStillReopens() {
+        long t = 1_797_000_000_000L;
+        while (Astro.moonLit(t) > 0.05) t += 3_600_000L;      // the next new moon
+        Trip.Line l = new Trip.Line("thin", "Water tower", 26.2950, 50.2050, 26.2900, 50.2200, 0);
+        l.moon = true;
+        l.timeMs = t;
+        Planner.Shot s = Planner.fromLine(l, null, t - 86_400_000L, 3, new double[]{24, 120}, false);
+        assertNotNull(s);
+        assertEquals("thin", s.lineId);
+        assertEquals(0, s.idea.minLit, 1e-9);
+    }
 }

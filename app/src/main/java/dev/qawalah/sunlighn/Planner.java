@@ -118,6 +118,8 @@ final class Planner {
          *  and the body sits at the far one ({@link #streetDays}). */
         boolean street;
         double toLat, toLon;
+        /** 5.15: how lit the moon must be (half; a saved moon shot thinner than that keeps its own moon: 0) */
+        double minLit = 0.5;
 
         Idea copy() {
             Idea i = new Idea();
@@ -125,7 +127,7 @@ final class Planner {
             i.behindYou = behindYou; i.sits = sits; i.light = light; i.lo = lo; i.hi = hi; i.lensLo = lensLo; i.lensHi = lensHi;
             i.day = day; i.fromPlan = fromPlan; i.heightFrom = heightFrom; i.wiki = wiki; i.maxDist = maxDist;
             i.fixedDist = fixedDist; i.distLo = distLo; i.distHi = distHi;
-            i.street = street; i.toLat = toLat; i.toLon = toLon;
+            i.street = street; i.toLat = toLat; i.toLon = toLon; i.minLit = minLit;
             return i;
         }
     }
@@ -278,7 +280,7 @@ final class Planner {
                     : "the " + body(i) + " cannot sit there at the distances your lenses frame it";
             return r;
         }
-        double minLit = i.moon ? 0.5 : 0;
+        double minLit = i.moon ? i.minLit : 0;
         List<Spots.Spot> all = new ArrayList<>();
         if (i.light != Spots.RISES) all.addAll(findFor(i, a, false, firstDay, days, minLit));
         if (i.light != Spots.SETS) all.addAll(findFor(i, a, true, firstDay, days, minLit));
@@ -439,7 +441,7 @@ final class Planner {
             return out;
         }
         long day = midnight(s.timeMs, tz);
-        double minLit = i.moon ? 0.5 : 0;
+        double minLit = i.moon ? i.minLit : 0;
         List<Double> hs = new ArrayList<>();
         for (int n = 1; n <= 4; n++) for (int sign = -1; sign <= 1; sign += 2) {
             double h = s.alt + sign * n * Math.max(0.5, (a.hi - a.lo) / 8);
@@ -516,14 +518,27 @@ final class Planner {
             i.hi = Math.max(i.lo + 0.5, at[1] + 1);
             i.light = rises ? Spots.RISES : Spots.SETS;
         }
+        // 5.15: a moon shot saved thinner than half keeps its own moon (the owner chose it): no half-lit rule for it
+        if (l.moon && Astro.moonLit(l.timeMs) < 0.5) i.minLit = 0;
         // a shot already planned is never dropped for the on-foot reach (it was planned before the reach was kept)
         i.maxDist = drone ? Spots.FARTHEST : Math.max(ON_FOOT_MAX, dist + 1);
         double[] lens = lenses(i, camera);
         Spots.Ask a = ask(i, lens);
-        double minLit = i.moon ? 0.5 : 0;
+        double minLit = i.moon ? i.minLit : 0;
         List<Spots.Spot> all = new ArrayList<>();
         if (i.light != Spots.RISES) all.addAll(findFor(i, a, false, firstDay, days, minLit));
         if (i.light != Spots.SETS) all.addAll(findFor(i, a, true, firstDay, days, minLit));
+        // 5.15 (owner: a 0% lit moon shot asked "make it later" on Your shot and got the whole plan): a shot already saved
+        // is never lost for the planner's own rules (the moon half lit, its heights): it stands as it is, its own moment
+        if (all.isEmpty() && l.timeMs > 0) {
+            double fromSubject = Astro.bearing(l.subLat, l.subLon, l.youLat, l.youLon);
+            Spots.Spot own = new Spots.Spot(l.timeMs, Math.max(0, at[1]), at[0], fromSubject, l.youLat, l.youLon,
+                    l.moon ? Astro.moonLit(l.timeMs) : 1, rises);
+            own.dist = dist;
+            own.near = new double[]{l.youLat, l.youLon};
+            own.far = new double[]{l.youLat, l.youLon};
+            all.add(own);
+        }
         if (all.isEmpty()) return null;
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         Shot s = new Shot(i, all);
@@ -608,7 +623,7 @@ final class Planner {
 
     /** 5.8: a street that does not line up on the trip's days: the next days it does this year, said as dates. */
     static String streetWhy(Idea i, double lo, double hi, long firstDay, int days, TimeZone tz) {
-        double minLit = i.moon ? 0.5 : 0;
+        double minLit = i.moon ? i.minLit : 0;
         List<Spots.Spot> later = new ArrayList<>();
         long after = firstDay + days * Spots.DAY;
         if (i.light != Spots.RISES) later.addAll(streetDays(i, lo, hi, false, after, 366, minLit));
@@ -737,7 +752,7 @@ final class Planner {
      */
     static boolean switchSide(Shot s, boolean rises, long from, int days, double[] camera) {
         List<Spots.Spot> found = findFor(s.idea, ask(s.idea, lenses(s.idea, camera)), rises,
-                from, days, s.idea.moon ? 0.5 : 0);
+                from, days, s.idea.moon ? s.idea.minLit : 0);
         if (found.isEmpty()) return false;
         long was = s.spot().timeMs;
         s.days.clear();
@@ -753,7 +768,7 @@ final class Planner {
      */
     static boolean onDate(Shot s, long dayStart, double[] camera) {
         List<Spots.Spot> found = findFor(s.idea, ask(s.idea, lenses(s.idea, camera)),
-                s.spot().rises, dayStart, 1, s.idea.moon ? 0.5 : 0);
+                s.spot().rises, dayStart, 1, s.idea.moon ? s.idea.minLit : 0);
         if (found.isEmpty()) return false;
         Spots.Spot day = found.get(0);
         int at = -1;
@@ -784,7 +799,7 @@ final class Planner {
         s.idea.heightFrom = "you";
         List<Spots.Spot> found = new ArrayList<>();
         Spots.Ask a = ask(s.idea, lenses(s.idea, camera));
-        double minLit = s.idea.moon ? 0.5 : 0;
+        double minLit = s.idea.moon ? s.idea.minLit : 0;
         boolean rises = s.spot().rises;
         found.addAll(findFor(s.idea, a, rises, from, days, minLit));
         if (found.isEmpty()) return false;
@@ -800,7 +815,7 @@ final class Planner {
      * shot is not changed: the edit page shows the answer before Save.
      */
     static List<Spots.Spot> rework(Idea i, boolean rises, long from, int days, double[] camera) {
-        double minLit = i.moon ? 0.5 : 0;
+        double minLit = i.moon ? i.minLit : 0;
         List<Spots.Spot> found = new ArrayList<>(findFor(i, ask(i, lenses(i, camera)), rises, from, days, minLit));
         found.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
         return found;

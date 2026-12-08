@@ -3732,7 +3732,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         setFromPeople(false);
         setFromTodo(null);
         if (tool == Flow.PLAN) {                   // 4.2: the AI planner, a screen of its own over Home
-            prefs.edit().remove("plan_replace").apply();   // 4.17: from Home it makes a new trip
+            prefs.edit().remove("plan_replace").remove("plan_from_shot").apply();   // 4.17: from Home it makes a new trip
             showPlanner();
             return;
         }
@@ -3877,6 +3877,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void replan(Trip.TripDef t, String city) {
+        prefs.edit().remove("plan_from_shot").apply();
         prefs.edit().putString("plan_replace", t.id).putString("trip_pick", t.id).putLong("plan_first", t.start).putInt("plan_days", t.days)
                 .putString("plan_city", city == null || city.isEmpty() ? prefs.getString("plan_city", "") : city).apply();
         if (trip != null) closeTrip();
@@ -3894,6 +3895,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (planner == null) return;
         root.removeView(planner);
         planner = null;
+        String shotId = prefs.getString("plan_from_shot", null);
+        if (shotId != null) {
+            prefs.edit().remove("plan_from_shot").remove("plan_replace").apply();
+            for (Trip.Line l : Trip.loadLines(this)) if (l.id.equals(shotId)) {
+                if (trip != null) closeTrip();
+                openShot(l);
+                return;
+            }
+        }
         // 4.20 (owner: "when I press back it takes me to home"): opened from a trip's Change the plan, it goes back there
         if (prefs.getString("plan_replace", null) != null) {
             prefs.edit().remove("plan_replace").putInt("saved_tab3", 1).putBoolean("trip_reading", true).apply();
@@ -4273,6 +4283,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
             prefs.edit().putString("plan_edit_shot", saved.id).putString("plan_edit_ask", w).apply();
             replan(trip, saved.city);
+            // 5.15 (owner: "pressing back pulled another AI planner result: the back button is broken"): asked here, the
+            // page comes back here, to this shot, on Back or Save
+            prefs.edit().putString("plan_from_shot", saved.id).apply();
         };
         field.setOnEditorActionListener((v, a, e) -> {
             go.run();
@@ -5042,6 +5055,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private int findFull = 1;                    // the moon: Any, Half or more, Nearly full
     private float findLensLo = 14, findLensHi = 400;
     private int findPick = -1;                   // the run picked (-1: the soonest)
+    private boolean findPickAuto;                // 5.15: the soonest was picked for you, not by a tap
     private java.util.List<Spots.Run> findRuns;  // null while worked out
     private String findKey = "";                 // what the runs were worked out for
     private int findGen, findGround = Ground.UNKNOWN;
@@ -5238,6 +5252,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 if (g != findGen || isFinishing()) return;
                 findRuns = out;
                 findPick = soonestRun();
+                findPickAuto = true;
                 checkFindGround();
                 if (flow.current() == Flow.SPOTS) {
                     buildSheet();
@@ -5305,11 +5320,46 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     CrashLog.caught(MainActivity.this, "find step clear", e);
                 }
             }
+            // 5.15 (owner: "a moon shot is still showing places on water"): when the soonest was picked for you and no
+            // spot on its line is clear, the soonest run whose spot is on land is picked instead, and the bar says so
+            int landRun = -1;
+            final boolean auto = findPickAuto;
+            final java.util.List<Spots.Run> runs = findRuns;
+            if (auto && clear == null && bad((int) got[0], (Buildings.Cover) got[1]) && runs != null) {
+                java.util.List<Spots.Run> order = new java.util.ArrayList<>(runs);
+                order.sort((a, b) -> Long.compare(a.first().timeMs, b.first().timeMs));
+                int tried = 0;
+                for (Spots.Run o : order) {
+                    if (o == r) continue;
+                    if (++tried > 24 || g != findGen) break;
+                    Object[] x = spotProblem(nextDay(o), sla, slo, h, sits);
+                    if (!bad((int) x[0], (Buildings.Cover) x[1])) {
+                        landRun = runs.indexOf(o);
+                        break;
+                    }
+                }
+            }
             final int k = (int) got[0];
             final Buildings.Cover cover = (Buildings.Cover) got[1];
             final Spots.Spot moved = clear;
+            final int other = landRun;
             runOnUiThread(() -> {
                 if (g != findGen || pickedRun() != r || isFinishing()) return;
+                if (other >= 0 && findPickAuto && findRuns == runs) {
+                    String why = k == Ground.WATER ? "on water" : k == Ground.BUILDING ? "inside a building" : "behind a building";
+                    findPick = other;
+                    findPickAuto = false;
+                    Spots.Run o = findRuns.get(other);
+                    say("The soonest spot is " + why + ". The soonest you can stand at: "
+                            + Fmt.dayShort(this, nextDay(o).timeMs, tz) + ".");
+                    checkFindGround();
+                    if (flow.current() == Flow.SPOTS) {
+                        buildSheet();
+                        GeoPoint at = new GeoPoint(o.first().lat, o.first().lon);
+                        map.view().post(() -> fit(at, subject));
+                    }
+                    return;
+                }
                 if (moved != null) {
                     int at = r.days.indexOf(shown);
                     if (at >= 0) r.days.set(at, moved);
@@ -5352,7 +5402,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** What is wrong with standing at a spot on foot: {the ground (Ground.*), the building hiding the subject or null}. */
     private Object[] spotProblem(Spots.Spot sp, double sla, double slo, double h, int sits) {
-        int k0 = sp.dist <= 3000 ? Ground.at(sp.lat, sp.lon, getPackageName()) : Ground.UNKNOWN;
+        // 5.15: the ground is read at any distance (it stopped at 3 km, so a spot 4 km out at sea passed in silence)
+        int k0 = Ground.at(sp.lat, sp.lon, getPackageName());
         // 4.9 (owner: "still suggests locations where the subject is covered by a building"): the view, too
         Buildings.Cover cv = null;
         boolean in = false, outlines = false;
@@ -5914,6 +5965,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void pickRun(int index) {
         if (findRuns == null || index < 0 || index >= findRuns.size()) return;
         findPick = index;
+        findPickAuto = false;
         checkFindGround();
         buildSheet();
         Spots.Run r = pickedRun();
