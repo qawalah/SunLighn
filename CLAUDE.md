@@ -141,8 +141,8 @@ are never in one list. Saved and Settings are on Home.
   400 mm), drag the sky or the ruler for time (the ruler settles on "on the line", sunrise, sunset), up/down tilts,
   double tap aims again. Keys, each with its name under it: AR (was Compass until 3.26: follows the phone's compass and tilt, with the camera behind when allowed), Turn
   (portrait/landscape), Height, Move (a joystick to walk where you stand: up towards the subject, sideways
-  sideways; the scene follows live, the moment is worked out again on letting go; 3.4; beside it a small map
-  following you, with the subject and the line; while walking the map and the stick take the lower part of the
+  sideways; the scene follows live, the answers are worked out again on letting go and the time stays, 5.23; 3.4; beside it a small map
+  following you, with the subject and the line, zoomed with two fingers (5.23); while walking the map and the stick take the lower part of the
   screen, in the sheet's place, and the picture sits above, 3.4.3), Share (text or
   calendar), Save. The bell sets the moment's reminder. It shows only the shot's body: nothing about the other
   (3.4). Maths in `FrameMath.java`, tested.
@@ -807,6 +807,21 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.23.0 (2026-12-08)
+Owner, with the viewfinder over the Great Sphinx of Giza (a blue upright block on Move): "Once a subject is chosen that has a
+3d box from the map, don't show a preliminary subject in the viewfinder. Show the subject itself. When I move in the map, I
+don't want the app to update the time to align, I want to move around in the same time, and I want to be able to zoom in the
+side map". Claude's calls (not yet confirmed):
+- **The subject in its own shape** (`FrameView.ownToDraw`, `ownOutline`, `OwnSubjectTest`): when the buildings are read and
+  the subject's own building is mapped (the outline holding the pin, or within 15 m of it), the viewfinder draws its walls
+  and roof from where you stand, at the subject's height on its ground, in the subject's blue, instead of the pictogram. A
+  building counts when its height is a guess, or within a third of the subject's (a tower's pin on a wide podium keeps its
+  pictogram); never wider than 400 m. Its shadow is the outline's. Not in Build the shot (the planning sky).
+- **Walking keeps the time** (reverses 3.2.2's "the viewfinder goes to it"): letting go of the joystick moves You and works
+  the answers out again, but the time on screen and the shot's moment stay; the bar says "You moved. Same time; from here the
+  sun lines up …" and the band (or Lined up) still goes to the new moment. Moving a point on Your shot still gives a new moment.
+- **The walk map zooms**: two fingers zoom the small map beside the joystick (zoom 4 to 20); it still follows you.
+
 ## Decisions for 5.20.0 (2026-12-08)
 Owner, with three screenshots of People's feed on 5.19.0 (a cloudy sky for the Bahrain causeway, a good photo of the Hejaz
 station): "The pictures pulled are shit, there is no animations when I open a guide, I don't like it at all, do a better job".

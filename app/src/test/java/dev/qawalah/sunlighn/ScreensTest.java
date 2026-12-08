@@ -2065,9 +2065,9 @@ public class ScreensTest {
         f.moveTo(YOU_LAT + 0.001, YOU_LON);
         idle();
         assertEquals(YOU_LAT + 0.001, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
-        // The answer is worked out again for the new spot and the scene goes to it (Ali, 2026-11-15)
+        // The answer is worked out again for the new spot; the time stays (owner, 5.20: move around at the same time)
         waitForPrefix("You moved");
-        assertTrue("the viewfinder shows the new spot's moment", f.time() != before);
+        assertEquals("the viewfinder keeps its time", before, f.time());
         act.onBackPressed();
         idle();
         assertNull(walk(root(), "Joystick: push to walk", false, true));

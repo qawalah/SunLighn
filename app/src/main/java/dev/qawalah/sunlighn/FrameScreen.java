@@ -1613,9 +1613,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.setGravity(Gravity.BOTTOM);
         walkMap = new org.osmdroid.views.MapView(c);
         walkMap.setTilesScaledToDpi(true);
-        walkMap.setMultiTouchControls(false);
+        // 5.20 (owner: "I want to be able to zoom in the side map"): two fingers zoom it; walking keeps you in its middle
+        walkMap.setMultiTouchControls(true);
         walkMap.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
-        walkMap.setOnTouchListener((v, e) -> true);      // to look at, not to move: the stick moves you
+        walkMap.setMinZoomLevel(4.0);
+        walkMap.setMaxZoomLevel(20.0);
         host.styleMap(walkMap);
         walkMap.setContentDescription("Map: where you stand now");
         walkMap.getOverlays().add(new WalkOverlay());
@@ -1738,7 +1740,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
     }
 
-    /** The finger let go: You stands there everywhere in the app, and the moment is worked out again. */
+    /**
+     * The finger let go: You stands there everywhere in the app. The time stays as it is (5.20, owner: "when I move I
+     * don't want the app to update the time to align, I want to move around at the same time"); the band names the
+     * lined-up moment from the new spot.
+     */
     private void walked() {
         moveTo(line.youLat, line.youLon);
     }

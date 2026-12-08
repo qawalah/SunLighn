@@ -140,6 +140,9 @@ final class FrameView extends View {
     private double[] hNear;                   // per building: its nearest corner, metres
     private double[][] hE, hN;                // per building, per corner: metres east and north of you (shadows, 3.17)
     private double[] hH;                      // per building: its height, metres
+    private double[][] ownE, ownN;            // the subject's own building(s): corners, metres east and north of you
+    private double[] ownH;                    // their mapped heights, metres
+    private boolean[] ownGuess;               // and whether each height is a guess
     private final Path hPath = new Path(), hRim = new Path();
 
     /**
@@ -155,6 +158,9 @@ final class FrameView extends View {
         hNear = null;
         hE = hN = null;
         hH = null;
+        ownE = ownN = null;
+        ownH = null;
+        ownGuess = null;
         if (a != null) {
             double pe = a.east(youLon), pn = a.north(youLat), se = a.east(subLon), sn = a.north(subLat);
             java.util.List<Integer> keep = new java.util.ArrayList<>();
@@ -162,9 +168,22 @@ final class FrameView extends View {
             java.util.List<Double> near = new java.util.ArrayList<>();
             java.util.List<double[]> ee = new java.util.ArrayList<>(), nn = new java.util.ArrayList<>();
             java.util.List<Double> hh = new java.util.ArrayList<>();
+            java.util.List<double[]> oe = new java.util.ArrayList<>(), on = new java.util.ArrayList<>();
+            java.util.List<Double> oh = new java.util.ArrayList<>();
+            java.util.List<Boolean> og = new java.util.ArrayList<>();
             for (Buildings.B b : a.list) {
-                if (Buildings.inside(b, pe, pn) || Buildings.inside(b, se, sn)
-                        || Buildings.distanceTo(b, se, sn) < Buildings.SUBJECT_WITHIN) continue;
+                if (Buildings.inside(b, pe, pn)) continue;
+                if (Buildings.inside(b, se, sn) || Buildings.distanceTo(b, se, sn) < Buildings.SUBJECT_WITHIN) {
+                    // the subject's own: drawn as the subject, in its real shape (owner, 2026-12-08: "show the subject
+                    // itself", the Sphinx drawn as a block)
+                    double[] ce = new double[b.e.length], cn = new double[b.e.length];
+                    for (int i = 0; i < b.e.length; i++) { ce[i] = b.e[i] - pe; cn[i] = b.n[i] - pn; }
+                    oe.add(ce);
+                    on.add(cn);
+                    oh.add(b.height);
+                    og.add(b.guessed);
+                    continue;
+                }
                 int corners = b.e.length;
                 double[] z = new double[corners], t = new double[corners], f = new double[corners];
                 double[] ce = new double[corners], cn = new double[corners];
@@ -187,6 +206,13 @@ final class FrameView extends View {
                 nn.add(cn);
                 hh.add(b.height);
                 keep.add(keep.size());
+            }
+            if (!oe.isEmpty()) {
+                ownE = oe.toArray(new double[0][]);
+                ownN = on.toArray(new double[0][]);
+                ownH = new double[oh.size()];
+                ownGuess = new boolean[og.size()];
+                for (int i = 0; i < ownH.length; i++) { ownH[i] = oh.get(i); ownGuess[i] = og.get(i); }
             }
             Integer[] order = keep.toArray(new Integer[0]);
             java.util.Arrays.sort(order, (x, y) -> Double.compare(near.get(y), near.get(x)));
@@ -289,7 +315,15 @@ final class FrameView extends View {
                 addGround(hull[0], hull[1], Double.NaN);
             }
         }
-        if (subjectHeight > 0 && subjectDist > 0) {
+        boolean[] own = ownToDraw();
+        if (own != null) {
+            double[] v = Shadows.vector(az, alt, subjectHeight);
+            if (v != null) for (int b = 0; b < ownE.length; b++) {
+                if (!own[b]) continue;
+                double[][] hull = Shadows.hull(ownE[b], ownN[b], v[0], v[1]);
+                addGround(hull[0], hull[1], subjectRise);
+            }
+        } else if (subjectHeight > 0 && subjectDist > 0) {
             double[] v = Shadows.vector(az, alt, subjectHeight);
             if (v != null) {
                 double ra = Math.toRadians(subjectAz);
@@ -853,6 +887,69 @@ final class FrameView extends View {
         }
     }
 
+    /**
+     * The subject's own building(s) to draw it by, or null: those whose mapped height is near the subject's (a tower's
+     * pin on a wide podium does not turn the podium into a 300 m block) and not wider than 400 m.
+     */
+    private boolean[] ownToDraw() {
+        if (ownE == null || subjectHeight <= 0 || compose) return null;
+        boolean[] use = new boolean[ownE.length];
+        boolean any = false;
+        for (int b = 0; b < ownE.length; b++) {
+            // its own height may be a guess (9 m): the shape is the map's, the height the subject's
+            if (!ownGuess[b] && Math.abs(ownH[b] - subjectHeight) > Math.max(3, subjectHeight * 0.35)) continue;
+            double minE = Double.MAX_VALUE, maxE = -Double.MAX_VALUE, minN = Double.MAX_VALUE, maxN = -Double.MAX_VALUE;
+            for (int i = 0; i < ownE[b].length; i++) {
+                minE = Math.min(minE, ownE[b][i]); maxE = Math.max(maxE, ownE[b][i]);
+                minN = Math.min(minN, ownN[b][i]); maxN = Math.max(maxN, ownN[b][i]);
+            }
+            if (Math.max(maxE - minE, maxN - minN) > 400) continue;
+            use[b] = any = true;
+        }
+        return any ? use : null;
+    }
+
+    /** The subject's own building(s) as one silhouette in {@code path}, at the subject's height, on its ground. */
+    private boolean ownOutline(boolean[] use) {
+        path.reset();
+        path.setFillType(Path.FillType.WINDING);
+        for (int b = 0; b < ownE.length; b++) {
+            if (!use[b]) continue;
+            int corners = ownE[b].length;
+            float[][] foot = new float[corners][], top = new float[corners][];
+            for (int i = 0; i < corners; i++) {
+                double d = Math.max(1, Math.hypot(ownE[b][i], ownN[b][i]));
+                double az = Astro.norm360(Math.toDegrees(Math.atan2(ownE[b][i], ownN[b][i])));
+                foot[i] = at(az, FrameMath.baseAngle(subjectRise, d));
+                top[i] = at(az, FrameMath.topAngle(subjectHeight, d, subjectRise));
+            }
+            for (int i = 0; i < corners; i++) {
+                int j = (i + 1) % corners;
+                float[] b1 = foot[i], t1 = top[i], t2 = top[j], b2 = foot[j];
+                if (b1 == null || t1 == null || t2 == null || b2 == null) continue;
+                double area = (t1[0] - b1[0]) * (t1[1] + b1[1]) + (t2[0] - t1[0]) * (t2[1] + t1[1])
+                        + (b2[0] - t2[0]) * (b2[1] + t2[1]) + (b1[0] - b2[0]) * (b1[1] + b2[1]);
+                if (area >= 0) {
+                    path.moveTo(b1[0], b1[1]); path.lineTo(t1[0], t1[1]); path.lineTo(t2[0], t2[1]); path.lineTo(b2[0], b2[1]);
+                } else {
+                    path.moveTo(b2[0], b2[1]); path.lineTo(t2[0], t2[1]); path.lineTo(t1[0], t1[1]); path.lineTo(b1[0], b1[1]);
+                }
+                path.close();
+            }
+            // the roof too, so a low wide shape reads whole from above
+            boolean ok = true;
+            for (float[] q : top) if (q == null) ok = false;
+            if (ok && corners > 2) {
+                path.moveTo(top[0][0], top[0][1]);
+                for (int i = 1; i < corners; i++) path.lineTo(top[i][0], top[i][1]);
+                path.close();
+            }
+        }
+        tmp.setEmpty();
+        if (!path.isEmpty()) path.computeBounds(tmp, true);
+        return tmp.height() >= 2 * k;
+    }
+
     /** The subject, standing on the horizon in the direction of the line, drawn to scale when its height is known. */
     private void drawSubject(Canvas c, float yH) {
         if (Math.abs(FrameMath.diff(subjectAz, azCenter)) > 80) return;
@@ -867,9 +964,10 @@ final class FrameView extends View {
         if (subjectHeight > 0) {
             float[] t = at(subjectAz, FrameMath.topAngle(subjectHeight, subjectDist, subjectRise));
             float hp = t == null ? 0 : y - t[1];
-            if (hp >= 2 * k) {
-                float wp = (float) (hp * FrameMath.KIND_WIDTHS[subjectKind]);
-                outline(x, y + 1.5f * k, wp, hp);
+            boolean[] own = ownToDraw();
+            boolean real = own != null && ownOutline(own);        // the building itself, as the map has it
+            if (real || hp >= 2 * k) {
+                if (!real) outline(x, y + 1.5f * k, (float) (hp * FrameMath.KIND_WIDTHS[subjectKind]), hp);
                 paint.setStyle(Paint.Style.FILL);
                 boolean byMoon = only == 1 || (compose && composeMoon);
                 double lightAz = byMoon ? moonAz : sunAz, lightAlt = byMoon ? moonAlt : sunAlt;

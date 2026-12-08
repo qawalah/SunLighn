@@ -140,7 +140,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 4.23: what to do once Replace or New shot is chosen (Remind me, a photo) */
     private Runnable afterSaveChoice;
     private GeoPoint asideYou;                   // where You was before Where to stand / Build the shot took it off
-    private boolean retimeShot;                  // You moved in the viewfinder: Your shot takes the new soonest moment
+    private boolean retimeShot;                  // You moved on Your shot: Your shot takes the new soonest moment
+    private boolean walkedNote;                  // You walked in the viewfinder (5.20): the time stays; the bar says when it lines up
     private ComposeScreen keptCompose;           // Build it, kept as it was left while Your shot shows
     private String keptComposeKey;
     private boolean pendingSetYou;
@@ -2001,7 +2002,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 otherSideMs = otherAt;
                 rawLine = raw;
                 working = false;
-                if (retimeShot) {          // a point moved on Your shot or in the viewfinder: the new soonest moment
+                if (walkedNote) {          // 5.20: walked in the viewfinder; the time stays as it was
+                    walkedNote = false;
+                    long n = next(flow.moon ? foundMoon : foundSun);
+                    String body = flow.moon ? "moon" : "sun";
+                    say(n > 0 ? "You moved. Same time; from here the " + body + " lines up " + Fmt.when(this, n, tz) + "."
+                              : "You moved. Same time; from here the " + body + " never lines up.");
+                }
+                if (retimeShot) {          // a point moved on Your shot: the new soonest moment
                     retimeShot = false;
                     long n = next(flow.moon ? foundMoon : foundSun);
                     String body = flow.moon ? "moon" : "sun";
@@ -3417,7 +3425,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say("That is on top of " + endWord() + ". Stand at least 10 m away.");
             return false;
         }
-        retimeShot = flow.current() == Flow.SHOT;
+        retimeShot = false;                   // 5.20 (owner): walking in the viewfinder keeps its time
+        walkedNote = true;                    // the bar says when it lines up from the new spot
         you = new GeoPoint(lat, lon);
         mapLineId = MAP_LINE;
         setSavedShot(null);
