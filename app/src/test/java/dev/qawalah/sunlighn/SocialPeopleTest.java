@@ -76,7 +76,7 @@ public class SocialPeopleTest {
                         if (n < 0) break;
                         got += n;
                     }
-                    synchronized (seen) {
+                    if (!first[1].startsWith("/api/me/saved")) synchronized (seen) {   // 5.18: SavedSyncTest's
                         seen.add(first[0] + " " + first[1]);
                         bodies.add(new String(body, "UTF-8"));
                     }
