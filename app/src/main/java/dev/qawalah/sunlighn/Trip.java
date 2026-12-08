@@ -378,6 +378,11 @@ final class Trip extends FrameLayout {
         } catch (org.json.JSONException ignored) {
         }
         TripDef shown = picked(trips, pickId);
+        synchronized (SavedSync.class) {
+            a = SavedSync.stamp(c, SavedSync.TRIPS, a);
+            c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trips", a.toString()).commit();
+        }
+        Social.savedChanged(c);
         SharedPreferences.Editor e = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trips", a.toString())
                 .putString("trip_pick", pickId);
         if (shown != null) e.putLong("trip_start", shown.start).putInt("trip_days", shown.days);
@@ -533,7 +538,11 @@ final class Trip extends FrameLayout {
             }
         } catch (JSONException ignored) {
         }
-        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trip_lines", a.toString()).apply();
+        synchronized (SavedSync.class) {
+            a = SavedSync.stamp(c, SavedSync.LINES, a);              // 5.18: kept in the account too
+            c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putString("trip_lines", a.toString()).commit();
+        }
+        Social.savedChanged(c);
     }
 
     /** The name a shot gets once its place is known: its own subject's name first, if it has one. */

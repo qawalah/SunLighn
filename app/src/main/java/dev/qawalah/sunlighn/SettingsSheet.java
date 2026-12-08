@@ -317,9 +317,11 @@ final class SettingsSheet extends FrameLayout {
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
                 new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
         who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
-                + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password."));
+                + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password. "
+                + "Signed in, your saved shots and trips are kept in your account too, and come to any phone you sign in on (not the photos or reminders)."));
         card.addView(who, full(10));
         if (Social.signedIn(c)) {
+            card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots and trips are kept in your account too (not photos)"), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
             mail.setContentDescription(Social.email(c).isEmpty() ? "Add an email" : "Change the email");
             mail.setOnClickListener(v -> askEmail(c));
@@ -332,7 +334,7 @@ final class SettingsSheet extends FrameLayout {
             card.addView(out, full(8));
             TextView del = Ui.button(c, p, "Delete my account and guides", false);
             del.setOnClickListener(v -> confirm(c, "Delete your account?", "Your account and every guide, photo and rating on the "
-                    + "server are removed. Your shots on this phone stay. This needs a network.", "Delete", () -> Social.deleteAccount(c, (err, x) -> onMain(() -> {
+                    + "server are removed, with the shots and trips kept there. Your shots on this phone stay. This needs a network.", "Delete", () -> Social.deleteAccount(c, (err, x) -> onMain(() -> {
                 if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                 build();
             }))));

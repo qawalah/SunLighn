@@ -86,6 +86,7 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 |---|---|
 | `PUT /api/me/profile {handle?, name?, bio?}`, `GET /api/me` | my profile |
 | `GET /api/me/cameras`, `PUT /api/me/cameras [..]` | my cameras for the AI planner (0.3): a JSON list of at most 12, 8 KB, private to the account |
+| `GET /api/me/saved`, `PUT /api/me/saved {lines, trips, gone}` | my saved shots and trips (0.5): one document the phones merge (each item's `u` is when it changed, `gone` the ids removed and when), at most 5000 shots, 500 trips, 3 MB, private to the account |
 | `GET /api/people?q=` | search by handle prefix (20) |
 | `GET /api/people/{handle}` | profile, stats and my relation (404 when blocked either way) |
 | `POST` / `DELETE /api/people/{handle}/follow` | follow (instant; public guides) |

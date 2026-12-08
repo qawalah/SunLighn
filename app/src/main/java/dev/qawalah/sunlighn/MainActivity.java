@@ -6576,7 +6576,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             if (cm == null) return;
             netBack = new android.net.ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(android.net.Network n) { Social.sync(MainActivity.this, null); }
+                @Override public void onAvailable(android.net.Network n) { Social.sync(MainActivity.this, MainActivity.this::savedCameIn); }
             };
             cm.registerDefaultNetworkCallback(netBack);
         } catch (RuntimeException e) {
@@ -6587,8 +6587,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override protected void onResume() {
         super.onResume();
         map.onResume();
-        Social.sync(this, null);                  // what waited for a network goes up now (server 0.1)
+        Social.sync(this, this::savedCameIn);     // what waited for a network goes up now (server 0.1)
         watchNetwork();
+    }
+
+    /** Shots or trips came from the account (5.18): Saved, if it is open, shows them (and saves nothing stale over them). */
+    private void savedCameIn() {
+        if (trip != null) trip.reload();
     }
 
     @Override protected void onPause() {

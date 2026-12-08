@@ -189,7 +189,8 @@ are never in one list. Saved and Settings are on Home.
 - `Weather.java` (4.22) the forecast at a shot's hour (Open-Meteo, free, no key, 16 days, fetched again every hour, kept per
   ~5 km): a one-line note on the planner's and the trip's shot cards, green when it helps, red when it may spoil it
   (`WeatherTest`); Settings, Weather: Show / Hide.
-- `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`). Since 5.17
+- `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`); since 5.18
+  the saved shots and trips ride along (`SavedSync.java`). Since 5.17
   Claude is asked through the server too when no key of your own is kept (`Covers.key`, `Covers.client`).
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
@@ -806,6 +807,22 @@ Owner, with the AI planner's working screen: "I want drawn icons of each stage s
 - **One drawn icon per stage**, in the app's line style (24-unit grid, a 1.6 stroke) on a paper disc in the middle: the old one leaves to the left (320 ms), the new one comes in from the right (620 ms, exponential ease-out, no bounce). Finding the city: a folded map, a pin dropping with a ring where it lands. Claude choosing: a list written line by line, a twinkling spark. Finding the places: the map searched by a magnifier, a pin popping wherever it passed. Working out the light: the body crossing its arc over a horizon with the hours marked (the sun's rays turning; the moon a crescent). Sharing out the days: a calendar whose days are taken one by one.
 - **A roamer per stage over the city**: Claude choosing, a magnifier hovers over it and the building under the glass lights in the accent; finding the places, pins drop onto the landmarks as they slide in; the light, the body on the sky's arc with dashed lines to the pins; the days, the pins numbered.
 - The stage is the step under way (`steps.size() - 1`: the city is a stage of its own now). (Made beside 5.7.0 and 5.7.1, released after them.) The scene is 168 dp tall (was 150). With animations off it stands still on the stage's icon; it draws only while shown. `PlannerAnimTest` draws every stage at six moments to `app/build/screens/planner-anim-*.png`.
+## Decisions for 5.18.0 and the server 0.5 (2026-12-08)
+Owner: "Does my shots save to my account?" (they did not: only the cameras and published guides), then "Do it". Claude's calls
+(not yet confirmed):
+- **Saved shots and trips are kept in the account** (`SavedSync.java`, `SavedSyncTest`; server `GET/PUT /api/me/saved`, an
+  account column, `SavedTest`): one private document `{lines, trips, gone}`. Each shot and trip carries when it last changed
+  (`u`, stamped by `Trip.saveLines` / `saveTrips` only for what changed); a removed one leaves its id and time in
+  `saved_gone` (forgotten after 400 days), so a removal reaches the other phones.
+- **Both ways, offline first**: each pass of the outbox (opening, resuming, a network coming back, every save while signed in)
+  brings the account's copy down, merges (every id in either; the newer wins, this phone's on a tie; a removal at or after a
+  change wins; this phone's order, the account's new ones after), keeps it and puts it back. Signing in on a new phone brings
+  them down; the phone's own shots go up into the account. Saved reloads when shots come in.
+- **Not in it**: photos, city covers, reminders (each phone sets its own), the planner's kept ideas. Settings, Sharing online
+  says so in a note. Deleting the account deletes the copy there; the phone's shots stay.
+- A pass waits for one already running (a save starts one) instead of skipping.
+- **Redeploy the server** (Deploy app on fly.io); until then the phone finds no route and changes nothing.
+
 ## Decisions for 5.17.0 and the server 0.4 (2026-12-08)
 Owner: "I want u to embed the api key into the app". Not done as asked: the repository is public (GitHub's scan has
 Anthropic revoke a key committed there within minutes) and a key inside an APK on public Releases is taken with free tools.

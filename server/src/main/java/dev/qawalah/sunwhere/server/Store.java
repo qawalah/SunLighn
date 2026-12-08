@@ -222,6 +222,7 @@ final class Store {
             if (!have.contains("reset_tries")) s.execute("ALTER TABLE account ADD COLUMN reset_tries INTEGER NOT NULL DEFAULT 0");
             s.execute("CREATE UNIQUE INDEX IF NOT EXISTS account_email ON account(email) WHERE email IS NOT NULL");
             if (!have.contains("cameras")) s.execute("ALTER TABLE account ADD COLUMN cameras TEXT NOT NULL DEFAULT '[]'");
+            if (!have.contains("saved")) s.execute("ALTER TABLE account ADD COLUMN saved TEXT NOT NULL DEFAULT '{}'");
         }
         List<String[]> todo = new ArrayList<>();
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id,name FROM account WHERE handle IS NULL ORDER BY created,id")) {
@@ -281,6 +282,26 @@ final class Store {
 
     void setCameras(Account me, String json) {
         try (Connection c = open(); PreparedStatement p = c.prepareStatement("UPDATE account SET cameras=? WHERE id=?")) {
+            p.setString(1, json);
+            p.setString(2, me.id);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The account's saved shots and trips (0.5): one JSON document the phones merge, private to the account. */
+    String saved(Account me) {
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT COALESCE(saved,'{}') FROM account WHERE id=?")) {
+            p.setString(1, me.id);
+            try (ResultSet r = p.executeQuery()) { return r.next() ? r.getString(1) : "{}"; }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    void setSaved(Account me, String json) {
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement("UPDATE account SET saved=? WHERE id=?")) {
             p.setString(1, json);
             p.setString(2, me.id);
             p.executeUpdate();

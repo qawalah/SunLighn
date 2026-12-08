@@ -181,6 +181,21 @@ public final class App {
             store.setCameras(a, text);
             ctx.contentType("application/json").result(text);
         });
+        // 0.5 (owner, 2026-12-08: "Does my shots save to my account?" "Do it"): the saved shots and trips, one document
+        // {lines, trips, gone} that each phone merges with its own and puts back. Private, like the cameras.
+        web.get("/api/me/saved", ctx -> ctx.contentType("application/json").result(store.saved(account(ctx))));
+        web.put("/api/me/saved", ctx -> {
+            Store.Account a = account(ctx);
+            if (!limits.allow("saved:" + a.id, 1000, DAY)) throw ApiError.tooMany();
+            JsonNode b = body(ctx);
+            if (!b.isObject() || !b.path("lines").isArray() || !b.path("trips").isArray())
+                throw ApiError.bad("Saved is {lines, trips, gone}.");
+            if (b.path("lines").size() > 5000 || b.path("trips").size() > 500) throw ApiError.bad("Too many shots or trips.");
+            String text = b.toString();
+            if (text.length() > 3_000_000) throw ApiError.bad("Your saved shots are too big to keep online.");
+            store.setSaved(a, text);
+            ctx.contentType("application/json").result(text);
+        });
         web.delete("/api/me", ctx -> {
             Store.Account a = account(ctx);
             for (String gid : store.deleteAccount(a.id)) deleteMedia(gid);

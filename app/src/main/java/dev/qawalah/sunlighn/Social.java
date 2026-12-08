@@ -296,6 +296,14 @@ final class Social {
     /** One pass over the outbox, on this thread. True when something was sent or dropped. */
     static boolean syncNow(Context c) {
         synchronized (LOCK) {
+            long until = System.currentTimeMillis() + 60_000;   // another pass (a save starts one, 5.18): wait for it, then go
+            while (running && System.currentTimeMillis() < until) {
+                try {
+                    LOCK.wait(1000);
+                } catch (InterruptedException e) {
+                    return false;
+                }
+            }
             if (running) return false;
             running = true;
         }
@@ -304,6 +312,7 @@ final class Social {
             if (!signedIn(c)) return false;
             try {
                 syncCameras(c);                                     // 4.2: the cameras ride along, offline first too
+                if (SavedSync.sync(c, token(c))) moved = true;      // 5.18: the saved shots and trips, both ways
             } catch (IOException offline) {
                 return moved;
             }
@@ -327,7 +336,7 @@ final class Social {
             }
             if (moved) lastError = null;
         } finally {
-            synchronized (LOCK) { running = false; }
+            synchronized (LOCK) { running = false; LOCK.notifyAll(); }
         }
         return moved;
     }
@@ -575,6 +584,11 @@ final class Social {
     private static JSONObject find(JSONArray a, String id) {
         for (int i = 0; i < a.length(); i++) if (id.equals(a.optJSONObject(i).optString("id"))) return a.optJSONObject(i);
         return null;
+    }
+
+    /** A shot or trip saved or removed on this phone: the account's copy follows when there is a network. */
+    static void savedChanged(Context c) {
+        if (signedIn(c)) sync(c, null);
     }
 
     // ------------------------------------------------------------------ cameras (4.2, server 0.3)

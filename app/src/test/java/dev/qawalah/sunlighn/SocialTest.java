@@ -76,7 +76,7 @@ public class SocialTest {
                         got += n;
                     }
                     String method = first[0], path = first[1];
-                    synchronized (seen) {
+                    if (!path.startsWith("/api/me/saved")) synchronized (seen) {   // 5.18's saved shots: SavedSyncTest's
                         seen.add(method + " " + path);
                         bodies.add(path.endsWith("card") || path.contains("/photos/") ? "[" + len + " bytes]" : new String(body, "UTF-8"));
                     }
