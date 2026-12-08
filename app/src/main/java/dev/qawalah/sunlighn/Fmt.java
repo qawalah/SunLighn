@@ -158,8 +158,8 @@ final class Fmt {
         return (moon ? "Moon" : "Sun") + (rising ? " going up" : " going down");
     }
 
-    /** 4.30: "2° up", or "on the horizon" under half a degree. 5.0: with the height in a word first ("low, 2° up"). */
-    static String up(double alt) { return alt < 0.5 ? "on the horizon" : heightWord(alt) + ", " + Math.round(alt) + "° up"; }
+    /** 4.30: "2°\u00A0up", or "on the horizon" under half a degree. 5.0: with the height in a word first ("low, 2°\u00A0up"). */
+    static String up(double alt) { return alt < 0.5 ? "on the horizon" : heightWord(alt) + ", " + Math.round(alt) + "°\u00A0up"; }
 
     /**
      * 5.0 (owner: "implement all": heights in plain words): low (golden light, up to 6° as {@link #low}), medium (to 20°),
@@ -180,7 +180,7 @@ final class Fmt {
         return word + " · " + (l == h ? l + "°" : l + "° to " + h + "°");
     }
 
-    /** 4.30: one shot in one line, the same words everywhere: "Sunset at Big Ben · 2° up · Distance 452 m · 44% lit"
+    /** 4.30: one shot in one line, the same words everywhere: "Sunset at Big Ben · 2°\u00A0up · Distance 452 m · 44% lit"
      *  (at: " at Big Ben", or ""; dist 0: not said). */
     static String shotLine(boolean moon, boolean rising, double alt, double lit, double dist, String at) {
         return side(moon, rising, alt) + at + " · " + up(alt) + (dist > 0 ? " · Distance " + distance(dist) : "")

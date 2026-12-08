@@ -1022,7 +1022,7 @@ final class ComposeScreen extends FrameLayout {
         if (b == null || b.alt < bodyAlt - FrameMath.BODY_RADIUS) return "";
         return "A building " + Fmt.distance(b.dist) + " that way, " + (b.guessed ? "about " : "") + Fmt.height(b.height)
                 + " tall, hides the " + body + " from this spot. Stand nearer or farther (Settings, Distance, or pinch the "
-                + "subject), or drag the " + body + " higher than " + Math.round(Math.ceil(b.alt + FrameMath.BODY_RADIUS)) + "° up.";
+                + "subject), or drag the " + body + " higher than " + Math.round(Math.ceil(b.alt + FrameMath.BODY_RADIUS)) + "°\u00A0up.";
         // 3.25 (Ali, phase 3 B-12): the keys that work are named; another When did not help (it is the same way)
     }
 
@@ -1078,7 +1078,7 @@ final class ComposeScreen extends FrameLayout {
                 + (near >= 0 ? "Standing " + Fmt.distance(progressToDist(near)) + " away works: change the distance in Settings."
                 : "Change the distance in Settings, or pinch the subject, to stand nearer or farther.");
         // The light and the height then, not only "Sunset": a sun 9° up at 2:45 PM is daylight (Ali, 2026-11-15)
-        String up = Math.round(bodyAlt) + "° up";
+        String up = Math.round(bodyAlt) + "°\u00A0up";
         String light = moon() ? up + " · " + Math.round(Astro.moonLit(r.first) * 100) + "% lit" : Light.name(Light.of(bodyAlt)) + ", " + up;
         // One short line: when, the light, the ground; the days are in the When chooser (owner, 3.4: "wasted space")
         sub.setText(Fmt.times(c, r.first, r.last, tz) + " · " + light + level);

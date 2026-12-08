@@ -79,7 +79,7 @@ final class Window {
     static String tripLabel(Context c, Trip.TripDef t, TimeZone tz) {
         String days = Fmt.days(c, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
         if (t.name == null || t.name.trim().isEmpty()) return days;
-        return t.name.matches(".*\\d.*") ? t.name : t.name + " · " + days;
+        return Trip.shownName(t.name) + " · " + days;   // 5.22: its own days, never the ones its name was given
     }
 
     /** The trips not yet over, soonest first as kept. */

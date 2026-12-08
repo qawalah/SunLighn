@@ -346,6 +346,20 @@ final class Trip extends FrameLayout {
 
     // ---- trips (4.12): named, several, one shown ----
 
+    /**
+     * 5.22 (review: "Seville, Feb 1 to 5" over "Dec 8 to 12" once its days were changed): a trip's name without the dates
+     * the planner wrote at its end ("City, Jan 1 to 5"), since its own days are always said beside it. A name that is
+     * only a date stays as it is.
+     */
+    static String shownName(String name) {
+        if (name == null) return "";
+        String n = name.trim();
+        String mon = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?";
+        String bare = n.replaceAll("[,·\\s]+(?:" + mon + " \\d{1,2}|\\d{1,2} " + mon + ")"
+                + "(?: to (?:" + mon + " )?\\d{1,2}(?: " + mon + ")?)?(?:,? \\d{4})?$", "");
+        return bare.isEmpty() ? n : bare;
+    }
+
     static final class TripDef {
         String id = "", name = "";
         long start;
@@ -1139,7 +1153,7 @@ final class Trip extends FrameLayout {
         for (Line l : lines) if (holds(cur, l) && l.city != null && !l.city.isEmpty()) { coverOf = l; break; }
         final Line cl = coverOf;
         boolean redraw = cl != null && Covers.canRedraw(getContext());
-        PickSheet.open((android.app.Activity) getContext(), p, cur.name,
+        PickSheet.open((android.app.Activity) getContext(), p, shownName(cur.name),
                 redraw ? new String[]{"Change the days", "Rename or delete", "Redraw the cover"}
                         : new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
                     if (i == 0) pickDates();
@@ -1420,7 +1434,7 @@ final class Trip extends FrameLayout {
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         int ink = inCover ? 0xFF22211F : p.text, soft = inCover ? 0xFF3C3B38 : p.muted;
-        TextView title = Ui.text(c, cur.name, inCover ? 19 : 22, 700, ink);
+        TextView title = Ui.text(c, shownName(cur.name), inCover ? 19 : 22, 700, ink);
         title.setMaxLines(2);
         title.setLineSpacing(0, 1.0f);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1446,7 +1460,7 @@ final class Trip extends FrameLayout {
         }
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
-            share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + cur.name,
+            share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + shownName(cur.name),
                     new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null, -1, i -> {
                         if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
                         else if (i == 1) host.sendShots(tripLines());
@@ -1736,7 +1750,7 @@ final class Trip extends FrameLayout {
         row.addView(ic, il);
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.text(c, t.name, 16, 700, p.text);
+        TextView name = Ui.text(c, shownName(t.name), 16, 700, p.text);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(name);

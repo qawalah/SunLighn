@@ -479,7 +479,7 @@ final class Planner {
     /** 4.20: a shot's chosen day in numbers. */
     static String traceSpot(Shot s) {
         Spots.Spot sp = s.spot();
-        return String.format(Locale.US, "%s, %.1f° up, distance %s, lens %.0f mm", sp.rises ? "rising" : "setting", sp.alt,
+        return String.format(Locale.US, "%s, %.1f°\u00A0up, distance %s, lens %.0f mm", sp.rises ? "rising" : "setting", sp.alt,
                 Fmt.distance(sp.dist), s.lens);
     }
 
@@ -660,7 +660,7 @@ final class Planner {
         else if (i.sits == Spots.HORIZON) where = "on the horizon";
         else if (i.sits == Spots.MIDDLE) where = "behind the middle";
         else if (i.sits == Spots.ON_TOP) where = "on top";
-        else where = Math.round(i.lo) + "° to " + Math.round(i.hi) + "° up";
+        else where = Math.round(i.lo) + "° to " + Math.round(i.hi) + "°\u00A0up";
         return when + " · " + where;
     }
 
@@ -1362,7 +1362,7 @@ final class Planner {
     }
 
     static final String WIDENED = "Nothing worked as asked, so the plan was widened: any light (sunset or sunrise), "
-            + "the sun or moon anywhere from the horizon to 20° up, and any distance your camera frames.";
+            + "the sun or moon anywhere from the horizon to 20°\u00A0up, and any distance your camera frames.";
 
     /** 4.30: the ideas with the light, the heights, where the body sits and the distances let go (the body, the side
      *  and the subject kept): the second try when nothing worked as asked. */

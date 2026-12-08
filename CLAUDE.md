@@ -840,6 +840,14 @@ with the impeccable skill (a review of the screen tests' pictures, People left o
 - **Settings' card names** are in sentence case beside an icon (Look, Map, Buildings, Weather, Claude, Sharing online,
   Guides), not spaced capitals.
 - **Search says how far only within 300 km**: every row of a search for another city read "4939 km away".
+- Then, owner: "Look further in all other screen inside each step":
+- **Tags are a dot and a word** (`Ui.tag`: Soonest, Low sun, Golden hour, Closest): the tinted fills read as pills.
+- **A height is never cut from its degrees**: "8.0°" and "up" are joined by a no-break space wherever the app says one.
+- **A trip's name is said without the dates the planner gave it** (`Trip.shownName`): a trip whose days were changed read
+  "Seville, Feb 1 to 5" over "Dec 8 to 12"; its own days are always said beside it (the book's head, its ⋯, Share, the
+  Days list: `Window.tripLabel` now always "Name · its days").
+- **Where to stand's choice is two lines**: the choice, then light, lens and on foot, each cut with "…" (was four lines
+  under a title); Change as before.
 
 ## Decisions for 5.21.0 (2026-12-08)
 Owner, after 5.20's feed: "My cameras are at the bottom and out of place, there are no icons, the whole place is a mess.

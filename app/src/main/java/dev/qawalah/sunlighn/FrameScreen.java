@@ -695,7 +695,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private static String up(double alt) {
         if (alt < 0.5 && alt >= -1) return "on the horizon";
         if (alt < -1) return "below the horizon";
-        return (alt < 10 ? String.format(Locale.getDefault(), "%.1f", alt) : String.valueOf(Math.round(alt))) + "° up";
+        return (alt < 10 ? String.format(Locale.getDefault(), "%.1f", alt) : String.valueOf(Math.round(alt))) + "°\u00A0up";
     }
 
     /** Double tap: aimed at the subject again, centred, at the usual tilt (the framing goes). */
@@ -984,7 +984,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private String where(double[] pos, String extra) {
         // Just under 0 is still sunset or moonrise to the eye (the air lifts it): "on the horizon", never
         // "below the horizon · lined up" together (Ali's test, 2026-11-15).
-        String out = pos[1] >= 0.5 ? Math.round(pos[1]) + "° up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
+        String out = pos[1] >= 0.5 ? Math.round(pos[1]) + "°\u00A0up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
                 : pos[1] >= -1 ? "on the horizon, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
                 : "below the horizon";
         if (extra != null) out += " · " + extra;
@@ -1278,7 +1278,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                         .color(p.text).size(13, 500), first);
                 calBody.addView(Ui.note(c, p, Ui.Icon.CHECK, "Set.").color(p.text).size(13, 500), nl);
                 calBody.addView(Ui.note(c, p, Ui.Icon.INFO, "The " + bn + " is now "
-                        + String.format(java.util.Locale.US, "%.0f° up, %.0f° %s", b[1], Astro.norm360(b[0]), Astro.compass(b[0]))
+                        + String.format(java.util.Locale.US, "%.0f°\u00A0up, %.0f° %s", b[1], Astro.norm360(b[0]), Astro.compass(b[0]))
                         + (Double.isNaN(hereLat) ? " from the shot's spot." : " from where you are.")), nl);
                 if (!moon) calBody.addView(Ui.note(c, p, Ui.Icon.WARNING, "Look at the screen, never straight at the sun."), nl);
                 if (b[1] > 65) calBody.addView(Ui.note(c, p, Ui.Icon.WARNING, "The " + bn + " is high: a landmark is "

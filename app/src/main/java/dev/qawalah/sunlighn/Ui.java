@@ -298,7 +298,7 @@ final class Ui {
                 cv.restore();
             }
         };
-        v.setContentDescription(Math.round(alt) + "° up");
+        v.setContentDescription(Math.round(alt) + "°\u00A0up");
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
         return v;
     }
@@ -869,11 +869,21 @@ final class Ui {
         }
     }
 
-    /** A small label that names a quality (Low, Golden hour): tinted text on a faint fill of the same colour. */
+    /**
+     * A small label that names a quality (Soonest, Low sun, Golden hour): 5.22 (review: tinted fills read as pills, which
+     * the app has none of) the word in its colour after a small dot of it, no fill.
+     */
     static TextView tag(Context c, String label, int color) {
-        TextView t = text(c, label, 11.5f, 700, color);
-        t.setPadding(dp(c, 7), dp(c, 3), dp(c, 7), dp(c, 3));
-        t.setBackground(shape(c, withAlpha(color, 34), 0, 6, false));
+        TextView t = text(c, label, 12.5f, 700, color);
+        t.setPadding(0, dp(c, 2), dp(c, 6), dp(c, 2));
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(color);
+        int d = dp(c, 6);
+        dot.setSize(d, d);
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+        t.setCompoundDrawablePadding(dp(c, 6));
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
         return t;
     }
 

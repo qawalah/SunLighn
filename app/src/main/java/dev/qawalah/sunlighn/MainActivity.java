@@ -2201,7 +2201,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private static String up(Astro.Hit h) {
-        return h.alt < 0.5 ? "on the horizon" : Math.round(h.alt) + "° up";
+        return h.alt < 0.5 ? "on the horizon" : Math.round(h.alt) + "°\u00A0up";
     }
 
     private String zoneNote() {
@@ -2552,7 +2552,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             java.util.List<double[]> clear = Street.clear(off, hide, first.alt);
             double[] mine = Street.around(clear);
             if (mine == null) return;
-            String up = String.format(Locale.US, "%.1f° up", first.alt);
+            String up = String.format(Locale.US, "%.1f°\u00A0up", first.alt);
             boolean all = mine[0] <= off[0] && mine[1] >= off[off.length - 1];
             // where along the street, as the distance from the far end: you are at the line's own length
             String near = Fmt.distance(Math.max(0, length - mine[1])), farther = Fmt.distance(length - mine[0]);
@@ -2575,7 +2575,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             final double[] go = at[idx];
             body.addView(note(Ui.Icon.CUBE, "Standing " + Fmt.distance(Math.max(0, length - s0)) + " from the far end (you are "
                     + Fmt.distance(length) + " from it), the " + bn + " clears the buildings: "
-                    + Fmt.when(this, h.timeMs, tz) + ", " + String.format(Locale.US, "%.1f° up", h.alt) + ".").color(p.text), top(8));
+                    + Fmt.when(this, h.timeMs, tz) + ", " + String.format(Locale.US, "%.1f°\u00A0up", h.alt) + ".").color(p.text), top(8));
             TextView move = Ui.button(this, p, "Move along the street", true);
             move.setContentDescription("Move along the street to where the " + bn + " clears the buildings");
             move.setOnClickListener(v -> moveAlong(go[0], go[1]));
@@ -2747,7 +2747,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Ui.text(this, Fmt.days(this, first.timeMs, last.timeMs, tz), 17, 700, p.text));
         long loR = Math.round(Math.max(0, lo)), hiR = Math.round(hi);
-        String heights = hi < 0.5 ? "on the horizon" : loR == hiR ? hiR + "° up" : loR + "° to " + hiR + "° up";
+        String heights = hi < 0.5 ? "on the horizon" : loR == hiR ? hiR + "°\u00A0up" : loR + "° to " + hiR + "°\u00A0up";
         col.addView(Ui.text(this, Fmt.times(this, first.timeMs, last.timeMs, tz) + " · " + heights + " · " + run.size()
                 + " days", 13, 400, p.muted), top(2));
         LinearLayout tags = new LinearLayout(this);
@@ -2854,7 +2854,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         addWhen(col, near.timeMs);
         col.addView(Ui.tag(this, "Closest", p.muted), wrapTop(5));
         col.addView(Ui.text(this, "Misses by " + deg + "° to the " + (near.off > 0 ? "right" : "left") + " · "
-                + (near.alt < 0.5 ? "on the horizon" : Math.round(near.alt) + "° up"), 13, 400, p.muted), top(5));
+                + (near.alt < 0.5 ? "on the horizon" : Math.round(near.alt) + "°\u00A0up"), 13, 400, p.muted), top(5));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
         cl.setMarginStart(Ui.dp(this, 12));
         row.addView(col, cl);
@@ -3009,7 +3009,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String readout(double[] pos, double bearing, String extra) {
         // Just under 0 is still sunset or moonrise to the eye (the air lifts it): "on the horizon", never
         // "below the horizon · lined up" together (Ali's test, 2026-11-15).
-        String out = pos[1] >= 0.5 ? Math.round(pos[1]) + "° up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
+        String out = pos[1] >= 0.5 ? Math.round(pos[1]) + "°\u00A0up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
                 : pos[1] >= -1 ? "on the horizon, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
                 : "below the horizon";
         if (extra != null) out += " · " + extra;
@@ -5150,7 +5150,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return Math.sqrt(Math.max(1, w[0]) * Math.max(1, w[1]));
     }
 
-    /** "Just on top of the subject, 3° to 8° up · Distance 120 m to 480 m": the choice in one line. */
+    /** "Just on top of the subject, 3° to 8°\u00A0up · Distance 120 m to 480 m": the choice in one line. */
     private String findSummary() {
         Spots.Ask a = findAsk();
         String where = a.behindYou ? "Behind you" : findSits == Spots.HORIZON ? "On the horizon behind the subject"
@@ -5469,12 +5469,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return r.last();
     }
 
-    /** "Distance 410 m WSW · Golden hour · 4.3° up": where to stand and what the light is then. */
+    /** "Distance 410 m WSW · Golden hour · 4.3°\u00A0up": where to stand and what the light is then. */
     private String spotWords(Spots.Spot s) {
         String light = flow.moon ? Math.round(s.lit * 100) + "% lit"
                 : Light.name(Light.of(Astro.sun(s.timeMs, s.lat, s.lon)[1]));
         return "Distance " + Fmt.distance(s.dist) + " " + Astro.compass(s.bearing) + " · " + light + " · "
-                + String.format(Locale.US, "%.1f° up", s.alt);
+                + String.format(Locale.US, "%.1f°\u00A0up", s.alt);
     }
 
     /** Stand at the picked spot: Your shot at its next day's moment (and the viewfinder at once, from the picture). */
@@ -5752,12 +5752,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         row.setBackground(Ui.shape(this, p.raised, p.line, p.readoutLike() ? 22 : 12, false));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, "How you want the " + bodyWord(), 14, 700, p.text));
+        // 5.22 (review: four grey lines): the choice in one line, the rest of it in a second, each cut with "…"
         String light = findLight == Spots.ANY ? "Any light" : findSideName(findLight == Spots.RISES);
         String lens = lensRangeWords().toLowerCase(Locale.ROOT);
-        TextView t = Ui.text(this, findSummary() + " · " + light + " · " + lens + " · " + (drone ? "drone" : "on foot"), 12.5f, 400, p.muted);
-        t.setMaxLines(3);
+        TextView what = Ui.text(this, findSummary(), 14, 600, p.text);
+        what.setSingleLine(true);
+        what.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        col.addView(what);
+        TextView t = Ui.text(this, light + " · " + lens + " · " + (drone ? "drone" : "on foot"), 12.5f, 400, p.muted);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(t, top(1));
+        col.setContentDescription("How you want the " + bodyWord() + ": " + findSummary() + " · " + light + " · " + lens);
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView change = Ui.smallButton(this, p, "Change");
         change.setContentDescription("Change how you want the " + bodyWord());
@@ -6249,7 +6255,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double[] pos = moonBody ? Astro.moon(cursorMs, here.getLatitude(), here.getLongitude())
                 : Astro.sun(cursorMs, here.getLatitude(), here.getLongitude());
         String light = moonBody ? Math.round(Astro.moonLit(cursorMs) * 100) + "% lit" : Light.name(Light.of(pos[1]));
-        String where = pos[1] >= 0.5 ? Math.round(pos[1]) + "° up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
+        String where = pos[1] >= 0.5 ? Math.round(pos[1]) + "°\u00A0up, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0])
                 : pos[1] >= -1 ? "on the horizon, " + Math.round(pos[0]) % 360 + "° " + Astro.compass(pos[0]) : "below the horizon";
         String shadow = "";
         if (!moonBody && pos[1] >= 1 && !nowBoth) {

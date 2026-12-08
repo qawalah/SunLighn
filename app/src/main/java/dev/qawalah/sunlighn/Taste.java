@@ -49,7 +49,7 @@ final class Taste {
         return b.toString();
     }
 
-    /** "Big Ben (building, 96 m), London: sun, sunset, 3° up, behind the subject, 450 m away (Find the spot)". */
+    /** "Big Ben (building, 96 m), London: sun, sunset, 3°\u00A0up, behind the subject, 450 m away (Find the spot)". */
     static String line(Trip.Line l) {
         double[] at = l.moon ? Astro.moon(l.timeMs, l.subLat, l.subLon) : Astro.sun(l.timeMs, l.subLat, l.subLon);
         double[] later = l.moon ? Astro.moon(l.timeMs + 600000, l.subLat, l.subLon) : Astro.sun(l.timeMs + 600000, l.subLat, l.subLon);
@@ -61,7 +61,7 @@ final class Taste {
         String side = (l.moon ? "moon" : "sun") + ", " + (at[1] <= 6.4 ? (l.moon ? (rising ? "moonrise" : "moonset")
                 : (rising ? "sunrise" : "sunset")) : (rising ? "going up" : "going down"));
         String tool = l.tool == Flow.LINE ? "Line up a street" : l.tool == Flow.BUILD ? "Build the shot" : "Find the spot";
-        return String.format(Locale.US, "%s (%s)%s: %s, %.0f° up, %s, %s away (%s)", name, what,
+        return String.format(Locale.US, "%s (%s)%s: %s, %.0f°\u00A0up, %s, %s away (%s)", name, what,
                 l.city == null || l.city.isEmpty() ? "" : ", " + l.city, side, Math.max(0, at[1]),
                 l.mode == 1 ? "the body behind them" : "the body behind the subject",
                 Fmt.distance(Astro.distance(l.youLat, l.youLon, l.subLat, l.subLon)), tool);

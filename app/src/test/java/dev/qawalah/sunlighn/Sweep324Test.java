@@ -291,9 +291,9 @@ public class Sweep324Test {
                 null, SUB, "4,0,2+");
         click(describedFrom("Continue"));
         waitFor("Fly here");
-        TextView words = (TextView) walk(root(), "° up", true, false);
+        TextView words = (TextView) walk(root(), "°\u00A0up", true, false);
         assertNotNull(words);
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9.]+)° up").matcher(words.getText());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9.]+)°\u00A0up").matcher(words.getText());
         assertTrue(words.getText().toString(), m.find());
         assertEquals("the answer's height: '" + words.getText() + "'", 6.0, Double.parseDouble(m.group(1)), 0.3);
         // and its distance is the one Auto works out for 6° on top of a 30 m building

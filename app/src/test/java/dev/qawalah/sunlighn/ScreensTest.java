@@ -2516,7 +2516,7 @@ public class ScreensTest {
     /** Owner, 3.4: Build the shot's Light has Any; When lists the days by Sunset and Sunrise. */
     @Test public void anyLightInBuildTheShot() throws Exception {
         ComposeScreen cs = openBuild(null, null);
-        waitForPrefix("° up");
+        waitForPrefix("°\u00A0up");
         pick("Light", "Any");
         for (int i = 0; i < 100 && walk(root(), "When: Sun", true, true) == null; i++) { Thread.sleep(50); idle(); }
         View when = describedFrom("When: ");
@@ -2525,7 +2525,7 @@ public class ScreensTest {
 
     @Test public void buildTheShotPanelIsCompact() throws Exception {
         ComposeScreen cs = openBuild(null, null);
-        waitForPrefix("° up");
+        waitForPrefix("°\u00A0up");
         assertNull("no Days field", walk(root(), "Days", false, false));
         assertNotNull("the answer leads with Soonest (3.19.7)", walk(root(), "Soonest", true, false));
         assertNotNull("the distance is named Distance (3.19.7)", walk(root(), "Distance ", true, false));        View when = describedFrom("When: ");
@@ -2588,7 +2588,7 @@ public class ScreensTest {
     /** Owner, 3.4: golden hour is a light of its own; the sun cannot be placed above it (6°). */
     @Test public void goldenHourKeepsTheSunLow() throws Exception {
         ComposeScreen cs = openBuild(null, null);
-        waitForPrefix("° up");
+        waitForPrefix("°\u00A0up");
         click(describedFrom("Settings: "));
         pick("Light", "Sunset golden hour");
         assertNotNull(describedFrom("Settings: Sunset golden hour"));

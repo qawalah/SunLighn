@@ -55,7 +55,13 @@ public class WindowTest {
                 "[{\"id\":\"t1\",\"name\":\"Casablanca, Jan 1 to 5\",\"start\":" + start + ",\"days\":4},"
                         + "{\"id\":\"t2\",\"name\":\"Seville\",\"start\":" + start + ",\"days\":4}]").apply();
         TimeZone utc = TimeZone.getTimeZone("UTC");
-        assertEquals("Casablanca, Jan 1 to 5", Window.label(c, "trip:t1", utc));
+        // 5.22: the name's own dates went stale when the days changed; the trip's real days are said once, after it
+        assertEquals(true, Window.label(c, "trip:t1", utc).startsWith("Casablanca · "));
+        assertEquals(false, Window.label(c, "trip:t1", utc).contains("Jan 1 to 5"));
+        assertEquals("Seville", Trip.shownName("Seville, Feb 1 to 5"));
+        assertEquals("Lisbon", Trip.shownName("Lisbon, 18 to 20 Dec"));
+        assertEquals("Summer trip 12", Trip.shownName("Summer trip 12"));
+        assertEquals("Dec 1 to 4", Trip.shownName("Dec 1 to 4"));
         assertEquals(true, Window.label(c, "trip:t2", utc).startsWith("Seville · "));
         assertEquals("the spans only", 3, Window.values(c, "w6").size());
         assertEquals("the trip chosen shows", 4, Window.values(c, "trip:t2").size());

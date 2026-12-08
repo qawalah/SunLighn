@@ -1562,7 +1562,7 @@ final class PlannerScreen extends FrameLayout {
         TextView dlab = Ui.text(c, "", 14, 600, p.text);
         add(dlab, 16);
         java.util.function.DoubleFunction<String> distWords = m -> coupled
-                ? String.format(Locale.US, "Distance %s · the %s %.1f° up", Fmt.distance(m), body,
+                ? String.format(Locale.US, "Distance %s · the %s %.1f°\u00A0up", Fmt.distance(m), body,
                 FrameMath.targetAlt(d.sits, d.height, m, -FrameMath.EYE))
                 : "Distance " + Fmt.distance(m);
         dlab.setText(distWords.apply(dist));
@@ -1704,7 +1704,7 @@ final class PlannerScreen extends FrameLayout {
             String named = !Fmt.low(best.alt) ? (rises ? "Going up" : "Going down") : sideName;
             TextView ans = Ui.text(c, Fmt.whenShort(c, best.timeMs, request.tz) + " · " + named, 17, 700, p.text);
             add(ans, 18);
-            add(Ui.text(c, String.format(Locale.US, "Distance %s · %.1f° up · works on %d %s", Fmt.distance(best.dist), best.alt,
+            add(Ui.text(c, String.format(Locale.US, "Distance %s · %.1f°\u00A0up · works on %d %s", Fmt.distance(best.dist), best.alt,
                     found.size(), found.size() == 1 ? "day" : "days"), 14, false, p.muted), 2);
         }
         TextView save = Ui.button(c, p, editOnly ? "Save to the trip" : "Done", true);
