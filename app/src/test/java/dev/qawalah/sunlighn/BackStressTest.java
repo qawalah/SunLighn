@@ -662,7 +662,9 @@ public class BackStressTest {
         prefs().edit().putInt("saved_tab3", 0).apply();
         click(tab("Saved"));
         waitFor("Big Ben");
-        click(byDescription("Reschedule Big Ben"));
+        click(describedFrom("More for Big Ben"));
+        idle();
+        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, false));
         waitFor("Reschedule Big Ben");
         back();
         assertNull("the list closed", root().findViewWithTag("pick-sheet"));

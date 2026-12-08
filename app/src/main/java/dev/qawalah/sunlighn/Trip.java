@@ -1777,7 +1777,10 @@ final class Trip extends FrameLayout {
         else bodyMark(row, null);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
-        text.addView(Ui.text(c, l.name, 16, true, p.text));
+        TextView title = Ui.text(c, l.name, 16, true, p.text);
+        title.setSingleLine(true);                 // 5.22: "Kingdom / Centre" was broken over two lines
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(title);
         String what = (l.timeMs > 0 ? (l.moon ? "Moon " : "Sun ") : "") + l.whereAt();
         String when = l.timeMs > 0 ? Fmt.when(c, l.timeMs, zone(l)) : "Any time";
         // 5.22: the moment on its own line, what it is under it (the time was broken over two lines)
@@ -1809,14 +1812,18 @@ final class Trip extends FrameLayout {
                     (l.moon ? "Moon " : "Sun ") + l.whereAt() + " at " + Fmt.time(c, l.timeMs, zone(l)), l.name), l, this::render));
             row.addView(bell);
         }
-        if (l.timeMs > 0) {                      // 4.4: another day, the same picture
-            Ui.IconButton again = new Ui.IconButton(c, p, Ui.Icon.CLOCK, "Reschedule " + l.name).small();
-            again.setOnClickListener(v -> reschedule(l));
-            row.addView(again);
-        }
-        Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + l.name).small();
-        remove.setOnClickListener(v -> remove(l));
-        row.addView(remove);
+        // 5.22 (review: three keys squeezed the name and cut the time): the bell stays in sight; Reschedule (4.4: another
+        // day, the same picture), Rename and Remove are in one ⋯
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + l.name + ": reschedule, rename, remove").small();
+        more.setOnClickListener(v -> {
+            List<String> names = new ArrayList<>();
+            List<Runnable> acts = new ArrayList<>();
+            if (l.timeMs > 0) { names.add("Reschedule"); acts.add(() -> reschedule(l)); }
+            names.add("Rename"); acts.add(() -> askRename(l));
+            names.add("Remove"); acts.add(() -> remove(l));
+            PickSheet.open((android.app.Activity) c, p, l.name, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
+        });
+        row.addView(more);
         return row;
     }
 

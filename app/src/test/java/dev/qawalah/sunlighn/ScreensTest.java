@@ -1740,7 +1740,9 @@ public class ScreensTest {
         goHome();
         click(byDescription("Saved"));
         waitFor("Big Ben");
-        click(byDescription("Reschedule Big Ben"));
+        click(describedFrom("More for Big Ben"));
+        idle();
+        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, false));
         waitFor("Reschedule Big Ben");                               // the list's title
         shot("52-reschedule-list");
         View sheet = act.getWindow().getDecorView().findViewWithTag("pick-sheet");

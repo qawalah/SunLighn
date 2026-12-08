@@ -3916,13 +3916,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         closePlanner();
         if (trip != null) closeTrip();
         showTrip();
-        String saved = shots == 1 ? "The shot is in Saved, under its city." : "The " + shots + " shots are in Saved, under their city.";
+        // 5.22 (review: three lines cut over the book): the trip is on screen already; the bar says only what is new
+        String saved = shots == 1 ? "Trip saved." : "Trip saved: " + shots + " shots.";
         if (reminded == 0) {
             say(saved);
             return;
         }
         // 5.0: the reminders were set with the trip; the bar says so, and Android asks for notifications once
-        say(saved + " You'll be reminded 30 minutes before each.", "No reminders", () -> {
+        say(saved + " Reminders 30 min before.", "No reminders", () -> {
             for (Trip.Line l : Trip.loadLines(this)) {
                 String key = Reminders.key(l.id, l.moon, l.timeMs);
                 if (l.timeMs > 0 && Reminders.has(this, key)) Reminders.remove(this, key);
