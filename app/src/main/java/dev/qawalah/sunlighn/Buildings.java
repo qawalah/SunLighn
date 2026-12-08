@@ -229,6 +229,41 @@ final class Buildings {
         }
     }
 
+    /**
+     * 5.13 (owner: "give me an option to override the building covering"): the subjects whose cover is ignored, each kept
+     * by its place (~11 m); 5.14: the AI planner reads the same list.
+     */
+    static boolean ignored(Context c, double lat, double lon) {
+        return ignored(c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("cover_ignored", ""), lat, lon);
+    }
+
+    /** Within {@link #IGNORE_WITHIN} m of a subject ignored: the planner's landmark and your pin are rarely the same point. */
+    static boolean ignored(String all, double lat, double lon) {
+        for (String x : all.split("\n")) {
+            String[] a = x.split(",");
+            if (a.length != 2) continue;
+            try {
+                if (Astro.distance(Double.parseDouble(a[0]), Double.parseDouble(a[1]), lat, lon) < IGNORE_WITHIN) return true;
+            } catch (NumberFormatException ignoredValue) {
+                // a broken entry is left out
+            }
+        }
+        return false;
+    }
+
+    static final double IGNORE_WITHIN = 150;
+
+    static void setIgnored(Context c, double lat, double lon, boolean ignore) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (String x : sp.getString("cover_ignored", "").split("\n")) if (!x.isEmpty()) set.add(x);
+        if (ignore) set.add(ignoreKey(lat, lon));
+        else set.removeIf(x -> ignored(x, lat, lon));
+        sp.edit().putString("cover_ignored", android.text.TextUtils.join("\n", set)).apply();
+    }
+
+    static String ignoreKey(double lat, double lon) { return String.format(java.util.Locale.US, "%.4f,%.4f", lat, lon); }
+
     /** 4.9: the cover from a spot, read now (see {@link #loadNow}); null when nothing is in the way or it cannot be known. */
     static Cover coverNow(Context c, double lat, double lon, double subLat, double subLon, double subjectHeight) {
         return cover(loadNow(c, lat, lon, subLat, subLon), lat, lon, subLat, subLon, subjectHeight);

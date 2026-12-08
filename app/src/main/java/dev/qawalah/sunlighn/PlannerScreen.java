@@ -937,14 +937,28 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
         wl.topMargin = Ui.dp(c, 6);
         card.addView(warn, wl);
+        // 5.14 (owner: "make the AI planner respect ignored buildings too"): the cover can be overruled here as well
+        final Planner.Idea idea = shot.idea;
+        TextView ign = Ui.button(c, p, "Ignore this building", false);
+        ign.setContentDescription("Ignore this building: it does not hide " + idea.name);
+        ign.setVisibility(View.GONE);
+        ign.setOnClickListener(v -> {
+            Buildings.setIgnored(getContext(), idea.lat, idea.lon, true);
+            spotChecked.clear();
+            render();
+            host.say("Buildings in the way of " + idea.name + " are ignored.");
+        });
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
+        il.topMargin = Ui.dp(c, 6);
+        card.addView(ign, il);
         String known = spotChecked.get(k);
         if (known != null) {
             show(warn, known);
+            ign.setVisibility(known.startsWith("A building") ? View.VISIBLE : View.GONE);
             return;
         }
         warn.setVisibility(View.GONE);
         final Context app = c.getApplicationContext();
-        final Planner.Idea idea = shot.idea;
         CHECKS.execute(() -> {
             String words;
             try {
@@ -956,6 +970,7 @@ final class PlannerScreen extends FrameLayout {
             new Handler(Looper.getMainLooper()).post(() -> {
                 spotChecked.put(k, w);
                 show(warn, w);
+                ign.setVisibility(w.startsWith("A building") ? View.VISIBLE : View.GONE);
             });
         });
     }

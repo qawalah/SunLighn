@@ -1405,9 +1405,10 @@ public class ScreensTest {
         assertTrue("full: the notes show", at[1] + note.getHeight() <= sat[1] + sheet.getHeight());
         shot("57-now-both-full");
         click(find("Look through the camera"));
-        View both = byDescription("Both: the sun and the moon show. Press for the sun only");
-        click(both);
-        assertNotNull(byDescription("Both: show the moon too"));
+        // 5.14 (owner): one key through Sun, Moon and Both, saying what shows
+        click(byDescription("Showing: the sun and the moon. Press for the sun"));
+        click(byDescription("Showing: the sun. Press for the moon"));
+        assertNotNull(byDescription("Showing: the moon. Press for both"));
         shot("58-now-camera");
     }
 

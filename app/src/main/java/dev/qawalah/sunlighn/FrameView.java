@@ -359,6 +359,12 @@ final class FrameView extends View {
 
     boolean showsBoth() { return only == -1; }
 
+    /** 5.14: which bodies show: 0 the sun, 1 the moon, -1 both. */
+    void setShowing(int which) {
+        only = which;
+        invalidate();
+    }
+
     /** AR: the live camera shows behind, so the scene draws only what the camera cannot (the frame fills the view). */
     void setAr(boolean on) {
         ar = on;

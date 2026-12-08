@@ -141,6 +141,15 @@ public class BuildingsTest {
         assertNotNull(Buildings.cover(area(square(40, 20, 40)), LAT, LON, LAT + 100 / mLat(), LON, 20));
     }
 
+    @Test public void anIgnoredSubjectIsKnownNearItsPin() {
+        // 5.14: the planner's landmark point is rarely your pin: within 150 m counts
+        String all = Buildings.ignoreKey(24.7113, 46.6744);
+        assertTrue(Buildings.ignored(all, 24.7113, 46.6744));
+        assertTrue(Buildings.ignored(all, 24.7113 + 100 / mLat(), 46.6744));
+        assertFalse(Buildings.ignored(all, 24.7113 + 300 / mLat(), 46.6744));
+        assertFalse(Buildings.ignored("", 24.7113, 46.6744));
+    }
+
     @Test public void theTallestShadowOverTheSubjectWins() {
         double sLat = LAT + 200 / mLat();
         Buildings.Cover c = Buildings.cover(area(square(20, 10, 8), square(100, 10, 30)), LAT, LON, sLat, LON, 0);

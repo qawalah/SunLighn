@@ -393,3 +393,8 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   map data (a building in the way, water) needs a way for the person to overrule it. → DevStore
 - **One value, one place** (2026-12-08). The height note said "205 m, on the map" above a menu that said "Tower · about
   100 m": two answers to one question. The chosen line of a choice says the value in use and where it came from. → DevStore
+- **An override the person gives is read by every part that makes the same judgement** (2026-12-08). Ignoring a building in
+  Find the spot left the AI planner ruling out the same spot for the same building. The setting lives with the check
+  (`Buildings.ignored`), not with the screen that offers it. → DevStore
+- **A key that switches among three states names the one shown, not one of them** (2026-12-08). The viewfinder's "Both" key
+  read "Both" whether both showed or not. → DevStore

@@ -89,6 +89,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private final Line line;
     private final int layout;
     private final int body;                  // the shot's body: orange sun, violet moon
+    private int showing;                     // 5.14: the bodies shown: 0 the sun, 1 the moon, -1 both
     private final FrameView view;
     private final FrameLayout sceneBox;      // the picture (and the camera behind it in AR)
     private final TimeRuler ruler;
@@ -136,9 +137,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
         view = new FrameView(c);
         view.setOnly(line.moon);
-        boolean bothNow = line.both != null ? line.both
-                : c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("vf_both", false);
-        view.setBoth(bothNow, line.moon);
+        // 5.14 (owner: "that button should be a toggle: sun, moon, both"): which bodies show; kept for shots as the
+        // shot's own, the other, or both (vf_show: 0, 1, 2; 4.10's vf_both read once)
+        android.content.SharedPreferences vp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+        int rel = line.both != null ? (line.both ? 2 : 0)
+                : vp.getInt("vf_show", vp.getBoolean("vf_both", false) ? 2 : 0);
+        showing = rel == 2 ? -1 : rel == 1 ? (line.moon ? 0 : 1) : (line.moon ? 1 : 0);
+        view.setShowing(showing);
         view.setListener(new FrameView.Listener() {
             @Override public void onScrubPx(float dx) { ruler.dragBy(dx); }
             @Override public void onTilt(double pitch) {
@@ -208,18 +213,28 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             host.frameLens(this.focal, this.portrait);
             update();
         });
-        // 4.10: the other body too (Both), in AR as in the drawn sky; remembered
+        // 4.10: the other body too (Both), in AR as in the drawn sky; 5.14: a toggle through Sun, Moon and Both, the key
+        // showing (icon and name) what shows now; remembered
         Ui.IconButton bothKey = key(keys, Ui.Icon.BOTH, "Both", "");
+        TextView bothName = (TextView) ((LinearLayout) bothKey.getParent()).getChildAt(1);
         Runnable sayBoth = () -> {
-            bothKey.setLit(view.showsBoth());
-            bothKey.setContentDescription(view.showsBoth() ? "Both: the sun and the moon show. Press for the "
-                    + (line.moon ? "moon" : "sun") + " only" : "Both: show the " + (line.moon ? "sun" : "moon") + " too");
+            String now = showing == -1 ? "Both" : showing == 1 ? "Moon" : "Sun";
+            String next = showing == 0 ? "the moon" : showing == 1 ? "both" : "the sun";
+            bothKey.setIcon(showing == -1 ? Ui.Icon.BOTH : showing == 1 ? Ui.Icon.MOON : Ui.Icon.SUN);
+            bothKey.tint(showing == -1 ? (layout == Ui.VF_BAND ? TEXT : 0xFFF5F2EC) : showing == 1 ? 0xFFAE9FFF : 0xFFF7A33A);
+            bothKey.setLit(false);
+            bothName.setText(now);
+            bothKey.setContentDescription("Showing: " + (showing == -1 ? "the sun and the moon" : showing == 1 ? "the moon" : "the sun")
+                    + ". Press for " + next);
         };
         sayBoth.run();
         bothKey.setOnClickListener(v -> {
-            boolean on = !view.showsBoth();
-            view.setBoth(on, line.moon);
-            if (line.both == null) getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("vf_both", on).apply();
+            showing = showing == 0 ? 1 : showing == 1 ? -1 : 0;     // Sun, Moon, Both
+            view.setShowing(showing);
+            if (line.both == null) {
+                int r = showing == -1 ? 2 : (showing == 1) == line.moon ? 0 : 1;
+                getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("vf_show", r).apply();
+            }
             sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));

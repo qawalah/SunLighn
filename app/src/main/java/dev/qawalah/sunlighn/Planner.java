@@ -695,6 +695,7 @@ final class Planner {
         // a building" (most of the 25 m round it is roofs); the buildings' real outlines decide when they are known
         if (Ground.inBuilding(g, area != null, Buildings.standsIn(area, s.lat, s.lon, 2))) return "This spot is inside a building";
         if (!Buildings.on(c)) return null;
+        if (Buildings.ignored(c, i.lat, i.lon)) return null;    // 5.14 (owner): a building you said is not in the way
         Buildings.Cover cover = Buildings.cover(area, s.lat, s.lon, i.lat, i.lon, i.height);
         return Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits) ? Buildings.coverWords(cover) : null;
     }

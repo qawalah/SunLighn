@@ -5327,20 +5327,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }).start();
     }
 
-    /** 5.13 (owner: "give me an option to override the building covering"): the subjects whose cover is ignored. */
-    private static String coverKey(double lat, double lon) { return String.format(Locale.US, "%.4f,%.4f", lat, lon); }
-
-    private boolean coverIgnored(double lat, double lon) {
-        return ("\n" + prefs.getString("cover_ignored", "") + "\n").contains("\n" + coverKey(lat, lon) + "\n");
-    }
+    private boolean coverIgnored(double lat, double lon) { return Buildings.ignored(this, lat, lon); }
 
     private void setCoverIgnored(boolean ignore) {
-        if (subject == null) return;
-        String k = coverKey(subject.getLatitude(), subject.getLongitude());
-        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
-        for (String x : prefs.getString("cover_ignored", "").split("\n")) if (!x.isEmpty()) set.add(x);
-        if (ignore) set.add(k); else set.remove(k);
-        prefs.edit().putString("cover_ignored", android.text.TextUtils.join("\n", set)).apply();
+        if (subject != null) Buildings.setIgnored(this, subject.getLatitude(), subject.getLongitude(), ignore);
     }
 
     /** Ignore the building in the way for this subject, with Undo. */
