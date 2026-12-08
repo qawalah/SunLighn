@@ -429,6 +429,34 @@ final class Ui {
      * wide"): a small line icon that says what kind of note it is, then the words. Never a paragraph of several ideas:
      * one idea per point. An empty text hides the point.
      */
+    /**
+     * 5.21/5.22: a key of an icon and its word in one rounded outline (filled in the accent when it is the main one);
+     * an icon alone with no word. People's keys, Saved's file keys.
+     */
+    static LinearLayout iconKey(Context c, Palette p, Icon icon, String label, String description, boolean main, Runnable go) {
+        LinearLayout k = new LinearLayout(c);
+        k.setGravity(android.view.Gravity.CENTER);
+        k.setMinimumHeight(dp(c, 44));
+        k.setPadding(dp(c, label.isEmpty() ? 11 : 14), 0, dp(c, label.isEmpty() ? 11 : 16), 0);
+        k.setBackground(main ? shape(c, p.accent, 0, 22, false) : shape(c, p.panel, p.line, 22, false));
+        int ink = main ? p.ink : p.text;
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(icon(c, icon, ink));
+        k.addView(ic, new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18)));
+        if (!label.isEmpty()) {
+            TextView t = text(c, label, 14, 700, ink);
+            t.setSingleLine(true);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.setMarginStart(dp(c, 6));
+            k.addView(t, tl);
+        }
+        k.setClickable(true);
+        pressable(k);
+        k.setContentDescription(description);
+        k.setOnClickListener(v -> go.run());
+        return k;
+    }
+
     static Note note(Context c, Palette p, Icon icon, CharSequence s) {
         return new Note(c, p, icon, s);
     }

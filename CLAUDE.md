@@ -826,6 +826,21 @@ Done with the impeccable skill. Claude's calls (not yet confirmed):
   only repeat its title ("Moon behind subject of Hejaz Railway Station") are not shown; the photo's credit is small and quiet
   in its tile's top right corner.
 
+## Decisions for 5.22.0 (2026-12-08)
+Owner, after 5.21's People: "Review the rest of the app, and write in very very very short summary before u build". Done
+with the impeccable skill (a review of the screen tests' pictures, People left out). Claude's calls (not yet confirmed):
+- **A trip's free days are one line**: days in a row with no shot read "Days 4 to 14 · Dec 10 to 20" over "Free days"
+  (a 14-day trip with one shot was 13 rows of "Free day"). A single empty day is as before.
+- **A trip's shot card draws its moment** until (or unless) its landmark's photo comes (`FeedMedia.Poster`: the sky in
+  its light, the body at its height, the city's skyline); it was an empty grey box offline or with no photo.
+- **Saved's shots have a picture**: a 56 dp square on each shot with a time (its landmark's photo when kept, else its
+  moment drawn); the time on its own line, what it is under it. A shot with no time keeps no mark.
+- **Quieter Saved**: the City covers offer is one line with an icon (a tap asks, as the key did); Send as file and Open a
+  file are outlined keys with their icons (`Ui.iconKey`, moved out of `PeopleScreen`).
+- **Settings' card names** are in sentence case beside an icon (Look, Map, Buildings, Weather, Claude, Sharing online,
+  Guides), not spaced capitals.
+- **Search says how far only within 300 km**: every row of a search for another city read "4939 km away".
+
 ## Decisions for 5.21.0 (2026-12-08)
 Owner, after 5.20's feed: "My cameras are at the bottom and out of place, there are no icons, the whole place is a mess.
 Revamp the whole thing!!! The whole social thing". Done with the impeccable skill (critique of every People page first:

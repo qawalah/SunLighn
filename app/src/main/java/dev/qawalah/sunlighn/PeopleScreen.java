@@ -169,28 +169,7 @@ final class PeopleScreen extends FrameLayout {
      * accent, the rest outlined. 44 dp tall, a finger's target with the row's padding.
      */
     private LinearLayout iconKey(Ui.Icon icon, String label, String description, boolean main, Runnable go) {
-        Context c = getContext();
-        LinearLayout k = new LinearLayout(c);
-        k.setGravity(Gravity.CENTER);
-        k.setMinimumHeight(Ui.dp(c, 44));
-        k.setPadding(Ui.dp(c, label.isEmpty() ? 11 : 14), 0, Ui.dp(c, label.isEmpty() ? 11 : 16), 0);
-        k.setBackground(main ? Ui.shape(c, p.accent, 0, 22, false) : Ui.shape(c, p.panel, p.line, 22, false));
-        int ink = main ? p.ink : p.text;
-        ImageView ic = new ImageView(c);
-        ic.setImageDrawable(Ui.icon(c, icon, ink));
-        k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
-        if (!label.isEmpty()) {
-            TextView t = Ui.text(c, label, 14, 700, ink);
-            t.setSingleLine(true);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-            tl.setMarginStart(Ui.dp(c, 6));
-            k.addView(t, tl);
-        }
-        k.setClickable(true);
-        Ui.pressable(k);
-        k.setContentDescription(description);
-        k.setOnClickListener(v -> go.run());
-        return k;
+        return Ui.iconKey(getContext(), p, icon, label, description, main, go);
     }
 
     /** The icon a key's word goes with. */

@@ -800,13 +800,11 @@ final class Trip extends FrameLayout {
             }
             // 3.31 (owner: "I don't see the option"): covers are offered where they show, not only in Settings
             if (!lines.isEmpty() && !Covers.on(c)) {
-                LinearLayout row = row();
-                row.addView(Ui.text(c, "Add a cover over each city, drawn by Claude.", 14, false, p.muted),
-                        new LinearLayout.LayoutParams(0, -2, 1f));
-                TextView add = Ui.button(c, p, "City covers", false);
-                add.setOnClickListener(v -> Covers.askKey(c, p, this::render));
-                row.addView(add);
-                body.addView(row, rowParams());
+                // 5.22: one quiet line, not a boxed row with a key; a tap asks for covers as the key did
+                Ui.Note n = Ui.note(c, p, Ui.Icon.PHOTO, "City covers: a skyline over each city, drawn by Claude ›");
+                n.setOnClickListener(v -> Covers.askKey(c, p, this::render));
+                n.setContentDescription("City covers: add a skyline over each city, drawn by Claude");
+                body.addView(n, rowParams());
             } else if (Covers.on(c)) {
                 // 3.32 (owner: "generate for old ones already created"): every city without a cover, at one press
                 java.util.LinkedHashMap<String, List<Line>> all = byCity(lines);
@@ -1028,21 +1026,38 @@ final class Trip extends FrameLayout {
         // the days, each with its shots as cards; a day with none says so (5.1.1: wide, on the right page)
         if (spread) body = rightCol;
         java.util.Set<Moment> shown = new java.util.HashSet<>();
+        // 5.22: days in a row with no shot are one line ("Days 4 to 14 · Dec 10 to 20", Free days), not a row each
         for (int d = 0; d < days; d++) {
             int key = dateKey(startDay + d * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
-            dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, phoneNoon(key), TimeZone.getDefault()));
             boolean any = false;
+            for (Moment m : order) if (keys.get(m) == key) { any = true; break; }
+            if (!any) {
+                int e = d;
+                while (e + 1 < days) {
+                    int k2 = dateKey(startDay + (e + 1) * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
+                    boolean has = false;
+                    for (Moment m : order) if (keys.get(m) == k2) { has = true; break; }
+                    if (has) break;
+                    e++;
+                }
+                long first = phoneNoon(key);
+                if (e == d) dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, first, TimeZone.getDefault()));
+                else {
+                    long last = phoneNoon(dateKey(startDay + e * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault()));
+                    dayHeading("Days " + (d + 1) + " to " + (e + 1) + " · " + Fmt.days(c, first, last, TimeZone.getDefault()));
+                }
+                TextView free = Ui.text(c, e == d ? "Free day" : "Free days", 13.5f, 400, p.muted);
+                LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
+                fl.topMargin = Ui.dp(c, 4);
+                body.addView(free, fl);
+                d = e;
+                continue;
+            }
+            dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, phoneNoon(key), TimeZone.getDefault()));
             for (Moment m : order) {
                 if (keys.get(m) != key) continue;
                 body.addView(guideCard(m, stopFor(all, m.line)), rowParams());
                 shown.add(m);
-                any = true;
-            }
-            if (!any) {
-                TextView free = Ui.text(c, "Free day", 13.5f, 400, p.muted);
-                LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
-                fl.topMargin = Ui.dp(c, 4);
-                body.addView(free, fl);
             }
         }
         for (Moment m : order) if (!shown.contains(m)) body.addView(guideCard(m, stopFor(all, m.line)), rowParams());
@@ -1413,7 +1428,7 @@ final class Trip extends FrameLayout {
             title.setAutoSizeTextTypeUniformWithConfiguration(13, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         names.addView(title);
         TextView dates = Ui.text(c, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days")
-                + (shots == 0 ? "" : " · " + (shots == 1 ? "1 shot" : shots + " shots")), inCover ? 12 : 13, 500, soft);
+                + (shots == 0 ? "" : " · " + (shots == 1 ? "1\u00A0shot" : shots + "\u00A0shots")), inCover ? 12 : 13, 500, soft);
         if (inCover) {                                   // one line inside the cover: the days, then the count if it fits
             dates.setSingleLine(true);
             dates.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1527,6 +1542,8 @@ final class Trip extends FrameLayout {
             left.addView(num, nl);
         }
         card.addView(left, new LinearLayout.LayoutParams(0, -1, 0.9f));
+        // 5.22: until (or unless) a photo comes, the moment drawn: its sky, the body at its height (FeedMedia.Poster)
+        img.setImageDrawable(new FeedMedia.Poster(c, m.line, cityOf(m.line)));
         loadPhoto(img, subject, m.line);
 
         LinearLayout right = new LinearLayout(c);
@@ -1657,6 +1674,33 @@ final class Trip extends FrameLayout {
      * Sun and moon told apart at a glance (owner, 3.10: "color code"): the body's drawn glyph in its colour at the row's
      * start, and "Sun" / "Moon" in the words in that colour.
      */
+    /**
+     * 5.22 (review: Saved's shots were plain words beside People's pictures): a small square of the shot, its landmark's
+     * photo when one was found, else its moment drawn (the sky in its light, the body at its height, FeedMedia.Poster).
+     */
+    private View thumb(Line l) {
+        Context c = getContext();
+        android.widget.ImageView th = new android.widget.ImageView(c);
+        th.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        th.setBackground(Ui.shape(c, p.raised, 0, 12, false));
+        th.setClipToOutline(true);
+        th.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        th.setImageDrawable(new FeedMedia.Poster(c, l, cityOf(l)));
+        String subject = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : null;
+        if (subject != null) {
+            android.graphics.Bitmap kept = Landmarks.kept(c, subject, l.subLat, l.subLon);
+            if (kept != null) th.setImageBitmap(kept);
+        }
+        return th;
+    }
+
+    private LinearLayout.LayoutParams thumbParams() {
+        int s = Ui.dp(getContext(), 56);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
+        lp.setMarginEnd(Ui.dp(getContext(), 12));
+        return lp;
+    }
+
     private void bodyMark(LinearLayout row, Boolean moon) {
         Context c = getContext();
         View g = moon == null ? new View(c) : new Ui.GlyphView(c, moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN,
@@ -1715,17 +1759,24 @@ final class Trip extends FrameLayout {
     private View shotRow(Line l) {
         Context c = getContext();
         LinearLayout row = row();
-        bodyMark(row, l.timeMs > 0 ? l.moon : null);
+        if (l.timeMs > 0) row.addView(thumb(l), thumbParams());   // 5.22: the moment drawn, as People's guides
+        else bodyMark(row, null);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         text.addView(Ui.text(c, l.name, 16, true, p.text));
         String what = (l.timeMs > 0 ? (l.moon ? "Moon " : "Sun ") : "") + l.whereAt();
         String when = l.timeMs > 0 ? Fmt.when(c, l.timeMs, zone(l)) : "Any time";
-        TextView sub = Ui.text(c, "", 13, false, p.muted);
-        sub.setText(tinted(when + " · " + what.substring(0, 1).toUpperCase(Locale.US) + what.substring(1), l.timeMs > 0 ? l.moon : null));
+        // 5.22: the moment on its own line, what it is under it (the time was broken over two lines)
+        TextView at = Ui.text(c, when, 13, 500, p.text);
+        at.setSingleLine(true);
+        at.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.topMargin = Ui.dp(c, 3);
-        text.addView(sub, sl);
+        text.addView(at, sl);
+        TextView sub = Ui.text(c, "", 13, false, p.muted);
+        sub.setText(tinted(what.substring(0, 1).toUpperCase(Locale.US) + what.substring(1), l.timeMs > 0 ? l.moon : null));
+        sub.setMaxLines(2);
+        text.addView(sub);
         text.setClickable(true);
         Ui.pressable(text);
         text.setContentDescription("Open " + l.name);
@@ -1893,17 +1944,15 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        if (!lines.isEmpty()) {
-            TextView send = Ui.button(c, p, tab == 1 ? "Send the trip as a file" : "Send as file", false);
-            send.setOnClickListener(v -> host.sendShots(new ArrayList<>(lines)));
-            row.addView(send, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
+        // 5.22: two outlined keys with their icons, side by side, not two big grey blocks
+        if (!lines.isEmpty())
+            row.addView(Ui.iconKey(c, p, Ui.Icon.SHARE, tab == 1 ? "Send the trip as a file" : "Send as file",
+                    tab == 1 ? "Send the trip as a file" : "Send as file", false,
+                    () -> host.sendShots(new ArrayList<>(lines))), new LinearLayout.LayoutParams(-2, -2));
         if (open) {
-            TextView pick = Ui.button(c, p, "Open a file", false);
-            pick.setOnClickListener(v -> host.openFile());
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             if (!lines.isEmpty()) lp.setMarginStart(Ui.dp(c, 8));
-            row.addView(pick, lp);
+            row.addView(Ui.iconKey(c, p, Ui.Icon.SAVED, "Open a file", "Open a file", false, host::openFile), lp);
         }
         return row;
     }

@@ -102,13 +102,34 @@ final class SettingsSheet extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 16));
         card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
-        TextView t = Ui.text(c, title, 13, 700, p.muted);
-        t.setAllCaps(p.design != Ui.ALMANAC);     // 4.31 Almanac: sentence case, no tracking
-        t.setLetterSpacing(p.design == Ui.ALMANAC ? 0 : 0.05f);
-        card.addView(t);
+        // 5.22 (review: "LOOK" in spaced capitals was an eyebrow): the card's name in sentence case beside its icon,
+        // as People's headings
+        LinearLayout head = new LinearLayout(c);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(Ui.icon(c, iconFor(title), p.muted));
+        head.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        TextView t = Ui.text(c, title, 17, 700, p.text);
+        t.setAccessibilityHeading(true);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.setMarginStart(Ui.dp(c, 10));
+        head.addView(t, tl);
+        card.addView(head);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
         l.topMargin = Ui.dp(c, 14);
         (target != null ? target : content).addView(card, l);
+    }
+
+    private static Ui.Icon iconFor(String title) {
+        switch (title) {
+            case "Look": return Ui.Icon.SUN;
+            case "Map": return Ui.Icon.LAYERS;
+            case "Buildings": return Ui.Icon.CUBE;
+            case "Weather": return Ui.Icon.CLOUD;
+            case "Claude": return Ui.Icon.TOOL_PLAN;
+            case "Sharing online": return Ui.Icon.GLOBE;
+            default: return Ui.Icon.HELP;          // Guides
+        }
     }
 
     /** Two columns of cards or one; the page is built again when it changes. */

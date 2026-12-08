@@ -168,8 +168,10 @@ final class SearchScreen extends FrameLayout {
         // How far from the map: seven places called "London Eye" are told apart at a glance (Ali, 2026-11-15);
         // 5.11: what the map calls it ("Mall", "Tower") and the district, short
         StringBuilder d = new StringBuilder();
-        if (near != null && !pl.detail.equals("Coordinates"))
-            d.append(Fmt.distance(Astro.distance(near[0], near[1], pl.lat, pl.lon))).append(" away");
+        // 5.22 (review: "4939 km away" on every row of a search far from the map said nothing): only when near
+        double far = near == null ? Double.MAX_VALUE : Astro.distance(near[0], near[1], pl.lat, pl.lon);
+        if (near != null && !pl.detail.equals("Coordinates") && far < 300_000)
+            d.append(Fmt.distance(far)).append(" away");
         String type = pl.type == null || pl.type.equals("yes") ? "" : pl.type.replace('_', ' ');
         if (!type.isEmpty()) d.append(d.length() > 0 ? " · " : "").append(Character.toUpperCase(type.charAt(0))).append(type.substring(1));
         if (!pl.detail.isEmpty() && !pl.detail.equals("Coordinates")) d.append(d.length() > 0 ? " · " : "").append(pl.detail);
