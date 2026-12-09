@@ -336,6 +336,10 @@ final class Covers {
     /** Words for a failure the owner can act on (a wrong key, no credit, no network). */
     /** Failures the owner can act on, said in Saved, not written down as a crash (3.31.1). */
     static boolean expected(Throwable e) {
+        // 5.27 (the owner's phone: "Error reading response … Software caused connection abort"): the SDK wraps a dropped
+        // connection in its own error; a network failure anywhere in the chain is no crash, and is tried again later
+        for (Throwable c = e.getCause(); c != null && c != c.getCause(); c = c.getCause())
+            if (c instanceof IOException) return true;
         return e instanceof com.anthropic.errors.UnauthorizedException || e instanceof com.anthropic.errors.PermissionDeniedException
                 || e instanceof com.anthropic.errors.RateLimitException || e instanceof IOException
                 || e instanceof com.anthropic.errors.AnthropicIoException
@@ -366,8 +370,8 @@ final class Covers {
             return "Claude is not set up on SunWhere's server yet. Add your own key in Settings, Claude.";
         if (e instanceof com.anthropic.errors.RateLimitException || m.contains("429"))
             return "The service is busy or the account is out of credit. It is tried again next time Saved opens.";
-        if (e instanceof IOException || e instanceof com.anthropic.errors.AnthropicIoException)
-            return "The cover could not be fetched (no network?).";
+        if (e instanceof IOException || e instanceof com.anthropic.errors.AnthropicIoException || expected(e))
+            return "The connection dropped while the cover was drawn. It is tried again next time Saved opens.";
         return "The cover could not be made: " + (m.length() > 120 ? m.substring(0, 120) + "…" : m);
     }
 

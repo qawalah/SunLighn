@@ -211,7 +211,7 @@ final class HomeScreen extends FrameLayout {
         compact = tight;                    // 4.2: four cards (with the AI planner) and Continue still fit one screen
         // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
         // three tools under their own heading. (4.1: Now is a tab of its own.)
-        // 5.27 (owner: "the app has two major modes, manual and AI; that's not represented properly in the home screen,
+        // 5.28 (owner: "the app has two major modes, manual and AI; that's not represented properly in the home screen,
         // and the tutorials' place is not clear that it's only for manual"): two sections of the same weight, each under
         // a firm rule with its name large: the AI planner (one tap), and the Manual planner over its three tools, which
         // stand in from a rule down their side as its contents, How it works and Which mode? at their foot
@@ -318,13 +318,13 @@ final class HomeScreen extends FrameLayout {
     /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */
     private boolean wideOneLine;
 
-    /** 5.27: a mode's row as a section's head (the AI planner): its name as large as the Manual planner's. */
+    /** 5.28: a mode's row as a section's head (the AI planner): its name as large as the Manual planner's. */
     private boolean headTool;
-    /** 5.27: a manual tool, standing in under the Manual planner's head: its name a step smaller. */
+    /** 5.28: a manual tool, standing in under the Manual planner's head: its name a step smaller. */
     private boolean nestedTool;
 
     /**
-     * 5.27: the Manual planner as a section: a firm rule, its name as large as the AI planner's and one line of what it
+     * 5.28: the Manual planner as a section: a firm rule, its name as large as the AI planner's and one line of what it
      * is; then its three tools standing in from a rule down their side, and How it works and Which mode? at their foot,
      * inside the section, so they read as the manual tools' help.
      */
@@ -653,7 +653,7 @@ final class HomeScreen extends FrameLayout {
     private void addRuledTool(int tool, Ui.Icon icon, String words, int gap) {
         Context c = getContext();
         if (tool == Flow.LINE || tool == Flow.PLAN) firstRule = true;   // 4.8: the AI planner, then the manual tools
-        if (nestedTool) firstRule = false;   // 5.27: the manual tools stand under their section's head, no rule of their own
+        if (nestedTool) firstRule = false;   // 5.28: the manual tools stand under their section's head, no rule of their own
         if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
             View rule = new View(c);
             boolean firm = p.pocketLike();
@@ -691,7 +691,7 @@ final class HomeScreen extends FrameLayout {
             android.graphics.drawable.GradientDrawable g = Ui.shape(c, p.panel, p.line, 99, false);
             g.setStroke(Math.max(1, Ui.dp(c, 1.5f)), p.line);
             key.setBackground(g);
-            boolean small = nestedTool && compact;      // 5.27: the manual tools a little smaller, so Continue still fits
+            boolean small = nestedTool && compact;      // 5.28: the manual tools a little smaller, so Continue still fits
             key.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, small ? 26 : 30), Ui.dp(c, small ? 26 : 30), Gravity.CENTER));
             row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, small ? 46 : 56), Ui.dp(c, small ? 46 : 56)));
         } else {

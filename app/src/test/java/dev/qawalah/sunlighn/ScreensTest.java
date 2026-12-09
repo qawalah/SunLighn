@@ -1595,6 +1595,52 @@ public class ScreensTest {
         }
     }
 
+    /** 5.27 (owner): a trip's shot walked in the viewfinder keeps its time, and Back saves nothing. */
+    @Test public void walkingATripShotKeepsItsTimeAndSavesNothing() throws Exception {
+        fresh(null, null, null);
+        Planner.fake = r -> Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"ideas\":["
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,"
+                + "\"body\":\"sun\",\"sits\":\"horizon\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":0,"
+                + "\"height_high\":6,\"lens_low_mm\":24,\"lens_high_mm\":200,\"why\":\"x\"}]}", r.bodies);
+        try {
+            prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
+            goHome();
+            click(byDescription("AI planner"));
+            click(find("Make the plan"));
+            waitForPrefix("Save the trip · ");
+            click(walk(root(), "Save the trip · ", true, false));
+            idle();
+            click(describedFrom("Big Ben, Sunset"));
+            idle();
+            Trip.Line was = Trip.loadLines(act).get(0);
+            click(find("Open the viewfinder"));
+            idle();
+            FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
+            long t0 = f.time();
+            f.moveTo(was.youLat + 0.0008, was.youLon + 0.0005);
+            waitForPrefix("You moved");
+            for (int i = 0; i < 20; i++) { idle(); Thread.sleep(50); }
+            assertEquals("the viewfinder keeps its time", t0, f.time());
+            act.onBackPressed();                      // the viewfinder: Your shot
+            idle();
+            System.out.println("SHOT_MS " + prefs().getLong("shot_ms", 0) + " was " + was.timeMs);
+            assertEquals("Your shot keeps the shot's moment", was.timeMs, prefs().getLong("shot_ms", 0));
+            // 5.27: the map's badge says the shot's own moment, as the sheet does
+            act.onBackPressed();                      // Your shot: changed, so it asks first
+            idle();
+            android.app.AlertDialog ask = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue("Back asks to keep the changes", ask != null && ask.isShowing());
+            ask.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();   // Leave it
+            idle();
+            assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
+            Trip.Line now = Trip.loadLines(act).get(0);
+            assertEquals("the saved shot's time is not changed", was.timeMs, now.timeMs);
+            assertEquals("the saved shot's spot is not changed", was.youLat, now.youLat, 1e-9);
+        } finally {
+            Planner.fake = null;
+        }
+    }
+
     /**
      * 4.3 (owner: "in the trip view show a map showing all locations and numbering them in sequence"): the Trip tab has a
      * map of every place you stand, numbered in the list's order, and each moment row carries its place's number.
