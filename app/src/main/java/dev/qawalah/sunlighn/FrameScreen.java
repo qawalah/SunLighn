@@ -808,7 +808,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // The band names the moment; the line under the picture names the time on screen.
             if (hit > 0) {
                 double[] b = bodyAt(hit);
-                bandLabel.setText("Lined up · " + Fmt.day(c, hit, line.tz));
+                // 5.30 (phone audit of 5.26, 4): with the time dragged away, Ali read the band's time as wrong; it says
+                // it is the moment to go to, and the line under the picture says it is the time shown
+                bandLabel.setText(at ? "Lined up · " + Fmt.day(c, hit, line.tz)
+                        : "Lined up · " + Fmt.dayShort(c, hit, line.tz) + " · tap to go");
                 bandTime.setText(small(Fmt.time(c, hit, line.tz)));
                 bandLight.setText((line.moon ? Math.round(Astro.moonLit(hit) * 100) + "% lit"
                         : Light.name(Light.of(Astro.sun(hit, lat, lon)[1]))) + " · " + Fmt.until(hit, now));
@@ -823,7 +826,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                     : apart(hit - cursorMs) + (hit > cursorMs ? " before lined up" : " after lined up");
             // 3.23 (phase 3, B-15): the day too, once the time on screen is on another day than the band's
             String dayOn = Fmt.dayShort(c, cursorMs, line.tz), dayBand = Fmt.dayShort(c, hit > 0 ? hit : cursorMs, line.tz);
-            nowLine.setText((dayOn.equals(dayBand) ? "" : dayOn + " ") + Fmt.time(c, cursorMs, line.tz) + " · " + where + " · " + light);
+            nowLine.setText((at ? "" : "Showing ") + (dayOn.equals(dayBand) ? "" : dayOn + " ") + Fmt.time(c, cursorMs, line.tz) + " · " + where + " · " + light);
             lensLabel.setText(Math.round(focal) + " mm");
             lensKind.setText((focal < 30 ? "wide" : focal < 70 ? "normal" : "long") + " · " + Spots.phoneZoom(focal) + " phone");
             lensLabel.setContentDescription(Math.round(focal) + " millimetre lens, " + (portrait ? "portrait" : "landscape"));

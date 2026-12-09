@@ -208,6 +208,29 @@ public class ScreensTest {
         assertEquals("Add it puts it in the trip", t.id, Trip.loadLines(app).get(0).trip);
     }
 
+    /** 5.30 (phone audit of 5.26, 11): New trip asks the name and the days in one dialog, with no date picker after. */
+    @Test public void newTripAsksNameAndDaysTogether() throws Exception {
+        fresh(null, null, null);
+        Context app = RuntimeEnvironment.getApplication();
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
+        click(byDescription("Saved"));
+        idle();
+        click(find("New trip…"));
+        idle();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        View w = d.getWindow().getDecorView();
+        assertNotNull("the first day is in the dialog", walk(w, "First day", false, true));
+        assertNotNull("the last day is in the dialog", walk(w, "Last day", false, true));
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        java.util.List<Trip.TripDef> ts = Trip.loadTrips(app);
+        assertEquals(1, ts.size());
+        assertEquals("three days from today by default", 3, ts.get(0).days);
+        assertFalse("no date picker follows", org.robolectric.shadows.ShadowDialog.getLatestDialog() instanceof android.app.DatePickerDialog
+                && org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+    }
+
     /** 5.29 (phone audit of 5.26, 1): a tip in the bar never lies over the search's results. */
     @Test public void searchHidesTheTip() throws Exception {
         fresh(null, null, null);

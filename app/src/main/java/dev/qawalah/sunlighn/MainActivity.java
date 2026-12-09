@@ -543,7 +543,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (compose != null) compose.relayout();
         if (keptCompose != null && keptCompose != compose) keptCompose.relayout();
         if (tutorial != null) tutorial.relayout();
-        if (trip != null && (was != wide || resized)) root.post(() -> { if (trip != null) trip.reload(); });   // its covers fit the width
+        // 5.30 (phone audit of 5.26: the trip's book took about 4 s to turn): its covers fit the width, laid out again from what
+        // it holds; reloading worked every moment out again first and showed the book only when that was done
+        if (trip != null && (was != wide || resized)) root.post(() -> { if (trip != null) trip.relayout(); });
         root.post(() -> {
             squeezeMap();
             refitMap();
@@ -1477,7 +1479,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         placeSnack();
         hideUnderPages();                          // the order changed: what is under the top page now
         snack.removeCallbacks(hideSnack);
-        snack.postDelayed(hideSnack, names[0] == null ? 4000 : 7000);
+        // 5.30 (phone audit of 5.26): Undo had gone when Ali reached for it; a bar with Undo stays 10 s
+        snack.postDelayed(hideSnack, names[0] == null ? 4000 : "Undo".equals(a1) ? 10000 : 7000);
     }
 
     private void placeSnack() {

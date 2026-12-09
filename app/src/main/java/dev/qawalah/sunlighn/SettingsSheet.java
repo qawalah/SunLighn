@@ -435,7 +435,17 @@ final class SettingsSheet extends FrameLayout {
                 .setView(w)
                 .setPositiveButton(recover ? "Sign in" : "Make it", null)
                 .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("Cancel", null).create();
+        // 5.30 (phone audit of 5.26): the keyboard came up at the second field's tap and moved the form under the finger,
+        // so the password went into the name. The keyboard comes up with the dialog, on the name, and the form is laid out
+        // above it before anything is tapped; the keyboard's Next goes from field to field.
+        name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        code.setImeOptions(recover ? android.view.inputmethod.EditorInfo.IME_ACTION_DONE : android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        mail.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        name.requestFocus();
+        if (dlg.getWindow() != null) dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dlg.show();
         android.widget.Button go = dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
         // 5.10 (Ali): a taken name, a short password or no network kept nothing: the dialog closed and the words went.
         // Now it stays open with what was typed, and says why under the fields.

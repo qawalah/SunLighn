@@ -2289,6 +2289,12 @@ final class Trip extends FrameLayout {
     }
 
     /** Someone else (the map screen) changed the saved shots: show them again. */
+    /** 5.30: turned or resized: the same shots and moments, laid out for the new shape (no working out again). */
+    void relayout() {
+        applySide();
+        renderSoon();
+    }
+
     void reload() {
         lines.clear();
         lines.addAll(loadLines(getContext()));
@@ -2378,6 +2384,14 @@ final class Trip extends FrameLayout {
                 .setNegativeButton("Not now", null).show();
     }
 
+    /** 5.30: the new trip dialog's two day keys, "First day / Dec 10" and "Last day / Dec 12 · 3 days". */
+    private static void showDays(Context c, TextView[] keys, long[] span) {
+        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        int n = (int) Math.round((span[1] - span[0]) / 86_400_000.0) + 1;
+        keys[0].setText("First day\n" + Fmt.dayShort(c, span[0], tz));
+        keys[1].setText("Last day\n" + Fmt.dayShort(c, span[1], tz) + " · " + (n == 1 ? "1 day" : n + " days"));
+    }
+
     /** Name a new trip (null) or rename one; Delete for a trip when there are others. */
     private void askName(TripDef t) {
         Context c = getContext();
@@ -2389,9 +2403,50 @@ final class Trip extends FrameLayout {
             f.setText(t.name);
             f.setSelectAllOnFocus(true);
         }
-        FrameLayout w = new FrameLayout(c);
+        LinearLayout w = new LinearLayout(c);
+        w.setOrientation(LinearLayout.VERTICAL);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
         w.addView(f);
+        // 5.30 (phone audit of 5.26, 11): a new trip asked its name, then its days in two date pickers, and Ali needed
+        // two passes to set them. The days are in the same dialog now: two keys, the first day and the last.
+        final long[] span = {midnight(System.currentTimeMillis()).getTimeInMillis(), 0};
+        span[1] = span[0] + 2 * 86_400_000L;
+        final TextView[] dayKeys = new TextView[2];
+        if (t == null) {
+            LinearLayout row = new LinearLayout(c);
+            row.setPadding(0, Ui.dp(c, 12), 0, 0);
+            for (int k = 0; k < 2; k++) {
+                final int which = k;
+                TextView key = Ui.button(c, p, "", false);
+                key.setContentDescription(k == 0 ? "First day" : "Last day");
+                key.setOnClickListener(v -> {
+                    Calendar at = midnight(span[which]);
+                    DatePickerDialog d = new DatePickerDialog(c, (dv, y, mo, dd) -> {
+                        Calendar a = Calendar.getInstance();
+                        a.set(y, mo, dd, 0, 0, 0);
+                        a.set(Calendar.MILLISECOND, 0);
+                        long len = span[1] - span[0];
+                        span[which] = a.getTimeInMillis();
+                        if (which == 0) span[1] = span[0] + len;   // the first day moves the trip, keeping its length
+                        if (span[1] < span[0]) span[1] = span[0];
+                        if (span[1] > span[0] + (MAX_DAYS - 1) * 86_400_000L) span[1] = span[0] + (MAX_DAYS - 1) * 86_400_000L;
+                        showDays(c, dayKeys, span);
+                    }, at.get(Calendar.YEAR), at.get(Calendar.MONTH), at.get(Calendar.DAY_OF_MONTH));
+                    d.setTitle(which == 0 ? "First day" : "Last day");
+                    if (which == 1) {
+                        d.getDatePicker().setMinDate(span[0]);
+                        d.getDatePicker().setMaxDate(span[0] + (MAX_DAYS - 1) * 86_400_000L);
+                    }
+                    d.show();
+                });
+                dayKeys[k] = key;
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (k == 1) kl.leftMargin = Ui.dp(c, 8);
+                row.addView(key, kl);
+            }
+            w.addView(row);
+            showDays(c, dayKeys, span);
+        }
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(c, p.night
                 ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle(t == null ? "New trip" : "Rename the trip").setView(w)
@@ -2401,8 +2456,8 @@ final class Trip extends FrameLayout {
                         TripDef nt = new TripDef();
                         nt.id = "t" + System.currentTimeMillis();
                         nt.name = n.isEmpty() ? "Trip " + (trips.size() + 1) : n;
-                        nt.start = midnight(System.currentTimeMillis()).getTimeInMillis();
-                        nt.days = 3;
+                        nt.start = span[0];
+                        nt.days = Math.max(1, Math.min(MAX_DAYS, (int) Math.round((span[1] - span[0]) / 86_400_000.0) + 1));
                         prefs.edit().putBoolean("trips_assigned", true).apply();   // 5.29: see addTrip
                         save();                          // the trip shown keeps its days
                         trips.add(nt);
@@ -2412,7 +2467,7 @@ final class Trip extends FrameLayout {
                         reading = true;                  // 4.19: a new trip opens as its book
                         prefs.edit().putBoolean("trip_reading", true).apply();
                         changed();
-                        pickDates();
+                        offerLoose();
                     } else if (!n.isEmpty()) {
                         t.name = n;
                         changed();

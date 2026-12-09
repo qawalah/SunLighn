@@ -805,6 +805,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.30.0 (2026-12-09)
+Owner, asked what in the 5.26.0 phone audit still made the app harder than it needs to be (five small things): "Sure".
+Claude's calls (not yet confirmed):
+- **New trip asks the name and the days in one dialog** (audit 11): under the name, two keys, **First day** and **Last day ·
+  N days** (today and three days by default); each opens a date picker; moving the first day keeps the trip's length. No date
+  picker follows Make it; the shots saved by themselves on its days are offered as before.
+- **The viewfinder's band says it is the moment to go to** (audit 4): with the time dragged off it, "Lined up · Today · tap
+  to go", and the line under the picture starts "Showing 15:12 · 84 min before lined up".
+- **A bar with Undo stays 10 s** (was 7).
+- **Make an account opens with the keyboard up, on the name** (the form moved under Ali's finger as the keyboard came, so the
+  password went into the name); the keyboard's Next goes from field to field.
+- **Turning the phone on a trip's book lays it out again from what it holds** (about 4 s on the phone): it worked every
+  moment out again first. Not timed on a phone.
+
 ## Decisions for 5.29.0 (2026-12-09)
 The PC session's phone audit of 5.26.0 (Note 8, Ali in three rounds; `docs/ux-review-2026-12-09/REVIEW.md` on the branch
 `ux-review-2026-12-09`, the tracker's 5.26.0 column): no crash, every task passed, 12 findings. Claude's calls (not yet confirmed):
