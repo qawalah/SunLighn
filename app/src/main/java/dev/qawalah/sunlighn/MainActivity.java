@@ -2031,8 +2031,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     walkedNote = false;
                     long n = next(flow.moon ? foundMoon : foundSun);
                     String body = flow.moon ? "moon" : "sun";
-                    say(n > 0 ? "You moved. Same time; from here the " + body + " lines up " + Fmt.when(this, n, tz) + "."
-                              : "You moved. Same time; from here the " + body + " never lines up.");
+                    String kept = shotMs > 0 ? "You moved. The shot stays at " + Fmt.time(this, shotMs, tz) : "You moved. Same time";
+                    say(n > 0 ? kept + "; from here the " + body + " lines up " + Fmt.when(this, n, tz) + "."
+                              : kept + "; from here the " + body + " never lines up.");
                 }
                 if (retimeShot) {          // a point moved on Your shot: the new soonest moment
                     retimeShot = false;
@@ -3708,15 +3709,46 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
                 || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
         else if (fromSaved && flow.current() == Flow.SHOT) {
-            fromSaved = false;
-            flow.tool = Flow.HOME;
-            enterStep();
-            showTrip();
+            // 5.27 (owner: "updated the shot when I pressed back, which should be an option"): a shot opened from Saved or
+            // a trip and changed since (walked, moved, another moment) asks before leaving; nothing is written unasked
+            Trip.Line from = originShot();
+            if (from != null && !from.todo && savedShot() == null && you != null && subject != null) {
+                new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                        : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                        .setTitle("Keep the changes?")
+                        .setMessage("\"" + from.name + "\" has changed here. Replace it, save this as a new shot, or leave it as it was?")
+                        .setPositiveButton("Replace it", (d, w) -> {
+                            Trip.Line l = replaceShot(from);
+                            if (l != null) say("Replaced " + l.name);
+                            leaveShotForSaved();
+                        })
+                        .setNeutralButton("New shot", (d, w) -> {
+                            newShotTrip = from.trip;
+                            newShotCity = from.city;
+                            setOrigin(null);
+                            saveShot(true);
+                            newShotTrip = null;
+                            newShotCity = null;
+                            leaveShotForSaved();
+                        })
+                        .setNegativeButton("Leave it", (d, w) -> leaveShotForSaved())
+                        .show();
+                return;
+            }
+            leaveShotForSaved();
         }
         else {
             flow.back();
             enterStep();
         }
+    }
+
+    /** Back from Your shot opened in Saved or a trip: back there. */
+    private void leaveShotForSaved() {
+        fromSaved = false;
+        flow.tool = Flow.HOME;
+        enterStep();
+        showTrip();
     }
 
     // ---- Home and the steps of each tool ----
@@ -6993,7 +7025,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 3.23 (phase 3, B-01/B-02): the moon's answer is null until worked out, as the sun's is; the map draws first
             Astro.Found f = moonFirst ? foundMoon : foundSun;
             Astro.Hit h = f == null ? null : f.next;
-            String s = (moonFirst ? "Moon" : "Sun") + (h == null ? "" : " " + Fmt.time(MainActivity.this, h.timeMs, tz));
+            // 5.27 (owner: "the map shows the old time"): on Your shot the badge says the shot's own moment, the one the
+            // sheet says, not the soonest from where you stand now (they differ once you walked in the viewfinder)
+            long badgeMs = flow.current() == Flow.SHOT && shotMs > 0 ? shotMs : h == null ? 0 : h.timeMs;
+            String s = (moonFirst ? "Moon" : "Sun") + (badgeMs <= 0 ? "" : " " + Fmt.time(MainActivity.this, badgeMs, tz));
             // 5.1.6: over the subject's dot or name, the label goes beside the badge (under it sat on the scale)
             float lx = ex, ly = ey - 22 * k;
             float tx = mode == 0 ? b.x : a.x, ty = mode == 0 ? b.y : a.y;

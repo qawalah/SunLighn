@@ -1211,6 +1211,8 @@ final class Planner {
 
     /** Words for a failure: Covers' for the key and the service, the planner's own for the rest. */
     static String reason(Throwable e) {
+        for (Throwable c = e.getCause(); c != null && c != c.getCause(); c = c.getCause())   // 5.27: a dropped connection
+            if (c instanceof java.io.IOException) return "The connection to Claude dropped. Try again.";
         if (Covers.expected(e) && !(e instanceof java.io.IOException || e instanceof com.anthropic.errors.AnthropicIoException))
             return Covers.reason(e).replace(" It is tried again next time Saved opens.", " Try again in a while.");
         if (e instanceof java.io.IOException || e instanceof com.anthropic.errors.AnthropicIoException)

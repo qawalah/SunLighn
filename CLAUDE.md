@@ -805,6 +805,22 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.27.0 (2026-12-09)
+Owner, with Your shot of a trip's shot after walking in the viewfinder (the sheet "21 Dec · 16:48", the map "Sun 16:39"): "it
+updated the time (which I asked not to), and also updated the shot when I pressed back (which should be an option), and
+updated the planner, but the map shows the old time"; and a cover's "Error reading response … Software caused connection
+abort" shown at start. Claude's calls (not yet confirmed):
+- **Walking keeps the time** was already so in code since 5.23 (`ScreensTest.walkingATripShotKeepsItsTimeAndSavesNothing`
+  walks a planned trip shot and checks the time, Your shot's moment and the saved shot); what read as a new time was the map:
+  its badge said the soonest from the new spot. **On Your shot the map's badge says the shot's own moment**, as the sheet does.
+  The bar after walking names both: "You moved. The shot stays at 16:48; from here the sun lines up …".
+- **Back from a changed shot asks** (opened from Saved or a trip, then walked, moved or given another moment): **Keep the
+  changes?** Replace it, New shot (in the same trip), or Leave it (nothing written). Before, Back left it unsaved silently.
+- **A dropped connection is no crash**: an error whose cause is a network failure (the SDK wraps it as "Error reading
+  response") is not written to the crash log; covers say "The connection dropped… tried again next time Saved opens", the
+  planner "The connection to Claude dropped. Try again."
+- Not seen: the test report of 2026-12-09 (on the owner's PC, not reachable from this session).
+
 ## Decisions for 5.26.0 and the server 0.7 (2026-12-09)
 Owner, with a plan card (the line "A slim lattice tower beside a low red sun, seen across the Nile from the east bank" cut to
 one line and opened in a bubble) and Now (Now beside Look through the camera; "Pull up for the day" over the chart; the map at
