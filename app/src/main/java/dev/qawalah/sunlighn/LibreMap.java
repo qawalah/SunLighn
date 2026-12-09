@@ -49,6 +49,7 @@ final class LibreMap extends GeoMap {
     private final FrameLayout frame;
     private final View over;
     private MapLibreMap ml;
+    private Runnable pendingTap;            // 5.29: a tap waiting to be sure it is not a double tap
     private Look look;
     private boolean tilted;
     private String shadowJson = EMPTY;
@@ -130,9 +131,28 @@ final class LibreMap extends GeoMap {
 
         mv.getMapAsync(m -> {
             ml = m;
+            // 5.29 (phone audit of 5.26, 9): MapLibre says a click at the first tap of a double tap, so a double tap to
+            // zoom also placed the subject. The tap waits for the double tap's time, and a second tap or a gesture that
+            // moves the map drops it (osmdroid already waits: singleTapConfirmed).
             m.addOnMapClickListener(pt -> {
-                l.onTap(new GeoPoint(pt.getLatitude(), pt.getLongitude()));
+                if (pendingTap != null) {
+                    frame.removeCallbacks(pendingTap);
+                    pendingTap = null;
+                    return true;
+                }
+                final GeoPoint g = new GeoPoint(pt.getLatitude(), pt.getLongitude());
+                pendingTap = () -> {
+                    pendingTap = null;
+                    l.onTap(g);
+                };
+                frame.postDelayed(pendingTap, android.view.ViewConfiguration.getDoubleTapTimeout());
                 return true;
+            });
+            m.addOnCameraMoveStartedListener(reason -> {
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && pendingTap != null) {
+                    frame.removeCallbacks(pendingTap);
+                    pendingTap = null;
+                }
             });
             m.addOnMapLongClickListener(pt -> {
                 l.onHold(new GeoPoint(pt.getLatitude(), pt.getLongitude()));

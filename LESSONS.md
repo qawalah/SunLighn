@@ -405,3 +405,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   (`Buildings.ignored`), not with the screen that offers it. → DevStore
 - **A key that switches among three states names the one shown, not one of them** (2026-12-08). The viewfinder's "Both" key
   read "Both" whether both showed or not. → DevStore
+- **A once-only move of old data marks itself done when the app writes new data** (2026-12-09). 4.25's move of shots into
+  trips ran at the first opening of Saved on a fresh install, after the AI planner had made a trip, and pulled a shot saved by
+  itself into it. Anything the new code writes should mark the old move as not needed. → DevStore
+- **Scrolled content stops at the system bars; padding is not enough on a clear bar** (2026-12-09). A sheet padded for the
+  navigation bar still scrolled its words under it, and they read on the bar's keys on a phone with a clear bar. Use a margin
+  on the scroll view, top and bottom. → DevStore

@@ -128,9 +128,11 @@ final class PlannerScreen extends FrameLayout {
         int s = Ui.dp(getContext(), 16);
         // 4.25 (audit: Ask Claude and the form's note sat under the phone's Back / Home bar): the page ends above that
         // bar, which shows the page's own colour, so nothing scrolls under it
-        body.setPadding(s, insetTop + Ui.dp(getContext(), 12), s, Ui.dp(getContext(), 24));
+        // 5.29 (phone audit of 5.26, 8): and starts under the status bar, so nothing scrolls behind the clock
+        body.setPadding(s, Ui.dp(getContext(), 12), s, Ui.dp(getContext(), 24));
         FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) scroll.getLayoutParams();
-        if (sl != null && sl.bottomMargin != insetBottom) {
+        if (sl != null && (sl.bottomMargin != insetBottom || sl.topMargin != insetTop)) {
+            sl.topMargin = insetTop;
             sl.bottomMargin = insetBottom;
             scroll.setLayoutParams(sl);
         }

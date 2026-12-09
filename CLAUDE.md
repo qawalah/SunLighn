@@ -805,6 +805,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.29.0 (2026-12-09)
+The PC session's phone audit of 5.26.0 (Note 8, Ali in three rounds; `docs/ux-review-2026-12-09/REVIEW.md` on the branch
+`ux-review-2026-12-09`, the tracker's 5.26.0 column): no crash, every task passed, 12 findings. Claude's calls (not yet confirmed):
+- **Search hides the tip** (1): a mode's tip in the bar lay over the results; opening the search closes the bar, and a tip
+  waiting to show does not show over it.
+- **Saved fills in after signing in** (2): signing in or making an account brings the account's shots and trips down at once
+  (`MainActivity.syncSaved`), and Saved reloads its trips too, not only its shots (`Trip.reload`).
+- **Line up a street says one answer** (3): hidden by the buildings with a place along the street that sees it, Move along the
+  street is the only key (Line it up went from the head there); "No time in the coming year…" is not said when it does line up
+  behind what hides it; the head keeps its answer while the same line is worked out again (it flipped to "Working it out…").
+- **New trips** (5, 6): on a new phone the once-only move of 4.25 (`assignTrips`) ran at Saved's first opening and pulled a shot
+  saved by itself into a trip made after it (the bar said 6 shots, the book 7); a trip made by this app now marks the move done.
+  A trip whose days are set (New trip, Change the days) offers the shots saved by themselves on those days ("Add it").
+- **Nothing under the system bars** (7, 8): a sheet's body stops above the navigation bar (it scrolled under it: "Moon" read on
+  the bar); the AI planner's page starts under the status bar.
+- **A double tap only zooms** (9): on the 3D map a tap waits for the double tap's time, and is dropped when the map moves.
+- **The viewfinder's ruler says "Sun sets" / "Sun rises"** (10): "Sunset 17:32" there read against the card's "Sunset · 17:21"
+  (the side of the day).
+- **The server address** (12): closed with Back after a change, it says it was not changed.
+- Not done: 4 (the viewfinder's band names the lined-up moment and the line under the picture the time shown; as designed),
+  11 (New trip asks the name, then the days, in two steps), the three driver findings.
+
 ## Decisions for 5.28.0 (2026-12-09)
 Owner, with Home (the AI planner's big title and the small grey "Manual planner" marked): "The app currently has two major
 modes, manual and AI; that's not represented properly in the home screen, improve that; also the tutorials' location where

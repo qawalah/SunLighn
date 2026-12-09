@@ -418,6 +418,10 @@ final class Trip extends FrameLayout {
         t.days = Math.max(1, Math.min(MAX_DAYS, days));
         trips.add(t);
         saveTrips(c, trips, t.id);
+        // 5.29 (phone audit of 5.26, 6): on a new phone the once-only move of 4.25 (assignTrips) ran at Saved's first
+        // opening, after this trip was made, and pulled a shot saved by itself into it ("Trip saved: 6 shots", the book 7).
+        // A trip made by this app means there is nothing of before 4.25 to move.
+        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("trips_assigned", true).apply();
         return t;
     }
 
@@ -2288,6 +2292,14 @@ final class Trip extends FrameLayout {
     void reload() {
         lines.clear();
         lines.addAll(loadLines(getContext()));
+        trips.clear();                     // 5.29 (phone audit of 5.26, 2): the account's trips came down too
+        trips.addAll(loadTrips(getContext()));
+        String keep = cur != null ? cur.id : prefs.getString("trip_pick", "");
+        cur = picked(trips, keep);
+        if (cur != null) {
+            startDay = cur.start;
+            days = cur.days;
+        }
         compute();
         renderSoon();
     }
@@ -2332,6 +2344,7 @@ final class Trip extends FrameLayout {
                 startDay = start;
                 days = Math.max(1, Math.min(MAX_DAYS, (int) Math.round((b.getTimeInMillis() - start) / 86_400_000.0) + 1));
                 changed();
+                offerLoose();
             }, e.get(Calendar.YEAR), e.get(Calendar.MONTH), e.get(Calendar.DAY_OF_MONTH));
             last.setTitle("Last day");
             last.getDatePicker().setMinDate(start);
@@ -2340,6 +2353,29 @@ final class Trip extends FrameLayout {
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
         first.setTitle("First day");
         first.show();
+    }
+
+    /**
+     * 5.29 (phone audit of 5.26, 5): a shot joins a trip only when it is saved (4.28.4), so a trip made, or given new days,
+     * after its shots were saved said "No shot on these days yet" with no way to add them. Now it offers the shots saved by
+     * themselves (in no trip) on its days.
+     */
+    private void offerLoose() {
+        if (cur == null) return;
+        final List<Line> loose = new ArrayList<>();
+        long end = startDay + days * 86_400_000L;
+        for (Line l : lines) if (l.trip == null && !l.todo && l.timeMs >= startDay && l.timeMs < end) loose.add(l);
+        if (loose.isEmpty()) return;
+        String n = loose.size() == 1 ? "1 shot you saved by itself is" : loose.size() + " shots you saved by themselves are";
+        new android.app.AlertDialog.Builder(getContext(), p.night
+                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Add them to " + shownName(cur.name) + "?")
+                .setMessage(n + " on these days" + (loose.size() == 1 ? ": " + loose.get(0).name + "." : "."))
+                .setPositiveButton(loose.size() == 1 ? "Add it" : "Add them", (d, i) -> {
+                    for (Line l : loose) l.trip = cur.id;
+                    changed();
+                })
+                .setNegativeButton("Not now", null).show();
     }
 
     /** Name a new trip (null) or rename one; Delete for a trip when there are others. */
@@ -2367,6 +2403,7 @@ final class Trip extends FrameLayout {
                         nt.name = n.isEmpty() ? "Trip " + (trips.size() + 1) : n;
                         nt.start = midnight(System.currentTimeMillis()).getTimeInMillis();
                         nt.days = 3;
+                        prefs.edit().putBoolean("trips_assigned", true).apply();   // 5.29: see addTrip
                         save();                          // the trip shown keeps its days
                         trips.add(nt);
                         cur = nt;

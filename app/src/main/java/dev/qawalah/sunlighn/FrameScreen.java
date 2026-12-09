@@ -1032,7 +1032,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             for (int guard = 0; guard < 8; guard++) {
                 t = Astro.bodyPasses(false, lat, lon, -0.833, k == 1, t);
                 if (t < 0 || t > to) break;
-                marks.add(new TimeRuler.Mark(t, k == 1 ? "Sunset" : "Sunrise", 0xFFD8D5CE));
+                // 5.29 (phone audit of 5.26, 10): "Sunset 17:32" here and "Sunset · 17:21" on the shot's card read as two
+                // sunsets; the card's word is the side of the day, so the ruler names the sun's own going down
+                marks.add(new TimeRuler.Mark(t, k == 1 ? "Sun sets" : "Sun rises", 0xFFD8D5CE));
                 t += 3600000L;
             }
         }

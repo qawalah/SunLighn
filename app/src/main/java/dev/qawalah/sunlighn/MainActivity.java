@@ -1525,6 +1525,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // ---- the sheet: the first steps, where to stand, or the answer ----
 
+    private String lastHeadKey, lastHeadline, lastHeadSub;   // 5.29: the head kept while the same line is worked out again
+
     private void refresh() {
         generation++; // anything still being worked out is now out of date
         foundSun = foundMoon = null;
@@ -2269,8 +2271,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     + (until.isEmpty() ? "" : " · " + until);
             badge = badge(firstMoon, Astro.isLow(first, firstMoon), first.lit, first.timeMs);
         } else if (found == null) {
-            headline = "Working it out…";
-            sub = lineWords;
+            // 5.29 (phone audit of 5.26, 3): the grounds, the land or the buildings coming in work the answer out again;
+            // the head keeps what it said for this same line meanwhile, instead of flipping to "Working it out…"
+            boolean same = headKey().equals(lastHeadKey) && lastHeadline != null;
+            headline = same ? lastHeadline : "Working it out…";
+            sub = same ? lastHeadSub : lineWords;
             badge = badge(firstMoon, false, 1, 0);
         } else if (noneThatWay) {
             headline = "Not " + LINE_SITS_WORDS[lineSits] + " this year";
@@ -2293,6 +2298,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     + Fmt.when(this, otherSideMs, tz) + "."
                     : "The " + bodyName + " never crosses this line. The closest it comes is in the list below.";
             badge = badge(firstMoon, false, 1, 0);
+        }
+        if (found != null && first == null) {
+            lastHeadKey = headKey();
+            lastHeadline = headline;
+            lastHeadSub = sub;
+        } else if (first != null) {
+            lastHeadKey = null;
         }
         boolean chart = tab == 1 && first != null;
         // 3.19.4 (owner: the Day chart leaves the map too small, the card is too tall): the map keeps more of the screen
@@ -2335,6 +2347,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // the head is the one line above
         } else if (noneThatWay) {
             // nothing to see: the list below offers the other choices
+        } else if (first == null && found != null && found.hidden && alongFix(bodyName) != null) {
+            // 5.29 (phone audit of 5.26, 3): hidden by the buildings, and a place along the street sees it: that is the one
+            // answer (its key is under the slider). Line it up would move you off the street for the same buildings.
         } else if (first == null && found != null && near != null) {
             // "Never" comes with the way on as the main key, not a greyed "Use the soonest" (audit 3.2.2)
             TextView fix = Ui.button(this, p, "Line it up", true);
@@ -2527,6 +2542,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         body.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         if (fnd == null) {
             // 5.1.5 (critique: "Working it out…" over "No time in the coming year…"): nothing is said before the answer
+        } else if (real.isEmpty() && fnd.hidden) {
+            // 5.29 (phone audit of 5.26, 3): it does line up, behind what hides it; "no time" said the opposite of the note below
         } else if (real.isEmpty()) {
             body.addView(note(Ui.Icon.CHART, "No time in the coming year puts the " + bn + " on this line above the horizon.")
                     .color(p.text).size(12.5f, 500), top(4));
@@ -2597,16 +2614,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             body.addView(note(Ui.Icon.CUBE, words), top(6));
             return;
         }
-        if (rawLine == null) return;
-        // Every time is hidden from here: the first that some point along the street sees, and the nearest such point
-        for (Astro.Hit h : rawLine.all) {
-            if (!sitsRight(h)) continue;
-            java.util.List<double[]> clear = Street.clear(off, hide, h.alt);
-            double s0 = Street.nearest(clear);
-            if (Double.isNaN(s0) || Math.abs(s0) < 5) continue;
-            int idx = 0;
-            for (int i = 0; i < off.length; i++) if (Math.abs(off[i] - s0) < Math.abs(off[idx] - s0)) idx = i;
-            final double[] go = at[idx];
+        AlongFix fix = alongFix(off, hide, at);
+        if (fix != null) {
+            final double[] go = fix.go;
+            final Astro.Hit h = fix.hit;
+            final double s0 = fix.s0;
             body.addView(note(Ui.Icon.CUBE, "Standing " + Fmt.distance(Math.max(0, length - s0)) + " from the far end (you are "
                     + Fmt.distance(length) + " from it), the " + bn + " clears the buildings: "
                     + Fmt.when(this, h.timeMs, tz) + ", " + String.format(Locale.US, "%.1f°\u00A0up", h.alt) + ".").color(p.text), top(8));
@@ -2616,8 +2628,62 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             body.addView(move, top(8));
             return;
         }
+        if (rawLine == null) return;
         body.addView(note(Ui.Icon.WARNING, "Nowhere along this street does the " + bn + " clear the buildings in the coming year.")
                 .color(p.bad), top(6));
+    }
+
+    /** Where along the street a time hidden from You is seen: the place, the time, and its offset along the street. */
+    private static final class AlongFix {
+        final double[] go;
+        final Astro.Hit hit;
+        final double s0;
+
+        AlongFix(double[] go, Astro.Hit hit, double s0) {
+            this.go = go;
+            this.hit = hit;
+            this.s0 = s0;
+        }
+    }
+
+    private AlongFix alongFix(double[] off, double[] hide, double[][] at) {
+        if (rawLine == null) return null;
+        // Every time is hidden from here: the first that some point along the street sees, and the nearest such point
+        for (Astro.Hit h : rawLine.all) {
+            if (!sitsRight(h)) continue;
+            java.util.List<double[]> clear = Street.clear(off, hide, h.alt);
+            double s0 = Street.nearest(clear);
+            if (Double.isNaN(s0) || Math.abs(s0) < 5) continue;
+            int idx = 0;
+            for (int i = 0; i < off.length; i++) if (Math.abs(off[i] - s0) < Math.abs(off[idx] - s0)) idx = i;
+            return new AlongFix(at[idx], h, s0);
+        }
+        return null;
+    }
+
+    /** The same as addAlongStreet's search, for the head: is there a place along the street that sees a hidden time? */
+    private AlongFix alongFix(String bn) {
+        if (you == null || subject == null || !Buildings.on(this) || rawLine == null) return null;
+        Buildings.Area a = Buildings.get(this, you.getLatitude(), you.getLongitude(), lineBearing());
+        if (a == null) return null;
+        double length = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
+        double[] off = mode == 0 ? Street.offsets(Street.BEHIND, Math.max(0, Math.min(length, Buildings.NEAR) - Street.STEP))
+                : Street.offsets(Math.min(Buildings.NEAR, 600), Math.min(length - Street.STEP, Street.BEHIND));
+        double toFar = Astro.bearing(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
+        double land = Math.max(landHorizon(), mode == 0 ? hiddenBelow() : -90);
+        double[] hide = new double[off.length];
+        double[][] at = new double[off.length][];
+        for (int i = 0; i < off.length; i++) {
+            at[i] = Astro.destination(you.getLatitude(), you.getLongitude(), toFar, off[i]);
+            Buildings.Hit h = Buildings.horizon(a, at[i][0], at[i][1], lineBearing(), subject.getLatitude(), subject.getLongitude());
+            hide[i] = Math.max(land, h == null ? -90 : h.alt);
+        }
+        return alongFix(off, hide, at);
+    }
+
+    private String headKey() {
+        return you == null || subject == null ? "" : you.getLatitude() + "," + you.getLongitude() + "," + subject.getLatitude()
+                + "," + subject.getLongitude() + "," + mode + "," + flow.moon + "," + lineSits + "," + lineLo + "," + lineHi;
     }
 
     /** You moves along the street (the same line), with Undo; the times are worked out again. */
@@ -3211,6 +3277,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         search = new SearchScreen(this, p, this, asYou, !asYou && flow.tool == Flow.LINE);
         search.setInsets(insetTop, insetBottom);
         root.addView(search, new FrameLayout.LayoutParams(-1, -1));
+        // 5.29 (phone audit of 5.26, 1): the mode's tip lay over the results, Amman Citadel under it; it goes
+        if (snack != null) {
+            snack.removeCallbacks(hideSnack);
+            hideSnack.run();
+        }
     }
 
     /** AR (3.5): the camera, asked for once at the first AR press; refused, the drawn sky stays. */
@@ -3615,7 +3686,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String tip = tipText(kind);
         Runnable guide = () -> showTutorial(kind, isMode(kind));
         root.post(() -> {
-            if (tutorial != null) return;
+            if (tutorial != null || search != null) return;
             boolean loc = false;
             if (askLoc) {
                 prefs.edit().putBoolean("asked_location", true).apply();
@@ -6669,6 +6740,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** Shots or trips came from the account (5.18): Saved, if it is open, shows them (and saves nothing stale over them). */
     private void savedCameIn() {
         if (trip != null) trip.reload();
+    }
+
+    /** 5.29: signed in or the account made: the account's shots and trips come down at once. */
+    void syncSaved() {
+        Social.sync(this, this::savedCameIn);
     }
 
     @Override protected void onPause() {

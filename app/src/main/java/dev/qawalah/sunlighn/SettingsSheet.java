@@ -382,7 +382,12 @@ final class SettingsSheet extends FrameLayout {
                     .setPositiveButton("Save", (d, i) -> {
                         Social.setBase(c, f.getText().toString());
                         build();
-                    }).setNegativeButton("Cancel", null).show();
+                    }).setNegativeButton("Cancel", null)
+                    // 5.29 (phone audit of 5.26, 12): Back closed it in silence; a changed address left unsaved says so
+                    .setOnCancelListener(d -> {
+                        if (!f.getText().toString().trim().equals(Social.base(c)))
+                            android.widget.Toast.makeText(c, "The server address was not changed.", android.widget.Toast.LENGTH_SHORT).show();
+                    }).show();
         });
         card.addView(srv, full(8));
         if (Social.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
@@ -462,6 +467,9 @@ final class SettingsSheet extends FrameLayout {
                 dlg.dismiss();
                 if (extra != null) showRecovery(c, extra);
                 build();
+                // 5.29 (phone audit of 5.26, 2): the account's shots and trips come down now, and Saved shows them as they
+                // come (they waited for the next start)
+                if (c instanceof MainActivity) ((MainActivity) c).syncSaved();
             });
             if (recover) Social.recover(c, n, pw, done);
             else Social.signUp(c, n, pw, mail.getText().toString(), done);

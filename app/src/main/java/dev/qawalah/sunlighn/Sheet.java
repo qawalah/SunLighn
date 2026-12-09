@@ -182,7 +182,14 @@ final class Sheet extends LinearLayout {
                 more.setLayoutParams(ml);
             }
         }
-        body.setPadding(Ui.dp(getContext(), 16), 0, Ui.dp(getContext(), 16), insetBottom + Ui.dp(getContext(), 16));
+        // 5.29 (phone audit of 5.26, 7): the body scrolled under a clear navigation bar, its words read on the bar's keys
+        // ("Moon" sat at the foot). The scroll now stops above the bar; the sheet's paper still runs under it.
+        body.setPadding(Ui.dp(getContext(), 16), 0, Ui.dp(getContext(), 16), Ui.dp(getContext(), 16));
+        LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
+        if (sl != null && sl.bottomMargin != insetBottom) {
+            sl.bottomMargin = insetBottom;
+            scroll.setLayoutParams(sl);
+        }
     }
 
     /** A sheet that can be pulled has the three heights; one that cannot is as tall as its words. */
@@ -238,7 +245,7 @@ final class Sheet extends LinearLayout {
         if (head.getHeight() == 0) peek = Math.round(120 * k) + insetBottom;
         if (s == PEEK) return peek;
         // 3.11 (owner crossed out the empty space under Your shot's keys): never taller than what the sheet holds
-        int content = Math.round(24 * k) + head.getHeight() + body.getHeight();
+        int content = Math.round(24 * k) + head.getHeight() + body.getHeight() + insetBottom;   // 5.29: the bar is a margin now
         int full = Math.max(peek, screen() - insetTop - Math.round(84 * k));
         if (head.getHeight() > 0 && body.getHeight() > 0) full = Math.max(peek, Math.min(full, content));
         if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)

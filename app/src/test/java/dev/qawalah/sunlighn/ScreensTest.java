@@ -2,6 +2,7 @@ package dev.qawalah.sunlighn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -180,6 +181,47 @@ public class ScreensTest {
         assertNull("kept in Shots, in no trip", kept.trip);
         assertFalse("the other trip on the same days does not take it", Trip.holds(b, kept));
         assertEquals(1, Trip.loadTrips(app).size());
+    }
+
+    /** 5.29 (phone audit of 5.26, 5 and 6): a trip made later takes no shot by itself, and offers the shots on its days. */
+    @Test public void aNewTripOffersTheShotsOnItsDays() throws Exception {
+        fresh(null, null, null);
+        Context app = RuntimeEnvironment.getApplication();
+        Trip.Line one = new Trip.Line("Citadel", "Citadel", 31.95, 35.93, 31.954, 35.934, 0);
+        one.city = "Amman";
+        one.timeMs = System.currentTimeMillis() + 86_400_000L;
+        Trip.saveLines(app, new java.util.ArrayList<>(java.util.Collections.singletonList(one)));
+        Trip.TripDef t = Trip.addTrip(app, "Amman", System.currentTimeMillis(), 3);
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).putString("trip_pick", t.id).commit();
+        click(byDescription("Saved"));
+        idle();
+        assertNull("a new phone's first Saved pulls no shot into a trip made after it", Trip.loadLines(app).get(0).trip);
+        Trip trip = (Trip) ofType(root(), Trip.class);
+        java.lang.reflect.Method offer = Trip.class.getDeclaredMethod("offerLoose");
+        offer.setAccessible(true);
+        offer.invoke(trip);
+        idle();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull("the shot on the trip's days is offered", d);
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        assertEquals("Add it puts it in the trip", t.id, Trip.loadLines(app).get(0).trip);
+    }
+
+    /** 5.29 (phone audit of 5.26, 1): a tip in the bar never lies over the search's results. */
+    @Test public void searchHidesTheTip() throws Exception {
+        fresh(null, null, null);
+        click(byDescription("Find the spot"));
+        idle();
+        java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class);
+        say.setAccessible(true);
+        say.invoke(act, "Tip: tap or search your subject.");
+        java.lang.reflect.Field sf = MainActivity.class.getDeclaredField("snack");
+        sf.setAccessible(true);
+        assertEquals(View.VISIBLE, ((View) sf.get(act)).getVisibility());
+        click(byDescription("Search a place"));
+        idle();
+        assertNotEquals("the tip goes when the search opens", View.VISIBLE, ((View) sf.get(act)).getVisibility());
     }
 
     /** 4.27.3 (owner, the Seville book: "title is not inline"): the trip's name sits in the cover, left of the skyline. */
