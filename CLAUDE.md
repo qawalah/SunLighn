@@ -44,7 +44,7 @@ Now since 3.24.0 (owner, 2026-11-22: each tool starts from something else).
 
 **The route (3.0; three tools and Now since 3.24).** The app opens on **Home** (`HomeScreen.java`, the **Plan** tab since 4.1;
 the tabs Saved, Now, **Plan** (the middle one, the main one, since 4.8), People, Settings at the foot, `TabBar`): Sun / Moon (each with its
-icon), the **AI planner** first (4.8), then three tools under **Manual planner** (Now a tab since 4.1), simplest first, each a row card with its name and one line of words on the left and its icon on the
+icon), the **AI planner** first (4.8), then three tools under **Manual planner** (two sections of the same weight since 5.27, the tools standing in under their heading, How it works and Which mode? at their foot; Now a tab since 4.1), simplest first, each a row card with its name and one line of words on the left and its icon on the
 right (Now a mode card like the rest since 3.24.2, owner), then a Continue card for the tool left unfinished, then How it
 works and **Which mode?**, all on one screen (3.3, owner's sketch; was
 icon in the middle, 3.1). Each tool is a few steps (`Flow.java`: tool, body, step; Back walks back). Every tool ends on
@@ -330,7 +330,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
-| A row card: name and words on the left, icon on the right | Starts a mode | Home (AI planner; then, under Manual planner, Line up a street, Find the spot, Build the shot) |
+| A row card: name and words on the left, icon on the right | Starts a mode | Home (AI planner, its name as large as the Manual planner's heading, 5.27; then, standing in under Manual planner, Line up a street, Find the spot, Build the shot) |
 | A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
@@ -804,6 +804,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 5.27.0 (2026-12-09)
+Owner, with Home (the AI planner's big title and the small grey "Manual planner" marked): "The app currently has two major
+modes, manual and AI; that's not represented properly in the home screen, improve that; also the tutorials' location where
+they are now is not clear that it's only for manual. Next, after implementing the changes, will be the tutorial content update
+in another session". Claude's calls (not yet confirmed):
+- **Two sections of the same weight** (`HomeScreen.addManual`, `headTool`, `nestedTool`): under the ask box, each mode under a
+  firm rule with its name at the same size (22 sp, 20 on a wide Home): **AI planner** (one tap, as before, its icon beside it)
+  and **Manual planner** (a heading with one line, "You pick the subject and the light, step by step."), over its three tools.
+- **The tools stand in under their heading**, from a rule down their side, their names a step smaller (17 sp; 16 with
+  Continue showing), so they read as the Manual planner's contents.
+- **How it works and Which mode? are at the foot of the manual tools**, inside that rule (they were on the Manual planner
+  heading's row at the right, read as the whole app's). Their words and the guides' cards are unchanged; the next session
+  updates the tutorial content (and may rename them).
+- With Continue showing on a phone the manual heading's line is left out and the rows sit closer, so Continue still fits above
+  the tabs (`ToolsTest.homeHasThreeToolsAndNow`). On a wide Home the AI planner is in the left column, the Manual planner
+  with its tools and help in the right.
 
 ## Decisions for 5.26.0 and the server 0.7 (2026-12-09)
 Owner, with a plan card (the line "A slim lattice tower beside a low red sun, seen across the Nile from the east bank" cut to

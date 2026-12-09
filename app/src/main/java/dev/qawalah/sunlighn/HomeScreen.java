@@ -209,23 +209,17 @@ final class HomeScreen extends FrameLayout {
         // the navigation bar in Pocket map and Appliance too
         boolean tight = continueText != null;
         compact = tight;                    // 4.2: four cards (with the AI planner) and Continue still fit one screen
-        int g = tight ? 6 : 12;
         // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
         // three tools under their own heading. (4.1: Now is a tab of its own.)
+        // 5.27 (owner: "the app has two major modes, manual and AI; that's not represented properly in the home screen,
+        // and the tutorials' place is not clear that it's only for manual"): two sections of the same weight, each under
+        // a firm rule with its name large: the AI planner (one tap), and the Manual planner over its three tools, which
+        // stand in from a rule down their side as its contents, How it works and Which mode? at their foot
+        headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
-        // 5.1.6 (critique: How it works and Which mode? ran under the tab bar; the heading in spaced capitals): the heading
-        // in sentence case, and the two links on its row, where the modes they explain begin
-        TextView manual = Ui.text(getContext(), "Manual planner", 14, 600, p.muted);
-        manual.setSingleLine(true);
-        manual.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout manualRow = new LinearLayout(getContext());
-        manualRow.setGravity(Gravity.CENTER_VERTICAL);
-        manualRow.addView(manual, new LinearLayout.LayoutParams(0, -2, 1f));
-        manualRow.addView(links(true));
-        target.addView(manualRow, top(tight ? 0 : 8));
-        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", tight ? 2 : 4);
-        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", g);
-        addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", g);
+        headTool = false;
+        addManual(tight, "When the " + b + " lines up a street.", "Every spot and day for your subject.",
+                "Place the " + b + " in the picture exactly.");
         // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
         // meant for Build the shot landed on Continue: Line up a street)
         addContinue(tight);
@@ -296,16 +290,13 @@ final class HomeScreen extends FrameLayout {
         left.addView(askBox(), top(12));
         compact = true;
         firstRule = true;
+        headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", 6);
-        left.addView(links(false), top(4));
+        headTool = false;
 
         target = right;
-        TextView manual = Ui.text(c, "Manual planner", 14, 600, p.muted);
-        // 5.1.6: sentence case in every design (spaced capitals were the critique's minor)
-        right.addView(manual, top(14));
-        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, "When the " + b + " lines up a street.", 2);
-        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Every spot and day for your subject.", 6);
-        addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, "Place the " + b + " in the picture exactly.", 6);
+        addManual(true, "When the " + b + " lines up a street.", "Every spot and day for your subject.",
+                "Place the " + b + " in the picture exactly.");
         addContinue(true);
         target = content;
         wideOneLine = false;
@@ -327,12 +318,65 @@ final class HomeScreen extends FrameLayout {
     /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */
     private boolean wideOneLine;
 
+    /** 5.27: a mode's row as a section's head (the AI planner): its name as large as the Manual planner's. */
+    private boolean headTool;
+    /** 5.27: a manual tool, standing in under the Manual planner's head: its name a step smaller. */
+    private boolean nestedTool;
+
+    /**
+     * 5.27: the Manual planner as a section: a firm rule, its name as large as the AI planner's and one line of what it
+     * is; then its three tools standing in from a rule down their side, and How it works and Which mode? at their foot,
+     * inside the section, so they read as the manual tools' help.
+     */
+    private void addManual(boolean tight, String line, String find, String build) {
+        Context c = getContext();
+        boolean firm = p.pocketLike();
+        View rule = new View(c);
+        rule.setBackgroundColor(firm ? p.text : p.line);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, firm ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1)));
+        rl.topMargin = Ui.dp(c, tight ? 6 : 20);
+        target.addView(rule, rl);
+        TextView name = Ui.text(c, "Manual planner", headSize(), 700, p.text);
+        name.setLetterSpacing(-0.01f);
+        if (android.os.Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
+        target.addView(name, top(tight ? 4 : 9));
+        // with Continue showing on a phone, the head alone, so the section and Continue fit above the tabs
+        if (!tight || wideOneLine) {
+            TextView what = Ui.text(c, "You pick the subject and the light, step by step.", 13.5f, 400, p.muted);
+            what.setMaxLines(wideOneLine ? 1 : 2);
+            what.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            target.addView(what, top(3));
+        }
+        // the tools, standing in from a rule down their side
+        LinearLayout side = new LinearLayout(c);
+        View bar = new View(c);
+        bar.setBackgroundColor(p.line);
+        side.addView(bar, new LinearLayout.LayoutParams(Math.max(2, Ui.dp(c, 2)), -1));
+        LinearLayout group = new LinearLayout(c);
+        group.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, -2, 1f);
+        gl.setMarginStart(Ui.dp(c, 14));
+        side.addView(group, gl);
+        target.addView(side, top(tight ? 2 : 8));
+        LinearLayout outer = target;
+        target = group;
+        nestedTool = true;
+        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, line, -4);
+        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, find, 0);
+        addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, build, 0);
+        nestedTool = false;
+        group.addView(links(true, tight));
+        target = outer;
+    }
+
+    private float headSize() { return wideOneLine ? 20 : 22; }
+
     /** How it works (the short overview) and Which mode? (what each gives), side by side. */
-    private View links(boolean tight) {
+    private View links(boolean tight, boolean tighter) {
         Context c = getContext();
         LinearLayout links = new LinearLayout(c);
         TextView help = Ui.text(c, "How it works", 15, 600, p.accent);
-        int lp = Ui.dp(c, tight ? 9 : 12);
+        int lp = Ui.dp(c, tighter ? 6 : tight ? 9 : 12);
         help.setPadding(0, lp, Ui.dp(c, 24), lp);
         help.setClickable(true);
         help.setOnClickListener(v -> host.showHelp());
@@ -609,6 +653,7 @@ final class HomeScreen extends FrameLayout {
     private void addRuledTool(int tool, Ui.Icon icon, String words, int gap) {
         Context c = getContext();
         if (tool == Flow.LINE || tool == Flow.PLAN) firstRule = true;   // 4.8: the AI planner, then the manual tools
+        if (nestedTool) firstRule = false;   // 5.27: the manual tools stand under their section's head, no rule of their own
         if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
             View rule = new View(c);
             boolean firm = p.pocketLike();
@@ -621,11 +666,13 @@ final class HomeScreen extends FrameLayout {
         firstRule = false;
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(c, compact ? 6 : 9), 0, Ui.dp(c, compact ? 6 : 9));        // 3.24: four modes and Continue on one screen
+        int rp = nestedTool && compact ? 4 : compact ? 6 : 9;
+        row.setPadding(0, Ui.dp(c, rp), 0, Ui.dp(c, rp));        // 3.24: four modes and Continue on one screen
         row.setClickable(true);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.text(c, Flow.toolName(tool), 19, 600, p.text);
+        TextView name = Ui.text(c, Flow.toolName(tool), headTool ? headSize() : nestedTool ? (compact ? 16 : 17) : 19,
+                headTool ? 700 : 600, p.text);
         name.setLetterSpacing(-0.01f);
         text.addView(name);
         TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
@@ -644,8 +691,9 @@ final class HomeScreen extends FrameLayout {
             android.graphics.drawable.GradientDrawable g = Ui.shape(c, p.panel, p.line, 99, false);
             g.setStroke(Math.max(1, Ui.dp(c, 1.5f)), p.line);
             key.setBackground(g);
-            key.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30), Gravity.CENTER));
-            row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56)));
+            boolean small = nestedTool && compact;      // 5.27: the manual tools a little smaller, so Continue still fits
+            key.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, small ? 26 : 30), Ui.dp(c, small ? 26 : 30), Gravity.CENTER));
+            row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, small ? 46 : 56), Ui.dp(c, small ? 46 : 56)));
         } else {
             row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46)));
         }
