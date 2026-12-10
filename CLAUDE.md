@@ -805,6 +805,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.31.0 (2026-12-10)
+Owner, with Which mode? on the phone (four lines cut with "…"): "Each mode needs a full page, the summary has text cutoff;
+rephrase all, put in bold what you give and what you get; for Now, instead of you give nothing, explain it takes your current
+location and time". Claude's calls (not yet confirmed):
+- **Which mode? is four cards** (`Tutorial.choose`), one a mode: its own picture (the street, the spots, the viewfinder, the
+  sun's day), its icon, "Which mode?" small over its name, one line on what it is for, then a panel of two sentences that
+  wrap and are never cut (`Page.trade`, `tradePanel`), each led in bold in the accent: **You give** / **You get**; Now's is
+  **It takes** your location and the time now. `ChooseGuideTest` draws them to `app/build/screens/which-mode.png` and
+  checks no line ends in "…".
+
 ## Decisions for 5.30.0 (2026-12-09)
 Owner, asked what in the 5.26.0 phone audit still made the app harder than it needs to be (five small things): "Sure".
 Claude's calls (not yet confirmed):

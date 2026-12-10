@@ -81,6 +81,15 @@ final class Tutorial extends FrameLayout {
         final String[] notes;
         Ui.Icon[] keys;                // the keys a picture shows (A_SHOT, A_KEYS)
         String[] keyNames;
+        String kicker;                 // a small line over the title (Which mode?'s cards)
+        String[] trade;                // 5.31: what you give and what you get, each a lead in bold and the rest (wraps)
+
+        /** 5.31 (owner): a mode's card says what you give and what you get, whole, the leads in bold. */
+        Page trade(String kicker, String giveLead, String give, String getLead, String get) {
+            this.kicker = kicker;
+            this.trade = new String[]{giveLead, give, getLead, get};
+            return this;
+        }
 
         Page(String title, Ui.Icon tool, int art, String body, Object... notes) {
             this.title = title;
@@ -161,16 +170,27 @@ final class Tutorial extends FrameLayout {
         };
     }
 
-    /** Which mode? What you give each one, and what it gives back. */
+    /** Which mode? One card a mode (owner, 5.31: "each mode needs a full page"): its picture, what it is for, and what you
+     *  give and what you get back, said whole. */
     private static Page[] choose() {
+        String k = "Which mode?";
         return new Page[]{
-                new Page("Which mode?", null, A_KEYS, "What you give, and what you get back.",
-                        Ui.Icon.TOOL_LINE, "Line up a street. You give a street. You get the times the sun lines up with it.",
-                        Ui.Icon.TOOL_FIND, "Find the spot. You give a subject and how high the sun is. You get every place and day.",
-                        Ui.Icon.TOOL_BUILD, "Build the shot. You give the picture you want. You get the place and the time.",
-                        Ui.Icon.NOW, "Now. You give nothing. You get the sun and the shadows where you are.")
-                        .keys(new Ui.Icon[]{Ui.Icon.TOOL_LINE, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.NOW},
-                                new String[]{"Street", "Spot", "Picture", "Now"}),
+                new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
+                        "For a street with the sun at its end.")
+                        .trade(k, "You give", " the street: its far end, and where you stand.",
+                                "You get", " every day and time the sun sits right down it."),
+                new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
+                        "For a subject, with the sun just so.")
+                        .trade(k, "You give", " your subject, and where the sun should sit on it.",
+                                "You get", " every place to stand, and every day it works."),
+                new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
+                        "For a picture you already have in mind.")
+                        .trade(k, "You give", " the picture: drag the sun next to your subject.",
+                                "You get", " where to stand, and when."),
+                new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
+                        "For the light around you today.")
+                        .trade(k, "It takes", " your location and the time now. Change either to look ahead.",
+                                "You get", " the sun and moon on their paths, and the shadows around you."),
         };
     }
 
@@ -410,16 +430,24 @@ final class Tutorial extends FrameLayout {
                 dl.topMargin = Ui.dp(c, 14);
                 card.addView(disc, dl);
             }
+            if (pg.kicker != null) {
+                TextView kick = Ui.text(c, pg.kicker, big ? 15 : 13, false, p.muted);
+                kick.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+                kl.topMargin = Ui.dp(c, 12);
+                card.addView(kick, kl);
+            }
             TextView title = Ui.text(c, pg.title, (kind == Kind.INTRO ? 28 : 26) + (big ? 6 : 0), true, p.text);
             title.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-            tl.topMargin = Ui.dp(c, 12);
+            tl.topMargin = Ui.dp(c, pg.kicker != null ? 2 : 12);
             card.addView(title, tl);
             TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
             body.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
             bl.topMargin = Ui.dp(c, 8);
             card.addView(body, bl);
+            if (pg.trade != null) card.addView(tradePanel(c, pg.trade, big), tradeParams(c));
             for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
                 LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
                 nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
@@ -492,6 +520,39 @@ final class Tutorial extends FrameLayout {
             for (int i = 0; i < getChildCount(); i++) getChildAt(i).getLayoutParams().width = page;
             super.onMeasure(MeasureSpec.makeMeasureSpec(page * getChildCount(), MeasureSpec.EXACTLY), hSpec);
         }
+    }
+
+    /** What you give and what you get: two sentences on a bordered panel, each led in bold, never cut. */
+    private View tradePanel(Context c, String[] t, boolean big) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        int pad = Ui.dp(c, 16);
+        box.setPadding(pad, Ui.dp(c, 4), pad, Ui.dp(c, 4));
+        for (int i = 0; i < 2; i++) {
+            if (i == 1) {
+                View rule = new View(c);
+                rule.setBackgroundColor(p.line);
+                box.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+            }
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(t[2 * i]);
+            if (android.os.Build.VERSION.SDK_INT >= 28) sb.setSpan(new android.text.style.TypefaceSpan(Ui.font(c, 700)), 0, sb.length(), 0);
+            else sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(p.accent), 0, sb.length(), 0);
+            sb.append(t[2 * i + 1]);
+            TextView line = Ui.text(c, "", big ? 18 : 16, false, p.text);
+            line.setText(sb);
+            line.setLineSpacing(Ui.dp(c, 2), 1f);
+            line.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 12));
+            box.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        }
+        return box;
+    }
+
+    private static LinearLayout.LayoutParams tradeParams(Context c) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(c, 20);
+        return lp;
     }
 
     private void showPage(int i) {
