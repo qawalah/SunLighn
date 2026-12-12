@@ -230,7 +230,7 @@ public class SweepTest {
     /** Line up a street: Back at every step goes one step back; a restart at every step stays on it. */
     @Test public void lineUpBackAndRestartAtEveryStep() throws Exception {
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
         recreate();
         assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 4"));
@@ -276,7 +276,7 @@ public class SweepTest {
     /** Build the shot: the same, with the compose view and its settings open. */
     @Test public void buildBackAndRestartAtEveryStep() throws Exception {
         launch(clean().putBoolean("drone", true), null, null, null);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
         recreate();
         assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 3"));
@@ -437,7 +437,7 @@ public class SweepTest {
 
     @Test public void doubleTapNextMovesOneStep() throws Exception {
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         doubleTap(find("Next"));
@@ -528,7 +528,7 @@ public class SweepTest {
         Heights.enabled = true;
         Buildings.enabled = true;
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -551,7 +551,7 @@ public class SweepTest {
         assertBackLeaves("no network, Line up a street");
 
         launch(null, null, null);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -571,7 +571,7 @@ public class SweepTest {
     @Test public void searchWithNoNetworkSaysSo() throws Exception {
         networkFails();
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         click(byDescription("Search a place"));
         TextView field = (TextView) byDescription("Search for a place");
         field.setText("Big Ben");
@@ -793,7 +793,7 @@ public class SweepTest {
     /** You placed on the subject itself: the step says so, rather than a line with no direction and a Line it up that cannot move You. */
     @Test public void youOnTheSubjectSaysSo() throws Exception {
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -1215,7 +1215,7 @@ public class SweepTest {
         idle();
         Reveal.finishAll();
         idle();
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertNotNull(byDescription("Sun or moon: Moon"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -1786,5 +1786,11 @@ public class SweepTest {
             }
         }
         return null;
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

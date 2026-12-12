@@ -147,7 +147,7 @@ public class Sweep324Test {
     /** Find the spot: Back, a restart and process death at every step; double taps on Next, Stand here and Change. */
     @Test public void findBackRestartDoubleTapAtEveryStep() throws Exception {
         launch(null, null, null);
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         assertStep("Step 1 of 4");
         recreate();
         assertStep("Step 1 of 4");
@@ -791,5 +791,11 @@ public class Sweep324Test {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

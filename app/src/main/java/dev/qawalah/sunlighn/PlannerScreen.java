@@ -640,7 +640,7 @@ final class PlannerScreen extends FrameLayout {
         save.setAlpha(plan.shots.isEmpty() && toPlan == 0 ? 0.5f : 1f);
         save.setOnClickListener(v -> saveTrip());
         add(save, 18);
-        add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like Find the spot. Open a saved shot to count the hills and buildings."), 10);
+        add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like Plan one shot. Open a saved shot to count the hills and buildings."), 10);
         // 4.20 (owner: "allow debugging in the AI planner"): what Claude was asked and how the app worked it out
         TextView debug = Ui.smallButton(c, p, "Debug the plan");
         debug.setContentDescription("Debug the plan: what Claude was asked, its answer, and the app's working");

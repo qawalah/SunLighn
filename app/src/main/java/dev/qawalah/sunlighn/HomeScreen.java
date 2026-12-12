@@ -23,8 +23,6 @@ final class HomeScreen extends FrameLayout {
         void showSettings();
         void showHelp();
         void showChooser();
-        /** 5.0: "What do you want to shoot?" in your own words. */
-        void ask(String words);
     }
 
     private final Ui.Palette p;
@@ -154,10 +152,6 @@ final class HomeScreen extends FrameLayout {
     private void build() {
         Context c = getContext();
         compact = continueText != null;      // 4.2, 4.8: with Continue showing, everything a little tighter
-        if (askField != null) {              // 5.10: a rebuild keeps what was being typed, and the keyboard
-            askDraft = askField.getText().toString();
-            askFocused = askField.hasFocus();
-        }
         content.removeAllViews();
         target = content;
         if (wide) {
@@ -178,10 +172,7 @@ final class HomeScreen extends FrameLayout {
 
         String tagline = "Get the " + body() + " exactly where you want it in your photo.";
         int pickerTop = pocket ? (compact ? 8 : 16) : 12;
-        if (pocket && compact) {
-            // 5.0: with Continue showing, the ask box says what to do and the tagline gives way, so all fits one screen
-            pickerTop = Math.max(Ui.dp(c, 20), Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4));
-        } else if (pocket) {
+        if (pocket) {
             // 3.13.2 (owner): "sun" (or "moon") and "where" bold and in colour, the rest smaller, on two lines only
             TextView cover = Ui.text(c, "", 19, 500, p.text);
             cover.setText(coverWords(c));
@@ -197,38 +188,31 @@ final class HomeScreen extends FrameLayout {
             lead.addView(Ui.text(c, tagline, 15, 400, p.muted), top(4));
         }
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = pocket && compact ? pickerTop : Ui.dp(c, pickerTop);
+        pl.topMargin = Ui.dp(c, pickerTop);
         lead.addView(bodyPicker(), pl);
-        content.addView(askBox(), top(compact ? 8 : 16));
 
-        String b = body();
-        // 3.24 (owner, 2026-11-22): three tools, simplest first, each starting from something else: a line, a subject
-        // and a height, a picture. Then Now, the light where you are.
-        // One line each, so the three, Now and Continue fit one screen
-        // 3.25 (phase 3 B-20): with Continue showing, the gaps close up, so How it works and Which mode? stay clear of
-        // the navigation bar in Pocket map and Appliance too
         boolean tight = continueText != null;
-        compact = tight;                    // 4.2: four cards (with the AI planner) and Continue still fit one screen
-        // 4.8 (owner: "make the AI planner top of the list, the rest as manual planner"): the AI planner first, then the
-        // three tools under their own heading. (4.1: Now is a tab of its own.)
-        // 5.28 (owner: "the app has two major modes, manual and AI; that's not represented properly in the home screen,
-        // and the tutorials' place is not clear that it's only for manual"): two sections of the same weight, each under
-        // a firm rule with its name large: the AI planner (one tap), and the Manual planner over its three tools, which
-        // stand in from a rule down their side as its contents, How it works and Which mode? at their foot
+        compact = tight;
+        // 6.0 (owner: "four modes and search are confusing; make it a linear process"): two ways in, each a section
+        // of its own: the AI planner, and Plan one shot (one path: your subject, how you want it, where to stand; a
+        // street and a picture of your own are taken on the way). Search is inside the path, on its first step.
+        addModes(tight);
+        addContinue(tight);
+        content.addView(links(tight, tight));
+    }
+
+    /** 6.0: the two ways in, each under its own firm rule, named as large as the other. */
+    private void addModes(boolean tight) {
         headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
+        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Your subject, how you want the " + body() + ", where to stand.", tight ? 6 : 16);
         headTool = false;
-        addManual(tight, "When the " + b + " lines up a street.", "Every spot and day for your subject.",
-                "Place the " + b + " in the picture exactly.");
-        // 3.22 (Ali, 2026-11-20): Continue comes under the two tools, so they never move when it appears (a tap
-        // meant for Build the shot landed on Continue: Line up a street)
-        addContinue(tight);
     }
 
     /**
      * 5.1.1, wide: the masthead (the name and the words on the left, Sun / Moon beside them, the disc in the corner),
      * then two columns under one rule: what you want to shoot and the AI planner on the left, the manual planner and
-     * Continue on the right; How it works and Which mode? at the foot of the left one.
+     * Continue on the right (6.0: Plan one shot there, How it works under Continue).
      */
     private void buildWide() {
         Context c = getContext();
@@ -284,20 +268,15 @@ final class HomeScreen extends FrameLayout {
         cols.addView(right, rl);
         content.addView(cols, new LinearLayout.LayoutParams(-1, -2));
 
-        String b = body();
+        // 6.0: the AI planner on the left, Plan one shot on the right, Continue and How it works under it
         target = left;
-        compact = false;                         // the ask box keeps its hint here: there is room under it
-        left.addView(askBox(), top(12));
-        compact = true;
-        firstRule = true;
         headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", 6);
-        headTool = false;
-
         target = right;
-        addManual(true, "When the " + b + " lines up a street.", "Every spot and day for your subject.",
-                "Place the " + b + " in the picture exactly.");
+        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, "Your subject, how you want the " + body() + ", where to stand.", 6);
+        headTool = false;
         addContinue(true);
+        right.addView(links(true, true));
         target = content;
         wideOneLine = false;
         if (tall) {
@@ -320,58 +299,10 @@ final class HomeScreen extends FrameLayout {
 
     /** 5.28: a mode's row as a section's head (the AI planner): its name as large as the Manual planner's. */
     private boolean headTool;
-    /** 5.28: a manual tool, standing in under the Manual planner's head: its name a step smaller. */
-    private boolean nestedTool;
-
-    /**
-     * 5.28: the Manual planner as a section: a firm rule, its name as large as the AI planner's and one line of what it
-     * is; then its three tools standing in from a rule down their side, and How it works and Which mode? at their foot,
-     * inside the section, so they read as the manual tools' help.
-     */
-    private void addManual(boolean tight, String line, String find, String build) {
-        Context c = getContext();
-        boolean firm = p.pocketLike();
-        View rule = new View(c);
-        rule.setBackgroundColor(firm ? p.text : p.line);
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, firm ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1)));
-        rl.topMargin = Ui.dp(c, tight ? 6 : 20);
-        target.addView(rule, rl);
-        TextView name = Ui.text(c, "Manual planner", headSize(), 700, p.text);
-        name.setLetterSpacing(-0.01f);
-        if (android.os.Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
-        target.addView(name, top(tight ? 4 : 9));
-        // with Continue showing on a phone, the head alone, so the section and Continue fit above the tabs
-        if (!tight || wideOneLine) {
-            TextView what = Ui.text(c, "You pick the subject and the light, step by step.", 13.5f, 400, p.muted);
-            what.setMaxLines(wideOneLine ? 1 : 2);
-            what.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            target.addView(what, top(3));
-        }
-        // the tools, standing in from a rule down their side
-        LinearLayout side = new LinearLayout(c);
-        View bar = new View(c);
-        bar.setBackgroundColor(p.line);
-        side.addView(bar, new LinearLayout.LayoutParams(Math.max(2, Ui.dp(c, 2)), -1));
-        LinearLayout group = new LinearLayout(c);
-        group.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, -2, 1f);
-        gl.setMarginStart(Ui.dp(c, 14));
-        side.addView(group, gl);
-        target.addView(side, top(tight ? 2 : 8));
-        LinearLayout outer = target;
-        target = group;
-        nestedTool = true;
-        addTool(Flow.LINE, Ui.Icon.TOOL_LINE, line, -4);
-        addTool(Flow.FIND, Ui.Icon.TOOL_FIND, find, 0);
-        addTool(Flow.BUILD, Ui.Icon.TOOL_BUILD, build, 0);
-        nestedTool = false;
-        group.addView(links(true, tight));
-        target = outer;
-    }
 
     private float headSize() { return wideOneLine ? 20 : 22; }
 
-    /** How it works (the short overview) and Which mode? (what each gives), side by side. */
+    /** How it works (the short overview). */
     private View links(boolean tight, boolean tighter) {
         Context c = getContext();
         LinearLayout links = new LinearLayout(c);
@@ -380,13 +311,7 @@ final class HomeScreen extends FrameLayout {
         help.setPadding(0, lp, Ui.dp(c, 24), lp);
         help.setClickable(true);
         help.setOnClickListener(v -> host.showHelp());
-        links.addView(help);
-        TextView which = Ui.text(c, "Which mode?", 15, 600, p.accent);
-        which.setPadding(0, lp, 0, lp);
-        which.setClickable(true);
-        which.setContentDescription("Which mode? What each gives you");
-        which.setOnClickListener(v -> host.showChooser());
-        links.addView(which);
+        links.addView(help);     // 6.0: Which mode? went from Home (one path); it stays in Settings, Guides
         return links;
     }
 
@@ -652,8 +577,7 @@ final class HomeScreen extends FrameLayout {
     private boolean firstRule = true;
     private void addRuledTool(int tool, Ui.Icon icon, String words, int gap) {
         Context c = getContext();
-        if (tool == Flow.LINE || tool == Flow.PLAN) firstRule = true;   // 4.8: the AI planner, then the manual tools
-        if (nestedTool) firstRule = false;   // 5.28: the manual tools stand under their section's head, no rule of their own
+        if (headTool) firstRule = true;   // 6.0: each way in is a section under its own firm rule
         if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
             View rule = new View(c);
             boolean firm = p.pocketLike();
@@ -666,12 +590,12 @@ final class HomeScreen extends FrameLayout {
         firstRule = false;
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int rp = nestedTool && compact ? 4 : compact ? 6 : 9;
+        int rp = compact ? 6 : 9;
         row.setPadding(0, Ui.dp(c, rp), 0, Ui.dp(c, rp));        // 3.24: four modes and Continue on one screen
         row.setClickable(true);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.text(c, Flow.toolName(tool), headTool ? headSize() : nestedTool ? (compact ? 16 : 17) : 19,
+        TextView name = Ui.text(c, Flow.toolName(tool), headTool ? headSize() : 19,
                 headTool ? 700 : 600, p.text);
         name.setLetterSpacing(-0.01f);
         text.addView(name);
@@ -691,7 +615,7 @@ final class HomeScreen extends FrameLayout {
             android.graphics.drawable.GradientDrawable g = Ui.shape(c, p.panel, p.line, 99, false);
             g.setStroke(Math.max(1, Ui.dp(c, 1.5f)), p.line);
             key.setBackground(g);
-            boolean small = nestedTool && compact;      // 5.28: the manual tools a little smaller, so Continue still fits
+            boolean small = false;
             key.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, small ? 26 : 30), Ui.dp(c, small ? 26 : 30), Gravity.CENTER));
             row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, small ? 46 : 56), Ui.dp(c, small ? 46 : 56)));
         } else {
@@ -726,78 +650,7 @@ final class HomeScreen extends FrameLayout {
      * Sun or moon as in the owner's rendering (3.8): two large drawn bodies side by side, a hairline between, the
      * chosen one in its colour with a bar under its name; the other quiet.
      */
-    /**
-     * 5.0 (owner: "implement all": one question instead of four cards): what you want to shoot, in your words; the app
-     * picks the mode ({@link Ask}): a landmark, a street, a city with its days, or now. The cards stay under it.
-     */
-    private android.widget.EditText askField;
-    private String askDraft = "";
-    private boolean askFocused;
 
-    private View askBox() {
-        Context c = getContext();
-        LinearLayout bar = new LinearLayout(c);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.shape(c, p.panel, p.accent, 16, false));
-        bar.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 4), 0);
-        android.widget.EditText field = new android.widget.EditText(c);
-        field.setBackground(null);
-        field.setSingleLine(true);
-        field.setHint("What do you want to shoot?");
-        field.setHintTextColor(p.muted);
-        field.setTextColor(p.text);
-        field.setTextSize(16);
-        field.setTypeface(Ui.font(c, 500));
-        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
-        field.setContentDescription("What do you want to shoot? A landmark, a street, a city and your days, or now");
-        askField = field;
-        if (!askDraft.isEmpty()) {
-            field.setText(askDraft);
-            field.setSelection(askDraft.length());
-        }
-        if (askFocused) {
-            askFocused = false;
-            field.post(() -> {
-                field.requestFocus();
-                android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
-                        c.getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (im != null) im.showSoftInput(field, 0);
-            });
-        }
-        Runnable go = () -> {
-            String w = field.getText().toString().trim();
-            if (w.isEmpty()) {
-                field.setHint("For example: Big Ben at sunset");
-                return;
-            }
-            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
-                    c.getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
-            askDraft = "";
-            field.setText("");
-            field.clearFocus();
-            host.ask(w);
-        };
-        field.setOnEditorActionListener((v, a, e) -> {
-            go.run();
-            return true;
-        });
-        bar.addView(field, new LinearLayout.LayoutParams(0, Ui.dp(c, compact ? 44 : 52), 1f));
-        Ui.IconButton key = new Ui.IconButton(c, p, Ui.Icon.SEARCH, "Go: find it").bare();
-        key.setOnClickListener(v -> go.run());
-        bar.addView(key);
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-        if (compact) return box;            // with Continue showing the hint goes (it stays in the field's own hint)
-        TextView hint = Ui.text(c, "A landmark, a street, a city and your days, or \u201cnow\u201d.", 12.5f, 400, p.muted);
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
-        hl.topMargin = Ui.dp(c, 4);
-        hl.setMarginStart(Ui.dp(c, 4));
-        box.addView(hint, hl);
-        return box;
-    }
 
     private View bodyPicker() {
         Context c = getContext();

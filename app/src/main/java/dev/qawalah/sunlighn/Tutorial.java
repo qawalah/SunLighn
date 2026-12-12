@@ -159,10 +159,11 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("Sun or moon", null, A_SWITCH,
                         "Get the sun or the moon exactly where you want it in your photo."),
-                new Page("Pick a mode", null, A_KEYS,
-                        "Answer a few questions. SunWhere tells you where to stand and when.")
-                        .keys(new Ui.Icon[]{Ui.Icon.TOOL_LINE, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.NOW},
-                                new String[]{"Street", "Spot", "Picture", "Now"}),
+                // 6.0 (owner: one path, not four modes): the AI planner, or one shot step by step
+                new Page("Answer a few questions", null, A_KEYS,
+                        "Plan a trip with the AI planner, or one shot step by step. SunWhere tells you where to stand and when.")
+                        .keys(new Ui.Icon[]{Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.NOW},
+                                new String[]{"Trip", "One shot", "Now"}),
                 new Page("See it first", null, A_SHOT,
                         "See the photo before you go. Save it, and get a reminder.")
                         .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL},
@@ -175,16 +176,16 @@ final class Tutorial extends FrameLayout {
     private static Page[] choose() {
         String k = "Which mode?";
         return new Page[]{
-                new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "For the sun or moon at the end of a street.")
-                        .trade(k, "You give", " the street: its far end, then where you stand.",
-                                "You get", " the days and times it sits right down the street."),
-                new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
+                new Page("Plan one shot", Ui.Icon.TOOL_FIND, A_SPOTS,
                         "For a subject, with the sun or moon just so.")
                         .trade(k, "You give", " your subject, and how the sun should sit on it.",
                                 "You get", " every place you could stand (the shaded area), and the day for each."),
+                new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
+                        "On the way: tap It's a street on Your subject.")
+                        .trade(k, "You give", " the street: its far end, then where you stand.",
+                                "You get", " the days and times it sits right down the street."),
                 new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "For a picture you already have in mind.")
+                        "On the way: tap Compose it myself on How you want it.")
                         .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,

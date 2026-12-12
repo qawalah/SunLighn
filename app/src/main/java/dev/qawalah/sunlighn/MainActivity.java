@@ -1927,9 +1927,30 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** From a drawn line: keep the subject and build the shot from it (Where to stand lives there since 3.6). */
     private void buildFromLine() {
+        if (flow.tool == Flow.FIND) {              // 6.0: a branch of the one-shot path; Back comes back here
+            branchTo(Flow.BUILD, Flow.COMPOSE);
+            return;
+        }
         flow.start(Flow.BUILD);
         flow.go(Flow.COMPOSE);
         enterStep();
+    }
+
+    /**
+     * 6.0 (owner: "four modes and search are confusing; make it a linear process"): Plan one shot is one path, and Line
+     * up a street (It's a street, on Your subject) and Build the shot (Compose it myself, on How you want it) are taken
+     * on the way, with the subject kept. Back from the branch's first step returns to the step it left.
+     */
+    private void branchTo(int tool, int stepId) {
+        if (tool == Flow.LINE) {                   // a street's far end is a point, not a building (as startTool)
+            branchHeight = subjectHeight;
+            subjectHeight = 0;
+        }
+        flow.branch(tool, stepId);
+        mapLineId = MAP_LINE;
+        saveState();
+        enterStep();
+        guideOnce(guideOf(tool));
     }
 
     /**
@@ -3900,38 +3921,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         guideOnce(guide);   // 3.20: its guide, the first time; 5.0: a tip, which also offers the location once
     }
 
-    /**
-     * 5.0 (owner: "implement all"): Home's one question. The words go to the mode that answers them ({@link Ask}): now is
-     * Now; a city with days is the AI planner, filled in; a street is Line up a street and a landmark Find the spot, each
-     * with the search already run for it (the light and the body read from the words: "the moon over …", "at sunset").
-     */
-    @Override public void ask(String words) {
-        Ask.Route r = Ask.route(words, System.currentTimeMillis(), java.util.TimeZone.getDefault());
-        if (r.mode == Ask.NOW) {
-            startTool(Flow.NOW);
-            return;
-        }
-        if (r.mode == Ask.PLAN) {
-            SharedPreferences.Editor e = prefs.edit().putString("plan_wishes", words);
-            if (!r.query.isEmpty()) e.putString("plan_city", r.query);
-            if (r.firstDay > 0) e.putLong("plan_first", r.firstDay);
-            if (r.days > 0) e.putInt("plan_days", r.days);
-            e.apply();
-            startTool(Flow.PLAN);
-            return;
-        }
-        if (r.moon != flow.moon) {
-            flow.moon = r.moon;
-            prefs.edit().putBoolean("moon", r.moon).apply();
-            p.setMoon(r.moon);
-            if (tabs != null) tabs.select(tabs.selected());
-        }
-        if (r.mode == Ask.FIND) findLight = r.light;
-        startTool(r.mode == Ask.LINE ? Flow.LINE : Flow.FIND);
-        showSearch();
-        if (search != null) search.ask(r.query);
-    }
-
     @Override public void continueTool() {
         Flow last = Flow.decode(prefs.getString("flow", null));
         if (last.current() == Flow.SHOT && last.moon != flow.moon) last.back();   // the body changed on Home
@@ -4163,7 +4152,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** Shows the step the flow is on: the step bar, the sheet, and the full-screen view a step needs. */
+    /** 6.0: the subject's height set aside while It's a street's branch is open (-1: none). */
+    private double branchHeight = -1;
+
     private void enterStep() {
+        if (branchHeight >= 0 && flow.tool != Flow.LINE) {   // back from the street: the subject's height again
+            if (flow.tool == Flow.FIND) subjectHeight = branchHeight;
+            branchHeight = -1;
+        }
         if (flow.tool == Flow.HOME) {
             showHome();
             return;
@@ -5166,12 +5162,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             });
             actions.addView(here, new LinearLayout.LayoutParams(0, -2, 1f));
         }
+        if (!youStep && flow.tool == Flow.FIND) {
+            // 6.0: a street is not a subject: the path turns into Line up a street, the point kept as its far end
+            TextView street = Ui.button(this, p, "It's a street", false);
+            street.setContentDescription("It's a street: line the " + b + " up with a street instead");
+            street.setOnClickListener(v -> branchTo(Flow.LINE, Flow.SUBJECT));
+            actions.addView(street, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
         TextView next = Ui.button(this, p, "Next", true);
         // 3.23 (phase 3, B-07): dimmed but never disabled, so a tap says what is missing (a disabled key hears nothing)
         next.setAlpha(pt != null ? 1f : 0.5f);
         next.setOnClickListener(v -> nextStep());
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
-        if (youStep) nl.setMarginStart(Ui.dp(this, 8));
+        if (youStep || flow.tool == Flow.FIND) nl.setMarginStart(Ui.dp(this, 8));
         actions.addView(next, nl);
         sheet.head.addView(actions, top(14));
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
@@ -5689,6 +5692,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (todoTrip() != null) sb.addView(note(Ui.Icon.CLOCK, "Days: " + findWhenWords() + " · only these days"), top(4));
         else sb.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), top(4));
         sb.addView(findPresets(bn), top(12));
+        // 6.0: the fifth way to want it: place the body in the picture yourself (Build the shot, a branch of this path)
+        TextView compose = Ui.button(this, p, "Compose it myself", false);
+        compose.setContentDescription("Compose it myself: place the " + bn + " in the picture by hand");
+        compose.setOnClickListener(v -> branchTo(Flow.BUILD, Flow.COMPOSE));
+        sb.addView(compose, top(10));
         TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
         more.setContentDescription(findMore ? "Fold the other choices"
                 : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");

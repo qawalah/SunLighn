@@ -98,7 +98,7 @@ public class TabletTest {
         assertTrue("the viewfinder upright: the picture across the screen", scene.getWidth() > root().getWidth() * 0.9);
         shot("T03-tablet-viewfinder");
         backHome();
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -117,7 +117,7 @@ public class TabletTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi") public void aTabletOnItsSideKeepsItsMeasure() throws Exception {
         open(true);
         assertTrue(Ui.sideways(act));
-        View planner = byDescription("AI planner"), build = byDescription("Build the shot");
+        View planner = byDescription("AI planner"), build = byDescription("Plan one shot");
         int span = at(build)[0] + build.getWidth() - at(planner)[0];
         assertTrue("Home no wider than its page: " + span, span <= Ui.dp(act, HomeScreen.WIDE_MAX_DP));
         int left = at(planner)[0] - Ui.dp(act, TabBar.RAIL_DP);
@@ -386,5 +386,11 @@ public class TabletTest {
         out.add(v);
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(all(((ViewGroup) v).getChildAt(i)));
         return out;
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

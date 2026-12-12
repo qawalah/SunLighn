@@ -234,7 +234,7 @@ public class ScreensTest {
     /** 5.29 (phone audit of 5.26, 1): a tip in the bar never lies over the search's results. */
     @Test public void searchHidesTheTip() throws Exception {
         fresh(null, null, null);
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         idle();
         java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class);
         say.setAccessible(true);
@@ -387,22 +387,6 @@ public class ScreensTest {
     }
 
     /** The app opens on Home: two tools, simplest first (3.6: Where to stand is part of Build the shot). */
-    /** 5.10 (owner: "the keyboard keeps disappearing"): the keyboard moving Home's foot keeps the ask box and its words. */
-    @Test public void askBoxSurvivesTheKeyboard() throws Exception {
-        goHome();
-        HomeScreen home = findHome(root());
-        assertNotNull(home);
-        android.widget.EditText field = firstField(home);
-        assertNotNull(field);
-        field.setText("Big Ben at sun");
-        home.setInsets(0, 900);                 // the keyboard came up
-        idle();
-        assertTrue(field == firstField(home));  // not rebuilt: the field and its focus stay
-        assertEquals("Big Ben at sun", field.getText().toString());
-        home.setInsets(40, 900);                // a rebuild all the same keeps the words
-        idle();
-        assertEquals("Big Ben at sun", firstField(home).getText().toString());
-    }
 
     private HomeScreen findHome(View v) {
         if (v instanceof HomeScreen) return (HomeScreen) v;
@@ -418,9 +402,10 @@ public class ScreensTest {
 
     @Test public void opensOnHome() throws Exception {
         fresh(null, null, null);
-        assertNotNull(byDescription("Line up a street"));
-        assertNull("Where to stand is part of Build the shot", walk(root(), "Where to stand", false, true));
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("AI planner"));
+        assertNotNull(byDescription("Plan one shot"));
+        assertNull("6.0: no ask box on Home", firstField(root()));
+        assertNull("6.0: the street is a branch, not a card", walk(root(), "Line up a street", false, true));
         assertNull(findOrNull("Continue"));
         shot("01-home");
         // 4.28.1 (owner: the name slid away and the orange "where" ran over the orange disc): the page slides under both
@@ -435,7 +420,7 @@ public class ScreensTest {
         shot("01c-home-slid");
         for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown()) v.scrollTo(0, 0);
         idle();
-        assertTrue("the cards have a size", byDescription("Line up a street").getHeight() > 0);
+        assertTrue("the cards have a size", byDescription("Plan one shot").getHeight() > 0);
         boolean night = act.palette().night;
         int design = act.palette().design;   // 3.7: the design's own sun and moon
         assertEquals("the sun's accent is amber", Ui.accentColor(Ui.ACCENT_FOLLOW, false, night, design), act.palette().accent);
@@ -457,33 +442,11 @@ public class ScreensTest {
      * Each tool is a row: its name and words on the left, its icon on the right; with Continue showing, all three
      * fit the screen without scrolling (owner's sketch, 2026-11-15).
      */
-    /** 5.0: Home's one question. "now" opens Now; a city with days opens the AI planner, filled in. */
-    @Test public void homeAsksWhatToShoot() throws Exception {
-        goHome();
-        android.widget.EditText field = firstField(root());
-        assertNotNull("the ask box on Home", field);
-        assertEquals("What do you want to shoot?", field.getHint().toString());
-        shot("01d-home-ask");
-        field.setText("3 days in Amman");
-        click(byDescription("Go: find it"));
-        idle();
-        assertNotNull("the AI planner opened", ofType(root(), PlannerScreen.class));
-        assertEquals("Amman", prefs().getString("plan_city", ""));
-        assertEquals(3, prefs().getInt("plan_days", 0));
-        shot("01e-home-ask-planner");
-        act.onBackPressed();
-        idle();
-        field = firstField(root());
-        field.setText("now");
-        click(byDescription("Go: find it"));
-        idle();
-        assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
-    }
 
     @Test public void toolCardsAreRowsAndFit() throws Exception {
         goHome();
         assertNotNull(describedFrom("Continue"));
-        for (String tool : new String[]{"Line up a street", "Find the spot", "Build the shot"}) {
+        for (String tool : new String[]{"AI planner", "Plan one shot"}) {     // 6.0: two ways in
             android.widget.LinearLayout card = (android.widget.LinearLayout) byDescription(tool);
             assertEquals(tool, android.widget.LinearLayout.HORIZONTAL, card.getOrientation());
             ViewGroup words = (ViewGroup) card.getChildAt(0);
@@ -494,9 +457,9 @@ public class ScreensTest {
             assertTrue(tool + ": an icon", glyph instanceof android.widget.ImageView);
         }
         int[] at = new int[2];
-        View last = byDescription("Build the shot");
+        View last = byDescription("Plan one shot");
         last.getLocationInWindow(at);
-        assertTrue("Build the shot ends on screen: " + (at[1] + last.getHeight()), at[1] + last.getHeight() <= 2340);
+        assertTrue("Plan one shot ends on screen: " + (at[1] + last.getHeight()), at[1] + last.getHeight() <= 2340);
         View cont = describedFrom("Continue");
         cont.getLocationInWindow(at);
         assertTrue("Continue ends on screen too (3.24: under the three tools and Now): " + (at[1] + cont.getHeight()),
@@ -671,7 +634,7 @@ public class ScreensTest {
     /** Back walks back through the steps, keeps what was placed, then Home, then leaves the app. */
     @Test public void backStepsThroughEveryTool() throws Exception {
         fresh(null, null, null);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         assertTrue(stepBar().startsWith("Step 1 of 3"));
         shot("02-build-subject-step");
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
@@ -687,13 +650,13 @@ public class ScreensTest {
         assertTrue(prefs().contains("subject_lat"));
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("Plan one shot"));
         act.onBackPressed();
         idle();
         assertTrue(act.isFinishing());
         // Line up a street starts from the subject too (3.8), then where you stand
         fresh(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertTrue(stepBar().startsWith("Step 1 of 4"));
         waitFor("Where does the street point?");             // 3.24: the far end of a street, not a subject
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
@@ -1002,7 +965,7 @@ public class ScreensTest {
     /** Search: results set the subject; an empty answer and no connection each say what to do next. */
     @Test public void searchSetsTheSubject() throws Exception {
         fresh(null, null, null);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         click(byDescription("Search a place"));
         SearchScreen s = (SearchScreen) ofType(root(), SearchScreen.class);
         assertNotNull(s);
@@ -1308,13 +1271,13 @@ public class ScreensTest {
         shot("50e-tabs-now");
         click(byDescription("Plan"));
         idle();
-        assertNotNull("Plan is Home", byDescription("Line up a street"));
+        assertNotNull("Plan is Home", byDescription("Plan one shot"));
         click(byDescription("Saved"));
         idle();
         act.onBackPressed();                                   // Back from a tab over Home: Home
         idle();
-        assertNotNull(byDescription("Line up a street"));
-        click(byDescription("Line up a street"));               // inside a tool the tabs step aside
+        assertNotNull(byDescription("Plan one shot"));
+        startTool(Flow.LINE);               // inside a tool the tabs step aside
         idle();
         View plan = walk(root(), "Plan", false, true);
         assertTrue("no tabs inside a tool", plan == null || !plan.isShown());
@@ -1422,7 +1385,7 @@ public class ScreensTest {
         shot("55-settings-bottom");
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     /** 5.31.1 (owner, Now): with the "Pull up" line showing, no empty band lies between the body and it (the chart hid). */
@@ -1813,7 +1776,7 @@ public class ScreensTest {
         shot("51c-trip-shelf");
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     /**
@@ -2207,7 +2170,7 @@ public class ScreensTest {
         assertNotNull(describedFrom("Open Shot 1"));
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Build the shot"));    // and from Saved, Home
+        assertNotNull(byDescription("Plan one shot"));    // and from Saved, Home
     }
 
     /** The viewfinder: Move shows the joystick to walk where you stand; Back closes it first; Save saves the shot. */
@@ -2305,7 +2268,7 @@ public class ScreensTest {
     /** Review 8: starting Build the shot sets your spot aside; back on Home it is back. */
     @Test public void buildTheShotSetsYouAsideNotAway() throws Exception {
         goHome();
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         assertFalse(prefs().contains("you_lat"));
         goHome();
         assertEquals(YOU_LAT, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
@@ -2329,7 +2292,7 @@ public class ScreensTest {
         shot("12-saved-empty");
         act.onBackPressed();
         idle();
-        click(byDescription("Line up a street"));         // a clean start: the subject, then where you stand (3.8)
+        startTool(Flow.LINE);         // a clean start: the subject, then where you stand (3.8)
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -2365,7 +2328,7 @@ public class ScreensTest {
         // Back closes Saved (back on Home), then leaves the app.
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("Plan one shot"));
         assertFalse(act.isFinishing());
         act.onBackPressed();
         assertTrue(act.isFinishing());
@@ -2674,7 +2637,7 @@ public class ScreensTest {
     /** Owner, 3.4: a tool started from Home starts clean; the last points come back with one tap. */
     @Test public void aToolStartsClean() throws Exception {
         goHome();
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertTrue(stepBar().startsWith("Step 1 of 4"));
         assertNull("no old You", prefs().getString("you_lat", null));
         assertNull("no old subject", prefs().getString("subject_lat", null));
@@ -3131,7 +3094,7 @@ public class ScreensTest {
     @Test public void guidesComeOnceAndReplay() throws Exception {
         fresh(YOU, SUB, null);
         prefs().edit().remove("guide_line").remove("guide_build").remove("guide_frame").apply();
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         idle();
         // 5.0: a tool's guide is a tip in the bar the first time, with How it works for the whole guide
         waitForPrefix("Tip: tap the far end of the street");
@@ -3147,12 +3110,12 @@ public class ScreensTest {
         assertTrue("the tool is still open", stepBar().startsWith("Step 1 of 4"));
         act.onBackPressed();   // Home
         idle();
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         idle();
         assertNull("seen once: not again", walk(root(), "Tip: tap the far end", true, false));
         act.onBackPressed();
         idle();
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         idle();
         waitForPrefix("Tip: put your subject on the map");
         act.onBackPressed();
@@ -3272,7 +3235,7 @@ public class ScreensTest {
         assertNull("Home is not drawn under Settings", walk(root(), "Build the shot", false, true));
         act.onBackPressed();
         idle();
-        assertTrue("Home again", byDescription("Build the shot").isShown());
+        assertTrue("Home again", byDescription("Plan one shot").isShown());
         click(byDescription("Now, the light where you are"));
         waitFor("Look through the camera");
         assertTrue("the map on Now", mapView.isShown());
@@ -3283,7 +3246,7 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
         }
-        assertNotNull(byDescription("Build the shot"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     private SharedPreferences prefs() {
@@ -3535,5 +3498,11 @@ public class ScreensTest {
         Planner.Shot sh = (Planner.Shot) ef.get(ps);
         for (Spots.Spot sp : sh.days) assertTrue(when + ": a day outside the trip " + new java.util.Date(sp.timeMs)
                 + " (trip " + new java.util.Date(t.start) + " + " + t.days + ")", sp.timeMs >= t.start && sp.timeMs < t.start + t.days * Spots.DAY);
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

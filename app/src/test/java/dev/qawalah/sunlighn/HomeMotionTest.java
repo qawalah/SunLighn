@@ -41,7 +41,6 @@ public class HomeMotionTest {
                 @Override public void showSettings() { }
                 @Override public void showHelp() { }
                 @Override public void showChooser() { }
-                @Override public void ask(String words) { }
             };
             HomeScreen home = new HomeScreen(a, new Ui.Palette(a), host);
             home.setInsets(Ui.dp(a, 24), Ui.dp(a, 16));

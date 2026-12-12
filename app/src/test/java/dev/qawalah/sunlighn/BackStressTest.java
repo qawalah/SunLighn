@@ -439,7 +439,7 @@ public class BackStressTest {
     // ---------------------------------------------------------------- Find the spot: back, change, forward
 
     private void findToSpots() throws Exception {
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -555,27 +555,7 @@ public class BackStressTest {
 
     // ---------------------------------------------------------------- Home's question, Now and its camera
 
-    private void ask(String words) {
-        android.widget.EditText f = (android.widget.EditText) byDescription("What do you want to shoot? A landmark, a street, a city and your days, or now");
-        f.setText(words);
-        click(byDescription("Go: find it"));
-        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
-        idle();
-    }
 
-    /** "now" opens Now → Back: Home; "3 days in London" opens the planner → Back: Home, the question box empty again. */
-    @Test public void homeQuestionThenBack() throws Exception {
-        launch(null, null, null);
-        ask("now");
-        assertTrue("now opens Now: " + stepBar(), stepBar().startsWith("Now") || stepBar().contains("Now"));
-        back();
-        assertTrue("Back from Now: Home", onHome());
-        ask("3 days in London");
-        assertTrue("a city with days opens the planner", inPlanner());
-        back();
-        assertTrue("Back: Home", onHome());
-        assertBackLeaves("home question");
-    }
 
     /** Now → Look through the camera → Back: Now → Back: Home; the tools' points are untouched. */
     @Test public void nowCameraBack() throws Exception {
@@ -700,7 +680,7 @@ public class BackStressTest {
     /** Line up a street: far end → you → When; Back at each keeps the points; Close the tool, Continue, Back. */
     @Test public void lineUpAStreetEveryStep() throws Exception {
         launch(null, null, null);
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertTrue("the far end: " + stepBar(), stepBar().startsWith("Step 1"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -735,7 +715,7 @@ public class BackStressTest {
     /** Build the shot: subject → the picture; Back: the subject, kept; forward again; Back to Home. */
     @Test public void buildTheShotBackAndForth() throws Exception {
         launch(null, null, null);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -754,7 +734,7 @@ public class BackStressTest {
     /** Leaving the app mid-tool (Home key, another app) and coming back, or the process killed: the same step. */
     @Test public void leaveAndComeBackMidTool() throws Exception {
         launch(null, null, null);
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -1016,5 +996,11 @@ public class BackStressTest {
             }
         }
         return null;
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

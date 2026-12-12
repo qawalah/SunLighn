@@ -94,14 +94,13 @@ public class LandscapeTest {
         // 5.1.1 (owner: "remove the 3rd pane"): one page beside the rail, the masthead over two columns
         shot("L01-home");
         org.junit.Assert.assertNull("no room for Today on a phone on its side", ofType(root(), TodayPanel.class));
-        View name = find("SunWhere"), planner = byDescription("AI planner"), street = byDescription("Line up a street");
+        View name = find("SunWhere"), planner = byDescription("AI planner"), street = byDescription("Plan one shot");
         int[] a = at(name), b = at(planner), s = at(street);
         assertTrue("the masthead over the contents", b[1] > a[1] + name.getHeight());
-        assertTrue("the manual planner in a column beside the AI planner", s[0] > b[0] + Ui.dp(act, 200));
+        assertTrue("Plan one shot in a column beside the AI planner", s[0] > b[0] + Ui.dp(act, 200));
         assertTrue("the planner shows without scrolling", b[1] + planner.getHeight() < root().getHeight());
         assertTrue("the tools show without scrolling", s[1] + street.getHeight() < root().getHeight());
-        View build = byDescription("Build the shot");
-        assertTrue("all three tools show", at(build)[1] + build.getHeight() <= root().getHeight());
+
         click(find("Moon"));
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         Reveal.finishAll();
@@ -127,7 +126,7 @@ public class LandscapeTest {
         idle();
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Line up a street"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     @Test public void yourShotAndTheViewfinder() throws Exception {
@@ -167,7 +166,7 @@ public class LandscapeTest {
 
     @Test public void buildTheShotPictureBesideItsCard() throws Exception {
         open(true);
-        click(byDescription("Build the shot"));
+        startTool(Flow.BUILD);
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         shot("L06-build-subject");
@@ -430,5 +429,11 @@ public class LandscapeTest {
         out.add(v);
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(all(((ViewGroup) v).getChildAt(i)));
         return out;
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }

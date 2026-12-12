@@ -80,12 +80,12 @@ public class ToolsTest {
             // with Continue showing: the fullest Home
             open(prefs().putInt("design", d).putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                     .putString("subject_name", "Big Ben").putString("flow", "1,0,1"));
-            View line = byDescription("Line up a street"), find = byDescription("Find the spot"), build = byDescription("Build the shot");
+            View plan = byDescription("AI planner"), find = byDescription("Plan one shot");
             View now = describedFrom("Continue");
             int[] at = new int[2];
             int last = 0;
             View bar = describedFrom("Plan").getParent() instanceof View ? (View) describedFrom("Plan").getParent() : null;
-            for (View v : new View[]{line, find, build, now}) {
+            for (View v : new View[]{plan, find, now}) {
                 assertTrue("a size", v.getHeight() > 0);
                 v.getLocationOnScreen(at);
                 assertTrue(names[d] + ": in order, simplest first", at[1] > last);
@@ -99,10 +99,39 @@ public class ToolsTest {
         }
     }
 
+    /**
+     * 6.0 (owner: "make the app act more like a linear process"): Plan one shot is one path; It's a street on Your
+     * subject and Compose it myself on How you want it take the other two tools, and Back returns where they left.
+     */
+    @Test public void onePathBranchesAndComesBack() throws Exception {
+        open(prefs());
+        click(byDescription("Plan one shot"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
+        idle();
+        click(find("It's a street"));
+        assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("the point is kept as the far end", find("The far end is on the map"));
+        shot("43-path-street");
+        back();
+        assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
+        click(find("Next"));
+        ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
+        idle();
+        click(find("Compose it myself"));
+        assertNotNull("the compose view", ofType(root(), ComposeScreen.class));
+        assertTrue(describedFrom("Step ").getContentDescription().toString().endsWith("Build it"));
+        back();
+        assertNull(ofType(root(), ComposeScreen.class));
+        assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        back();
+        back();
+        assertNotNull("Home", byDescription("Plan one shot"));
+    }
+
     /** Line up a street asks for a line: the far end, then where you stand; When has only the Sun height slider. */
     @Test public void lineUpAStreetIsALine() throws Exception {
         open(prefs());
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Where does the street point?"));
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
@@ -137,7 +166,7 @@ public class ToolsTest {
         assertEquals("Step 2 of 4 · Where you stand", describedFrom("Step ").getContentDescription().toString());
         back();
         back();
-        assertNotNull(byDescription("Find the spot"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     /**
@@ -146,7 +175,7 @@ public class ToolsTest {
      */
     @Test public void findTheSpot() throws Exception {
         open(prefs());
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -234,7 +263,7 @@ public class ToolsTest {
         assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
         back();
-        assertNotNull(byDescription("Find the spot"));
+        assertNotNull(byDescription("Plan one shot"));
     }
 
     /** A height the sun never reaches says so, and offers what works. */
@@ -265,7 +294,7 @@ public class ToolsTest {
         assertNull(ofType(root(), Tutorial.class));
         assertNotNull(find("Which mode?"));
         // the first mode: its own cards, then the map's
-        click(byDescription("Line up a street"));
+        startTool(Flow.LINE);
         idle();
         // 5.0: the first mode says a tip in the bar; How it works opens its cards, the map's with them
         assertNull(ofType(root(), Tutorial.class));
@@ -277,7 +306,7 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_map", false));
         back();                                                    // Home
         // the second mode: a tip of its own, no guide over the map
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         idle();
         assertNull(ofType(root(), Tutorial.class));
         assertNotNull(walk(root(), "Tip: tap or search your subject", true, false));
@@ -304,7 +333,7 @@ public class ToolsTest {
     /** The first time Find the spot starts, its guide; Back closes it; the three dots bring it back. */
     @Test public void findTheSpotGuide() throws Exception {
         open(prefs().putBoolean("guide_find", false));
-        click(byDescription("Find the spot"));
+        click(byDescription("Plan one shot"));
         idle();
         // 5.0: a tip in the bar, and How it works opens the guide
         assertNull(ofType(root(), Tutorial.class));
@@ -487,5 +516,11 @@ public class ToolsTest {
         try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
             b.compress(Bitmap.CompressFormat.PNG, 100, out);
         }
+    }
+
+    /** 6.0: Line up a street and Build the shot are branches of Plan one shot; a test starts them directly. */
+    private void startTool(int tool) {
+        act.startTool(tool);
+        idle();
     }
 }
