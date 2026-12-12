@@ -101,4 +101,67 @@ public class FlowTest {
         f.next();
         assertEquals("2 of 3 · Build it", f.bar());
     }
+
+    /** 6.0: Compose it myself leaves How you want it for Build the shot; Back from its first step comes back. */
+    @Test public void composeBranchBacksToHowYouWantIt() {
+        Flow f = new Flow();
+        f.start(Flow.FIND);
+        f.next();                                   // How you want it
+        f.branch(Flow.BUILD, Flow.COMPOSE);
+        assertEquals(Flow.BUILD, f.tool);
+        assertEquals(Flow.COMPOSE, f.current());
+        assertTrue(f.branched());
+        f.next();                                   // Your shot
+        assertTrue(f.back());
+        assertEquals(Flow.COMPOSE, f.current());
+        assertTrue(f.back());
+        assertEquals(Flow.FIND, f.tool);
+        assertEquals(Flow.SUN, f.current());
+        assertFalse(f.branched());
+    }
+
+    /** 6.0: It's a street turns Your subject into Line up a street's far end; Back returns to Your subject. */
+    @Test public void streetBranchBacksToYourSubject() {
+        Flow f = new Flow();
+        f.start(Flow.FIND);
+        f.branch(Flow.LINE, Flow.SUBJECT);
+        assertEquals(Flow.LINE, f.tool);
+        f.next();
+        f.back();
+        assertEquals(Flow.LINE, f.tool);
+        f.back();
+        assertEquals(Flow.FIND, f.tool);
+        assertEquals(Flow.SUBJECT, f.current());
+        assertTrue(f.back());
+        assertEquals(Flow.HOME, f.tool);
+    }
+
+    @Test public void branchSurvivesARestart() {
+        Flow f = new Flow();
+        f.moon = true;
+        f.start(Flow.FIND);
+        f.next();
+        f.next();                                   // Where to stand
+        f.branch(Flow.BUILD, Flow.COMPOSE);
+        Flow g = Flow.decode(f.encode());
+        assertEquals(Flow.BUILD, g.tool);
+        assertTrue(g.moon);
+        assertEquals(Flow.COMPOSE, g.current());
+        g.back();
+        assertEquals(Flow.FIND, g.tool);
+        assertEquals(Flow.SPOTS, g.current());
+        // a 5.x route still reads as before
+        assertEquals(Flow.SPOTS, Flow.decode("4,0,2+").current());
+        assertFalse(Flow.decode("4,0,2+").branched());
+    }
+
+    @Test public void startClearsABranch() {
+        Flow f = new Flow();
+        f.start(Flow.FIND);
+        f.branch(Flow.LINE, Flow.SUBJECT);
+        f.start(Flow.BUILD);
+        assertFalse(f.branched());
+        f.back();
+        assertEquals(Flow.HOME, f.tool);
+    }
 }

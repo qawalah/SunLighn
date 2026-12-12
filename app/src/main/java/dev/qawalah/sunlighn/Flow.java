@@ -25,11 +25,17 @@ final class Flow {
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it"};
-    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "AI planner"};
+    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Plan one shot", "Now", "AI planner"};
 
     int tool = HOME;
     boolean moon;
     int step;
+    /**
+     * 6.0 (owner: "four modes and search are confusing, make it a linear process"): Plan one shot is one path, and Line
+     * up a street and Build the shot are branches taken on it. The tool and step the branch left, and the step it came
+     * in at: Back from there returns to where it left. {@code fromTool} HOME: not a branch.
+     */
+    private int fromTool = HOME, fromStep, entry;
 
     static int[] steps(int tool) {
         return STEPS[tool].clone();
@@ -52,7 +58,21 @@ final class Flow {
     void start(int tool) {
         this.tool = tool;
         step = 0;
+        fromTool = HOME;
     }
+
+    /** 6.0: leaves this step for another tool's step; Back from there comes back here. */
+    void branch(int tool, int stepId) {
+        fromTool = this.tool;
+        fromStep = step;
+        this.tool = tool;
+        step = 0;
+        go(stepId);
+        entry = step;
+    }
+
+    /** 6.0: this tool was branched into from the one-shot path. */
+    boolean branched() { return fromTool != HOME; }
 
     boolean next() {
         if (tool == HOME || step >= count() - 1) return false;
@@ -69,6 +89,12 @@ final class Flow {
     /** One step back, then Home. False when already Home: the caller leaves the app. */
     boolean back() {
         if (tool == HOME) return false;
+        if (fromTool != HOME && step <= entry) {     // 6.0: a branch's first step goes back to where it left
+            tool = fromTool;
+            step = Math.max(0, Math.min(fromStep, count() - 1));
+            fromTool = HOME;
+            return true;
+        }
         if (step > 0) step--;
         else tool = HOME;
         return true;
@@ -89,14 +115,15 @@ final class Flow {
 
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */
     String encode() {
-        return tool + "," + (moon ? 1 : 0) + "," + step + (tool == FIND ? "+" : "");
+        return tool + "," + (moon ? 1 : 0) + "," + step + (tool == FIND ? "+" : "")
+                + (fromTool != HOME ? ",b" + fromTool + "." + fromStep + "." + entry : "");
     }
 
     static Flow decode(String s) {
         Flow f = new Flow();
         if (s == null) return f;
         String[] a = s.split(",");
-        if (a.length != 3) return f;
+        if (a.length != 3 && a.length != 4) return f;
         try {
             int t = Integer.parseInt(a[0].trim());
             if (t < HOME || t > NOW) return f;
@@ -109,6 +136,15 @@ final class Flow {
             f.tool = t;
             f.moon = "1".equals(a[1].trim());
             f.step = Math.max(0, Math.min(step, Math.max(0, f.count() - 1)));
+            if (a.length == 4 && a[3].trim().startsWith("b")) {     // 6.0: a branch, and where it left
+                String[] b = a[3].trim().substring(1).split("\\.");
+                int from = Integer.parseInt(b[0]);
+                if (b.length == 3 && from > HOME && from <= NOW && from != OLD_STAND) {
+                    f.fromTool = from;
+                    f.fromStep = Integer.parseInt(b[1]);
+                    f.entry = Integer.parseInt(b[2]);
+                }
+            }
         } catch (NumberFormatException e) {
             return new Flow();
         }
