@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pin is a window (kept, not used): a dusk sky in a map pin, the sun half set, its light on the water.
+     To use it, copy this file and ic_launcher_monochrome.xml over app/src/main/res/drawable/ (icon_bg stays #ECEBE7). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1C1B19"
+        android:fillAlpha="0.18"
+        android:pathData="M46,84.5a8,2 0,1 0,16 0a8,2 0,1 0,-16 0Z" />
+    <group>
+        <clip-path android:pathData="M54,84C49,74 35,59 35,45A19,19 0,1 1,73,45C73,59 59,74 54,84Z" />
+        <path android:pathData="M0,0H108V58H0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="0" android:startY="26"
+                    android:endX="0" android:endY="58">
+                    <item android:offset="0" android:color="#FF16203A" />
+                    <item android:offset="0.6" android:color="#FF3A3F66" />
+                    <item android:offset="1" android:color="#FFE0803E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#F5A524"
+            android:pathData="M43,58A11,11 0,0 1,65,58Z" />
+        <path
+            android:fillColor="#1A1D2B"
+            android:pathData="M0,58H108V108H0Z" />
+        <path
+            android:strokeColor="#F5A524"
+            android:strokeAlpha="0.75"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:pathData="M44,63H64M47,67.5H61M50,72H58" />
+    </group>
+    <path
+        android:strokeColor="#1C1B19"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round"
+        android:pathData="M54,84C49,74 35,59 35,45A19,19 0,1 1,73,45C73,59 59,74 54,84Z" />
+</vector>
