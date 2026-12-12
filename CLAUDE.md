@@ -277,7 +277,7 @@ since 4.11: each look a tile of the map where it is, each colour that tile grade
   '*AliDriver*' --rerun`, then write `dir/cmd.1`, `cmd.2` ... and read `out.N.txt`/`out.N.png` after `done.N`.
   Run it after a larger change: first blind, then told the design; check each finding against the code, since some
   are the driver's (see LESSONS.md). On a real phone over USB: `docs/ali-on-a-phone.md` (5.1.6).
-- `store/icon.png` the DevStore icon: three points on one line (you, subject, sun). Put real phone screenshots in `store/screenshots/` (1.png, 2.png ...).
+- `store/icon.png` the DevStore icon, the app's own (6.0.1): a map pin split day and night, its head half a sun and half a moon (`docs/design/icon/README.md`; the kept alternative there). Put real phone screenshots in `store/screenshots/` (1.png, 2.png ...).
 
 ## Every step answers three questions (owner, 2026-11-15; keep it so)
 **What can I do next? What can I change here? Will I see the change?** Check every new or changed step against
@@ -812,6 +812,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.0.1 (2026-12-12)
+Owner, of three icons and then two more on the sun pin (sheets in `docs/design/icon/`): "Make it B for now, and save A somewhere if
+i change my mind". Claude's calls (not yet confirmed):
+- **The app icon is the sun and moon pin**: a map pin on the paper colour (`icon_bg` #ECEBE7, was navy), its left half the sun's
+  orange and its right half night blue, its head half a sun (paper) and half a moon (lilac); a soft shadow under its tip. The
+  themed icon is the pin with both halves of its head cut out. The old mark (pin, subject and sun on one line) went.
+- **The pin is a window is kept** in `docs/design/icon/window/` as ready Android vectors, with how to switch in its README.
 
 ## Decisions for 6.0.0 (2026-12-12)
 Owner: "Having four modes and a search function is confusing for the user, make the app act more like a linear process; I

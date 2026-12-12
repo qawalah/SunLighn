@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pin is a window, themed (kept, not used): the pin with the setting sun and its light cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,84C49,74 35,59 35,45A19,19 0,1 1,73,45C73,59 59,74 54,84Z M65,58A11,11 0,0 0,43,58Z M44,62.1H64V63.9H44Z M47,66.6H61V68.4H47Z" />
+</vector>
