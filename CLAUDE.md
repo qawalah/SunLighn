@@ -805,6 +805,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.32.0 (2026-12-12)
+Owner, with the three Which mode? cards on the phone (the map pictures circled, a pie drawn on Find the spot's): "There are no
+map details in the tutorial, it's a blank square; some of the screen is hidden and you have to scroll, make it fit; make Build
+the shot clearer that you can place the sun or moon anywhere, 'you give the composition'; show the pie region; improve all".
+Claude's calls (not yet confirmed):
+- **The guides' maps are a city** (`Tutorial.mapBox`, every guide's map picture): blocks between streets (some split by an
+  alley), a main road each way, a river across a corner and a park with trees, in the card's own colours (day and night).
+  Line up a street's picture has its street: a wide avenue along the line, from you through the far end to the sun.
+- **Find the spot shows the pie**: the sun behind the subject at the map's edge, the shaded wedge of every place you could
+  stand opening out from the subject ("Anywhere in here"), then each day's spot inside it, one picked ("Stand here · Tomorrow").
+- **Build the shot's picture**: a finger takes the body high left, high right, low on the horizon (each place left as a faint
+  ring), then just on top of the subject; the ground says "Drag the sun anywhere", then "Distance 420 m · Nov 22, 5:42 PM".
+- **Words**: Line up a street "For the sun or moon at the end of a street." (give the far end, then where you stand; get the
+  days and times it sits right down the street); Find the spot gets "every place you could stand (the shaded area), and the
+  day for each"; Build the shot gives **the composition**: "drag the sun or moon anywhere in the frame", gets "where to stand,
+  and when it looks like that". Now unchanged.
+- **Every guide card fits** on a phone: the cards end where the foot (dots, Skip, Next) begins (the pager is padded by its
+  height) and the picture takes only what the words leave (at least 116 dp; on a short window the card scrolls). On Which
+  mode?'s cards the mode's icon stands beside its name. A tag on a picture stays inside it. `ChooseGuideTest` checks all four
+  fit at 360 x 780 dp and at 360 x 628 dp with words 15% larger, and draws them settled and moving to
+  `app/build/screens/which-mode.png`.
+
 ## Decisions for 5.31.0 (2026-12-10)
 Owner, with Which mode? on the phone (four lines cut with "…"): "Each mode needs a full page, the summary has text cutoff;
 rephrase all, put in bold what you give and what you get; for Now, instead of you give nothing, explain it takes your current

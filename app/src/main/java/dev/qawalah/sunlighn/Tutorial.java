@@ -176,17 +176,17 @@ final class Tutorial extends FrameLayout {
         String k = "Which mode?";
         return new Page[]{
                 new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "For a street with the sun at its end.")
-                        .trade(k, "You give", " the street: its far end, and where you stand.",
-                                "You get", " every day and time the sun sits right down it."),
+                        "For the sun or moon at the end of a street.")
+                        .trade(k, "You give", " the street: its far end, then where you stand.",
+                                "You get", " the days and times it sits right down the street."),
                 new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
-                        "For a subject, with the sun just so.")
-                        .trade(k, "You give", " your subject, and where the sun should sit on it.",
-                                "You get", " every place to stand, and every day it works."),
+                        "For a subject, with the sun or moon just so.")
+                        .trade(k, "You give", " your subject, and how the sun should sit on it.",
+                                "You get", " every place you could stand (the shaded area), and the day for each."),
                 new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
                         "For a picture you already have in mind.")
-                        .trade(k, "You give", " the picture: drag the sun next to your subject.",
-                                "You get", " where to stand, and when."),
+                        .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
+                                "You get", " where to stand, and when it looks like that."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
                         "For the light around you today.")
                         .trade(k, "It takes", " your location and the time now. Change either to look ahead.",
@@ -367,6 +367,11 @@ final class Tutorial extends FrameLayout {
         LayoutParams bp = new LayoutParams(-1, -2);
         bp.gravity = Gravity.BOTTOM;
         addView(bottom, bp);
+        // 5.32: the cards end where the foot begins, so nothing of them is ever under it
+        bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int want = Ui.sideways(getContext()) ? 0 : b - t;
+            if (pager.getPaddingBottom() != want) pager.post(() -> pager.setPadding(0, 0, 0, want));
+        });
 
         skip.setOnClickListener(v -> listener.onClosed());
         next.setOnClickListener(v -> {
@@ -405,7 +410,9 @@ final class Tutorial extends FrameLayout {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             int pad = Ui.dp(c, 28);
-            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 40), pad + side, Ui.dp(c, 150));
+            // 5.32 (owner: "some of the screen is hidden and you have to scroll"): the card stops above the foot (the
+            // pager is padded by the foot's height) and, on a phone, the picture takes only what the words leave
+            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 24), pad + side, Ui.dp(c, 16));
             if (big) card.setGravity(Gravity.CENTER);   // the picture and words in the middle of the page
             arts[i] = new Art(c, pg);
             final Art art = arts[i];
@@ -419,8 +426,14 @@ final class Tutorial extends FrameLayout {
                 split.addView(arts[i], new LinearLayout.LayoutParams(0, -1, 1f));
                 card.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 12));
                 card.setGravity(Gravity.CENTER_VERTICAL);
-            } else card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
-            if (pg.tool != null) {   // the tool's icon, as on its Home card
+            } else if (big) card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
+            else {
+                arts[i].setMinimumHeight(Ui.dp(c, 116));   // a short window scrolls rather than lose the picture
+                arts[i].maxH = artH + Ui.dp(c, 40);
+                card.setGravity(Gravity.CENTER);
+                card.addView(arts[i], new LinearLayout.LayoutParams(-1, 0, 1f));
+            }
+            if (pg.tool != null && pg.trade == null) {   // the tool's icon, as on its Home card
                 FrameLayout disc = new FrameLayout(c);
                 disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
                 android.widget.ImageView glyph = new android.widget.ImageView(c);
@@ -441,7 +454,22 @@ final class Tutorial extends FrameLayout {
             title.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
             tl.topMargin = Ui.dp(c, pg.kicker != null ? 2 : 12);
-            card.addView(title, tl);
+            if (pg.tool != null && pg.trade != null) {
+                // 5.32: on Which mode?'s cards the mode's icon stands beside its name (a row of its own cost the room)
+                LinearLayout named = new LinearLayout(c);
+                named.setGravity(Gravity.CENTER);
+                FrameLayout disc = new FrameLayout(c);
+                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
+                android.widget.ImageView glyph = new android.widget.ImageView(c);
+                glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
+                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.CENTER));
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
+                dl.rightMargin = Ui.dp(c, 12);
+                named.addView(disc, dl);
+                title.setGravity(Gravity.CENTER_VERTICAL);
+                named.addView(title, new LinearLayout.LayoutParams(-2, -2));
+                card.addView(named, tl);
+            } else card.addView(title, tl);
             TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
             body.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
@@ -493,6 +521,15 @@ final class Tutorial extends FrameLayout {
 
     Kind kind() { return kind; }
 
+    /** Tests: every picture stands still at {@code f} of its play (0..1). */
+    void artAt(float f) {
+        for (Art a : arts) {
+            if (a.anim != null) a.anim.cancel();
+            a.t = f;
+            a.invalidate();
+        }
+    }
+
     /** Keep the buttons clear of the system bars. */
     void setInsets(int top, int bottomInset) {
         setPadding(getPaddingLeft(), top, getPaddingRight(), bottomInset);   // 5.1: the sides centre the guide
@@ -543,7 +580,7 @@ final class Tutorial extends FrameLayout {
             TextView line = Ui.text(c, "", big ? 18 : 16, false, p.text);
             line.setText(sb);
             line.setLineSpacing(Ui.dp(c, 2), 1f);
-            line.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 12));
+            line.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
             box.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
         return box;
@@ -551,7 +588,7 @@ final class Tutorial extends FrameLayout {
 
     private static LinearLayout.LayoutParams tradeParams(Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = Ui.dp(c, 20);
+        lp.topMargin = Ui.dp(c, 16);
         return lp;
     }
 
@@ -623,6 +660,7 @@ final class Tutorial extends FrameLayout {
         private final Page pg;
         private final int kind;
         private float t = 1f;
+        int maxH = Integer.MAX_VALUE;   // 5.32: the picture's box is never taller than this; the rest is air round it
         private ValueAnimator anim;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -631,6 +669,15 @@ final class Tutorial extends FrameLayout {
             this.pg = pg;
             this.kind = pg.art;
             setContentDescription("Picture: " + pg.title + ". Tap to play it again.");
+        }
+
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            super.onMeasure(wSpec, hSpec);
+            if (maxH == Integer.MAX_VALUE) return;
+            // 5.32: never taller than the box it draws, so the card's words and picture sit together in the middle
+            int w = getMeasuredWidth(), h = getMeasuredHeight();
+            int want = Math.max(getSuggestedMinimumHeight(), Math.min(maxH, Math.round(w / 1.1f)));
+            if (h > want) setMeasuredDimension(w, want);
         }
 
         void play() {
@@ -655,7 +702,7 @@ final class Tutorial extends FrameLayout {
             float w = getWidth(), h = getHeight();
             float k = Ui.dp(getContext(), 1);
             float cx = w / 2f, cy = h / 2f;
-            float s = Math.min(w, h * 1.1f);
+            float s = Math.min(w, Math.min(h, maxH) * 1.1f);
             float half = Math.min(w / 2f, s / 2f);
             paint.setShader(null);
             paint.setPathEffect(null);
@@ -678,21 +725,10 @@ final class Tutorial extends FrameLayout {
             }
             // Line up a street (3.11, owner: the picture was "empty"): a street map; the subject is tapped, you drop at
             // the other end, the line draws, and the sun comes to stand where the line leaves the map.
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(cx - half, cy - half * 0.8f, cx + half, cy + half * 0.8f, 16 * k, 16 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1 * k);
-            paint.setColor(p.line);
-            cv.drawRoundRect(cx - half, cy - half * 0.8f, cx + half, cy + half * 0.8f, 16 * k, 16 * k, paint);
-            for (int i = 1; i < 4; i++) {
-                float gx = cx - half + 2 * half * i / 4f;
-                cv.drawLine(gx, cy - half * 0.8f + 8 * k, gx, cy + half * 0.8f - 8 * k, paint);
-                float gy = cy - half * 0.8f + 1.6f * half * i / 4f;
-                cv.drawLine(cx - half + 8 * k, gy, cx + half - 8 * k, gy, paint);
-            }
             float ax = cx + half * 0.55f, ay = cy + half * 0.45f;   // you, at one end of the street
             float bx = cx - half * 0.05f, by = cy - half * 0.05f;   // the subject, at the other
+            // 5.32 (owner: "no map details, a blank square"): a city map, the street running through it
+            mapBox(cv, box(cx, cy, half), k, ax, ay, bx, by);
             paint.setStrokeCap(Paint.Cap.ROUND);
             float u = 2.2f * k;
             // the line, then its dotted way on to the sun at the map's edge
@@ -757,21 +793,91 @@ final class Tutorial extends FrameLayout {
         }
 
         /** A paper map with streets, in the card's colours. */
-        private void mapBox(Canvas cv, RectF b, float k) {
+        private void mapBox(Canvas cv, RectF b, float k) { mapBox(cv, b, k, Float.NaN, 0, 0, 0); }
+
+        /**
+         * A city map (5.32, owner: the pictures were "a blank square"): blocks between the streets, a main road each way,
+         * a river across a corner and a park, all in the card's own colours so it reads by day and by night. With a
+         * street given (from a to b) a wide avenue runs along it across the whole map.
+         */
+        private void mapBox(Canvas cv, RectF b, float k, float ax, float ay, float bx, float by) {
             paint.setShader(null);
+            paint.setPathEffect(null);
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(b, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(p.panel);
-            cv.drawRoundRect(b, 16 * k, 16 * k, paint);
+            cv.drawPath(clip, paint);
+            cv.save();
+            cv.clipPath(clip);
+            float w = b.width(), h = b.height();
+            float[] xs = {-0.05f, 0.17f, 0.39f, 0.58f, 0.8f, 1.05f};
+            float[] ys = {-0.05f, 0.24f, 0.47f, 0.73f, 1.05f};
+            float gap = 3.5f * k;
+            int block = Ui.withAlpha(p.text, 20), park = Ui.withAlpha(0xFF79AD68, 78), tree = Ui.withAlpha(0xFF4F8A43, 90);
+            for (int i = 0; i + 1 < xs.length; i++) {
+                for (int j = 0; j + 1 < ys.length; j++) {
+                    float l = b.left + w * xs[i] + gap, r = b.left + w * xs[i + 1] - gap;
+                    float t0 = b.top + h * ys[j] + gap, bt = b.top + h * ys[j + 1] - gap;
+                    boolean isPark = i == 3 && j == 0;
+                    paint.setColor(isPark ? park : block);
+                    if (!isPark && (i + j) % 3 == 0) {        // an alley splits some blocks in two
+                        float m = (t0 + bt) / 2;
+                        cv.drawRoundRect(l, t0, r, m - 1.5f * k, 2.5f * k, 2.5f * k, paint);
+                        cv.drawRoundRect(l, m + 1.5f * k, r, bt, 2.5f * k, 2.5f * k, paint);
+                    } else if (!isPark && (i + j) % 3 == 1) {
+                        float m = (l + r) / 2;
+                        cv.drawRoundRect(l, t0, m - 1.5f * k, bt, 2.5f * k, 2.5f * k, paint);
+                        cv.drawRoundRect(m + 1.5f * k, t0, r, bt, 2.5f * k, 2.5f * k, paint);
+                    } else cv.drawRoundRect(l, t0, r, bt, 4 * k, 4 * k, paint);
+                    if (isPark) {                              // a few trees in the park
+                        paint.setColor(tree);
+                        for (int q = 0; q < 5; q++) {
+                            float tx = l + (r - l) * (0.2f + 0.15f * q), ty = t0 + (bt - t0) * (q % 2 == 0 ? 0.62f : 0.38f);
+                            cv.drawCircle(tx, ty, 2.6f * k, paint);
+                        }
+                    }
+                }
+            }
+            // the river, across the lower left corner
+            android.graphics.Path river = new android.graphics.Path();
+            river.moveTo(b.left - 10 * k, b.top + h * 0.6f);
+            river.cubicTo(b.left + w * 0.12f, b.top + h * 0.66f, b.left + w * 0.2f, b.top + h * 0.9f, b.left + w * 0.36f, b.bottom + 10 * k);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStrokeWidth(h * 0.12f + 3 * k);
+            paint.setColor(p.panel);
+            cv.drawPath(river, paint);
+            paint.setStrokeWidth(h * 0.12f);
+            paint.setColor(Ui.withAlpha(0xFF5B92C6, 84));
+            cv.drawPath(river, paint);
+            // the main roads: wider, edged in the map's line
+            float mx = b.left + w * 0.58f, my = b.top + h * 0.47f;
+            road(cv, mx, b.top - 10 * k, mx, b.bottom + 10 * k, 7 * k, k);
+            road(cv, b.left - 10 * k, my, b.right + 10 * k, my, 7 * k, k);
+            if (!Float.isNaN(ax)) {                            // the street the shot looks down
+                float dx = bx - ax, dy = by - ay, len = (float) Math.hypot(dx, dy);
+                float ex = dx / len * (w + h), ey = dy / len * (w + h);
+                road(cv, ax - ex, ay - ey, bx + ex, by + ey, 12 * k, k);
+            }
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            cv.restore();
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1 * k);
             paint.setColor(p.line);
             cv.drawRoundRect(b, 16 * k, 16 * k, paint);
-            for (int i = 1; i < 4; i++) {
-                float gx = b.left + b.width() * i / 4f;
-                cv.drawLine(gx, b.top + 8 * k, gx, b.bottom - 8 * k, paint);
-                float gy = b.top + b.height() * i / 4f;
-                cv.drawLine(b.left + 8 * k, gy, b.right - 8 * k, gy, paint);
-            }
+        }
+
+        /** A road on the map: the paper's colour between two fine edges. */
+        private void road(Canvas cv, float x0, float y0, float x1, float y1, float width, float k) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStrokeWidth(width + 2 * k);
+            paint.setColor(Ui.withAlpha(p.text, 46));
+            cv.drawLine(x0, y0, x1, y1, paint);
+            paint.setStrokeWidth(width);
+            paint.setColor(p.panel);
+            cv.drawLine(x0, y0, x1, y1, paint);
         }
 
         /** The subject on the map: an ink dot with a white ring. */
@@ -790,6 +896,8 @@ final class Tutorial extends FrameLayout {
             paint.setTypeface(Ui.font(getContext(), 700));
             paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
             float tw = paint.measureText(s), th = paint.getTextSize();
+            // 5.32: kept inside the picture (Stand here's tag was cut at the map's edge)
+            x = Math.max(tw / 2 + 14 * k, Math.min(getWidth() - tw / 2 - 14 * k, x));
             RectF r = new RectF(x - tw / 2 - 8 * k, y - th / 2 - 6 * k, x + tw / 2 + 8 * k, y + th / 2 + 6 * k);
             paint.setColor(onDark ? 0xCC0B1220 : Ui.withAlpha(p.bg, 235));
             cv.drawRoundRect(r, 9 * k, 9 * k, paint);
@@ -975,27 +1083,67 @@ final class Tutorial extends FrameLayout {
         }
 
         /**
-         * Find the spot (3.24): the subject on a map; a dot comes up for every day round it, one is tapped, it grows,
-         * a dashed line runs to it from the subject and it says Stand here.
+         * Find the spot (3.24; 5.32, owner: "show the pie region"): the subject on a city map, the sun behind it; the
+         * pie of every place you could stand opens out from the subject, each day's spot comes up inside it, one is
+         * tapped, a dashed line runs to it from the subject and it says Stand here.
          */
         private void drawSpotsArt(Canvas cv, RectF b, float k) {
             mapBox(cv, b, k);
-            float sx = b.centerX(), sy = b.centerY() + b.height() * 0.08f;
-            float r = Math.min(b.width(), b.height()) * 0.36f;
-            int n = 13;
-            float shown = part(0.05f, 0.5f) * n;
-            int pick = 9;
-            float picked = ease(part(0.62f, 0.78f));
+            float sx = b.left + b.width() * 0.62f, sy = b.top + b.height() * 0.4f;
+            float sc = b.height();
+            float r0 = sc * 0.15f, r1 = sc * 0.56f;
+            float a0 = 116, a1 = 196;                                   // towards the lower left (screen degrees)
+            // the sun, behind the subject: on the far side, at the map's edge, its line through the subject
+            double back = Math.toRadians((a0 + a1) / 2f + 180);
+            float ux = (float) Math.cos(back), uy = (float) Math.sin(back);
+            float reach = Math.min((b.right - 20 * k - sx) / Math.max(0.01f, ux), (sy - b.top - 20 * k) / Math.max(0.01f, -uy));
+            float sunX = sx + ux * reach, sunY = sy + uy * reach;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.5f * k);
+            paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{0.1f, 7 * k}, 0));
+            paint.setColor(Ui.withAlpha(bodyColor(), 200));
+            cv.drawLine(sunX, sunY, sx, sy, paint);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(bodyColor(), 70));
+            cv.drawCircle(sunX, sunY, 16 * k, paint);
+            paint.setColor(bodyColor());
+            cv.drawCircle(sunX, sunY, 10 * k, paint);
+            // the pie: everywhere you could stand, opening out from the subject
+            float open = ease(part(0.04f, 0.34f));
+            if (open > 0) {
+                float out = r0 + (r1 - r0) * open;
+                android.graphics.Path pie = new android.graphics.Path();
+                RectF outer = new RectF(sx - out, sy - out, sx + out, sy + out);
+                RectF inner = new RectF(sx - r0, sy - r0, sx + r0, sy + r0);
+                pie.arcTo(outer, a0, a1 - a0, true);
+                pie.arcTo(inner, a1, -(a1 - a0), false);
+                pie.close();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(bodyColor(), 60));
+                cv.drawPath(pie, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.6f * k);
+                paint.setColor(Ui.withAlpha(bodyColor(), 190));
+                cv.drawPath(pie, paint);
+            }
+            // a spot for each day, inside the pie
+            int n = 9;
+            float shown = part(0.34f, 0.58f) * n;
+            int pick = 6;
+            float picked = ease(part(0.68f, 0.8f));
             float px = 0, py = 0;
             for (int i = 0; i < n; i++) {
-                double a = Math.toRadians(150 + 150.0 * i / (n - 1));        // a ring west to east, over the north
-                float x = sx + (float) Math.sin(a) * r, y = sy - (float) Math.cos(a) * r * 0.8f;
+                float f = i / (float) (n - 1);
+                double a = Math.toRadians(a0 + 9 + (a1 - a0 - 18) * f);
+                float rr = r0 + (r1 - r0) * (0.38f + 0.3f * (float) Math.sin(f * Math.PI));
+                float x = sx + (float) Math.cos(a) * rr, y = sy + (float) Math.sin(a) * rr;
                 if (i == pick) { px = x; py = y; }
                 float on = Math.max(0, Math.min(1, shown - i));
                 if (on <= 0) continue;
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0xFFFFFFFF);
-                paint.setAlpha(Math.round(220 * on));
+                paint.setAlpha(Math.round(230 * on));
                 float big = i == pick ? 1 + picked * 0.7f : 1;
                 cv.drawCircle(x, y, 5.5f * k * big, paint);
                 paint.setColor(i == pick && picked > 0 ? p.accent : bodyColor());
@@ -1012,11 +1160,14 @@ final class Tutorial extends FrameLayout {
                 paint.setPathEffect(null);
             }
             subjectDot(cv, sx, sy, 1f, k);
-            float come = (float) ease(part(0.5f, 0.62f));
-            if (come > 0 && t < 0.78f) finger(cv, lerp(b.right - 20 * k, px, come) + 4 * k, lerp(b.bottom - 10 * k, py, come) + 14 * k,
-                    1f - part(0.7f, 0.78f), k);
-            if (picked >= 1) tag(cv, "Stand here · Tomorrow", px, py - 18 * k, k, false);
-            else if (shown >= n) tag(cv, "A spot for every day", sx, b.top + 22 * k, k, false);
+            float come = (float) ease(part(0.58f, 0.68f));
+            if (come > 0 && t < 0.8f) finger(cv, lerp(b.right - 20 * k, px, come) + 4 * k, lerp(b.bottom - 10 * k, py, come) + 14 * k,
+                    1f - part(0.72f, 0.8f), k);
+            double mid = Math.toRadians((a0 + a1) / 2f);
+            float tx = sx + (float) Math.cos(mid) * (r0 + r1) / 2, ty = sy + (float) Math.sin(mid) * (r0 + r1) / 2;
+            if (picked >= 1) tag(cv, "Stand here · Tomorrow", tx, b.bottom - 18 * k, k, false);
+            else if (open >= 1 && shown < 1) tag(cv, "Anywhere in here", tx, ty, k, false);
+            else if (shown >= n) tag(cv, "A spot for each day", tx, b.bottom - 18 * k, k, false);
         }
 
         /** On the map: You, the subject and the line; a finger takes the sun round you and the time follows. */
@@ -1316,17 +1467,39 @@ final class Tutorial extends FrameLayout {
             cv.drawRect(tx, ttop, tx + tw, horizon + 2 * k, paint);
             paint.setColor(0x55FFD9A6);
             cv.drawRect(tx + tw - 1.5f * k, ttop, tx + tw, horizon, paint);
-            // the sun comes down from the top left to just on top of the subject
-            float f = ease(part(0.1f, 0.75f));
+            // 5.32 (owner: "make it clear you can place the sun or moon anywhere"): a finger takes the body round the
+            // picture (high left, high right, low on the horizon), each place left as a faint ring, then sets it just on
+            // top of the subject, and the answer comes: where to stand and when
             float sr = 11 * k;
-            float sx = lerp(l + (r - l) * 0.2f, cx, f), sy = lerp(t0 + (b - t0) * 0.18f, ttop - sr, f);
-            paint.setColor(0x55FFC067);
+            float[][] at = {
+                    {l + (r - l) * 0.2f, t0 + (b - t0) * 0.2f},
+                    {l + (r - l) * 0.8f, t0 + (b - t0) * 0.2f},
+                    {l + (r - l) * 0.78f, horizon - sr * 1.2f},
+                    {cx, ttop - sr}};
+            float[][] legs = {{0.1f, 0.28f}, {0.34f, 0.5f}, {0.56f, 0.76f}};
+            float sx = at[0][0], sy = at[0][1];
+            for (int i = 0; i < legs.length; i++) {
+                float f = ease(part(legs[i][0], legs[i][1]));
+                if (f <= 0) break;
+                sx = lerp(at[i][0], at[i + 1][0], f);
+                sy = lerp(at[i][1], at[i + 1][1], f);
+            }
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.5f * k);
+            paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{3 * k, 4 * k}, 0));
+            for (int i = 0; i < legs.length; i++) {   // the places it has been: it can go anywhere
+                if (t < legs[i][0]) continue;
+                paint.setColor(0x66FFFFFF);
+                cv.drawCircle(at[i][0], at[i][1], sr * 1.3f, paint);
+            }
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(bodyColor(), 85));
             cv.drawCircle(sx, sy, sr * 2.2f, paint);
             paint.setColor(bodyColor());
             cv.drawCircle(sx, sy, sr, paint);
-            // 3.20: a finger takes the sun there (it is dragged by its ring)
-            finger(cv, sx + 7 * k, sy + 12 * k, part(0.04f, 0.12f) * (1f - part(0.72f, 0.8f)), k);
-            float ring = part(0.75f, 0.95f);
+            finger(cv, sx + 7 * k, sy + 12 * k, part(0.03f, 0.1f) * (1f - part(0.76f, 0.84f)), k);
+            float ring = part(0.78f, 0.92f);
             if (ring > 0) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2 * k);
@@ -1335,6 +1508,10 @@ final class Tutorial extends FrameLayout {
                 cv.drawCircle(sx, sy, sr * 1.8f, paint);
                 paint.setPathEffect(null);
             }
+            String body = moonGuide ? "moon" : "sun";
+            float gy = (horizon + b) / 2;
+            if (t < 0.8f) tag(cv, "Drag the " + body + " anywhere", cx, gy, k, true);
+            else tag(cv, "Distance 420 m · Nov 22, 5:42 PM", cx, gy, k, true);
             cv.restore();
             // the frame's corners: what the lens takes in
             paint.setStyle(Paint.Style.STROKE);
