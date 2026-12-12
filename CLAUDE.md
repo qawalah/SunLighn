@@ -815,6 +815,16 @@ location and time". Claude's calls (not yet confirmed):
   **It takes** your location and the time now. `ChooseGuideTest` draws them to `app/build/screens/which-mode.png` and
   checks no line ends in "…".
 
+## Decisions for 5.31.1 (2026-12-12)
+Owner, with Now (the day chart gone, an empty band over "Pull up for the whole day"): "The chart in now sometimes disappears.
+When moving myself in Map I cant go back to my actual location, pressing the go to my location doesn't drag the pin".
+Claude's calls (not yet confirmed):
+- **No empty band over a sheet's body**: 5.29 stopped the scroll above the navigation bar, and the "Pull up" line already
+  stood on it, so with that line showing the bar's height (with the tabs, on Now) was left empty twice and lay over the
+  chart. The scroll stops above the bar only when the line is not shown (`Sheet.scrollMargin`).
+- **Go to my location on Now moves where it looks from** (the pin, the paths, the chart), as Use my location does; it only
+  moved the map. On every other step it still moves the map alone.
+
 ## Decisions for 5.30.0 (2026-12-09)
 Owner, asked what in the 5.26.0 phone audit still made the app harder than it needs to be (five small things): "Sure".
 Claude's calls (not yet confirmed):

@@ -161,6 +161,21 @@ final class Sheet extends LinearLayout {
             LayoutParams ml = (LayoutParams) more.getLayoutParams();
             ml.bottomMargin = insetBottom;
             more.setLayoutParams(ml);
+            scrollMargin();
+        }
+    }
+
+    /**
+     * 5.31.1 (owner, Now: the day chart gone under an empty band): the scroll stops above the navigation bar only when
+     * nothing else does; with the "Pull up" line showing, that line stands on the bar and the scroll ends on it. 5.29 gave
+     * both the bar's height, so a band as tall as the bar and the tabs lay empty over the chart.
+     */
+    private void scrollMargin() {
+        LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
+        int want = more != null && more.getVisibility() == VISIBLE ? 0 : insetBottom;
+        if (sl != null && sl.bottomMargin != want) {
+            sl.bottomMargin = want;
+            scroll.setLayoutParams(sl);
         }
     }
 
@@ -185,11 +200,7 @@ final class Sheet extends LinearLayout {
         // 5.29 (phone audit of 5.26, 7): the body scrolled under a clear navigation bar, its words read on the bar's keys
         // ("Moon" sat at the foot). The scroll now stops above the bar; the sheet's paper still runs under it.
         body.setPadding(Ui.dp(getContext(), 16), 0, Ui.dp(getContext(), 16), Ui.dp(getContext(), 16));
-        LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
-        if (sl != null && sl.bottomMargin != insetBottom) {
-            sl.bottomMargin = insetBottom;
-            scroll.setLayoutParams(sl);
-        }
+        scrollMargin();
     }
 
     /** A sheet that can be pulled has the three heights; one that cannot is as tall as its words. */

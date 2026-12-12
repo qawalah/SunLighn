@@ -3752,6 +3752,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** The map's location key: straight there when allowed; otherwise say what it is for before Android asks. */
     private void askLocation() {
+        // 5.31.1 (owner: "pressing go to my location doesn't drag the pin"): on Now the key moves where it looks from too
+        if (flow.current() == Flow.HERE) pendingSetHere = true;
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             locate(true);

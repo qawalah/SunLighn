@@ -1425,6 +1425,51 @@ public class ScreensTest {
         assertNotNull(byDescription("Build the shot"));
     }
 
+    /** 5.31.1 (owner, Now): with the "Pull up" line showing, no empty band lies between the body and it (the chart hid). */
+    @Test public void nowPullLineLeavesNoGap() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
+        goHome();
+        click(byDescription("Now, the light where you are"));
+        waitFor("Look through the camera");
+        sheetTo(Sheet.PEEK);
+        idle();
+        Sheet sheet = (Sheet) ofType(root(), Sheet.class);
+        java.lang.reflect.Field mf = Sheet.class.getDeclaredField("more"), sf = Sheet.class.getDeclaredField("scroll");
+        mf.setAccessible(true);
+        sf.setAccessible(true);
+        View more = (View) mf.get(sheet), scroll = (View) sf.get(sheet);
+        sheet.setInsets(0, 300);
+        idle();
+        if (more.getVisibility() == View.VISIBLE)
+            assertEquals("the scroll ends on the Pull up line", 0, ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).bottomMargin);
+        sheetTo(Sheet.FULL);
+        idle();
+        assertEquals("pulled up, the scroll stops above the bar", 300, ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).bottomMargin);
+    }
+
+    /** 5.31.1 (owner: "pressing go to my location doesn't drag the pin"): on Now the key moves where it looks from. */
+    @Test public void nowLocationKeyMovesThePin() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
+        android.app.Application app = (android.app.Application) RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        android.location.LocationManager lm = (android.location.LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        android.location.Location l = new android.location.Location(android.location.LocationManager.GPS_PROVIDER);
+        l.setLatitude(26.28);
+        l.setLongitude(50.21);
+        l.setTime(System.currentTimeMillis());
+        shadowOf(lm).setProviderEnabled(android.location.LocationManager.GPS_PROVIDER, true);
+        shadowOf(lm).simulateLocation(l);
+        goHome();
+        click(byDescription("Now, the light where you are"));
+        waitFor("Look through the camera");
+        click(byDescription("Go to my location"));
+        idle();
+        assertEquals(26.28, Double.parseDouble(prefs().getString("here_lat", "0")), 0.001);
+        assertEquals(50.21, Double.parseDouble(prefs().getString("here_lon", "0")), 0.001);
+    }
+
     /**
      * 4.10 (owner): Now shows the sun and the moon together by default; its notes show only when the sheet is pulled all the
      * way up; the camera's view opens with both; the viewfinder's Both key turns the other body on and off.
