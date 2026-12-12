@@ -38,6 +38,8 @@ public class ChooseGuideTest {
         g.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         g.layout(0, 0, w, h);
         ShadowLooper.idleMainLooper();
+        g.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        g.layout(0, 0, w, h);
         assertEquals(4, Tutorial.pages(a, Tutorial.Kind.CHOOSE).length);
         HorizontalScrollView pager = null;
         List<View> all = new ArrayList<>();
@@ -51,16 +53,24 @@ public class ChooseGuideTest {
             assertTrue("laid out: " + s, l != null);
             for (int i = 0; i < l.getLineCount(); i++) assertEquals("not cut: " + s, 0, l.getEllipsisCount(i));
         }
-        Bitmap sheet = Bitmap.createBitmap(w * 2, h / 2, Bitmap.Config.ARGB_8888);
+        // 5.32 (owner: "you have to scroll, make it fit"): every card's words and picture fit above the foot
+        for (View v : all) if (v instanceof android.widget.ScrollView) {
+            View card = ((ViewGroup) v).getChildAt(0);
+            assertTrue("fits without scrolling: " + card.getHeight() + " > " + v.getHeight(), card.getHeight() <= v.getHeight());
+        }
+        float[] at = {1f, 0.3f, 0.62f};   // each picture settled, then on its way
+        Bitmap sheet = Bitmap.createBitmap(w * 2, h / 2 * at.length, Bitmap.Config.ARGB_8888);
         Canvas all4 = new Canvas(sheet);
+        for (int row = 0; row < at.length; row++)
         for (int i = 0; i < 4; i++) {
+            g.artAt(at[row]);
             pager.scrollTo(i * pager.getWidth(), 0);
             Bitmap one = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas oc = new Canvas(one);
             oc.drawColor(new Ui.Palette(a).bg);
             g.draw(oc);
             all4.save();
-            all4.translate(i * w / 2f, 0);
+            all4.translate(i * w / 2f, row * h / 2f);
             all4.scale(0.5f, 0.5f);
             all4.drawBitmap(one, 0, 0, null);
             all4.restore();
@@ -69,6 +79,26 @@ public class ChooseGuideTest {
         dir.mkdirs();
         try (FileOutputStream out = new FileOutputStream(new File(dir, "which-mode.png"))) {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    /** A short phone with larger words still fits. */
+    @Test @Config(qualifiers = "w360dp-h700dp-xxhdpi", fontScale = 1.15f)
+    public void fitsAShortPhoneWithLargerWords() {
+        Activity a = Robolectric.buildActivity(Activity.class).setup().get();
+        Tutorial g = new Tutorial(a, new Ui.Palette(a), Tutorial.Kind.CHOOSE, () -> { });
+        a.setContentView(g);
+        int w = Ui.dp(a, 360), h = Ui.dp(a, 700) - Ui.dp(a, 72);   // less the status and navigation bars
+        for (int pass = 0; pass < 2; pass++) {
+            g.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            g.layout(0, 0, w, h);
+            ShadowLooper.idleMainLooper();
+        }
+        List<View> all = new ArrayList<>();
+        collect(g, all);
+        for (View v : all) if (v instanceof android.widget.ScrollView) {
+            View card = ((ViewGroup) v).getChildAt(0);
+            assertTrue("fits without scrolling: " + card.getHeight() + " > " + v.getHeight(), card.getHeight() <= v.getHeight());
         }
     }
 

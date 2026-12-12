@@ -805,6 +805,40 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 5.32.1 (2026-12-12)
+Owner, with Now (the day chart gone, an empty band over "Pull up for the whole day"): "The chart in now sometimes disappears.
+When moving myself in Map I cant go back to my actual location, pressing the go to my location doesn't drag the pin".
+Claude's calls (not yet confirmed):
+- **No empty band over a sheet's body**: 5.29 stopped the scroll above the navigation bar, and the "Pull up" line already
+  stood on it, so with that line showing the bar's height (with the tabs, on Now) was left empty twice and lay over the
+  chart. The scroll stops above the bar only when the line is not shown (`Sheet.scrollMargin`). And the half height worked
+  out before the day was laid out fell back to half the screen, the chart under the "Pull up" line (the "sometimes");
+  it is set again once the body is laid out.
+- **Go to my location on Now moves where it looks from** (the pin, the paths, the chart), as Use my location does; it only
+  moved the map. On every other step it still moves the map alone.
+
+## Decisions for 5.32.0 (2026-12-12)
+Owner, with the three Which mode? cards on the phone (the map pictures circled, a pie drawn on Find the spot's): "There are no
+map details in the tutorial, it's a blank square; some of the screen is hidden and you have to scroll, make it fit; make Build
+the shot clearer that you can place the sun or moon anywhere, 'you give the composition'; show the pie region; improve all".
+Claude's calls (not yet confirmed):
+- **The guides' maps are a city** (`Tutorial.mapBox`, every guide's map picture): blocks between streets (some split by an
+  alley), a main road each way, a river across a corner and a park with trees, in the card's own colours (day and night).
+  Line up a street's picture has its street: a wide avenue along the line, from you through the far end to the sun.
+- **Find the spot shows the pie**: the sun behind the subject at the map's edge, the shaded wedge of every place you could
+  stand opening out from the subject ("Anywhere in here"), then each day's spot inside it, one picked ("Stand here · Tomorrow").
+- **Build the shot's picture**: a finger takes the body high left, high right, low on the horizon (each place left as a faint
+  ring), then just on top of the subject; the ground says "Drag the sun anywhere", then "Distance 420 m · Nov 22, 5:42 PM".
+- **Words**: Line up a street "For the sun or moon at the end of a street." (give the far end, then where you stand; get the
+  days and times it sits right down the street); Find the spot gets "every place you could stand (the shaded area), and the
+  day for each"; Build the shot gives **the composition**: "drag the sun or moon anywhere in the frame", gets "where to stand,
+  and when it looks like that". Now unchanged.
+- **Every guide card fits** on a phone: the cards end where the foot (dots, Skip, Next) begins (the pager is padded by its
+  height) and the picture takes only what the words leave (at least 116 dp; on a short window the card scrolls). On Which
+  mode?'s cards the mode's icon stands beside its name. A tag on a picture stays inside it. `ChooseGuideTest` checks all four
+  fit at 360 x 780 dp and at 360 x 628 dp with words 15% larger, and draws them settled and moving to
+  `app/build/screens/which-mode.png`.
+
 ## Decisions for 5.31.0 (2026-12-10)
 Owner, with Which mode? on the phone (four lines cut with "…"): "Each mode needs a full page, the summary has text cutoff;
 rephrase all, put in bold what you give and what you get; for Now, instead of you give nothing, explain it takes your current
@@ -814,16 +848,6 @@ location and time". Claude's calls (not yet confirmed):
   wrap and are never cut (`Page.trade`, `tradePanel`), each led in bold in the accent: **You give** / **You get**; Now's is
   **It takes** your location and the time now. `ChooseGuideTest` draws them to `app/build/screens/which-mode.png` and
   checks no line ends in "…".
-
-## Decisions for 5.31.1 (2026-12-12)
-Owner, with Now (the day chart gone, an empty band over "Pull up for the whole day"): "The chart in now sometimes disappears.
-When moving myself in Map I cant go back to my actual location, pressing the go to my location doesn't drag the pin".
-Claude's calls (not yet confirmed):
-- **No empty band over a sheet's body**: 5.29 stopped the scroll above the navigation bar, and the "Pull up" line already
-  stood on it, so with that line showing the bar's height (with the tabs, on Now) was left empty twice and lay over the
-  chart. The scroll stops above the bar only when the line is not shown (`Sheet.scrollMargin`).
-- **Go to my location on Now moves where it looks from** (the pin, the paths, the chart), as Use my location does; it only
-  moved the map. On every other step it still moves the map alone.
 
 ## Decisions for 5.30.0 (2026-12-09)
 Owner, asked what in the 5.26.0 phone audit still made the app harder than it needs to be (five small things): "Sure".

@@ -150,6 +150,14 @@ final class Sheet extends LinearLayout {
 
     /** The hint shows while the sheet hides some of its body and is not pulled to full. */
     private void updateMore() {
+        // 5.32.1 (owner: Now's chart "sometimes disappears"): the half height was worked out before the body was laid out
+        // (its mark at 0), so it fell back to half the screen and the chart sat under the "Pull up" line. Once the mark is
+        // laid out, the half height is set again from it.
+        if (pullable && !side && stop == HALF && (anim == null || !anim.isRunning()) && halfMark != null
+                && halfMark.getParent() == body && halfMark.getTop() > 0 && getLayoutParams() != null
+                && getLayoutParams().height > 0 && getLayoutParams().height != heightOf(HALF)) {
+            post(() -> { if (stop == HALF && (anim == null || !anim.isRunning())) setH(heightOf(HALF)); });
+        }
         boolean hidden = false;
         if (pullable && !side && stop != FULL && body.getChildCount() > 0) {
             int below = body.getHeight() - scroll.getHeight() - scroll.getScrollY();
