@@ -148,6 +148,7 @@ public class Sweep324Test {
     @Test public void findBackRestartDoubleTapAtEveryStep() throws Exception {
         launch(null, null, null);
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         assertStep("Step 1 of 4");
         recreate();
         assertStep("Step 1 of 4");

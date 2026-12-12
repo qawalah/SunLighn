@@ -70,6 +70,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         long sunNext = -1, moonNext = -1;   // the next time each is on the line, -1 if never
         boolean moon;                       // the shot's body: the viewfinder shows only it (owner, 3.4)
         boolean free;                       // Now (3.24): no subject, no line; the subject point only says where to aim
+        /** 6.1, Where I'll stand (free too): drag turns, a day row jumps through the year, Move walks, Save keeps it. */
+        boolean roam;
         /** 4.10: show the other body too (Now's Both; else the viewfinder's own Both key, remembered) */
         Boolean both;
         double panDeg = 0;                  // the framing from Build the shot (3.3)
@@ -156,7 +158,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 update();
             }
             @Override public void onAimReset() { aimAgain(); }
+            @Override public void onTurn(double d) {
+                line.panDeg = Astro.norm360(line.panDeg + d + 180) - 180;
+                update();
+            }
         });
+        view.setTurns(line.roam);
         sceneBox = new FrameLayout(c);
         sceneBox.addView(view, new LayoutParams(-1, -1));
 
@@ -165,6 +172,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ruler.setPlace(line.youLat, line.youLon, line.tz);
         ruler.setListener(ms -> {
             cursorMs = ms;
+            if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
             update();
             host.frameTime(ms);
         });
@@ -245,12 +253,19 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
         if (line.free) {                    // Now (3.24): nothing to save, remind, share, measure or walk round
             // the key and its name under it go together (each key is a column)
-            for (View v : new View[]{tall, move, bell, share}) ((View) v.getParent()).setVisibility(GONE);
+            // 6.1: Where I'll stand walks (Move) and keeps the view (Save)
+            for (View v : line.roam ? new View[]{tall, bell, share} : new View[]{tall, move, bell, share})
+                ((View) v.getParent()).setVisibility(GONE);
             View save = topBar.findViewWithTag("save");
-            if (save != null) ((View) save.getParent()).setVisibility(GONE);
+            if (save != null && !line.roam) ((View) save.getParent()).setVisibility(GONE);
         }
         keysRow = keys;
         if (layout == Ui.VF_BAND) buildBand(c, keys); else buildCamera(c, keys);
+        if (line.roam) {
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.leftMargin = dl.rightMargin = Ui.dp(c, 12);
+            panel.addView(dayRow(c), 0, dl);
+        }
 
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
         if (topBlock != null) topBlock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
@@ -785,7 +800,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // Now (3.24): no line, so no moment to name; the band says the time on screen and the body then
             String litWords = line.moon ? " · " + Math.round(lit * 100) + "% lit" : "";
             if (layout == Ui.VF_BAND) {
-                bandLabel.setText("Now here · " + Fmt.day(c, cursorMs, line.tz));
+                bandLabel.setText((line.roam ? "From your spot · " : "Now here · ") + Fmt.day(c, cursorMs, line.tz));
                 bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
                 bandLight.setText(light + litWords);
                 bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]));
@@ -1549,6 +1564,69 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         houseRead.setVisibility(VISIBLE);
     }
 
+    private TextView dayText;
+
+    /**
+     * 6.1, Where I'll stand (owner: "a specific location in mind, and wants to see it through the year"): the day, a day
+     * back or on, or any date of the year from the picker; the time of day stays.
+     */
+    private View dayRow(Context c) {
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.shape(c, CARD, 0, 10, false));
+        TextView back = Ui.text(c, "\u2039", 22, 600, TEXT);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("The day before");
+        back.setOnClickListener(v -> shiftDays(-1));
+        row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 44)));
+        dayText = Ui.text(c, Fmt.day(c, cursorMs, line.tz), 15, 600, TEXT);
+        dayText.setGravity(Gravity.CENTER);
+        dayText.setContentDescription("Pick a day of the year");
+        dayText.setOnClickListener(v -> pickDay());
+        row.addView(dayText, new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f));
+        TextView on = Ui.text(c, "\u203a", 22, 600, TEXT);
+        on.setGravity(Gravity.CENTER);
+        on.setContentDescription("The day after");
+        on.setOnClickListener(v -> shiftDays(1));
+        row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 44)));
+        return row;
+    }
+
+    private void shiftDays(int n) {
+        java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
+        cal.setTimeInMillis(cursorMs);
+        cal.add(java.util.Calendar.DAY_OF_MONTH, n);
+        setDay(cal.getTimeInMillis());
+    }
+
+    private void pickDay() {
+        java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
+        cal.setTimeInMillis(cursorMs);
+        new android.app.DatePickerDialog(getContext(), android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK, (d, y, m, dd) -> {
+            cal.set(y, m, dd);
+            setDay(cal.getTimeInMillis());
+        }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show();
+    }
+
+    private void setDay(long ms) {
+        pathCenter = marksCenter = Long.MIN_VALUE;   // the day's path and marks are drawn again
+        jump(ms);
+        if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
+    }
+
+    /**
+     * 6.1: the place looked at now, {lat, lon}, a set distance along the view (what a saved view is aimed at). The view
+     * is re-centred on it (the turn becomes the aim), so the framing saved with it is not turned twice.
+     */
+    double[] aimPoint(double metres) {
+        double az = subjectAz() + line.panDeg;
+        double[] far = Astro.destination(line.youLat, line.youLon, az, 1000);
+        line.subLat = far[0];
+        line.subLon = far[1];
+        line.panDeg = 0;
+        return Astro.destination(line.youLat, line.youLon, az, metres);
+    }
+
     /** Asks for the two grounds if they are not known; the scene redraws when they come. */
     private void askGround() {
         Heights.fetch(getContext(), new double[]{line.youLat, line.subLat}, new double[]{line.youLon, line.subLon},
@@ -1559,6 +1637,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     void moveTo(double lat, double lon) {
         if (!host.moveYou(lat, lon)) {          // refused: the viewfinder and the map keep the same You
             return;
+        }
+        if (line.roam) {                        // 6.1: walking keeps the way you look
+            double[] far = Astro.destination(lat, lon, subjectAz() + line.panDeg, 1000);
+            line.subLat = far[0];
+            line.subLon = far[1];
+            line.panDeg = 0;
+            if (dayText != null) dayText.setText(Fmt.day(getContext(), cursorMs, line.tz));
         }
         line.youLat = lat;
         line.youLon = lon;

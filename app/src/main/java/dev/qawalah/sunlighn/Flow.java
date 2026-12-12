@@ -11,8 +11,10 @@ final class Flow {
     static final int HOME = 0, LINE = 1, BUILD = 3, FIND = 4, NOW = 5;
     /** 4.2: the AI planner, a card on Home with no steps of its own (a screen like Saved, never a saved route). */
     static final int PLAN = 6;
+    /** 6.1: Plan one shot's question (What do you have in mind?), and Where I'll stand (a spot, then the viewfinder). */
+    static final int ONE = 7, STAND = 8;
     private static final int OLD_STAND = 2;
-    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9;
+    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9, ASK = 10;
 
     private static final int[][] STEPS = {
             {},
@@ -22,10 +24,14 @@ final class Flow {
             {SUBJECT, SUN, SPOTS, SHOT},     // 3.24: every spot and date, on the map; 3.24.1: how you want the sun first
             {HERE},                          // 3.24: Now, one screen
             {},                              // 4.2: the AI planner, its own screen
+            {ASK},                           // 6.1: What do you have in mind?
+            {YOU},                           // 6.1: Where I'll stand: the spot; Next opens the viewfinder there
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
-            "Where to stand", "Now", "How you want it"};
-    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Plan one shot", "Now", "AI planner"};
+            "Where to stand", "Now", "How you want it",
+            "What do you have in mind?"};
+    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "AI planner",
+            "Plan one shot", "Where I'll stand"};
 
     int tool = HOME;
     boolean moon;
@@ -35,7 +41,7 @@ final class Flow {
      * up a street and Build the shot are branches taken on it. The tool and step the branch left, and the step it came
      * in at: Back from there returns to where it left. {@code fromTool} HOME: not a branch.
      */
-    private int fromTool = HOME, fromStep, entry;
+    private final java.util.ArrayList<int[]> from = new java.util.ArrayList<>();   // {tool, step, entry}, oldest first
 
     static int[] steps(int tool) {
         return STEPS[tool].clone();
@@ -58,21 +64,21 @@ final class Flow {
     void start(int tool) {
         this.tool = tool;
         step = 0;
-        fromTool = HOME;
+        from.clear();
     }
 
     /** 6.0: leaves this step for another tool's step; Back from there comes back here. */
     void branch(int tool, int stepId) {
-        fromTool = this.tool;
-        fromStep = step;
+        int[] f = {this.tool, step, 0};
         this.tool = tool;
         step = 0;
         go(stepId);
-        entry = step;
+        f[2] = step;
+        from.add(f);
     }
 
     /** 6.0: this tool was branched into from the one-shot path. */
-    boolean branched() { return fromTool != HOME; }
+    boolean branched() { return !from.isEmpty(); }
 
     boolean next() {
         if (tool == HOME || step >= count() - 1) return false;
@@ -89,10 +95,10 @@ final class Flow {
     /** One step back, then Home. False when already Home: the caller leaves the app. */
     boolean back() {
         if (tool == HOME) return false;
-        if (fromTool != HOME && step <= entry) {     // 6.0: a branch's first step goes back to where it left
-            tool = fromTool;
-            step = Math.max(0, Math.min(fromStep, count() - 1));
-            fromTool = HOME;
+        if (!from.isEmpty() && step <= from.get(from.size() - 1)[2]) {   // 6.0: a branch's first step goes back to where it left
+            int[] f = from.remove(from.size() - 1);
+            tool = f[0];
+            step = Math.max(0, Math.min(f[1], count() - 1));
             return true;
         }
         if (step > 0) step--;
@@ -116,7 +122,13 @@ final class Flow {
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */
     String encode() {
         return tool + "," + (moon ? 1 : 0) + "," + step + (tool == FIND ? "+" : "")
-                + (fromTool != HOME ? ",b" + fromTool + "." + fromStep + "." + entry : "");
+                + (from.isEmpty() ? "" : ",b" + branches());
+    }
+
+    private String branches() {
+        StringBuilder b = new StringBuilder();
+        for (int[] f : from) b.append(b.length() > 0 ? ";" : "").append(f[0]).append('.').append(f[1]).append('.').append(f[2]);
+        return b.toString();
     }
 
     static Flow decode(String s) {
@@ -126,7 +138,7 @@ final class Flow {
         if (a.length != 3 && a.length != 4) return f;
         try {
             int t = Integer.parseInt(a[0].trim());
-            if (t < HOME || t > NOW) return f;
+            if (t < HOME || t > STAND || t == PLAN) return f;
             int step = Integer.parseInt(a[2].trim().replace("+", ""));
             if (t == OLD_STAND) {                  // subject, how you want it, spots, your shot: the same places here
                 t = BUILD;
@@ -137,12 +149,11 @@ final class Flow {
             f.moon = "1".equals(a[1].trim());
             f.step = Math.max(0, Math.min(step, Math.max(0, f.count() - 1)));
             if (a.length == 4 && a[3].trim().startsWith("b")) {     // 6.0: a branch, and where it left
-                String[] b = a[3].trim().substring(1).split("\\.");
-                int from = Integer.parseInt(b[0]);
-                if (b.length == 3 && from > HOME && from <= NOW && from != OLD_STAND) {
-                    f.fromTool = from;
-                    f.fromStep = Integer.parseInt(b[1]);
-                    f.entry = Integer.parseInt(b[2]);
+                for (String one : a[3].trim().substring(1).split(";")) {
+                    String[] b = one.split("\\.");
+                    int t0 = Integer.parseInt(b[0]);
+                    if (b.length == 3 && t0 > HOME && t0 <= STAND && t0 != OLD_STAND && t0 != PLAN)
+                        f.from.add(new int[]{t0, Integer.parseInt(b[1]), Integer.parseInt(b[2])});
                 }
             }
         } catch (NumberFormatException e) {

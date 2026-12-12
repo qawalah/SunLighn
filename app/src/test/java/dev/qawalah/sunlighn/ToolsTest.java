@@ -100,30 +100,40 @@ public class ToolsTest {
     }
 
     /**
-     * 6.0 (owner: "make the app act more like a linear process"): Plan one shot is one path; It's a street on Your
-     * subject and Compose it myself on How you want it take the other two tools, and Back returns where they left.
+     * 6.1 (owner: "it needs more questions"): Plan one shot asks what you have in mind; each answer is its path, and Back
+     * from its first step comes back to the question. Where I'll stand: your spot, then the viewfinder that turns.
      */
-    @Test public void onePathBranchesAndComesBack() throws Exception {
+    @Test public void planOneShotAsksFirst() throws Exception {
         open(prefs());
         click(byDescription("Plan one shot"));
-        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
-        idle();
-        click(find("It's a street"));
+        assertEquals("Step What do you have in mind?", describedFrom("Step ").getContentDescription().toString());
+        for (String a : new String[]{"A subject", "A street", "A picture", "Where I'll stand"}) assertNotNull(a, byDescription(a));
+        shot("43-path-question");
+        click(byDescription("A street"));
         assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
-        assertNotNull("the point is kept as the far end", find("The far end is on the map"));
-        shot("43-path-street");
         back();
-        assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
-        click(find("Next"));
-        ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
+        assertNotNull("back on the question", byDescription("A picture"));
+        click(byDescription("A picture"));
+        assertEquals("Step 1 of 3 · Your subject", describedFrom("Step ").getContentDescription().toString());
+        back();
+        click(byDescription("Where I'll stand"));
+        assertEquals("Step Where you stand", describedFrom("Step ").getContentDescription().toString());
+        act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
-        click(find("Compose it myself"));
-        assertNotNull("the compose view", ofType(root(), ComposeScreen.class));
-        assertTrue(describedFrom("Step ").getContentDescription().toString().endsWith("Build it"));
+        click(find("Next"));
+        FrameScreen frame = (FrameScreen) ofType(root(), FrameScreen.class);
+        assertNotNull("the viewfinder from your spot", frame);
+        assertNotNull("a day row", byDescription("Pick a day of the year"));
+        assertNotNull("Move", byDescription("Move: walk where you stand"));
+        assertNotNull("Save", byDescription("Save this shot"));
+        String day = ((TextView) byDescription("Pick a day of the year")).getText().toString();
+        click(byDescription("The day after"));
+        assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
+        shot("43b-path-stand");
         back();
-        assertNull(ofType(root(), ComposeScreen.class));
-        assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertNull(ofType(root(), FrameScreen.class));
         back();
+        assertNotNull("back on the question", byDescription("Where I'll stand"));
         back();
         assertNotNull("Home", byDescription("Plan one shot"));
     }
@@ -176,6 +186,7 @@ public class ToolsTest {
     @Test public void findTheSpot() throws Exception {
         open(prefs());
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -307,6 +318,7 @@ public class ToolsTest {
         back();                                                    // Home
         // the second mode: a tip of its own, no guide over the map
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         assertNull(ofType(root(), Tutorial.class));
         assertNotNull(walk(root(), "Tip: tap or search your subject", true, false));
@@ -325,15 +337,13 @@ public class ToolsTest {
         for (String g : new String[]{"Which mode?", "Line up a street", "Find the spot", "Build the shot", "Now", "Using the map",
                 "Your shot", "The viewfinder"}) assertNotNull(g, byDescription("Guide: " + g));
         back();
-        click(byDescription("Which mode? What each gives you"));
-        assertNotNull(find("Which mode?"));
-        back();
     }
 
     /** The first time Find the spot starts, its guide; Back closes it; the three dots bring it back. */
     @Test public void findTheSpotGuide() throws Exception {
         open(prefs().putBoolean("guide_find", false));
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         // 5.0: a tip in the bar, and How it works opens the guide
         assertNull(ofType(root(), Tutorial.class));

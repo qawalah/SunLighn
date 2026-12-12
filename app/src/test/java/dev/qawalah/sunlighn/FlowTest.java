@@ -164,4 +164,37 @@ public class FlowTest {
         f.back();
         assertEquals(Flow.HOME, f.tool);
     }
+
+    /** 6.1: Plan one shot asks first; each answer is a branch, and a branch inside a branch walks back level by level. */
+    @Test public void theQuestionThenNestedBranches() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        assertEquals("What do you have in mind?", f.bar());
+        f.branch(Flow.FIND, Flow.SUBJECT);
+        f.next();
+        f.next();                                   // Where to stand
+        f.branch(Flow.BUILD, Flow.COMPOSE);         // its Build the shot
+        Flow g = Flow.decode(f.encode());           // kept over a restart
+        assertEquals(Flow.BUILD, g.tool);
+        g.back();
+        assertEquals(Flow.SPOTS, g.current());
+        g.back();
+        g.back();
+        assertEquals(Flow.SUBJECT, g.current());
+        g.back();
+        assertEquals(Flow.ONE, g.tool);
+        assertEquals(Flow.ASK, g.current());
+        g.back();
+        assertEquals(Flow.HOME, g.tool);
+    }
+
+    @Test public void whereIllStandIsOneStep() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        f.branch(Flow.STAND, Flow.YOU);
+        assertEquals("Where you stand", f.bar());
+        assertEquals(Flow.STAND, Flow.decode(f.encode()).tool);
+        f.back();
+        assertEquals(Flow.ASK, f.current());
+    }
 }

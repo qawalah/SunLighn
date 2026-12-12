@@ -176,16 +176,16 @@ final class Tutorial extends FrameLayout {
     private static Page[] choose() {
         String k = "Which mode?";
         return new Page[]{
-                new Page("Plan one shot", Ui.Icon.TOOL_FIND, A_SPOTS,
-                        "For a subject, with the sun or moon just so.")
+                new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
+                        "Plan one shot, then A subject.")
                         .trade(k, "You give", " your subject, and how the sun should sit on it.",
                                 "You get", " every place you could stand (the shaded area), and the day for each."),
                 new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "On the way: tap It's a street on Your subject.")
+                        "Plan one shot, then A street.")
                         .trade(k, "You give", " the street: its far end, then where you stand.",
                                 "You get", " the days and times it sits right down the street."),
                 new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "On the way: tap Compose it myself on How you want it.")
+                        "Plan one shot, then A picture.")
                         .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,

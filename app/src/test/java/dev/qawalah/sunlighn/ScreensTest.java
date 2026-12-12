@@ -235,6 +235,7 @@ public class ScreensTest {
     @Test public void searchHidesTheTip() throws Exception {
         fresh(null, null, null);
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class);
         say.setAccessible(true);

@@ -287,10 +287,12 @@ this table and add its row. A "words only" in the last column is a gap.
 |---|---|---|---|
 | Home (the Plan tab) | (6.0) the AI planner or Plan one shot (two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| Your subject (Plan one shot, Build the shot) | Next; on Plan one shot, It's a street (6.0: Line up a street, the point kept as its far end) | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
+| Plan one shot's question (6.1) | A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
+| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date), the time scale, Move, Save | the view from the spot at that day and time |
+| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
-| How you want it (Find the spot) | Next; Compose it myself (6.0: Build the shot's picture, the same subject) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
+| How you want it (Find the spot) | Next | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
@@ -365,7 +367,8 @@ other end.
 | Sheet pulled to full | Goes back to half |
 | A tool, step 2 or later | The step before. Points and settings stay |
 | A tool, step 1 | Home |
-| A branch's first step (6.0: Line up a street from It's a street, Build the shot from Compose it myself or Where to stand's Build the shot) | The step of Plan one shot it left, choices kept |
+| A branch's first step (6.1: a path opened from Plan one shot's question; Where to stand's Build the shot) | The question (or the step it left), choices kept |
+| Where I'll stand's viewfinder (6.1) | Its spot (Where you stand) |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
@@ -380,6 +383,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.1.0: **What do you have in mind?** = Plan one shot's first step; **A subject / A street / A picture / Where
+I'll stand** = its answers; **Where I'll stand** = the path from a spot you choose to its viewfinder (turn, any day, walk).
+It's a street and Compose it myself went (6.0 only). Find the spot is again the name of the subject's path (its guide).
 Added in 6.0.0: **Plan one shot** = Home's second card and the one path (Find the spot's steps; was "Find the spot" on
 screen); **It's a street** = the key on Your subject that takes Line up a street; **Compose it myself** = the key on How you
 want it that takes Build the shot; **branch** (in code) = a tool taken on the path (`Flow.branch`). "What do you want to
@@ -812,6 +818,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.1.0 (2026-12-12)
+Owner, on 6.0: "It needs more questions I think, and I have a scenario in mind where the user has a specific location to stand
+in in his mind and wants to see it through the year, so to change time and rotation and can move also if he wishes";
+offered the question with four answers; "Go ahead and release". Claude's calls (not yet confirmed):
+- **Plan one shot asks first** (`Flow.ONE`, step `ASK`, `MainActivity.renderAsk`): "What do you have in mind?" with four
+  rows: **A subject** (Find the spot's steps), **A street** (Line up a street), **A picture** (Build the shot), **Where I'll
+  stand** (new). Each is a branch (`Flow.branch`, now nested: a branch inside a branch walks back level by level; kept over a
+  restart as `,b7.0.0;4.2.1`). 6.0's It's a street and Compose it myself keys went.
+- **Where I'll stand** (`Flow.STAND`, one step, `YOU`): place the spot (tap, search, drag, my location), Next opens the
+  viewfinder from there with no subject (`FrameScreen.Line.roam`, free too), aimed at the body when it is up: **a sideways
+  drag turns** (`FrameView.setTurns`, `onTurn`; up/down still tilts; the time is on the scale), **a day row** under the
+  picture (‹ the day before, › the day after, a tap on the date opens a date picker; the time of day stays), **Move** (walking
+  keeps the way you look), **Save** (the view kept as a shot: You, and a point 500 m along the view as its subject, saved as
+  Build the shot's, framed straight; no "off the line" question). AR and Calibrate as usual. Back: its spot, then the question.
+- Not tested on the computer: Maven Central refused this session (429) for every run, so the screen tests (including the new
+  `ToolsTest.planOneShotAsksFirst`) were updated but not run; `FlowTest` was run with plain JUnit.
 
 ## Decisions for 6.0.0 (2026-12-12)
 Owner: "Having four modes and a search function is confusing for the user, make the app act more like a linear process; I

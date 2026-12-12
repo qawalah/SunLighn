@@ -38,7 +38,14 @@ final class FrameView extends View {
         default void onSubjectScale(double factor, boolean settled) {}
         /** Build the shot: the picture was dragged (off the body): swing by dAz, tilt by dPitch, degrees (3.3). */
         default void onFrame(double dAzDeg, double dPitchDeg, boolean settled) {}
+        /** 6.1, Where I'll stand: a sideways drag turns the view by this many degrees (the time is on the scale). */
+        default void onTurn(double dAzDeg) {}
     }
+
+    /** 6.1: a sideways drag turns (Where I'll stand), instead of moving the time. */
+    private boolean turns;
+
+    void setTurns(boolean on) { turns = on; }
 
     private final float k, sp;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1292,7 +1299,9 @@ final class FrameView extends View {
                         listener.onBodyAt(at[0], at[1], false);
                     }
                 } else if (listener != null) {
-                    if (axis == 1) {
+                    if (axis == 1 && turns && !live) {
+                        listener.onTurn(-(e.getX() - lastX) * Math.toDegrees(Math.atan(1 / pxPerUnit)));
+                    } else if (axis == 1) {
                         listener.onScrubPx(e.getX() - lastX);
                     } else if (!live) {
                         double degPerPx = Math.toDegrees(Math.atan(1 / pxPerUnit));

@@ -440,6 +440,7 @@ public class BackStressTest {
 
     private void findToSpots() throws Exception {
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -735,6 +736,7 @@ public class BackStressTest {
     @Test public void leaveAndComeBackMidTool() throws Exception {
         launch(null, null, null);
         click(byDescription("Plan one shot"));
+        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));

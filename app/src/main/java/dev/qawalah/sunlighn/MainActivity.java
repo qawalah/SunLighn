@@ -1938,7 +1938,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /**
      * 6.0 (owner: "four modes and search are confusing; make it a linear process"): Plan one shot is one path, and Line
-     * up a street (It's a street, on Your subject) and Build the shot (Compose it myself, on How you want it) are taken
+     * up a street, Build the shot and Where I'll stand (6.1: the answers to Plan one shot's question) are taken
      * on the way, with the subject kept. Back from the branch's first step returns to the step it left.
      */
     private void branchTo(int tool, int stepId) {
@@ -1946,11 +1946,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             branchHeight = subjectHeight;
             subjectHeight = 0;
         }
+        if ((tool == Flow.LINE || tool == Flow.STAND) && you != null) {   // they ask where you stand: start clean
+            if (asideYou == null) asideYou = you;
+            you = null;
+        }
         flow.branch(tool, stepId);
         mapLineId = MAP_LINE;
         saveState();
         enterStep();
-        guideOnce(guideOf(tool));
+        if (tool != Flow.STAND) guideOnce(guideOf(tool));
     }
 
     /**
@@ -3557,6 +3561,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void saveShot(long ms) {
+        if (flow.tool == Flow.STAND && frame != null && you != null) {
+            // 6.1: Where I'll stand has no subject: the view is kept as a line to a point 500 m along it
+            double[] at = frame.aimPoint(500);
+            subject = new GeoPoint(at[0], at[1]);
+            subjectName = null;
+            subjectHeight = 0;
+            mapLineId = MAP_LINE;
+            saveState();
+        }
         if (you == null || subject == null) return;
         // 4.28.4 (audit: at 18:12 the viewfinder said "Sun is below the horizon" and Replace saved it all the same): a moment
         // with the body down, or off the line (not Build the shot, which frames off it on purpose), is asked about first
@@ -3591,7 +3604,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 return "That day is not on " + t.name + " (" + Fmt.days(this, t.start, t.start + (t.days - 1) * Spots.DAY, tz)
                         + "): the shot would leave the trip.";
         }
-        if (flow.tool == Flow.BUILD) return null;
+        if (flow.tool == Flow.BUILD || flow.tool == Flow.STAND) return null;
         double off = Math.abs(FrameMath.diff(pos[0], lineBearing()));
         if (off >= 1.5) return "The " + body + " is " + Math.round(off) + "° off the line then: it does not sit "
                 + where() + ".";
@@ -3903,7 +3916,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             you = null;
             subjectHeight = 0;                     // 3.24: a street's far end is a point, not a building
         }
-        if (tool == Flow.FIND) {
+        if (tool == Flow.FIND || tool == Flow.ONE) {
             findFixed = false;                     // the distances follow the lens again for a new subject
             findPick = -1;
             findFit = true;
@@ -3917,8 +3930,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         flow.start(tool);
         tab = 0;
         enterStep();
-        Tutorial.Kind guide = guideOf(tool);
-        guideOnce(guide);   // 3.20: its guide, the first time; 5.0: a tip, which also offers the location once
+        if (tool != Flow.ONE && tool != Flow.STAND) guideOnce(guideOf(tool));   // 3.20: its guide, the first time; 5.0: a tip, which also offers the location once
     }
 
     @Override public void continueTool() {
@@ -4199,6 +4211,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private void nextStep() {
+        if (flow.tool == Flow.STAND) {             // 6.1: the spot is the whole step; the view opens from it
+            if (you == null) say("Put where you will stand on the map first.");
+            else showStandFrame();
+            return;
+        }
         if (!ready(flow.steps(flow.tool).length > flow.step + 1 ? Flow.steps(flow.tool)[flow.step + 1] : -1)) {
             // 3.22 (Ali): a Next that cannot go on says why, never nothing
             say(subject == null ? (flow.tool == Flow.LINE ? "Put the far end of the street on the map first." : "Put your subject on the map first.")
@@ -4866,7 +4883,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         draft.subjectName = subjectName;
         draft.panDeg = onMap.panDeg;             // as framed (3.3)
         draft.pitch = onMap.pitch;
-        draft.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : Flow.LINE;
+        draft.tool = flow.tool == Flow.STAND ? Flow.BUILD   // 6.1: a view kept from your spot, framed by hand
+                : flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : Flow.LINE;
         if (newShotTrip != null) draft.trip = newShotTrip;   // 4.30: a second angle of a trip's shot stays in that trip
         if (newShotCity != null) draft.city = newShotCity;
         Trip.Line l = Trip.addShot(this, draft);
@@ -5049,6 +5067,75 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         showTrip();
     }
 
+    /**
+     * 6.1 (owner: "it needs more questions"): Plan one shot asks first what you have in mind, and each answer is the
+     * path for it: a subject (Find the spot's steps), a street, a picture, or the spot you will stand on.
+     */
+    private void renderAsk() {
+        sheet.setPullable(false);
+        sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
+        sheet.head.addView(Ui.text(this, "What do you have in mind?", 22, 700, p.text));
+        String b = flow.moon ? "moon" : "sun";
+        Object[][] rows = {
+                {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak, a tree: where to stand, and when.", Flow.FIND, Flow.SUBJECT},
+                {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT},
+                {Ui.Icon.TOOL_BUILD, "A picture", "Place the " + b + " in the frame yourself.", Flow.BUILD, Flow.SUBJECT},
+                {Ui.Icon.LOCATE, "Where I'll stand", "Look around from your spot, any day of the year.", Flow.STAND, Flow.YOU},
+        };
+        for (Object[] r : rows) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            row.setClickable(true);
+            row.setContentDescription((String) r[1]);
+            android.widget.ImageView ic = new android.widget.ImageView(this);
+            ic.setImageDrawable(Ui.icon(this, (Ui.Icon) r[0], p.accent));
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(Ui.text(this, (String) r[1], 17, 600, p.text));
+            TextView line = Ui.text(this, (String) r[2], 13.5f, 400, p.muted);
+            line.setMaxLines(2);
+            words.addView(line);
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+            wl.setMarginStart(Ui.dp(this, 14));
+            row.addView(words, wl);
+            int tool = (Integer) r[3], step = (Integer) r[4];
+            row.setOnClickListener(v -> branchTo(tool, step));
+            View rule = new View(this);
+            rule.setBackgroundColor(p.line);
+            sheet.head.addView(rule, top(8));
+            rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
+            sheet.head.addView(row);
+        }
+    }
+
+    /** 6.1, Where I'll stand: the viewfinder from your spot, no subject; drag turns, the day row goes through the year. */
+    private void showStandFrame() {
+        if (frame != null || you == null) return;
+        double[] pos = flow.moon ? Astro.moon(cursorMs > 0 ? cursorMs : System.currentTimeMillis(), you.getLatitude(), you.getLongitude())
+                : Astro.sun(cursorMs > 0 ? cursorMs : System.currentTimeMillis(), you.getLatitude(), you.getLongitude());
+        double aimAz = pos[1] > -6 ? pos[0] : (flow.moon ? 180 : 270);
+        double[] far = Astro.destination(you.getLatitude(), you.getLongitude(), aimAz, 1000);
+        FrameScreen.Line l = new FrameScreen.Line();
+        l.youLat = you.getLatitude();
+        l.youLon = you.getLongitude();
+        l.subLat = far[0];
+        l.subLon = far[1];
+        l.free = true;
+        l.roam = true;
+        l.name = "Your spot";
+        l.tz = tz;
+        l.moon = flow.moon;
+        long t = cursorMs > 0 ? cursorMs : System.currentTimeMillis();
+        frame = new FrameScreen(this, this, l, t, focal, portrait);
+        frame.setInsets(insetTop, insetBottom);
+        root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        setupWindow();
+        hideSnack.run();
+        guideOnce(Tutorial.Kind.FRAME);
+    }
+
     private void renderStep() {
         switch (flow.current()) {
             case Flow.YOU: renderPlace(true); break;
@@ -5059,6 +5146,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case Flow.SPOTS: if (subject != null) renderSpots(); break;
             case Flow.SUN: if (subject != null) renderFindSun(); break;
             case Flow.HERE: renderNow(); break;
+            case Flow.ASK: renderAsk(); break;
             default: break;
         }
     }
@@ -5109,7 +5197,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : "Tap where you will stand. Use your location if you are there.")
                 : line ? "Tap the street's far end, or search. It is the end you want the sun or the moon in line with."
                 : "Tap it on the map, or search. A building, a peak, a tree: that is your subject.";
-        if (pt != null) how = (youStep ? "Next shows when the " + b + " lines up."
+        if (flow.tool == Flow.STAND) how = "Tap where you will stand, or search, or use your location.";   // 6.1
+        if (pt != null) how = (flow.tool == Flow.STAND ? "Next: look around from here, any day of the year."
+                : youStep ? "Next shows when the " + b + " lines up."
                 : line ? "Next: where you stand." : flow.tool == Flow.BUILD
                 ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".") + " Drag the pin to move it.";
         sheet.head.addView(note(pt != null ? Ui.Icon.MOVE : Ui.Icon.INFO, how), top(6));
@@ -5162,19 +5252,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             });
             actions.addView(here, new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        if (!youStep && flow.tool == Flow.FIND) {
-            // 6.0: a street is not a subject: the path turns into Line up a street, the point kept as its far end
-            TextView street = Ui.button(this, p, "It's a street", false);
-            street.setContentDescription("It's a street: line the " + b + " up with a street instead");
-            street.setOnClickListener(v -> branchTo(Flow.LINE, Flow.SUBJECT));
-            actions.addView(street, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
         TextView next = Ui.button(this, p, "Next", true);
         // 3.23 (phase 3, B-07): dimmed but never disabled, so a tap says what is missing (a disabled key hears nothing)
         next.setAlpha(pt != null ? 1f : 0.5f);
         next.setOnClickListener(v -> nextStep());
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
-        if (youStep || flow.tool == Flow.FIND) nl.setMarginStart(Ui.dp(this, 8));
+        if (youStep) nl.setMarginStart(Ui.dp(this, 8));
         actions.addView(next, nl);
         sheet.head.addView(actions, top(14));
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
@@ -5692,11 +5775,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (todoTrip() != null) sb.addView(note(Ui.Icon.CLOCK, "Days: " + findWhenWords() + " · only these days"), top(4));
         else sb.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), top(4));
         sb.addView(findPresets(bn), top(12));
-        // 6.0: the fifth way to want it: place the body in the picture yourself (Build the shot, a branch of this path)
-        TextView compose = Ui.button(this, p, "Compose it myself", false);
-        compose.setContentDescription("Compose it myself: place the " + bn + " in the picture by hand");
-        compose.setOnClickListener(v -> branchTo(Flow.BUILD, Flow.COMPOSE));
-        sb.addView(compose, top(10));
         TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
         more.setContentDescription(findMore ? "Fold the other choices"
                 : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
