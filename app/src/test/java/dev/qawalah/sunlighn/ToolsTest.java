@@ -106,7 +106,8 @@ public class ToolsTest {
     @Test public void planOneShotAsksFirst() throws Exception {
         open(prefs());
         click(byDescription("Shot planner"));
-        assertEquals("Step What do you have in mind?", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step Shot planner", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("the sheet asks the question", find("What do you have in mind?"));
         for (String a : new String[]{"A subject", "A street", "Where I'll stand"}) assertNotNull(a, byDescription(a));
         assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
@@ -304,7 +305,7 @@ public class ToolsTest {
         open(prefs().putBoolean("tutorial_done", false).putBoolean("welcome_done", true).putBoolean("guide_choose", false).putBoolean("guide_map", false)
                 .putBoolean("guide_line", false).putBoolean("guide_find", false).putBoolean("guide_shot", false));
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Answer a few questions"));
+        assertNotNull(find("Where and when"));
         assertNotNull(find("See it first"));
         shot("51-guide-overview");
         back();
@@ -327,7 +328,7 @@ public class ToolsTest {
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         assertNull(ofType(root(), Tutorial.class));
-        assertNotNull(walk(root(), "Tip: tap or search your subject", true, false));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         back();
         // Your shot's guide, once
         open(prefs().putBoolean("guide_shot", false).putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
@@ -335,7 +336,7 @@ public class ToolsTest {
         click(describedFrom("Continue"));
         idle();
         idle();
-        assertNotNull("Your shot's tip the first time", walk(root(), "Tip: this is your shot", true, false));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         assertTrue(read().getBoolean("guide_shot", false));
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
@@ -355,9 +356,8 @@ public class ToolsTest {
         click(byDescription("Shot planner"));
         idle();
         assertNull(ofType(root(), Tutorial.class));
-        assertNotNull(walk(root(), "Tip: pick how you start", true, false));
-        click(find("How it works"));
-        idle();
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.ONE);
         assertNotNull(find("First, say what you have in mind."));
         shot("48b-shot-planner-guide");
         back();
@@ -365,9 +365,8 @@ public class ToolsTest {
         click(byDescription("Where I'll stand"));
         idle();
         assertTrue(read().getBoolean("guide_stand", false));
-        assertNotNull(walk(root(), "Tip: put your spot on the map", true, false));
-        click(find("How it works"));
-        idle();
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.STAND);
         assertNotNull(find("Put your spot on the map, then look from it on any day."));
         back();
     }
@@ -457,6 +456,14 @@ public class ToolsTest {
 
     private void back() {
         act.onBackPressed();
+        idle();
+    }
+
+    /** Opens a guide as the three dots' "How … works" does (6.10: no tip bar leads to it). */
+    private void guide(Tutorial.Kind kind) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showTutorial", Tutorial.Kind.class);
+        m.setAccessible(true);
+        m.invoke(act, kind);
         idle();
     }
 

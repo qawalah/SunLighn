@@ -972,8 +972,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         style = Math.max(0, Math.min(prefs.getInt("style", 0), styles.length - 1));
         lineOverlay = new LineLayer();
         map = GeoMap.create(this, p, lineOverlay, new GeoMap.Listener() {
-            @Override public void onTap(GeoPoint g) { tapMap(g); }
-            @Override public void onHold(GeoPoint g) { onMapHold(g); }
+            @Override public void onTap(GeoPoint g) { if (!zoomFirst(g)) tapMap(g); }
+            @Override public void onHold(GeoPoint g) { if (!zoomFirst(g)) onMapHold(g); }
             @Override public void onTilted(boolean tilted) {
                 showCredit();
                 if (tiltKey != null) tiltKey.setContentDescription(tilted ? "Flat map" : "3D map");
@@ -1036,6 +1036,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             say("Press and hold the map to move a point, or drag one.");
         }
+    }
+
+    /**
+     * 6.10 (fresh install, a tap at the whole world's zoom put the far end in another country): on a step that asks for a
+     * point, a finger on a map shown wider than a region zooms in on where it landed, and the point is put down by the
+     * next tap, when one can see the street. Search stays the quick way.
+     */
+    private boolean zoomFirst(GeoPoint g) {
+        int st = flow.current();
+        if (st != Flow.YOU && st != Flow.SUBJECT && st != Flow.HERE) return false;
+        if (map.zoom() >= 11 || covered()) return false;
+        map.animateTo(g, Math.max(map.zoom() + 5, 14));
+        say("Zoomed in. Now tap the exact spot.");
+        return true;
     }
 
     /** Press and hold: place the missing point, or, with a line drawn, ask which point moves here. */
@@ -1456,10 +1470,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void say(String message, String a1, Runnable r1, String a2, Runnable r2) {
         int ink = p.night ? 0xFF0F172A : 0xFFF3F5FA, key = p.accentOnInverse();   // the bar is in the other theme
         snack.removeAllViews();
-        snack.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        // 6.10 (owner, a squeezed tip: "what is this"): a long message, or two actions, takes the bar's whole width and
+        // its actions stand on a row under it, at its end (Android's own snackbar); a short one keeps its action beside it
+        boolean stack = a2 != null || (a1 != null && message.length() > 44);
+        snack.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        snack.setPadding(Ui.dp(this, 16), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 4 : 6));
         TextView t = Ui.text(this, message, 14, 500, ink);
-        t.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        snack.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        t.setLineSpacing(0, 1.12f);
+        t.setPadding(0, Ui.dp(this, 8), stack ? Ui.dp(this, 8) : 0, stack ? Ui.dp(this, 2) : Ui.dp(this, 8));
+        snack.addView(t, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout keys = snack;
+        if (stack) {
+            keys = new LinearLayout(this);
+            keys.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            snack.addView(keys, new LinearLayout.LayoutParams(-1, -2));
+        }
         String[] names = {a1, a2};
         Runnable[] runs = {r1, r2};
         for (int i = 0; i < 2; i++) {
@@ -1474,7 +1499,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 hideSnack.run();
                 run.run();
             });
-            snack.addView(b);
+            keys.addView(b);
         }
         snack.setVisibility(View.VISIBLE);
         snack.bringToFront();
@@ -3779,39 +3804,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (askLoc) offerLocation();
             return;
         }
+        // 6.10 (owner, a tip bar over the map: "what is this, make it a professional app"): no tip bar. Each step's
+        // sheet already says what to do there; the guide stays behind the three dots and Help. A step that asks for a
+        // point on the map still offers your location, once, in one short line.
         prefs.edit().putBoolean(Tutorial.seenKey(kind), true).putBoolean(Tutorial.seenKey(Tutorial.Kind.MAP), true).apply();
-        String tip = tipText(kind);
-        Runnable guide = () -> showTutorial(kind, isMode(kind));
-        root.post(() -> {
-            if (tutorial != null || search != null) return;
-            boolean loc = false;
-            if (askLoc) {
-                prefs.edit().putBoolean("asked_location", true).apply();
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    locate(false);
-                } else loc = true;
-            }
-            if (loc) say(tip, "Use my location", () -> locate(true), "How it works", guide);
-            else say(tip, "How it works", guide, null, null);
-            snack.removeCallbacks(hideSnack);
-            snack.postDelayed(hideSnack, 12000);
-        });
-    }
-
-    /** The one line a tip says: what to do on this screen first. */
-    private String tipText(Tutorial.Kind kind) {
-        String b = flow.moon ? "moon" : "sun";
-        switch (kind) {
-            case LINE: return "Tip: tap the far end of the street, then where you stand. You get when the " + b + " sits on that line.";
-            case FIND: return "Tip: tap or search your subject, say how you want the " + b + ", and the map shows where to stand.";
-            case BUILD: return "Tip: put your subject on the map, then drag the " + b + " in the picture to where you want it.";
-            case NOW: return "Tip: drag the day chart, or the " + b + " on the map, to see the light at any time.";
-            case ONE: return "Tip: pick how you start. Describe it lets you say the shot in your own words.";
-            case DESCRIBE: return "Tip: say the shot as you would tell a friend, then Find it. The app finds the days and where to stand.";
-            case STAND: return "Tip: put your spot on the map, then Next to look from it on any day.";
-            default: return "Tip: this is your shot. Save it, set a reminder, or tap the picture for the viewfinder.";
-        }
+        if (askLoc) root.post(() -> { if (tutorial == null && search == null) offerLocation(); });
     }
 
     private void closeTutorial() {
@@ -3841,8 +3838,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             locate(false);
             return;
         }
-        say("Open the map where you are? Your location centres the map and can place You.", "Use my location",
-                () -> locate(true), null, null);
+        say("Start the map where you are?", "Use my location", () -> locate(true), null, null);
         snack.removeCallbacks(hideSnack);
         snack.postDelayed(hideSnack, 15000);   // long enough to read it (Ali, 2026-11-22: it went in 7 s)
     }
@@ -5602,10 +5598,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.addView(Ui.text(this, "What do you have in mind?", 22, 700, p.text));
         String b = flow.moon ? "moon" : "sun";
         Object[][] rows = {
-                {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your words: the app finds where and when.", Flow.AI, Flow.DESCRIBE},
-                {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak, a tree: where to stand, and when.", Flow.FIND, Flow.SUBJECT},
+                {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your own words.", Flow.AI, Flow.DESCRIBE},
+                {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak or a tree.", Flow.FIND, Flow.SUBJECT},
                 {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT},
-                {Ui.Icon.LOCATE, "Where I'll stand", "Look around from your spot, any day of the year.", Flow.STAND, Flow.YOU},
+                {Ui.Icon.LOCATE, "Where I'll stand", "Look from a spot you already know.", Flow.STAND, Flow.YOU},
         };
         for (Object[] r : rows) {
             LinearLayout row = new LinearLayout(this);

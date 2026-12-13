@@ -11,6 +11,17 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A guide's picture is an illustration of the world, never a drawn copy of the app's controls.** The overview drew the
+  Sun / Moon switch and a filled "Stand here" in the same accent as the real Next, and other guides drew key discs, chips,
+  a three-part switch and text fields with a caret; people read them as keys to press now. Show the city, the map or the
+  view; say a control's name in the words. (2026-12-13) → DevStore
+- **A bar that says what happened never squeezes its words into a column beside its keys.** A long tip with two actions
+  was laid out in one row and wrapped to five lines a few words wide; a long message, or one with two keys, takes the
+  bar's width with its keys on a row under it. And a first-time tip that repeats what the sheet already says is noise:
+  the sheet is the instruction. (2026-12-13) → DevStore
+- **A step that asks for a point on the map does not take the first tap at the whole world's zoom.** On a fresh install
+  with no location the map opens on a continent, and one tap put the far end in another country; a tap there zooms in on
+  where it landed, and the next one places the point. (2026-12-13) → DevStore
 - **A search over days never stops at the first empty stretch: it looks to the end of the days asked.** Build the shot's
   search for the sun at a height gave up after three days without a pass, so under the midnight sun (which reaches a low
   height only weeks later) it said "never gets there" while the shading, which looks at every day, allowed it. (2026-12-13)

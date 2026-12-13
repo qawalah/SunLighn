@@ -346,7 +346,7 @@ final class Welcome extends FrameLayout {
             boolean on = chosen.contains(i);
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(c, 12), Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12));
+            row.setPadding(Ui.dp(c, 12), Ui.dp(c, 12), Ui.dp(c, 12), Ui.dp(c, 12));   // 6.10: Edit off the row's edge
             row.setBackground(Ui.shape(c, on ? Ui.withAlpha(p.accent, 26) : p.panel, on ? p.accent : p.line, 14, false));
             row.setClickable(true);
             Ui.pressable(row);
@@ -375,7 +375,9 @@ final class Welcome extends FrameLayout {
             if (cam.phone) for (double z : cam.zooms) what.append(what.length() > 0 ? " " : "").append(Cameras.zoom(z));
             else what.append(cam.describe());
             words.addView(Ui.text(c, what + " · " + range, 13, 400, p.muted));
-            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+            wl.setMarginEnd(Ui.dp(c, 8));
+            row.addView(words, wl);
             TextView edit = Ui.smallButton(c, p, "Edit");
             edit.setContentDescription("Edit " + cam.name);
             edit.setOnClickListener(v -> CameraDialog.show(c, p, guess ? -1 : idx, this::say, this::render));
@@ -551,8 +553,10 @@ final class Welcome extends FrameLayout {
             // arc and settles on the tower's top, on the line
             if (t < 7.6f) {
                 float come = out(t, 2.4f, 4.6f);
-                float sx = w * 1.05f + (sunX - w * 1.05f) * come;
-                float sy = -r * 1.5f + (sunY + r * 1.5f) * come - (float) Math.sin(Math.PI * come) * h * 0.10f;
+                // 6.10: it waits wholly out of the picture, glow and all (its glow showed in the corner before it came)
+                float sx0 = w + r * 3.4f, sy0 = -r * 3.4f;
+                float sx = sx0 + (sunX - sx0) * come;
+                float sy = sy0 + (sunY - sy0) * come - (float) Math.sin(Math.PI * come) * h * 0.10f;
                 float sink = smooth(t, 6.1f, 7.5f);
                 sy += sink * (ground - sunY + r * 1.2f);
                 drawBody(cv, sx, sy, r, false, ground);
@@ -663,9 +667,11 @@ final class Welcome extends FrameLayout {
             text.setTextSize(12.5f * d);
             float tw = text.measureText(words);
             float pad = 8 * d;
-            float bx = Math.min(x + r * 1.5f, getWidth() - tw - pad * 2 - 6 * d), by = y - r * 1.9f;
+            // 6.10: the label's box holds its dot and its words (the words ran past its right end and were cut)
+            float bw = tw + pad * 2.7f;
+            float bx = Math.max(6 * d, Math.min(x + r * 1.5f, getWidth() - bw - 6 * d)), by = Math.max(14 * d, y - r * 1.9f);
             paint.setColor(Ui.withAlpha(p.panel, (int) (235 * a)));
-            cv.drawRoundRect(bx, by - 11 * d, bx + tw + pad * 2, by + 9 * d, 10 * d, 10 * d, paint);
+            cv.drawRoundRect(bx, by - 11 * d, bx + bw, by + 9 * d, 6 * d, 6 * d, paint);
             paint.setColor(Ui.withAlpha(col, (int) (255 * a)));
             cv.drawCircle(bx + pad * 0.9f, by - 1 * d, 3 * d, paint);
             text.setColor(Ui.withAlpha(p.text, (int) (255 * a)));

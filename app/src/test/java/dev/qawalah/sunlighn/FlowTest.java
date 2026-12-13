@@ -169,7 +169,7 @@ public class FlowTest {
     @Test public void theQuestionThenNestedBranches() {
         Flow f = new Flow();
         f.start(Flow.ONE);
-        assertEquals("What do you have in mind?", f.bar());
+        assertEquals("Shot planner", f.bar());
         f.branch(Flow.FIND, Flow.SUBJECT);
         f.next();
         f.next();                                   // Where to stand

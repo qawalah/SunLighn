@@ -77,9 +77,9 @@ final class Tutorial extends FrameLayout {
     }
 
     // The pictures
-    static final int A_LINE = 0, A_BUILD = 2, A_SWITCH = 3, A_TAP = 4, A_SUN_DRAG = 5, A_SHOT = 6, A_KEYS = 7,
+    static final int A_LINE = 0, A_BUILD = 2, A_TAP = 4, A_SUN_DRAG = 5, A_SHOT = 6, A_KEYS = 7,
             A_SCENE = 8, A_SWIPE = 9, A_PINCH = 10, A_TIME = 11, A_SITS = 12, A_SPOTS = 13, A_TAP_END = 14,
-            A_TRIP = 15, A_ASK = 16, A_DESCRIBE = 17, A_STAND = 18;
+            A_TRIP = 15, A_ASK = 16, A_DESCRIBE = 17, A_STAND = 18, A_HERO = 19;
 
     /** One card. */
     static final class Page {
@@ -170,17 +170,14 @@ final class Tutorial extends FrameLayout {
     /** The overview: what the app is for, in three short cards (owner: "very brief, no jargon"). */
     private static Page[] intro() {
         return new Page[]{
-                new Page("Sun or moon", null, A_SWITCH,
+                // 6.10 (owner: "the buttons confuse the user as if they have to be pressed now"): the overview's pictures
+                // are the world (a city, a map, the view), never the app's keys
+                new Page("Sun or moon", null, A_HERO,
                         "Get the sun or the moon exactly where you want it in your photo."),
-                // 6.0 (owner: one path, not four modes): the AI planner, or one shot step by step
-                new Page("Answer a few questions", null, A_KEYS,
-                        "Plan a trip with the Trip planner, or one shot with the Shot planner. SunWhere tells you where to stand and when.")
-                        .keys(new Ui.Icon[]{Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.NOW},
-                                new String[]{"Trip planner", "Shot planner", "Now"}),
-                new Page("See it first", null, A_SHOT,
-                        "See the photo before you go. Save it, and get a reminder.")
-                        .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL},
-                                new String[]{"See it", "Save", "Remind me"}),
+                new Page("Where and when", null, A_SPOTS,
+                        "Plan a trip, or a single shot. SunWhere says where to stand, and when."),
+                new Page("See it first", null, A_SCENE,
+                        "See the photo before you go. Save it, and get a reminder."),
         };
     }
 
@@ -355,7 +352,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.SUN, camera ? "A tap goes to the lined-up moment." : "A tap goes to the lined-up moment.",
                         Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
                         Ui.Icon.CHEV_RIGHT, "Play the hours, or fast forward."),
-                new Page("The keys", null, A_KEYS,
+                new Page("The keys", null, A_SHOT,
                         "Each key says its name. Both shows sun and moon.",
                         Ui.Icon.LIVE, "AR follows your phone.",
                         Ui.Icon.MOVE, "Move walks you elsewhere.",
@@ -494,57 +491,45 @@ final class Tutorial extends FrameLayout {
             arts[i] = new Art(c, pg);
             final Art art = arts[i];
             art.setOnClickListener(v -> art.play());   // a tap plays the picture again
+            // 6.10: the overview opens on the Welcome page's own picture (the sun onto a tower, then the moon), a scene,
+            // not a drawn key
+            View shown = pg.art == A_HERO ? hero(c) : art;
             LinearLayout split = null;
             if (wide) {
                 // 5.1 (landscape): the picture on the left, the words beside it, scrolling on their own
                 split = new LinearLayout(c);
                 split.setGravity(Gravity.CENTER_VERTICAL);
                 split.setPadding(Ui.dp(c, 24), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 76));
-                split.addView(arts[i], new LinearLayout.LayoutParams(0, -1, 1f));
+                split.addView(shown, new LinearLayout.LayoutParams(0, -1, 1f));
                 card.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 12));
                 card.setGravity(Gravity.CENTER_VERTICAL);
-            } else if (big) card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
+            } else if (big) card.addView(shown, new LinearLayout.LayoutParams(-1, artH));
             else {
-                arts[i].setMinimumHeight(Ui.dp(c, 116));   // a short window scrolls rather than lose the picture
+                shown.setMinimumHeight(Ui.dp(c, 116));   // a short window scrolls rather than lose the picture
                 arts[i].maxH = artH + Ui.dp(c, 40);
                 card.setGravity(Gravity.CENTER);
-                card.addView(arts[i], new LinearLayout.LayoutParams(-1, 0, 1f));
+                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, 0, 1f);
+                if (shown != art) al = new LinearLayout.LayoutParams(-1, Math.min(artH + Ui.dp(c, 40), Ui.dp(c, 300)));
+                card.addView(shown, al);
             }
-            if (pg.tool != null && pg.trade == null) {   // the tool's icon, as on its Home card
-                FrameLayout disc = new FrameLayout(c);
-                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
-                android.widget.ImageView glyph = new android.widget.ImageView(c);
-                glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
-                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.CENTER));
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
-                dl.topMargin = Ui.dp(c, 14);
-                card.addView(disc, dl);
-            }
-            if (pg.kicker != null) {
-                TextView kick = Ui.text(c, pg.kicker, big ? 15 : 13, false, p.muted);
-                kick.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
-                kl.topMargin = Ui.dp(c, 12);
-                card.addView(kick, kl);
-            }
+            // 6.10 (owner: drawn things "confuse the user as if they have to be pressed now"): the mode's icon stands
+            // bare beside its name, never in a tinted disc (it read as a key), and nothing stands over the title
             TextView title = Ui.text(c, pg.title, (kind == Kind.INTRO ? 28 : 26) + (big ? 6 : 0), true, p.text);
             title.setGravity(Gravity.CENTER);
+            title.setLineSpacing(0, 1.05f);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-            tl.topMargin = Ui.dp(c, pg.kicker != null ? 2 : 12);
-            if (pg.tool != null && pg.trade != null) {
-                // 5.32: on Which mode?'s cards the mode's icon stands beside its name (a row of its own cost the room)
+            tl.topMargin = Ui.dp(c, 16);
+            if (pg.tool != null) {
                 LinearLayout named = new LinearLayout(c);
                 named.setGravity(Gravity.CENTER);
-                FrameLayout disc = new FrameLayout(c);
-                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
                 android.widget.ImageView glyph = new android.widget.ImageView(c);
                 glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
-                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.CENTER));
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
-                dl.rightMargin = Ui.dp(c, 12);
-                named.addView(disc, dl);
+                glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28));
+                gl.rightMargin = Ui.dp(c, 10);
+                named.addView(glyph, gl);
                 title.setGravity(Gravity.CENTER_VERTICAL);
-                named.addView(title, new LinearLayout.LayoutParams(-2, -2));
+                named.addView(title, new LinearLayout.LayoutParams(-2, -2, 0f));
                 card.addView(named, tl);
             } else card.addView(title, tl);
             TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
@@ -553,6 +538,13 @@ final class Tutorial extends FrameLayout {
             bl.topMargin = Ui.dp(c, 8);
             card.addView(body, bl);
             if (pg.trade != null) card.addView(tradePanel(c, pg.trade, big), tradeParams(c));
+            if (pg.kicker != null) {   // where to find it, said after what it does (it stood over the name: a kicker)
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+                kl.topMargin = Ui.dp(c, 12);
+                kl.gravity = Gravity.CENTER_HORIZONTAL;
+                card.addView(Ui.note(c, p, Ui.Icon.LOCATE, pg.kicker).size(big ? 15 : 13, 500).color(p.muted)
+                        .icon(Ui.Icon.LOCATE, p.muted), kl);
+            }
             for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
                 LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
                 nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
@@ -565,6 +557,17 @@ final class Tutorial extends FrameLayout {
                 pageRow.addView(split, new LinearLayout.LayoutParams(0, -1));
             } else pageRow.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
         }
+    }
+
+    /** The overview's first picture: the Welcome page's scene, its corners rounded as the other pictures. */
+    private View hero(Context c) {
+        Welcome.Scene sc = new Welcome.Scene(c, p);
+        final float r = Ui.dp(c, 16);
+        sc.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); }
+        });
+        sc.setClipToOutline(true);
+        return sc;
     }
 
     /** The phone turned (5.1): the cards and the foot are laid out again, on the same card. */
@@ -676,7 +679,7 @@ final class Tutorial extends FrameLayout {
             dots[k].setBackground(Ui.shape(getContext(), k == i ? p.accent : p.line, 0, 99, false));
         }
         next.setText(i >= pages.length - 1 ? "Got it" : "Next");
-        skip.setVisibility(i >= pages.length - 1 ? INVISIBLE : VISIBLE);
+        skip.setVisibility(i >= pages.length - 1 ? GONE : VISIBLE);   // 6.10: Got it across the foot, no empty half
         arts[i].play(); // the picture restarts each time its card becomes current
     }
 
@@ -763,7 +766,7 @@ final class Tutorial extends FrameLayout {
             anim.setInterpolator(null);    // linear: the parts below ease themselves
             anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
             // 3.11: a slow whole lets each part be seen; the gestures take longer, they have two halves
-            anim.setDuration(kind == A_SWITCH ? 3800 : kind == A_STAND ? 4400 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS
+            anim.setDuration(kind == A_STAND ? 4400 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS
                     || kind == A_TRIP || kind == A_DESCRIBE ? 3600 : 2800);
             anim.start();
         }
@@ -786,7 +789,6 @@ final class Tutorial extends FrameLayout {
             paint.setPathEffect(null);
             paint.setStrokeCap(Paint.Cap.ROUND);
             switch (kind) {
-                case A_SWITCH: drawSwitch(cv); return;
                 case A_BUILD: drawViewfinder(cv, cx, cy, half, k); return;
                 case A_TAP: drawTap(cv, box(cx, cy, half), k, true); return;
                 case A_TAP_END: drawTap(cv, box(cx, cy, half), k, false); return;
@@ -1088,30 +1090,22 @@ final class Tutorial extends FrameLayout {
         private float slot = Float.MAX_VALUE;   // the width each key of a row has, for its name
 
         private void key(Canvas cv, float x, float y, float r, Ui.Icon icon, String name, float lit, float k) {
+            // 6.10 (owner: "the buttons confuse the user as if they have to be pressed now"): a legend, the icon and its
+            // name, lit in turn; no disc, ring or finger that would make it read as a key on the screen
             paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawCircle(x, y, r, paint);
-            if (lit > 0) {
-                paint.setColor(Ui.withAlpha(p.accent, Math.round(60 * lit)));
-                cv.drawCircle(x, y, r + 5 * k * lit, paint);
-            }
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.2f * k);
-            paint.setColor(lit > 0.5f ? p.accent : p.line);
-            cv.drawCircle(x, y, r, paint);
-            android.graphics.drawable.Drawable d = Ui.icon(getContext(), icon, lit > 0.5f ? p.accent : p.text);
-            int ih = Math.round(r * 0.95f);
+            boolean on = lit > 0.5f;
+            android.graphics.drawable.Drawable d = Ui.icon(getContext(), icon, on ? p.accent : p.muted);
+            int ih = Math.round(r * 1.05f);
             d.setBounds(Math.round(x - ih / 2f), Math.round(y - ih / 2f), Math.round(x + ih / 2f), Math.round(y + ih / 2f));
             d.draw(cv);
             paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(Ui.font(getContext(), lit > 0.5f ? 700 : 500));
-            paint.setTextSize(11.5f * getResources().getDisplayMetrics().scaledDensity);
-            float room = slot - 4 * k;   // the name fits its key's share of the row
+            paint.setTypeface(Ui.font(getContext(), on ? 600 : 500));
+            paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
+            float room = slot - 12 * k;   // the name fits its share of the row, with a gap to the next
             if (paint.measureText(name) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(name));
-            paint.setColor(lit > 0.5f ? p.text : p.muted);
+            paint.setColor(on ? p.text : p.muted);
             float tw = paint.measureText(name);
-            cv.drawText(name, x - tw / 2, y + r + 16 * k, paint);
+            cv.drawText(name, x - tw / 2, y + ih / 2f + 18 * k, paint);
         }
 
         // ---- the pictures ----
@@ -1136,34 +1130,8 @@ final class Tutorial extends FrameLayout {
                 if (pop > 0.9f) tag(cv, "Far end", sx, sy - 32 * k, k, false);
                 return;
             }
-            // What is it? A kind is picked and its usual height said
-            float ask = ease(part(0.55f, 0.7f));
-            if (ask > 0) {
-                String[] kinds = {"Tree", "Building", "Tower"};
-                float y = b.bottom - 34 * k;
-                paint.setTypeface(Ui.font(getContext(), 600));
-                paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
-                float gap = 8 * k, total = 0;
-                float[] ws = new float[kinds.length];
-                for (int i = 0; i < kinds.length; i++) { ws[i] = paint.measureText(kinds[i]) + 24 * k; total += ws[i]; }
-                total += gap * (kinds.length - 1);
-                float x = b.centerX() - total / 2;
-                boolean pick = t > 0.85f;
-                for (int i = 0; i < kinds.length; i++) {
-                    boolean on = pick && i == 1;
-                    RectF r = new RectF(x, y - 15 * k + (1 - ask) * 12 * k, x + ws[i], y + 15 * k + (1 - ask) * 12 * k);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(on ? p.accent : p.raised);
-                    paint.setAlpha(Math.round(255 * ask));
-                    cv.drawRoundRect(r, 10 * k, 10 * k, paint);
-                    paint.setColor(on ? p.ink : p.text);
-                    paint.setAlpha(Math.round(255 * ask));
-                    cv.drawText(kinds[i], x + 12 * k, r.centerY() + paint.getTextSize() * 0.35f, paint);
-                    x += ws[i] + gap;
-                }
-                paint.setAlpha(255);
-                tag(cv, pick ? "Building · 30 m" : "What is it?", sx, sy - 32 * k, k, false);
-            }
+            // What is it? said by the subject's label, then its kind and height (6.10: the kinds as chips read as keys)
+            if (t > 0.55f) tag(cv, t > 0.85f ? "Building \u00b7 30 m" : "What is it?", sx, sy - 32 * k, k, false);
         }
 
         /**
@@ -1295,29 +1263,19 @@ final class Tutorial extends FrameLayout {
 
         /** A text field over a picture, its words typed in as {@code typed} goes from 0 to 1, a caret after them. */
         private void field(Canvas cv, RectF r, String words, float typed, float k) {
+            // 6.10: the words come as said, in quotes; a drawn box with a caret read as a field to type in now
             paint.setShader(null);
             paint.setPathEffect(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawRoundRect(r, 12 * k, 12 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.2f * k);
-            paint.setColor(typed > 0 && typed < 1 ? p.accent : p.line);
-            cv.drawRoundRect(r, 12 * k, 12 * k, paint);
-            paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), 500));
-            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
-            float room = r.width() - 28 * k;
-            if (paint.measureText(words) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(words));
-            String shown = words.substring(0, Math.round(words.length() * Math.max(0, Math.min(1, typed))));
-            float base = r.centerY() + paint.getTextSize() * 0.35f;
+            paint.setTextSize(15f * getResources().getDisplayMetrics().scaledDensity);
+            String all = "\u201C" + words + "\u201D";
+            float room = r.width() - 8 * k;
+            if (paint.measureText(all) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(all));
+            float x = r.centerX() - paint.measureText(all) / 2;
+            String shown = all.substring(0, Math.round(all.length() * Math.max(0, Math.min(1, typed))));
             paint.setColor(p.text);
-            cv.drawText(shown, r.left + 14 * k, base, paint);
-            if (typed < 1 && (t * 6) % 1 < 0.6f) {   // the caret blinks while typing
-                float x = r.left + 14 * k + paint.measureText(shown) + 1.5f * k;
-                paint.setColor(p.accent);
-                cv.drawRect(x, base - paint.getTextSize() * 0.85f, x + 1.6f * k, base + paint.getTextSize() * 0.15f, paint);
-            }
+            cv.drawText(shown, x, r.centerY() + paint.getTextSize() * 0.35f, paint);
         }
 
         /** A numbered disc on the map, in the body's colour, dropping in as {@code drop} goes from 0 to 1. */
@@ -1371,64 +1329,43 @@ final class Tutorial extends FrameLayout {
             else if (t > 0.32f) tag(cv, "Making the plan…", map.centerX(), map.bottom - 20 * k, k, false);
         }
 
-        /** The Shot planner's question: its four answers come in one by one, and one is tapped. */
+        /**
+         * The Shot planner's question: its four answers come in one by one, each its icon and words, and the first
+         * lights. 6.10 (owner: drawn keys "confuse the user as if they have to be pressed now"): a list said, not the
+         * sheet's rows drawn with a finger on one.
+         */
         private void drawAsk(Canvas cv, RectF b, float k) {
             paint.setShader(null);
             paint.setPathEffect(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(b, 16 * k, 16 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1 * k);
-            paint.setColor(p.line);
-            cv.drawRoundRect(b, 16 * k, 16 * k, paint);
             float sp = getResources().getDisplayMetrics().scaledDensity;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(Ui.font(getContext(), 700));
-            paint.setTextSize(15 * sp);
-            paint.setColor(p.text);
-            String q = "What do you have in mind?";
-            float room = b.width() - 32 * k;
-            if (paint.measureText(q) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(q));
-            cv.drawText(q, b.left + 16 * k, b.top + 30 * k, paint);
             Ui.Icon[] icons = {Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE};
             String[] names = {"Describe it", "A subject", "A street", "Where I'll stand"};
-            float y0 = b.top + 44 * k, rowH = (b.bottom - 10 * k - y0) / 4f;
-            int pick = 0;
-            float press = part(0.7f, 0.8f), chosen = part(0.8f, 0.88f);
+            float rowH = Math.min(44 * k, b.height() / 4f);
+            float y0 = b.centerY() - rowH * 2;
+            paint.setTextSize(Math.min(16 * sp, rowH * 0.46f));
+            paint.setTypeface(Ui.font(getContext(), 600));
+            float widest = 0;
+            for (String n : names) widest = Math.max(widest, paint.measureText(n));
+            int ih = Math.round(Math.min(24 * k, rowH * 0.55f));
+            float left = b.centerX() - (ih + 14 * k + widest) / 2;
+            boolean lit0 = t > 0.62f;
             for (int i = 0; i < 4; i++) {
-                float in = ease(part(0.06f + 0.1f * i, 0.24f + 0.1f * i));
+                float in = ease(part(0.06f + 0.11f * i, 0.26f + 0.11f * i));
                 if (in <= 0) continue;
-                RectF r = new RectF(b.left + 10 * k, y0 + rowH * i + 3 * k, b.right - 10 * k, y0 + rowH * (i + 1) - 3 * k);
-                r.offset((1 - in) * 30 * k, 0);
-                boolean lit = i == pick && chosen > 0;
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(lit ? Ui.withAlpha(p.accent, 46) : p.raised);
-                paint.setAlpha(Math.round(paint.getAlpha() * in));
-                cv.drawRoundRect(r, 10 * k, 10 * k, paint);
-                if (lit) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(1.6f * k);
-                    paint.setColor(p.accent);
-                    cv.drawRoundRect(r, 10 * k, 10 * k, paint);
-                }
-                int ih = Math.round(Math.min(22 * k, r.height() * 0.6f));
+                boolean lit = i == 0 && lit0;
+                float cy = y0 + rowH * (i + 0.5f) + (1 - in) * 10 * k;
+                int a = Math.round(255 * in * (lit0 && !lit ? 0.55f : 1f));
                 android.graphics.drawable.Drawable d = Ui.icon(getContext(), icons[i], lit ? p.accent : p.text);
-                d.setAlpha(Math.round(255 * in));
-                d.setBounds(Math.round(r.left + 12 * k), Math.round(r.centerY() - ih / 2f), Math.round(r.left + 12 * k + ih), Math.round(r.centerY() + ih / 2f));
+                d.setAlpha(a);
+                d.setBounds(Math.round(left), Math.round(cy - ih / 2f), Math.round(left + ih), Math.round(cy + ih / 2f));
                 d.draw(cv);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setTypeface(Ui.font(getContext(), lit ? 700 : 500));
-                paint.setTextSize(Math.min(13.5f * sp, r.height() * 0.42f));
-                paint.setColor(p.text);
-                paint.setAlpha(Math.round(255 * in));
-                cv.drawText(names[i], r.left + 22 * k + ih, r.centerY() + paint.getTextSize() * 0.35f, paint);
+                paint.setColor(lit ? p.accent : p.text);
+                paint.setAlpha(a);
+                cv.drawText(names[i], left + ih + 14 * k, cy + paint.getTextSize() * 0.35f, paint);
                 paint.setAlpha(255);
             }
-            float rowY = y0 + rowH * (pick + 0.5f);
-            float come = ease(part(0.52f, 0.7f));
-            finger(cv, lerp(b.right - 20 * k, b.left + b.width() * 0.55f, come), lerp(b.bottom, rowY + 8 * k, come),
-                    part(0.5f, 0.56f) * (1 - part(0.86f, 0.94f)) * (0.75f + 0.25f * (1 - (float) Math.sin(Math.PI * press))), k);
         }
 
         /**
@@ -1496,7 +1433,7 @@ final class Tutorial extends FrameLayout {
                     Ui.drawPinHalo(cv, yx, yy, 2.2f * k, p.you, drop);
                     Ui.drawPin(cv, yx, yy, 2.2f * k, (eased - 1f) * 26f * 2.2f * k, Math.min(1f, drop * 3f));
                 }
-                if (t > 0.18f) tag(cv, "Your spot · Next", yx, yy - 52 * k, k, false);
+                if (t > 0.18f) tag(cv, "Your spot", yx, yy - 52 * k, k, false);
                 return;
             }
             RectF pic = new RectF(b.left, b.top, b.right, b.bottom - 40 * k);
@@ -1511,31 +1448,23 @@ final class Tutorial extends FrameLayout {
                 finger(cv, fx, pic.centerY(), part(0.32f, 0.36f) * (1 - part(0.58f, 0.62f)), k);
                 tag(cv, "Turn", pic.centerX(), pic.top + 30 * k, k, true);
             }
-            // the day row: ▶▶ lit while the days run
-            RectF row = new RectF(b.left, pic.bottom + 6 * k, b.right, b.bottom);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(row, 12 * k, 12 * k, paint);
+            // the day under the picture, running through the year at the same time of day (6.10: a caption, not the
+            // day row's keys)
             String[] months = {"Dec 3", "Jan 14", "Feb 25", "Apr 8", "May 20", "Jul 1", "Aug 12", "Sep 23", "Nov 4", "Dec 3"};
-            String day = months[Math.min(months.length - 1, Math.round(days * (months.length - 1)))] + " · 5:30 PM";
+            String day = months[Math.min(months.length - 1, Math.round(days * (months.length - 1)))] + " \u00b7 5:30 PM";
+            caption(cv, day, b.centerX(), pic.bottom + 26 * k, days > 0 && days < 1 ? bodyColor() : p.text, k);
+        }
+
+        /** Words under a picture: one line, centred, no box (6.10: a box read as a key). */
+        private void caption(Canvas cv, String s, float x, float y, int color, float k) {
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), 600));
-            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
-            paint.setColor(p.text);
-            float dayMid = (row.left + row.right - 44 * k) / 2;   // clear of the fast forward key
-            cv.drawText(day, dayMid - paint.measureText(day) / 2, row.centerY() + paint.getTextSize() * 0.35f, paint);
-            boolean running = days > 0 && days < 1;
-            float kx = row.right - 22 * k, ky = row.centerY(), s3 = 5.5f * k;
-            paint.setColor(running ? bodyColor() : p.muted);
-            for (int i = 0; i < 2; i++) {   // two triangles: fast forward
-                android.graphics.Path tri = new android.graphics.Path();
-                float x = kx - 8 * k + i * 8 * k;
-                tri.moveTo(x - s3 * 0.6f, ky - s3);
-                tri.lineTo(x + s3 * 0.8f, ky);
-                tri.lineTo(x - s3 * 0.6f, ky + s3);
-                tri.close();
-                cv.drawPath(tri, paint);
-            }
-            if (t > 0.6f && t < 0.68f) finger(cv, kx, ky + 6 * k, (float) Math.sin(Math.PI * part(0.6f, 0.68f)), k);
+            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
+            float room = getWidth() - 16 * k;
+            if (paint.measureText(s) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(s));
+            paint.setColor(color);
+            cv.drawText(s, x - paint.measureText(s) / 2, y, paint);
         }
 
         /** Your shot: the still picture, and its keys lighting one after the other. */
@@ -1552,23 +1481,12 @@ final class Tutorial extends FrameLayout {
             float r = Math.min(24 * k, b.width() / n / 2.6f);
             float y = b.centerY() - 8 * k;
             slot = b.width() / n;
-            if (panel) {   // a band round the keys and their names, not the whole picture
-                RectF band = new RectF(b.left, y - r - 18 * k, b.right, y + r + 30 * k);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(p.panel);
-                cv.drawRoundRect(band, 16 * k, 16 * k, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1 * k);
-                paint.setColor(p.line);
-                cv.drawRoundRect(band, 16 * k, 16 * k, paint);
-            }
             for (int i = 0; i < n; i++) {
                 float x = b.left + b.width() * (i + 0.5f) / n;
                 float from = 0.1f + 0.8f * i / n, to = from + 0.8f / n;
                 float lit = t >= from && t < to ? (float) Math.sin(Math.PI * (t - from) / (to - from)) : 0;
                 if (i == n - 1 && t >= 1f) lit = 0;
                 key(cv, x, y, r, pg.keys[i], pg.keyNames[i], lit, k);
-                if (lit > 0.3f) finger(cv, x + 8 * k, y + 10 * k, lit, k);
             }
         }
 
@@ -1665,18 +1583,11 @@ final class Tutorial extends FrameLayout {
             RectF pic = new RectF(b.left, b.top + 40 * k, b.right, b.bottom - 56 * k);
             scene(cv, pic, lerp(0.3f, 0.6f, f), 0, 1, false, k);
             boolean at = f > 0.97f;
-            // the band (Answer band) or the status line (Camera)
-            RectF band = new RectF(b.left, b.top, b.right, b.top + 34 * k);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(camera ? Ui.withAlpha(0xFF0B1220, 220) : at ? bodyColor() : Ui.withAlpha(bodyColor(), 150));
-            cv.drawRoundRect(band, 12 * k, 12 * k, paint);
-            paint.setTypeface(Ui.font(getContext(), 700));
-            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
-            paint.setColor(camera ? 0xFFFFFFFF : 0xFF1A1206);
+            // what the time on screen is, said over the picture (6.10: words, not a filled band that looked like a key)
             int before = Math.round(lerp(52, 0, f));
-            String words = camera ? (at ? "● Lined up" : before + " min before lined up")
-                    : (at ? "Lined up · " : "") + clock(15 * 60 + 20, 16 * 60 + 12, f) + " · Golden hour";
-            cv.drawText(words, band.left + 14 * k, band.centerY() + paint.getTextSize() * 0.35f, paint);
+            String words = camera ? (at ? "\u25cf Lined up" : before + " min before lined up")
+                    : (at ? "Lined up \u00b7 " : "") + clock(15 * 60 + 20, 16 * 60 + 12, f) + " \u00b7 Golden hour";
+            caption(cv, words, b.centerX(), b.top + 26 * k, at ? bodyColor() : p.text, k);
             // the scale: ticks, a Lined up pin, the playhead
             float sy = b.bottom - 26 * k;
             float x0 = b.left + 16 * k, x1 = b.right - 16 * k;
@@ -1699,18 +1610,7 @@ final class Tutorial extends FrameLayout {
             paint.setColor(p.text);
             paint.setStrokeWidth(2.5f * k);
             cv.drawLine(b.centerX(), sy - 16 * k, b.centerX(), sy + 14 * k, paint);   // the playhead
-            if (camera) {   // the orange key between the keys, filled at the moment
-                float kx = b.right - 30 * k, ky = pic.bottom - 26 * k;
-                paint.setStyle(at ? Paint.Style.FILL : Paint.Style.STROKE);
-                paint.setStrokeWidth(3 * k);
-                paint.setColor(bodyColor());
-                cv.drawCircle(kx, ky, 15 * k, paint);
-            }
             finger(cv, b.centerX() + 30 * k - shift * 0.1f, sy + 4 * k, part(0.05f, 0.1f) * (1 - part(0.7f, 0.78f)), k);
-            if (at) {   // then a tap on the band
-                float tap = part(0.82f, 0.95f);
-                finger(cv, band.right - 40 * k, band.centerY(), (float) Math.sin(Math.PI * tap), k);
-            }
         }
 
         /** Where it sits: the sun goes to the horizon, behind the middle, just on top, the key lit for each. */
@@ -1757,25 +1657,9 @@ final class Tutorial extends FrameLayout {
             }
             cv.restore();
             corners(cv, pic, k);
-            // the three keys in one track, the chosen one raised
-            String[] names = {"Horizon", "Middle", "On top"};
-            RectF track = new RectF(b.left + 10 * k, b.bottom - 40 * k, b.right - 10 * k, b.bottom - 4 * k);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawRoundRect(track, 12 * k, 12 * k, paint);
-            float w3 = track.width() / 3f;
-            RectF thumb = new RectF(track.left + w3 * stage + 3 * k, track.top + 3 * k, track.left + w3 * (stage + 1) - 3 * k, track.bottom - 3 * k);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
-            for (int i = 0; i < 3; i++) {
-                paint.setTypeface(Ui.font(getContext(), i == stage ? 700 : 500));
-                paint.setColor(i == stage ? p.text : p.muted);
-                float tw2 = paint.measureText(names[i]);
-                cv.drawText(names[i], track.left + w3 * (i + 0.5f) - tw2 / 2, track.centerY() + paint.getTextSize() * 0.35f, paint);
-            }
-            float tap = local < 0.25f ? (float) Math.sin(Math.PI * local / 0.25f) : 0;
-            finger(cv, track.left + w3 * (stage + 0.5f) + 10 * k, track.centerY() + 6 * k, tap, k);
+            // 6.10: where it sits, said under the picture (a drawn three-part switch read as one to press)
+            String[] names = {"On the horizon", "Behind the middle", "Just on top"};
+            caption(cv, names[stage], b.centerX(), b.bottom - 16 * k, p.text, k);
         }
 
         /**
@@ -1867,122 +1751,6 @@ final class Tutorial extends FrameLayout {
             return 1f - u * u * u;
         }
 
-        /**
-         * The sun-or-moon card: the Home switch, the body's icon and a main key. A finger presses Moon and the
-         * moon's colours open in a circle from it, the way the app changes.
-         */
-        private void drawSwitch(Canvas cv) {
-            float w = getWidth(), h = getHeight();
-            float k = Ui.dp(getContext(), 1);
-            float cx = w / 2f, cy = h / 2f;
-            float half = Math.min(w / 2f, Math.min(w, h * 1.1f) / 2f);
-            android.graphics.RectF box = new android.graphics.RectF(cx - half, cy - half * 0.8f, cx + half, cy + half * 0.8f);
-            float trackY = box.top + 18 * k, trackH = 40 * k;
-            android.graphics.RectF track = new android.graphics.RectF(box.left + 18 * k, trackY, box.right - 18 * k, trackY + trackH);
-            // 4.28.4 (audit: the first page rested on Moon while the app opens on Sun): Moon is tapped, then Sun again, so
-            // the picture ends as the app begins
-            float tapX = track.centerX() + track.width() / 4f, tapY = track.centerY();
-            float backX = track.centerX() - track.width() / 4f;
-            float open = ease(part(0.24f, 0.52f)), close = ease(part(0.70f, 0.96f));
-            float far = (float) Math.hypot(Math.max(tapX - box.left, box.right - tapX), box.bottom - tapY);
-            float farBack = (float) Math.hypot(Math.max(backX - box.left, box.right - backX), box.bottom - tapY);
 
-            drawState(cv, box, track, false, k);
-            android.graphics.Path clip = new android.graphics.Path();
-            clip.addRoundRect(box, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
-            if (open > 0f) {
-                cv.save();
-                android.graphics.Path hole = new android.graphics.Path();
-                hole.addCircle(tapX, tapY, far * open, android.graphics.Path.Direction.CW);
-                hole.op(clip, android.graphics.Path.Op.INTERSECT);
-                cv.clipPath(hole);
-                drawState(cv, box, track, true, k);
-                cv.restore();
-            }
-            if (close > 0f) {
-                cv.save();
-                android.graphics.Path hole = new android.graphics.Path();
-                hole.addCircle(backX, tapY, farBack * close, android.graphics.Path.Direction.CW);
-                hole.op(clip, android.graphics.Path.Op.INTERSECT);
-                cv.clipPath(hole);
-                drawState(cv, box, track, false, k);
-                cv.restore();
-            }
-            finger(cv, tapX, tapY, part(0.10f, 0.24f), part(0.28f, 0.40f), k);
-            finger(cv, backX, tapY, part(0.56f, 0.70f), part(0.74f, 0.86f), k);
-        }
-
-        /** A finger: a soft dot that presses and lets go. */
-        private void finger(Canvas cv, float x, float y, float press, float lift, float k) {
-            if (press > 0f && lift < 1f) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.withAlpha(p.text, (int) (60 * (1f - lift))));
-                cv.drawCircle(x, y, (14 + 8 * press) * k, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.5f * k);
-                paint.setColor(Ui.withAlpha(p.text, (int) (120 * (1f - lift))));
-                cv.drawCircle(x, y, (14 + 16 * lift) * k, paint);
-            }
-        }
-
-        /** One state of the card, the sun's or the moon's, in that body's accent. */
-        private void drawState(Canvas cv, android.graphics.RectF box, android.graphics.RectF track, boolean moon, float k) {
-            int accent = Ui.accentColor(Ui.resolveAccent(Ui.accentIndex(getContext()), moon), p.night);
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(box, 16 * k, 16 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1 * k);
-            paint.setColor(p.line);
-            cv.drawRoundRect(box, 16 * k, 16 * k, paint);
-            // the switch: a raised track, the chosen half on a lighter thumb, an icon and a word in each
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawRoundRect(track, 12 * k, 12 * k, paint);
-            float mid = track.centerX(), in = 3 * k;
-            android.graphics.RectF thumb = moon
-                    ? new android.graphics.RectF(mid, track.top + in, track.right - in, track.bottom - in)
-                    : new android.graphics.RectF(track.left + in, track.top + in, mid, track.bottom - in);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(p.line);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
-            for (int i = 0; i < 2; i++) {
-                boolean on = (i == 1) == moon;
-                String word = i == 0 ? "Sun" : "Moon";
-                paint.setTypeface(Ui.font(getContext(), on ? 700 : 500));
-                float tw = paint.measureText(word), icon = 18 * k, gap = 7 * k;
-                float x0 = (i == 0 ? (track.left + mid) / 2f : (mid + track.right) / 2f) - (icon + gap + tw) / 2f;
-                android.graphics.drawable.Drawable d = Ui.icon(getContext(), i == 0 ? Ui.Icon.SUN : Ui.Icon.MOON,
-                        on ? accent : p.muted);
-                d.setBounds((int) x0, (int) (track.centerY() - icon / 2f), (int) (x0 + icon), (int) (track.centerY() + icon / 2f));
-                d.draw(cv);
-                paint.setColor(on ? p.text : p.muted);
-                cv.drawText(word, x0 + icon + gap, track.centerY() + paint.getTextSize() * 0.35f, paint);
-            }
-            // the body, large, on a soft disc of its colour
-            float gy = (track.bottom + box.bottom - 58 * k) / 2f, r = Math.min(46 * k, (box.bottom - 58 * k - track.bottom) / 2.4f);
-            paint.setColor(Ui.withAlpha(accent, 34));
-            cv.drawCircle(box.centerX(), gy, r * 1.25f, paint);
-            android.graphics.drawable.Drawable big = Ui.icon(getContext(), moon ? Ui.Icon.MOON : Ui.Icon.SUN, accent);
-            big.setBounds((int) (box.centerX() - r * 0.8f), (int) (gy - r * 0.8f), (int) (box.centerX() + r * 0.8f), (int) (gy + r * 0.8f));
-            big.draw(cv);
-            // the main key, in the accent with its ink
-            // 5.1.5 (critique: a drawn "Next" over the real Next read as a second key): the app's own main key, smaller
-            float kw = (box.right - box.left) * 0.30f;
-            android.graphics.RectF key = new android.graphics.RectF(box.centerX() - kw, box.bottom - 54 * k, box.centerX() + kw, box.bottom - 22 * k);
-            paint.setColor(accent);
-            cv.drawRoundRect(key, 12 * k, 12 * k, paint);
-            int ink = p.night ? (moon ? 0xFF1E1147 : 0xFF2A1B02) : 0xFFFFFFFF;
-            if (Ui.accentIndex(getContext()) != Ui.ACCENT_FOLLOW) ink = p.ink;
-            paint.setColor(ink);
-            paint.setTypeface(Ui.font(getContext(), 700));
-            String label = "Stand here";
-            cv.drawText(label, key.centerX() - paint.measureText(label) / 2f, key.centerY() + paint.getTextSize() * 0.35f, paint);
-        }
     }
 }

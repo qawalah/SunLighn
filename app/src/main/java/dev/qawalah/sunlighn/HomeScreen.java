@@ -205,7 +205,7 @@ final class HomeScreen extends FrameLayout {
     private void addModes(boolean tight) {
         headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
-        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "Your words, a subject, a street, or your spot.", tight ? 6 : 16);
+        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "One shot: where to stand, and when.", tight ? 6 : 16);
         headTool = false;
     }
 
@@ -273,7 +273,7 @@ final class HomeScreen extends FrameLayout {
         headTool = true;
         addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", 6);
         target = right;
-        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "Your words, a subject, a street, or your spot.", 6);
+        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "One shot: where to stand, and when.", 6);
         headTool = false;
         addContinue(true);
         right.addView(links(true, true));

@@ -3098,11 +3098,11 @@ public class ScreensTest {
         prefs().edit().remove("guide_line").remove("guide_build").remove("guide_frame").apply();
         startTool(Flow.LINE);
         idle();
-        // 5.0: a tool's guide is a tip in the bar the first time, with How it works for the whole guide
-        waitForPrefix("Tip: tap the far end of the street");
+        // 6.10 (owner: "what is this"): no tip bar over the map the first time; the sheet says what to do, the guide waits
+        // behind the three dots
         assertTrue(prefs().getBoolean("guide_line", false));
-        click(find("How it works"));
-        idle();
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.LINE);
         waitFor("Pick a street");
         assertNotNull(find("Skip"));
         shot("26a-guide-line-first-card");
@@ -3114,12 +3114,12 @@ public class ScreensTest {
         idle();
         startTool(Flow.LINE);
         idle();
-        assertNull("seen once: not again", walk(root(), "Tip: tap the far end", true, false));
+        assertNull("no guide over the map", ofType(root(), Tutorial.class));
         act.onBackPressed();
         idle();
         startTool(Flow.BUILD);
         idle();
-        waitForPrefix("Tip: put your subject on the map");
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
         act.onBackPressed();
         idle();
         assertTrue(prefs().getBoolean("guide_build", false));
@@ -3192,7 +3192,7 @@ public class ScreensTest {
             save(b, "23" + (char) ('b' + n++) + "-tutorial-art");
         }
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Answer a few questions"));     // 3.24.2: three short cards; 6.0: the planners
+        assertNotNull(find("Where and when"));     // 3.24.2: three short cards; 6.10: pictures, no drawn keys
         assertNotNull(find("See it first"));
         act.onBackPressed();
         idle();
@@ -3392,6 +3392,14 @@ public class ScreensTest {
         View v = find(text);
         assertTrue(text + " never became ready", v.isEnabled());
         click(v);
+    }
+
+    /** Opens a guide as the three dots' "How … works" does (6.10: no tip bar leads to it). */
+    private void guide(Tutorial.Kind kind) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showTutorial", Tutorial.Kind.class);
+        m.setAccessible(true);
+        m.invoke(act, kind);
+        idle();
     }
 
     private void idle() {

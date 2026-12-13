@@ -232,8 +232,8 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
 - `Tutorial.java` the **guides** (3.21; split in 3.24.2, owner: "break the tutorial into multiple ones and avoid
   repetition; the first a very brief overview, no jargon, short sentences; then a help to choose a mode"). Swipeable
   cards, each an animated picture, a title, one short line and a few points with icons (`Ui.note`). Each thing is
-  explained once, where it first matters: **How it works** (`Kind.INTRO`, three cards: Sun or moon, Pick a mode, See it
-  first; the first start, then **Which mode?** (`CHOOSE`: each mode, what you give and what you get); **a guide per mode**
+  explained once, where it first matters: **How it works** (`Kind.INTRO`, three cards: Sun or moon, Where and when (6.10), See it
+  first; pictures only, never a drawn key (6.10); the first start, then **Which mode?** (`CHOOSE`: each mode, what you give and what you get); **a guide per mode**
   (`LINE`, `FIND`, `BUILD`, `NOW`: only that mode's own steps, the first time it starts; the first mode started also
   carries the **Using the map** card, `MAP`, then never again); **Your shot** (`SHOT`, once, the first time Your shot
   shows without the viewfinder over it); **the viewfinder** (`FRAME`, once, the first time it opens). Replayed from
@@ -395,6 +395,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Changed in 6.10.0: the first-time **Tip** in the bar went (the guides stay behind the three dots); the step bar's first
+Shot planner step says **Shot planner**; the overview's second card is **Where and when**.
 Added in 6.9.0: **Welcome** = the first start's page; **Skip for now** = its key that goes on without an account; **Your gear**
 = its last step (the same words as People's strip).
 Added in 6.7.0: **Compose it yourself** = the tile on How you want it that opens the compose view (A picture went).
@@ -838,6 +840,34 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.10.0 (2026-12-13)
+Owner, with a tip bar squeezed over Line up a street and the overview's first card: "do a fresh install and review every
+screen, every popup, make it a professional app; the tutorial is confusing, the buttons confuse the user as if they have to be
+pressed now; use impeccable". A fresh install was walked with Ali's driver, then fixed with the impeccable skill. Claude's
+calls (not yet confirmed):
+- **No first-time tip bars** (`MainActivity.tipOnce`): the sheet of each step already says what to do; the bar over the map
+  repeated it in a narrow column. A guide is still marked seen the first time and stays behind the three dots ("How … works"),
+  Help, Settings and Home. A step that asks for a point still offers the location once: "Start the map where you are?" with
+  Use my location. (5.0's tips went.)
+- **The bar** (`say`): a message longer than a short line, or with two keys, takes the bar's whole width with its keys on a
+  row under it; a short one keeps its key beside it.
+- **The guides' pictures never draw the app's controls** (`Tutorial`): the overview is a scene (Welcome's: the sun comes down
+  onto the tower, then the moon), the pie of places to stand ("Where and when"), the viewfinder's scene; the Sun / Moon switch
+  and the drawn Stand here went. Elsewhere: keys are a legend (icon and name, lit in turn; no disc, ring or finger); Where it
+  sits is said under the picture, not a three-part switch; the Shot planner's answers a list of icons and words; typed words
+  are said in quotes, not a field with a caret; the viewfinder's band and day row are captions; What is it? is the subject's
+  label, not chips. A mode's icon stands bare beside its name (the tinted disc read as a key); where to find a mode ("In the
+  Shot planner") is a note under its panel, not a line over the name. The last card's Got it spans the foot.
+- **The overview**: Sun or moon; **Where and when** ("Plan a trip, or a single shot. SunWhere says where to stand, and
+  when."); See it first.
+- **The step bar says "Shot planner"** on its first step (the question stays in the sheet: "What do you have in mind?" was cut
+  in the bar). Its answers' lines fit one line: "Say the shot in your own words.", "A building, a peak or a tree.", "Look
+  from a spot you already know." Home's card: "One shot: where to stand, and when."
+- **A point step at the world's zoom** (`MainActivity.zoomFirst`): on a fresh install with no location the map shows a
+  continent; a tap (or hold) on Your subject, Where you stand, the far end or Now's place zooms in on it (zoom 14 or more)
+  and says "Zoomed in. Now tap the exact spot."; from zoom 11 a tap places the point as before.
+- Welcome's picture: the sun waits wholly outside it (its glow showed in the corner), and "Sunset · lined up" fits its label.
 
 ## Decisions for 6.9.0 (2026-12-13)
 Owner: "Make a proper fresh install startup process, asking user to sign up, setting up his gear, skip signup option, setting his
