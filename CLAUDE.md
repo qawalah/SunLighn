@@ -176,6 +176,11 @@ are never in one list. Saved and Settings are on Home.
   `.sunwhere` file (plain text: each shot's name and its `sunwhere://shot?d=` link), sent through the share menu and opened
   from a chat, a file manager or Saved, Open a file (tested); `RangeBar.java` the two-thumb slider; `UserBuildings.java` the
   buildings the owner added.
+- `Welcome.java` (6.8) the **first start**, once on a fresh install: Welcome (an animated picture: a pin drops, the sun comes
+  down a dashed line onto a tower's top, dusk, the moon rises into the same place; Make an account, I have an account, Skip for
+  now), the account's form on the same page, **Your gear** (the cameras, as the Trip planner's rows), then Home and How it
+  works once. `Welcome.due` (no overview seen, no account, shot or camera; `welcome_done`, `welcome_step`).
+  `Cameras.merge`: the gear set before an account joins the account's on the first sync (`CamerasMergeTest`).
 - `Taste.java` (5.8) the shots planned by hand, said to Claude with every plan so it learns their taste.
 - `Planner.java` (4.2) the AI planner: Claude's half (`prompt`, a hand-written `schema`, `parse`, `ask`; `fake` for the
   tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
@@ -285,6 +290,9 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
+| Welcome (first start, 6.8) | Make an account, I have an account, Skip for now (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
+| Make an account / I have an account (6.8) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
+| Your gear (first start, 6.8) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7) | nothing: one tap each | the path's first step |
@@ -374,6 +382,7 @@ other end.
 | Where I'll stand's viewfinder (6.1) | Its spot (Where you stand) |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
+| Welcome (6.8) | Leaves the app; from the account's form or Your gear, Welcome (what was set up kept) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
 | People, a search (5.24) | Clears it: the page it was typed on |
@@ -386,6 +395,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.8.0: **Welcome** = the first start's page; **Skip for now** = its key that goes on without an account; **Your gear**
+= its last step (the same words as People's strip).
 Added in 6.7.0: **Compose it yourself** = the tile on How you want it that opens the compose view (A picture went).
 Added in 6.4.0: **Trip planner** = Home's first card and its screen (was AI planner); **Shot planner** = Home's second card
 and its path (was Plan one shot); **Fast forward** = the ▶▶ key of the viewfinder's day row (was Play the days).
@@ -827,6 +838,31 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.8.0 (2026-12-13)
+Owner: "Make a proper fresh install startup process, asking user to sign up, setting up his gear, skip signup option, setting his
+gear then sign up while still keeping his changes and shots, playing tutorial of course once at home, make an animated startup
+screen at the sign up option"; the proposal approved ("Proceed"). Design: `docs/superpowers/specs/2026-12-13-first-start-design.md`.
+Claude's calls (not yet confirmed):
+- **Welcome** (`Welcome.java`, a page over everything, the tabs hidden): the top half an animated picture in the Pocket-map
+  colours (a city on a ruled line; a pin drops where you stand; a dashed line from it over a tower's top; the sun comes down that
+  line and sits on the tower, "Sunset · lined up"; dusk, the sun goes down behind the city and the moon rises into the same place,
+  "Moonrise · lined up"; a 13 s loop, exponential ease-out, still on the sun lined up with animations off). Under it SunWhere, one
+  line, **Make an account**, **I have an account**, **Skip for now**.
+- **The account's form is on the page**, not a dialog (the picture a band over it): the same rules and calls as Settings (a name,
+  8+ characters, the email optional with the no-email warning; Forgot password; the recovery code when the server gives one).
+  Made or signed in, the account's shots come down at once and it goes on to Your gear.
+- **Your gear** ("Step 2 of 2"): the cameras as rows to tick, with none "My phone · 0.5x 1x 3x"; Edit and Add a camera open the
+  camera form. **Done** keeps the phone (the guess becomes a real camera), then Home, then How it works once (as before).
+- **Shown once, on a fresh install only**: no overview seen, no account, no saved shot, no camera (`Welcome.due`); any other phone
+  is marked done at its first start and never sees it. A restart mid-way resumes its step (`welcome_step`; a form opens again on
+  Welcome, a password is never kept).
+- **Signing up later keeps everything**: shots and trips already merged both ways (5.18). The gear now does too: the first pass
+  after signing in or up merges the phone's cameras with the account's (the phone's first, then the account's that are other gear,
+  `Cameras.merge`) and sends the result. Before, the phone's list wrote over the account's.
+- Settings' forgot-password and recovery-code dialogs are shared (`SettingsSheet.forgotPassword`, `recoveryCode`).
+- The screen tests run again here (Maven Central through Google's mirror, set on this machine only); two older guide tests
+  still asked for 6.0's old words ("Pick a mode", Which mode? on Home) and were brought up to date.
 
 ## Decisions for 6.7.0 (2026-12-13)
 Owner, with How you want it: "Building the frame composition can be included here I think, removing the separate mode".

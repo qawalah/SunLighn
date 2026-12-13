@@ -299,10 +299,10 @@ public class ToolsTest {
      * once; Settings lists each guide.
      */
     @Test public void guidesAreSaidOnce() throws Exception {
-        open(prefs().putBoolean("tutorial_done", false).putBoolean("guide_choose", false).putBoolean("guide_map", false)
+        open(prefs().putBoolean("tutorial_done", false).putBoolean("welcome_done", true).putBoolean("guide_choose", false).putBoolean("guide_map", false)
                 .putBoolean("guide_line", false).putBoolean("guide_find", false).putBoolean("guide_shot", false));
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));
+        assertNotNull(find("Answer a few questions"));
         assertNotNull(find("See it first"));
         shot("51-guide-overview");
         back();

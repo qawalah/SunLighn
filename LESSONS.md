@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A Paint kept between frames sets its own alpha before every shader it draws.** A gradient is drawn at the paint's
+  alpha, which was whatever the last `setColor` left: Welcome's night sky came out at 35% (a crater's colour from the frame
+  before), so an animation would flicker on the phone. Seen only because a test drew the frames to a picture.
+  (2026-12-13) → DevStore
 - **A check limited by distance says what it skipped, or checks everything.** The ground check stopped at 3 km and returned
   "unknown", which the screen read as fine: a spot 4 km out at sea showed with no warning and Stand here allowed it.
   (2026-12-08) → DevStore

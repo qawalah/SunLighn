@@ -51,7 +51,7 @@ import java.util.TimeZone;
  * Everything is saved as you go.
  */
 public class MainActivity extends Activity implements Trip.Host, PlannerScreen.Host, FrameScreen.Host, SearchScreen.Host, ComposeScreen.Host,
-        HomeScreen.Host, PeopleScreen.Host {
+        HomeScreen.Host, PeopleScreen.Host, Welcome.Host {
     private static final int REQ_LOCATION = 1;
     private static final int REQ_NOTIFY = 2;
     static final int REQ_CAMERA = 3;            // AR (3.5): the camera behind the viewfinder
@@ -74,6 +74,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private Ui.IconButton layersKey;
     private Sheet sheet;
     private Tutorial tutorial;
+    /** 6.8: the first start (Welcome, the account, Your gear), over everything until Done. */
+    private Welcome welcome;
     private SettingsSheet settings;
     private Trip trip;
     private PeopleScreen people;
@@ -247,6 +249,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say("The 3D map could not start on this phone: the flat map is back. Settings, 3D map, to try again.");
         }
         if (savedInstanceState != null && savedInstanceState.getBoolean("settings")) showSettings();
+        else if (Welcome.due(this)) showWelcome();          // 6.8: a fresh install is set up first, then the overview
         else if (!prefs.getBoolean("tutorial_done", false)) showTutorial();
         Reveal.resume(root);                      // a theme or accent change: the new colours open from the finger
         if (savedInstanceState == null) root.post(() -> handleLink(getIntent()));   // opened by a shared shot's link
@@ -516,6 +519,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (tabs != null) tabs.setInsetBottom(insetBottom);
         applyBottoms();                            // Home, Settings, Saved, People and the sheet: above the tabs too
         if (tutorial != null) tutorial.setInsets(insetTop, insetBottom);
+        if (welcome != null) welcome.setInsets(insetTop, insetBottom);
         if (planner != null) planner.setInsets(insetTop, insetBottom);   // 4.2: the tabs step aside over it
         if (frame != null) frame.setInsets(insetTop, insetBottom);
         if (search != null) search.setInsets(insetTop, insetBottom);
@@ -543,6 +547,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (compose != null) compose.relayout();
         if (keptCompose != null && keptCompose != compose) keptCompose.relayout();
         if (tutorial != null) tutorial.relayout();
+        if (welcome != null) welcome.relayout();
         // 5.30 (phone audit of 5.26: the trip's book took about 4 s to turn): its covers fit the width, laid out again from what
         // it holds; reloading worked every moment out again first and showed the book only when that was done
         if (trip != null && (was != wide || resized)) root.post(() -> { if (trip != null) trip.relayout(); });
@@ -1329,7 +1334,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (tabs == null) return;
         boolean top = home != null || trip != null || people != null || settings != null
                 || (flow.tool == Flow.NOW && home == null);
-        boolean show = top && tutorial == null && frame == null && compose == null && search == null && mapLook == null
+        boolean show = top && tutorial == null && welcome == null && frame == null && compose == null && search == null && mapLook == null
                 && planner == null;            // 4.2: the AI planner is a screen of its own, with Back
         int sel = settings != null ? TabBar.SETTINGS : people != null ? TabBar.PEOPLE : trip != null ? TabBar.SAVED
                 : home != null ? TabBar.PLAN : TabBar.NOW;
@@ -1385,7 +1390,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private boolean isPage(View v) {
         return v != null && (v == home || v == trip || v == people || v == settings || v == planner || v == frame
-                || v == tutorial);
+                || v == tutorial || v == welcome);
     }
 
     /** The room at the foot of a screen: the navigation bar, and the tabs when they show. */
@@ -3706,6 +3711,29 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         showTutorial(Tutorial.Kind.INTRO);
     }
 
+    /** 6.8: the first start, over Home (which is built under it, so Done lands there at once). */
+    private void showWelcome() {
+        if (welcome != null) return;
+        welcome = new Welcome(this, p, this);
+        welcome.setInsets(insetTop, insetBottom);
+        root.addView(welcome, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    @Override public void welcomeDone() {
+        if (welcome == null) return;
+        root.removeView(welcome);
+        welcome = null;
+        if (home == null) showHome();
+        else home.refresh(flow.moon, continueText());
+        // owner: "playing the tutorial of course once at home"
+        if (!prefs.getBoolean("tutorial_done", false)) root.post(() -> { if (tutorial == null && welcome == null) showTutorial(); });
+    }
+
+    @Override public void accountReady() { syncSaved(); }
+
+    /** The first start's page, for the tests. */
+    Welcome welcomeForTest() { return welcome; }
+
     /** A guide (3.20): How it works, a tool's, or the viewfinder's. One at a time, over everything. */
     private void showTutorial(Tutorial.Kind kind) { showTutorial(kind, false); }
 
@@ -3834,6 +3862,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override
     public void onBackPressed() {
         if (PickSheet.closeTop(this)) return;
+        if (welcome != null) {                       // 6.8: the form or the gear back to Welcome; from Welcome, out
+            if (!welcome.back()) super.onBackPressed();
+            return;
+        }
         if (mapLook != null) closeMapLook();
         else if (tutorial != null) closeTutorial();
         else if (settings != null) closeSettings();

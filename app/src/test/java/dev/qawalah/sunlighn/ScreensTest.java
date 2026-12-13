@@ -3169,7 +3169,7 @@ public class ScreensTest {
 
     /** The tutorial: Back closes it, like Skip. */
     @Test public void tutorialPicturesAndBack() throws Exception {
-        prefs().edit().remove("tutorial_done").apply();
+        prefs().edit().remove("tutorial_done").putBoolean("welcome_done", true).apply();
         act = Robolectric.buildActivity(MainActivity.class).setup().get();
         waitFor("Skip");
         for (int i = 0; i < 5; i++) idle();
@@ -3192,12 +3192,112 @@ public class ScreensTest {
             save(b, "23" + (char) ('b' + n++) + "-tutorial-art");
         }
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));                // 3.24.2: three short cards
+        assertNotNull(find("Answer a few questions"));                // 3.24.2: three short cards
         assertNotNull(find("See it first"));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
         assertTrue(prefs().getBoolean("tutorial_done", false));
+    }
+
+    /**
+     * 6.8 (owner: "a proper fresh install startup process"): a fresh install opens on Welcome (animated, Make an account,
+     * I have an account, Skip for now), Back from a step comes to Welcome, Skip goes to Your gear, Done saves the phone as
+     * the gear and lands on Home with How it works once. Nothing of it shows again.
+     */
+    @Test public void firstStartWelcomesThenGearThenGuide() throws Exception {
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().commit();
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNotNull(act.welcomeForTest());
+        assertNotNull(find("Make an account"));
+        assertNotNull(find("I have an account"));
+        assertNull("no guide over Welcome", ofType(root(), Tutorial.class));
+        shot("60-welcome");
+        click(find("Make an account"));
+        idle();
+        assertEquals(Welcome.MAKE, act.welcomeForTest().step());
+        shot("60b-welcome-make");
+        act.onBackPressed();
+        idle();
+        assertEquals("Back from the form is Welcome", Welcome.START, act.welcomeForTest().step());
+        click(find("I have an account"));
+        idle();
+        assertNotNull(find("Forgot password"));
+        act.onBackPressed();
+        idle();
+        click(find("Skip for now"));
+        idle();
+        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+        assertNotNull(find("My phone"));
+        shot("60c-welcome-gear");
+        // a restart of the screen keeps the step
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+        act.onBackPressed();
+        idle();
+        assertEquals(Welcome.START, act.welcomeForTest().step());
+        click(find("Skip for now"));
+        idle();
+        click(find("Done"));
+        idle();
+        assertNull(act.welcomeForTest());
+        assertEquals("the phone is the gear now", 1, Cameras.load(act).size());
+        assertNotNull("How it works, once, on Home", find("Sun or moon"));
+        act.onBackPressed();
+        idle();
+        assertNotNull(byDescription("Shot planner"));
+        assertTrue(prefs().getBoolean("tutorial_done", false));
+        // the next start: Home, nothing over it
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNull(act.welcomeForTest());
+        assertNull(ofType(root(), Tutorial.class));
+    }
+
+    /** 6.8: an account made on Welcome goes on to Your gear, signed in; a phone that had the app never sees Welcome. */
+    @Test public void firstStartMakesAnAccount() throws Exception {
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().commit();
+        StubServer stub = new StubServer();
+        try {
+            stub.on("POST /api/accounts", 201, "{\"token\":\"tok-tok-tok-tok\",\"name\":\"Sara\"}");
+            stub.on("GET /api/me/saved", 200, "{\"lines\":[],\"trips\":[],\"gone\":{}}");
+            stub.on("PUT /api/me/saved", 204, "");
+            Social.setBase(RuntimeEnvironment.getApplication(), stub.url());
+            ctl = Robolectric.buildActivity(MainActivity.class).setup();
+            act = ctl.get();
+            idle();
+            click(find("Make an account"));
+            idle();
+            android.widget.EditText[] fields = new android.widget.EditText[3];
+            int n = 0;
+            for (View v : all(act.welcomeForTest())) if (v instanceof android.widget.EditText && n < 3) fields[n++] = (android.widget.EditText) v;
+            fields[0].setText("Sara");
+            fields[1].setText("a long password");
+            fields[2].setText("sara@example.com");
+            click(find("Make it"));
+            for (int i = 0; i < 100 && act.welcomeForTest().step() != Welcome.GEAR; i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+            assertTrue(Social.signedIn(act));
+            assertNotNull(find("Kept in your account too."));
+        } finally {
+            stub.stop();
+        }
+        // a phone that had the app (its overview seen) never sees Welcome
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
+                .putBoolean("tutorial_done", true).commit();
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNull(act.welcomeForTest());
+        assertTrue(prefs().getBoolean("welcome_done", false));
     }
 
     // ---- helpers ----
