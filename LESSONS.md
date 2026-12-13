@@ -11,6 +11,17 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A search over days never stops at the first empty stretch: it looks to the end of the days asked.** Build the shot's
+  search for the sun at a height gave up after three days without a pass, so under the midnight sun (which reaches a low
+  height only weeks later) it said "never gets there" while the shading, which looks at every day, allowed it. (2026-12-13)
+- **A test helper that waits for a screen names something that screen still has.** The screen tests' way Home waited for a
+  card removed in 6.0, pressed Back once too often and closed the app; five tests then failed far from the cause.
+  (2026-12-13) → DevStore
+- **A release that adds or renames a way in updates its guides in the same change: the overview, the chooser, a guide of
+  its own, its first-time tip, Settings' list and the "How … works" behind the three dots.** 6.1 to 6.7 added the Trip and
+  Shot planners, Describe it and Where I'll stand with no guide; the three dots on those screens opened Line up a street's
+  guide, and the overview still said "Pick a mode". A test now draws every guide and fails on a cut line. (2026-12-13)
+  → DevStore
 - **A Paint kept between frames sets its own alpha before every shader it draws.** A gradient is drawn at the paint's
   alpha, which was whatever the last `setColor` left: Welcome's night sky came out at 35% (a crater's colour from the frame
   before), so an animation would flicker on the phone. Seen only because a test drew the frames to a picture.

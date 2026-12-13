@@ -12,7 +12,7 @@ account form calls `Social`; the gear page reuses `CameraDialog`. Cameras merge 
 **Spec:** `docs/superpowers/specs/2026-12-13-first-start-design.md`
 
 ## Global Constraints
-- `applicationId` unchanged; versionCode 181, versionName "6.8.0".
+- `applicationId` unchanged; versionCode 183, versionName "6.9.0".
 - Words: "Make an account", "I have an account", "Skip for now", "Your gear", "Done" (CLAUDE.md's words table).
 - No pills (`Ui.chip` stays out); animations still when the phone's animations are off.
 
@@ -41,5 +41,5 @@ animation). Modify `MainActivity` (show when fresh, hide tabs, Back, `onSaveInst
 saved) and `...welcomeBackFromForm` (Make an account → form; Back → the three keys). Pictures `60-welcome-*`.
 
 ### Task 3: Docs and release
-CLAUDE.md (6.8.0 decisions, the Step table rows, Back rows, the file list), ROADMAP if it lists onboarding, versions, build,
+CLAUDE.md (6.9.0 decisions, the Step table rows, Back rows, the file list), ROADMAP if it lists onboarding, versions, build,
 commit, push to main.

@@ -13,7 +13,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 6.8 (owner: "setting his gear then sign up while still keeping his changes"): the gear set on the phone before an
+ * 6.9 (owner: "setting his gear then sign up while still keeping his changes"): the gear set on the phone before an
  * account is merged with the account's, never written over it.
  */
 @RunWith(RobolectricTestRunner.class)

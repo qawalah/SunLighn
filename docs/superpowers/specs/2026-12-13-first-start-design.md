@@ -1,4 +1,4 @@
-# First start: welcome, account, gear (6.8.0) — design
+# First start: welcome, account, gear (6.9.0) — design
 
 Owner, 2026-12-13: "Make a proper fresh install startup process, asking user to sign up, setting up his gear, skip signup
 option, setting his gear then sign up while still keeping his changes and shots, playing tutorial of course once at home,

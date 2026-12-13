@@ -730,7 +730,7 @@ final class Social {
     static void syncCameras(Context c) throws IOException {
         android.content.SharedPreferences sp = prefs(c);
         if (!sp.getBoolean("cameras_pulled", false) && !Cameras.fromJson(sp.getString("cameras", "[]")).isEmpty()) {
-            // 6.8: the first pass after signing in or up: the gear set on this phone (the first start's Your gear, before an
+            // 6.9: the first pass after signing in or up: the gear set on this phone (the first start's Your gear, before an
             // account) joins the account's, instead of writing over it
             Reply got = call(c, "GET", "/api/me/cameras", token(c), null, null);
             if (got.status == 200) {

@@ -40,7 +40,8 @@ public class ChooseGuideTest {
         ShadowLooper.idleMainLooper();
         g.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         g.layout(0, 0, w, h);
-        assertEquals(4, Tutorial.pages(a, Tutorial.Kind.CHOOSE).length);
+        int n = Tutorial.pages(a, Tutorial.Kind.CHOOSE).length;
+        assertEquals(7, n);   // 6.8: the Trip planner, the Shot planner's four answers and Compose it yourself, Now
         HorizontalScrollView pager = null;
         List<View> all = new ArrayList<>();
         collect(g, all);
@@ -59,10 +60,10 @@ public class ChooseGuideTest {
             assertTrue("fits without scrolling: " + card.getHeight() + " > " + v.getHeight(), card.getHeight() <= v.getHeight());
         }
         float[] at = {1f, 0.3f, 0.62f};   // each picture settled, then on its way
-        Bitmap sheet = Bitmap.createBitmap(w * 2, h / 2 * at.length, Bitmap.Config.ARGB_8888);
+        Bitmap sheet = Bitmap.createBitmap(w / 2 * n, h / 2 * at.length, Bitmap.Config.ARGB_8888);
         Canvas all4 = new Canvas(sheet);
         for (int row = 0; row < at.length; row++)
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < n; i++) {
             g.artAt(at[row]);
             pager.scrollTo(i * pager.getWidth(), 0);
             Bitmap one = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

@@ -74,7 +74,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private Ui.IconButton layersKey;
     private Sheet sheet;
     private Tutorial tutorial;
-    /** 6.8: the first start (Welcome, the account, Your gear), over everything until Done. */
+    /** 6.9: the first start (Welcome, the account, Your gear), over everything until Done. */
     private Welcome welcome;
     private SettingsSheet settings;
     private Trip trip;
@@ -249,7 +249,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say("The 3D map could not start on this phone: the flat map is back. Settings, 3D map, to try again.");
         }
         if (savedInstanceState != null && savedInstanceState.getBoolean("settings")) showSettings();
-        else if (Welcome.due(this)) showWelcome();          // 6.8: a fresh install is set up first, then the overview
+        else if (Welcome.due(this)) showWelcome();          // 6.9: a fresh install is set up first, then the overview
         else if (!prefs.getBoolean("tutorial_done", false)) showTutorial();
         Reveal.resume(root);                      // a theme or accent change: the new colours open from the finger
         if (savedInstanceState == null) root.post(() -> handleLink(getIntent()));   // opened by a shared shot's link
@@ -1979,7 +1979,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         mapLineId = MAP_LINE;
         saveState();
         enterStep();
-        if (tool != Flow.STAND && tool != Flow.AI) guideOnce(guideOf(tool));
+        guideOnce(guideOf(tool));   // 6.8: Where I'll stand and Describe it too
     }
 
     /**
@@ -3711,7 +3711,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         showTutorial(Tutorial.Kind.INTRO);
     }
 
-    /** 6.8: the first start, over Home (which is built under it, so Done lands there at once). */
+    /** 6.9: the first start, over Home (which is built under it, so Done lands there at once). */
     private void showWelcome() {
         if (welcome != null) return;
         welcome = new Welcome(this, p, this);
@@ -3747,7 +3747,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private boolean seen(Tutorial.Kind kind) { return prefs.getBoolean(Tutorial.seenKey(kind), false); }
 
     private static boolean isMode(Tutorial.Kind k) {
-        return k == Tutorial.Kind.LINE || k == Tutorial.Kind.FIND || k == Tutorial.Kind.BUILD || k == Tutorial.Kind.NOW;
+        return k == Tutorial.Kind.LINE || k == Tutorial.Kind.FIND || k == Tutorial.Kind.BUILD || k == Tutorial.Kind.NOW
+                || k == Tutorial.Kind.ONE || k == Tutorial.Kind.DESCRIBE || k == Tutorial.Kind.STAND;   // 6.8
     }
 
     /**
@@ -3771,7 +3772,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * asks for the location in the same bar (one bar, not two). The decks stay in Help, Settings and Home.
      */
     private void tipOnce(Tutorial.Kind kind) {
-        boolean tool = kind != Tutorial.Kind.SHOT && kind != Tutorial.Kind.NOW;
+        // the steps that ask for a point on the map offer the location (the question and Describe it do not)
+        boolean tool = kind == Tutorial.Kind.LINE || kind == Tutorial.Kind.FIND || kind == Tutorial.Kind.BUILD || kind == Tutorial.Kind.STAND;
         boolean askLoc = tool && !prefs.getBoolean("asked_location", false);
         if (seen(kind)) {
             if (askLoc) offerLocation();
@@ -3805,6 +3807,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case FIND: return "Tip: tap or search your subject, say how you want the " + b + ", and the map shows where to stand.";
             case BUILD: return "Tip: put your subject on the map, then drag the " + b + " in the picture to where you want it.";
             case NOW: return "Tip: drag the day chart, or the " + b + " on the map, to see the light at any time.";
+            case ONE: return "Tip: pick how you start. Describe it lets you say the shot in your own words.";
+            case DESCRIBE: return "Tip: say the shot as you would tell a friend, then Find it. The app finds the days and where to stand.";
+            case STAND: return "Tip: put your spot on the map, then Next to look from it on any day.";
             default: return "Tip: this is your shot. Save it, set a reminder, or tap the picture for the viewfinder.";
         }
     }
@@ -3862,7 +3867,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override
     public void onBackPressed() {
         if (PickSheet.closeTop(this)) return;
-        if (welcome != null) {                       // 6.8: the form or the gear back to Welcome; from Welcome, out
+        if (welcome != null) {                       // 6.9: the form or the gear back to Welcome; from Welcome, out
             if (!welcome.back()) super.onBackPressed();
             return;
         }
@@ -3993,7 +3998,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         flow.start(tool);
         tab = 0;
         enterStep();
-        if (tool != Flow.ONE && tool != Flow.STAND) guideOnce(guideOf(tool));   // 3.20: its guide, the first time; 5.0: a tip, which also offers the location once
+        guideOnce(guideOf(tool));   // 3.20: its guide, the first time; 5.0: a tip, which also offers the location once
     }
 
     @Override public void continueTool() {
@@ -4095,6 +4100,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         planner = new PlannerScreen(this, p, this);
         planner.setInsets(insetTop, insetBottom);
         root.addView(planner, new FrameLayout.LayoutParams(-1, -1));
+        guideOnce(Tutorial.Kind.TRIP);   // 6.8: its guide, the first time (a card over it: the bar is under the page)
     }
 
     @Override public void closePlanner() {
@@ -4205,8 +4211,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private static Tutorial.Kind guideOf(int tool) {
-        return tool == Flow.BUILD ? Tutorial.Kind.BUILD : tool == Flow.FIND ? Tutorial.Kind.FIND
-                : tool == Flow.NOW ? Tutorial.Kind.NOW : Tutorial.Kind.LINE;
+        // 6.8: the Shot planner's question, Describe it and Where I'll stand have guides of their own (they opened Line
+        // up a street's from the three dots)
+        switch (tool) {
+            case Flow.BUILD: return Tutorial.Kind.BUILD;
+            case Flow.FIND: return Tutorial.Kind.FIND;
+            case Flow.NOW: return Tutorial.Kind.NOW;
+            case Flow.ONE: return Tutorial.Kind.ONE;
+            case Flow.AI: return Tutorial.Kind.DESCRIBE;
+            case Flow.STAND: return Tutorial.Kind.STAND;
+            case Flow.PLAN: return Tutorial.Kind.TRIP;
+            default: return Tutorial.Kind.LINE;
+        }
     }
 
     /** Which mode? (3.24.2): from Home's link and Settings. */

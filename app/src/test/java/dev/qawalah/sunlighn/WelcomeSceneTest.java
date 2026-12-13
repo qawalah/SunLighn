@@ -18,7 +18,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 /**
- * 6.8: Welcome's animated picture at its moments (the pin, the line, the sun lined up, dusk, the moon lined up), drawn to
+ * 6.9: Welcome's animated picture at its moments (the pin, the line, the sun lined up, dusk, the moon lined up), drawn to
  * {@code app/build/screens/welcome-anim.png} to be looked at. The sun lined up is amber at its place; the moon's moment
  * has a night sky.
  */

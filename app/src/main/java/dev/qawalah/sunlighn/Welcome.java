@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The first start (6.8, owner: "make a proper fresh install startup process, asking the user to sign up, setting up his
+ * The first start (6.9, owner: "make a proper fresh install startup process, asking the user to sign up, setting up his
  * gear, a skip signup option, setting his gear then sign up while still keeping his changes and shots, playing the
  * tutorial once at home, an animated startup screen at the sign up option"). A page of its own over everything, shown
  * once on a fresh install: **Welcome** (an animated picture, Make an account, I have an account, Skip for now), the
@@ -460,7 +460,7 @@ final class Welcome extends FrameLayout {
     // ---- the picture ----
 
     /**
-     * The animated picture (6.8): a city on a ruled line, a pin dropping where you stand, a dashed line from it over a
+     * The animated picture (6.9): a city on a ruled line, a pin dropping where you stand, a dashed line from it over a
      * tower's top, and the sun coming down that line to sit exactly on the tower ("Lined up"); dusk falls, the sun goes
      * down, and the moon rises into the same place. A loop of {@link #LOOP} seconds; exponential ease-out, no bounce. With
      * the phone's animations off it stands still on the sun lined up.

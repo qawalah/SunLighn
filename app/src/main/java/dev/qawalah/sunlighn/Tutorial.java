@@ -36,7 +36,7 @@ import java.util.Locale;
 final class Tutorial extends FrameLayout {
     interface Listener { void onClosed(); }
 
-    enum Kind { INTRO, CHOOSE, MAP, LINE, FIND, BUILD, NOW, SHOT, FRAME }
+    enum Kind { INTRO, CHOOSE, MAP, LINE, FIND, BUILD, NOW, SHOT, FRAME, TRIP, ONE, DESCRIBE, STAND }
 
     /** The preference that remembers a guide as seen. */
     static String seenKey(Kind k) {
@@ -49,6 +49,10 @@ final class Tutorial extends FrameLayout {
             case MAP: return "guide_map";
             case NOW: return "guide_now";
             case SHOT: return "guide_shot";
+            case TRIP: return "guide_trip";        // 6.8: the ways in that 6.1 to 6.7 added
+            case ONE: return "guide_one";
+            case DESCRIBE: return "guide_describe";
+            case STAND: return "guide_stand";
             default: return "tutorial_done";
         }
     }
@@ -64,13 +68,18 @@ final class Tutorial extends FrameLayout {
             case NOW: return Flow.toolName(Flow.NOW);
             case SHOT: return "Your shot";
             case FRAME: return "The viewfinder";
+            case TRIP: return Flow.toolName(Flow.PLAN);
+            case ONE: return Flow.toolName(Flow.ONE);
+            case DESCRIBE: return Flow.toolName(Flow.AI);
+            case STAND: return Flow.toolName(Flow.STAND);
             default: return "How it works";
         }
     }
 
     // The pictures
     static final int A_LINE = 0, A_BUILD = 2, A_SWITCH = 3, A_TAP = 4, A_SUN_DRAG = 5, A_SHOT = 6, A_KEYS = 7,
-            A_SCENE = 8, A_SWIPE = 9, A_PINCH = 10, A_TIME = 11, A_SITS = 12, A_SPOTS = 13, A_TAP_END = 14;
+            A_SCENE = 8, A_SWIPE = 9, A_PINCH = 10, A_TIME = 11, A_SITS = 12, A_SPOTS = 13, A_TAP_END = 14,
+            A_TRIP = 15, A_ASK = 16, A_DESCRIBE = 17, A_STAND = 18;
 
     /** One card. */
     static final class Page {
@@ -81,7 +90,7 @@ final class Tutorial extends FrameLayout {
         final String[] notes;
         Ui.Icon[] keys;                // the keys a picture shows (A_SHOT, A_KEYS)
         String[] keyNames;
-        String kicker;                 // a small line over the title (Which mode?'s cards)
+        String kicker;                 // a small line over the title: where to find it (Which mode?'s cards)
         String[] trade;                // 5.31: what you give and what you get, each a lead in bold and the rest (wraps)
 
         /** 5.31 (owner): a mode's card says what you give and what you get, whole, the leads in bold. */
@@ -141,6 +150,10 @@ final class Tutorial extends FrameLayout {
             case NOW: return now();
             case SHOT: return new Page[]{shotPage()};
             case FRAME: return frame(Ui.viewfinder(c));
+            case TRIP: return trip();
+            case ONE: return one();
+            case DESCRIBE: return describe();
+            case STAND: return stand();
             default: return intro();
         }
     }
@@ -163,7 +176,7 @@ final class Tutorial extends FrameLayout {
                 new Page("Answer a few questions", null, A_KEYS,
                         "Plan a trip with the Trip planner, or one shot with the Shot planner. SunWhere tells you where to stand and when.")
                         .keys(new Ui.Icon[]{Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.NOW},
-                                new String[]{"Trip", "One shot", "Now"}),
+                                new String[]{"Trip planner", "Shot planner", "Now"}),
                 new Page("See it first", null, A_SHOT,
                         "See the photo before you go. Save it, and get a reminder.")
                         .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL},
@@ -172,26 +185,85 @@ final class Tutorial extends FrameLayout {
     }
 
     /** Which mode? One card a mode (owner, 5.31: "each mode needs a full page"): its picture, what it is for, and what you
-     *  give and what you get back, said whole. */
+     *  give and what you get back, said whole. 6.8 (owner: "revise the tutorial reflecting the new app modes"): the cards
+     *  follow Home as it is: the Trip planner, then the Shot planner's four answers (Compose it yourself under A subject),
+     *  then Now; the small line over each name says where to find it. */
     private static Page[] choose() {
-        String k = "Which mode?";
+        String sp = "In the " + Flow.toolName(Flow.ONE);
         return new Page[]{
-                new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
-                        "Shot planner, then A subject.")
-                        .trade(k, "You give", " your subject, and how the sun should sit on it.",
+                new Page(Flow.toolName(Flow.PLAN), Ui.Icon.TOOL_PLAN, A_TRIP,
+                        "For a trip: shots across your days.")
+                        .trade("On Home", "You give", " the city, your days and your cameras.",
+                                "You get", " a plan of shots in time order, each with its time, its spot and its lens."),
+                new Page("Describe it", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
+                        "For a shot you can put into words.")
+                        .trade(sp, "You give", " the shot as you would say it: even the sun between two towers.",
+                                "You get", " the days it works, and where to stand for each."),
+                new Page("A subject", Ui.Icon.TOOL_FIND, A_SPOTS,
+                        "For a building, a peak, a tree.")
+                        .trade(sp, "You give", " your subject, and how the sun should sit on it.",
                                 "You get", " every place you could stand (the shaded area), and the day for each."),
-                new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "Shot planner, then A street.")
-                        .trade(k, "You give", " the street: its far end, then where you stand.",
-                                "You get", " the days and times it sits right down the street."),
-                new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "Shot planner, A subject, then Compose it yourself.")
-                        .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
+                new Page("Compose it yourself", Ui.Icon.TOOL_BUILD, A_BUILD,
+                        "For a picture you already see.")
+                        .trade(sp + ", after A subject", "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
+                new Page("A street", Ui.Icon.TOOL_LINE, A_LINE,
+                        "For the sun or moon at the end of a street.")
+                        .trade(sp, "You give", " the street: its far end, then where you stand.",
+                                "You get", " the days and times it sits right down the street."),
+                new Page("Where I'll stand", Ui.Icon.LOCATE, A_STAND,
+                        "For a spot you already know.")
+                        .trade(sp, "You give", " the place you will stand.",
+                                "You get", " the view from there on any day: turn, run through the days, save it."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
                         "For the light around you today.")
-                        .trade(k, "It takes", " your location and the time now. Change either to look ahead.",
+                        .trade("In the Now tab", "It takes", " your location and the time now. Change either to look ahead.",
                                 "You get", " the sun and moon on their paths, and the shadows around you."),
+        };
+    }
+
+    /** 6.8: the Trip planner, the first time it opens. */
+    private static Page[] trip() {
+        return new Page[]{
+                new Page("Trip planner", Ui.Icon.TOOL_PLAN, A_TRIP,
+                        "Say where and when. You get a plan of shots.",
+                        Ui.Icon.CAMERA, "Tick the cameras you bring.",
+                        Ui.Icon.CLOCK, "Times you planned stay free.",
+                        Ui.Icon.SAVED, "Save the trip, with reminders."),
+        };
+    }
+
+    /** 6.8: the Shot planner's question. */
+    private static Page[] one() {
+        return new Page[]{
+                new Page("Shot planner", Ui.Icon.TOOL_FIND, A_ASK,
+                        "First, say what you have in mind.",
+                        Ui.Icon.TOOL_PLAN, "Describe it: in your words.",
+                        Ui.Icon.TOOL_FIND, "A subject: where and when.",
+                        Ui.Icon.TOOL_LINE, "A street: the sun down it.",
+                        Ui.Icon.LOCATE, "Where I'll stand: any day."),
+        };
+    }
+
+    /** 6.8: Describe it. */
+    private static Page[] describe() {
+        return new Page[]{
+                new Page("Describe it", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
+                        "Say the shot as you would tell a friend.",
+                        Ui.Icon.SUN, "Even the sun between two towers.",
+                        Ui.Icon.MOON, "Or sun and moon with your subject.",
+                        Ui.Icon.LIST, "Then the days, and where to stand."),
+        };
+    }
+
+    /** 6.8: Where I'll stand. */
+    private static Page[] stand() {
+        return new Page[]{
+                new Page("Where I'll stand", Ui.Icon.LOCATE, A_STAND,
+                        "Put your spot on the map, then look from it on any day.",
+                        Ui.Icon.ROTATE, "Drag sideways to turn.",
+                        Ui.Icon.CLOCK, "Play the hours, or fast forward.",
+                        Ui.Icon.SAVED, "Save keeps the view."),
         };
     }
 
@@ -200,8 +272,8 @@ final class Tutorial extends FrameLayout {
         return new Page("Using the map", null, A_TAP,
                 "Tap to put a point down. Drag a pin to move it.",
                 Ui.Icon.SEARCH, "Or search for a place above.",
-                Ui.Icon.HEIGHT, "What is it? sets how tall your subject is.",
-                Ui.Icon.CUBE, "Two fingers tilt the map. The cube shows the buildings.");
+                Ui.Icon.HEIGHT, "What is it? sets its height.",
+                Ui.Icon.CUBE, "Two fingers tilt the map.");
     }
 
     /** Your shot: once, the first time a mode gets there. */
@@ -209,7 +281,7 @@ final class Tutorial extends FrameLayout {
         return new Page("Your shot", null, A_SHOT,
                 "Every mode ends here: the moment, and the photo it makes.",
                 Ui.Icon.VIEWFINDER, "Tap the picture to look closer.",
-                Ui.Icon.BELL, "Save it, or get a reminder 30 minutes before.",
+                Ui.Icon.BELL, "Save it, or get a reminder.",
                 Ui.Icon.CLOSE, "Close when you are done.")
                 .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL, Ui.Icon.DIRECTIONS},
                         new String[]{"Look", "Save", "Remind me", "Directions"});
@@ -222,8 +294,8 @@ final class Tutorial extends FrameLayout {
                 new Page("When", null, A_SUN_DRAG,
                         "See when the sun lines up with your street.",
                         Ui.Icon.CHART, "Sun height: how high you want it.",
-                        Ui.Icon.CUBE, "You see where buildings hide it, and where the street is clear.",
-                        Ui.Icon.LIST, "All times shows the year. Day chart shows one day."),
+                        Ui.Icon.CUBE, "Buildings that hide it are counted.",
+                        Ui.Icon.LIST, "All times: the year. Day chart: a day."),
         };
     }
 
@@ -231,10 +303,11 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("How you want it", Ui.Icon.TOOL_FIND, A_SITS,
                         "Say where the sun sits on your subject, and how high.",
-                        Ui.Icon.LOCATE, "The distance follows. Or fix it yourself."),
+                        Ui.Icon.LOCATE, "The distance follows, or fix it.",
+                        Ui.Icon.TOOL_BUILD, "Or Compose it yourself."),
                 new Page("Where to stand", null, A_SPOTS,
                         "A dot for every day you can get it. Pick one, then Stand here.",
-                        Ui.Icon.LIST, "The days come by month, sunsets and sunrises apart."),
+                        Ui.Icon.LIST, "The days come by month."),
         };
     }
 
@@ -242,22 +315,22 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("Place the sun", Ui.Icon.TOOL_BUILD, A_BUILD,
                         "Drag the sun where you want it in the picture.",
-                        Ui.Icon.MOVE, "Drag anywhere else to frame the picture.",
-                        Ui.Icon.PLUS, "Pinch to make the subject bigger or smaller."),
+                        Ui.Icon.MOVE, "Drag elsewhere to frame it.",
+                        Ui.Icon.PLUS, "Pinch to size the subject."),
                 new Page("Stand here", null, A_SITS,
                         "Horizon, Middle and On top put the sun there for you.",
-                        Ui.Icon.WARNING, "Red: the sun can never be there.",
-                        Ui.Icon.LOCATE, "Stand here takes you to the spot."),
+                        Ui.Icon.WARNING, "Red: the sun is never there.",
+                        Ui.Icon.LOCATE, "Stand here goes to the spot."),
         };
     }
 
     private static Page[] now() {
         return new Page[]{
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
-                        "The sun where you are, all day.",
-                        Ui.Icon.CHART, "Drag the chart, or the sun on the map, to change the time.",
-                        Ui.Icon.CUBE, "Tilt the map to see the shadows.",
-                        Ui.Icon.LIVE, "Look through the camera to see its path over the real view."),
+                        "Sun and moon where you are, all day.",
+                        Ui.Icon.CHART, "Drag the chart to change the time.",
+                        Ui.Icon.CUBE, "Tilt the map for the shadows.",
+                        Ui.Icon.LIVE, "Look through the camera."),
         };
     }
 
@@ -266,28 +339,30 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("The viewfinder", null, A_SCENE,
                         "Your photo as the camera will see it.",
-                        Ui.Icon.SUN, "The dotted line is the sun's path, with the hours.",
-                        Ui.Icon.VIEWFINDER, "The white corners show what fits in the photo."),
+                        Ui.Icon.SUN, "Dots: the sun's path and hours.",
+                        Ui.Icon.VIEWFINDER, "The corners frame the photo."),
                 new Page("Swipe", null, A_SWIPE,
                         "Drag on the sky.",
-                        Ui.Icon.ROTATE, "Sideways turns the camera: frame your photo.",
-                        Ui.Icon.CLOCK, "The scale under the picture changes the time.",
+                        Ui.Icon.ROTATE, "Sideways turns the camera.",
+                        Ui.Icon.CLOCK, "The scale below sets the time.",
                         Ui.Icon.HEIGHT, "Up or down tilts the camera.",
                         Ui.Icon.LOCATE, "Double tap to aim again."),
                 new Page("Pinch", null, A_PINCH,
                         "Two fingers zoom in and out.",
                         Ui.Icon.CHECK, camera ? "Or tap a lens on the scale." : "Or use − and +."),
                 new Page("The time", null, A_TIME,
-                        camera ? "The time is over the sky. The slider moves it." : "The band at the top says when it lines up.",
-                        Ui.Icon.SUN, camera ? "The orange key takes you to that moment." : "Tap the band to go there.",
-                        Ui.Icon.CLOCK, camera ? "Drag the slider to move through the day." : "Drag the scale to move through the day."),
+                        camera ? "The time is over the sky, and how far it is from lined up." : "The band shows the time on screen.",
+                        Ui.Icon.SUN, camera ? "A tap goes to the lined-up moment." : "A tap goes to the lined-up moment.",
+                        Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
+                        Ui.Icon.CHEV_RIGHT, "Play the hours, or fast forward."),
                 new Page("The keys", null, A_KEYS,
-                        "Each key says its name.",
-                        Ui.Icon.LIVE, "AR follows your phone, with the camera behind.",
-                        Ui.Icon.MOVE, "Move walks you to another spot.",
-                        Ui.Icon.HEIGHT, "Height: how tall the subject is. Turn: tall or wide photo.")
-                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.ROTATE, Ui.Icon.HEIGHT, Ui.Icon.MOVE},
-                                new String[]{"AR", "Turn", "Height", "Move"}),
+                        "Each key says its name. Both shows sun and moon.",
+                        Ui.Icon.LIVE, "AR follows your phone.",
+                        Ui.Icon.MOVE, "Move walks you elsewhere.",
+                        Ui.Icon.SAVED, camera ? "The shutter saves the shot."
+                                : "Save keeps the shot.")
+                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.ROTATE, Ui.Icon.SAVED, Ui.Icon.SUN, Ui.Icon.MOVE},
+                                new String[]{"AR", "Turn", camera ? "Shutter" : "Save", "Both", "Move"}),
         };
     }
 
@@ -688,7 +763,8 @@ final class Tutorial extends FrameLayout {
             anim.setInterpolator(null);    // linear: the parts below ease themselves
             anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
             // 3.11: a slow whole lets each part be seen; the gestures take longer, they have two halves
-            anim.setDuration(kind == A_SWITCH ? 3800 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS ? 3600 : 2800);
+            anim.setDuration(kind == A_SWITCH ? 3800 : kind == A_STAND ? 4400 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS
+                    || kind == A_TRIP || kind == A_DESCRIBE ? 3600 : 2800);
             anim.start();
         }
 
@@ -723,6 +799,10 @@ final class Tutorial extends FrameLayout {
                 case A_TIME: drawTime(cv, box(cx, cy, half), k); return;
                 case A_SITS: drawSits(cv, box(cx, cy, half), k); return;
                 case A_SPOTS: drawSpotsArt(cv, box(cx, cy, half), k); return;
+                case A_TRIP: drawTrip(cv, box(cx, cy, half), k); return;
+                case A_ASK: drawAsk(cv, box(cx, cy, half), k); return;
+                case A_DESCRIBE: drawDescribe(cv, box(cx, cy, half), k); return;
+                case A_STAND: drawStand(cv, box(cx, cy, half), k); return;
                 default: break;
             }
             // Line up a street (3.11, owner: the picture was "empty"): a street map; the subject is tapped, you drop at
@@ -924,6 +1004,7 @@ final class Tutorial extends FrameLayout {
             clip.addRoundRect(b, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
             cv.save();
             cv.clipPath(clip);
+            cv.translate(scenePan, 0);
             float horizon = b.top + b.height() * 0.70f + tilt;
             float cx = b.centerX();
             float tw = b.width() * 0.07f, th = b.height() * 0.30f, ttop = horizon - th;
@@ -987,6 +1068,7 @@ final class Tutorial extends FrameLayout {
         }
 
         private float sunX, sunY;   // where scene() drew the sun, for the finger
+        private float scenePan;     // the camera turned: the scene moves sideways under the corners
 
         private void corners(Canvas cv, RectF b, float k) {
             paint.setStyle(Paint.Style.STROKE);
@@ -1209,6 +1291,253 @@ final class Tutorial extends FrameLayout {
             if (t > 0.12f) tag(cv, clock(10 * 60, 16 * 60 + 40, f), sx, sy - 30 * k, k, false);
         }
 
+        // ---- 6.8: the ways in that 6.1 to 6.7 added ----
+
+        /** A text field over a picture, its words typed in as {@code typed} goes from 0 to 1, a caret after them. */
+        private void field(Canvas cv, RectF r, String words, float typed, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(p.raised);
+            cv.drawRoundRect(r, 12 * k, 12 * k, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * k);
+            paint.setColor(typed > 0 && typed < 1 ? p.accent : p.line);
+            cv.drawRoundRect(r, 12 * k, 12 * k, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Ui.font(getContext(), 500));
+            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
+            float room = r.width() - 28 * k;
+            if (paint.measureText(words) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(words));
+            String shown = words.substring(0, Math.round(words.length() * Math.max(0, Math.min(1, typed))));
+            float base = r.centerY() + paint.getTextSize() * 0.35f;
+            paint.setColor(p.text);
+            cv.drawText(shown, r.left + 14 * k, base, paint);
+            if (typed < 1 && (t * 6) % 1 < 0.6f) {   // the caret blinks while typing
+                float x = r.left + 14 * k + paint.measureText(shown) + 1.5f * k;
+                paint.setColor(p.accent);
+                cv.drawRect(x, base - paint.getTextSize() * 0.85f, x + 1.6f * k, base + paint.getTextSize() * 0.15f, paint);
+            }
+        }
+
+        /** A numbered disc on the map, in the body's colour, dropping in as {@code drop} goes from 0 to 1. */
+        private void numberPin(Canvas cv, float x, float y, String n, float drop, float k) {
+            if (drop <= 0) return;
+            float back = drop - 1f;
+            float lift = (1f - Math.min(1f, 1f + 2.7f * back * back * back + 1.7f * back * back)) * 18 * k;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(Math.round(255 * Math.min(1, drop * 3)));
+            cv.drawCircle(x, y + lift, 12.5f * k, paint);
+            paint.setColor(bodyColor());
+            paint.setAlpha(Math.round(255 * Math.min(1, drop * 3)));
+            cv.drawCircle(x, y + lift, 10.5f * k, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setTypeface(Ui.font(getContext(), 700));
+            paint.setTextSize(11.5f * getResources().getDisplayMetrics().scaledDensity);
+            cv.drawText(n, x - paint.measureText(n) / 2, y + lift + paint.getTextSize() * 0.36f, paint);
+            paint.setAlpha(255);
+        }
+
+        /**
+         * The Trip planner: the city and the days typed in, then the plan comes up on the map as numbered places
+         * joined in time order, and the trip is said.
+         */
+        private void drawTrip(Canvas cv, RectF b, float k) {
+            RectF top = new RectF(b.left, b.top, b.right, b.top + 40 * k);
+            RectF map = new RectF(b.left, top.bottom + 10 * k, b.right, b.bottom);
+            mapBox(cv, map, k);
+            field(cv, top, "Seville · 3 days from Dec 20", part(0.02f, 0.3f), k);
+            float w = map.width(), h = map.height();
+            float[][] at = {{0.22f, 0.36f}, {0.5f, 0.66f}, {0.8f, 0.3f}};
+            float join = part(0.62f, 0.82f);
+            if (join > 0) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.4f * k);
+                paint.setColor(Ui.withAlpha(p.text, 150));
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{6 * k, 5 * k}, 0));
+                android.graphics.Path way = new android.graphics.Path();
+                way.moveTo(map.left + w * at[0][0], map.top + h * at[0][1]);
+                for (int i = 1; i < at.length; i++) way.lineTo(map.left + w * at[i][0], map.top + h * at[i][1]);
+                android.graphics.PathMeasure pm = new android.graphics.PathMeasure(way, false);
+                android.graphics.Path part = new android.graphics.Path();
+                pm.getSegment(0, pm.getLength() * join, part, true);
+                cv.drawPath(part, paint);
+                paint.setPathEffect(null);
+            }
+            for (int i = 0; i < at.length; i++)
+                numberPin(cv, map.left + w * at[i][0], map.top + h * at[i][1], String.valueOf(i + 1), part(0.34f + 0.1f * i, 0.5f + 0.1f * i), k);
+            if (t > 0.84f) tag(cv, "3 shots · Dec 20 to 22", map.centerX(), map.bottom - 20 * k, k, false);
+            else if (t > 0.32f) tag(cv, "Making the plan…", map.centerX(), map.bottom - 20 * k, k, false);
+        }
+
+        /** The Shot planner's question: its four answers come in one by one, and one is tapped. */
+        private void drawAsk(Canvas cv, RectF b, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(p.panel);
+            cv.drawRoundRect(b, 16 * k, 16 * k, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1 * k);
+            paint.setColor(p.line);
+            cv.drawRoundRect(b, 16 * k, 16 * k, paint);
+            float sp = getResources().getDisplayMetrics().scaledDensity;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Ui.font(getContext(), 700));
+            paint.setTextSize(15 * sp);
+            paint.setColor(p.text);
+            String q = "What do you have in mind?";
+            float room = b.width() - 32 * k;
+            if (paint.measureText(q) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(q));
+            cv.drawText(q, b.left + 16 * k, b.top + 30 * k, paint);
+            Ui.Icon[] icons = {Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE};
+            String[] names = {"Describe it", "A subject", "A street", "Where I'll stand"};
+            float y0 = b.top + 44 * k, rowH = (b.bottom - 10 * k - y0) / 4f;
+            int pick = 0;
+            float press = part(0.7f, 0.8f), chosen = part(0.8f, 0.88f);
+            for (int i = 0; i < 4; i++) {
+                float in = ease(part(0.06f + 0.1f * i, 0.24f + 0.1f * i));
+                if (in <= 0) continue;
+                RectF r = new RectF(b.left + 10 * k, y0 + rowH * i + 3 * k, b.right - 10 * k, y0 + rowH * (i + 1) - 3 * k);
+                r.offset((1 - in) * 30 * k, 0);
+                boolean lit = i == pick && chosen > 0;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(lit ? Ui.withAlpha(p.accent, 46) : p.raised);
+                paint.setAlpha(Math.round(paint.getAlpha() * in));
+                cv.drawRoundRect(r, 10 * k, 10 * k, paint);
+                if (lit) {
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(1.6f * k);
+                    paint.setColor(p.accent);
+                    cv.drawRoundRect(r, 10 * k, 10 * k, paint);
+                }
+                int ih = Math.round(Math.min(22 * k, r.height() * 0.6f));
+                android.graphics.drawable.Drawable d = Ui.icon(getContext(), icons[i], lit ? p.accent : p.text);
+                d.setAlpha(Math.round(255 * in));
+                d.setBounds(Math.round(r.left + 12 * k), Math.round(r.centerY() - ih / 2f), Math.round(r.left + 12 * k + ih), Math.round(r.centerY() + ih / 2f));
+                d.draw(cv);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTypeface(Ui.font(getContext(), lit ? 700 : 500));
+                paint.setTextSize(Math.min(13.5f * sp, r.height() * 0.42f));
+                paint.setColor(p.text);
+                paint.setAlpha(Math.round(255 * in));
+                cv.drawText(names[i], r.left + 22 * k + ih, r.centerY() + paint.getTextSize() * 0.35f, paint);
+                paint.setAlpha(255);
+            }
+            float rowY = y0 + rowH * (pick + 0.5f);
+            float come = ease(part(0.52f, 0.7f));
+            finger(cv, lerp(b.right - 20 * k, b.left + b.width() * 0.55f, come), lerp(b.bottom, rowY + 8 * k, come),
+                    part(0.5f, 0.56f) * (1 - part(0.86f, 0.94f)) * (0.75f + 0.25f * (1 - (float) Math.sin(Math.PI * press))), k);
+        }
+
+        /**
+         * Describe it: the shot said in words, then the two towers come up on the map, the sun beyond the gap between
+         * them, the line through the gap, and where you stand drops onto it with its day and time.
+         */
+        private void drawDescribe(Canvas cv, RectF b, float k) {
+            RectF top = new RectF(b.left, b.top, b.right, b.top + 40 * k);
+            RectF map = new RectF(b.left, top.bottom + 10 * k, b.right, b.bottom);
+            mapBox(cv, map, k);
+            field(cv, top, "The sun between the two towers", part(0.02f, 0.34f), k);
+            float w = map.width(), h = map.height();
+            float ax = map.left + w * 0.46f, ay = map.top + h * 0.34f;   // the two towers
+            float bx = map.left + w * 0.62f, by = map.top + h * 0.42f;
+            float gx = (ax + bx) / 2, gy = (ay + by) / 2;                 // the gap
+            float yx = map.left + w * 0.3f, yy = map.top + h * 0.8f;     // you
+            float ux = gx - yx, uy = gy - yy, len = (float) Math.hypot(ux, uy);
+            ux /= len; uy /= len;
+            float reach = Math.min((map.right - 22 * k - gx) / Math.max(0.01f, ux), (gy - map.top - 22 * k) / Math.max(0.01f, -uy));
+            float sunX = gx + ux * reach, sunY = gy + uy * reach;
+            float sun = ease(part(0.42f, 0.54f));
+            if (sun > 0) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(bodyColor(), Math.round(70 * sun)));
+                cv.drawCircle(sunX, sunY, 17 * k, paint);
+                paint.setColor(bodyColor());
+                paint.setAlpha(Math.round(255 * sun));
+                cv.drawCircle(sunX, sunY, 10.5f * k, paint);
+                paint.setAlpha(255);
+            }
+            float line = part(0.54f, 0.7f);
+            if (line > 0) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.5f * k);
+                paint.setColor(Ui.withAlpha(bodyColor(), 200));
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{0.1f, 7 * k}, 0));
+                cv.drawLine(sunX, sunY, lerp(sunX, yx, line), lerp(sunY, yy, line), paint);
+                paint.setPathEffect(null);
+            }
+            subjectDot(cv, ax, ay, ease(part(0.34f, 0.44f)), k);
+            subjectDot(cv, bx, by, ease(part(0.38f, 0.48f)), k);
+            float drop = part(0.66f, 0.84f);
+            if (drop > 0) {
+                float back = drop - 1f;
+                float eased = 1f + 2.7f * back * back * back + 1.7f * back * back;
+                Ui.drawPinHalo(cv, yx, yy, 2.2f * k, p.you, drop);
+                Ui.drawPin(cv, yx, yy, 2.2f * k, (eased - 1f) * 26f * 2.2f * k, Math.min(1f, drop * 3f));
+            }
+            if (t > 0.86f) tag(cv, "Stand here · Dec 3, 5:41 PM", map.centerX(), map.bottom - 20 * k, k, false);
+            else if (t > 0.36f && t < 0.64f) tag(cv, "Finding it…", map.centerX(), map.bottom - 20 * k, k, false);
+        }
+
+        /**
+         * Where I'll stand: your spot drops onto the map; then the view from it, which a finger turns, and fast forward
+         * runs the days at the same hour, the sun moving along the horizon as the seasons go.
+         */
+        private void drawStand(Canvas cv, RectF b, float k) {
+            if (t < 0.3f) {
+                mapBox(cv, b, k);
+                float yx = b.centerX() - b.width() * 0.08f, yy = b.centerY() + b.height() * 0.1f;
+                float drop = part(0.03f, 0.18f);
+                if (drop > 0) {
+                    float back = drop - 1f;
+                    float eased = 1f + 2.7f * back * back * back + 1.7f * back * back;
+                    Ui.drawPinHalo(cv, yx, yy, 2.2f * k, p.you, drop);
+                    Ui.drawPin(cv, yx, yy, 2.2f * k, (eased - 1f) * 26f * 2.2f * k, Math.min(1f, drop * 3f));
+                }
+                if (t > 0.18f) tag(cv, "Your spot · Next", yx, yy - 52 * k, k, false);
+                return;
+            }
+            RectF pic = new RectF(b.left, b.top, b.right, b.bottom - 40 * k);
+            float turn = ease(part(0.34f, 0.58f));
+            float days = part(0.64f, 0.96f);
+            scenePan = lerp(-b.width() * 0.18f, b.width() * 0.08f, turn);
+            // the same hour on other days: the sun higher in summer, lower in winter (a swing along its path)
+            scene(cv, pic, 0.55f + 0.18f * (float) Math.sin(days * Math.PI * 2), 0, 1, false, k);
+            scenePan = 0;
+            if (t < 0.6f) {
+                float fx = lerp(pic.left + pic.width() * 0.3f, pic.right - pic.width() * 0.3f, turn);
+                finger(cv, fx, pic.centerY(), part(0.32f, 0.36f) * (1 - part(0.58f, 0.62f)), k);
+                tag(cv, "Turn", pic.centerX(), pic.top + 30 * k, k, true);
+            }
+            // the day row: ▶▶ lit while the days run
+            RectF row = new RectF(b.left, pic.bottom + 6 * k, b.right, b.bottom);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(p.panel);
+            cv.drawRoundRect(row, 12 * k, 12 * k, paint);
+            String[] months = {"Dec 3", "Jan 14", "Feb 25", "Apr 8", "May 20", "Jul 1", "Aug 12", "Sep 23", "Nov 4", "Dec 3"};
+            String day = months[Math.min(months.length - 1, Math.round(days * (months.length - 1)))] + " · 5:30 PM";
+            paint.setTypeface(Ui.font(getContext(), 600));
+            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
+            paint.setColor(p.text);
+            float dayMid = (row.left + row.right - 44 * k) / 2;   // clear of the fast forward key
+            cv.drawText(day, dayMid - paint.measureText(day) / 2, row.centerY() + paint.getTextSize() * 0.35f, paint);
+            boolean running = days > 0 && days < 1;
+            float kx = row.right - 22 * k, ky = row.centerY(), s3 = 5.5f * k;
+            paint.setColor(running ? bodyColor() : p.muted);
+            for (int i = 0; i < 2; i++) {   // two triangles: fast forward
+                android.graphics.Path tri = new android.graphics.Path();
+                float x = kx - 8 * k + i * 8 * k;
+                tri.moveTo(x - s3 * 0.6f, ky - s3);
+                tri.lineTo(x + s3 * 0.8f, ky);
+                tri.lineTo(x - s3 * 0.6f, ky + s3);
+                tri.close();
+                cv.drawPath(tri, paint);
+            }
+            if (t > 0.6f && t < 0.68f) finger(cv, kx, ky + 6 * k, (float) Math.sin(Math.PI * part(0.6f, 0.68f)), k);
+        }
+
         /** Your shot: the still picture, and its keys lighting one after the other. */
         private void drawShot(Canvas cv, RectF b, float k) {
             RectF pic = new RectF(b.left, b.top, b.right, b.top + b.height() * 0.56f);
@@ -1277,7 +1606,10 @@ final class Tutorial extends FrameLayout {
             float side = ease(part(0.08f, 0.5f));
             float tiltF = part(0.58f, 0.95f);
             float tilt = (float) Math.sin(Math.PI * tiltF) * b.height() * 0.16f;
-            scene(cv, b, lerp(0.2f, 0.75f, side), tilt, 1, true, k);
+            // 6.5 (owner): sideways turns the camera, the time stays: the scene slides with the finger
+            scenePan = lerp(-b.width() * 0.2f, b.width() * 0.2f, side);
+            scene(cv, b, 0.55f, tilt, 1, true, k);
+            scenePan = 0;
             if (t < 0.55f) {
                 float fx = lerp(b.left + b.width() * 0.3f, b.right - b.width() * 0.3f, side), fy = b.top + b.height() * 0.45f;
                 finger(cv, fx, fy, part(0.02f, 0.08f) * (1 - part(0.5f, 0.55f)), k);
@@ -1341,8 +1673,9 @@ final class Tutorial extends FrameLayout {
             paint.setTypeface(Ui.font(getContext(), 700));
             paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
             paint.setColor(camera ? 0xFFFFFFFF : 0xFF1A1206);
-            String words = camera ? (at ? "● Lined up · 4:12 PM" : clock(15 * 60 + 20, 16 * 60 + 12, f) + " · lined up at 4:12 PM")
-                    : "Lined up · Today 4:12 PM" + (at ? "" : " · tap");
+            int before = Math.round(lerp(52, 0, f));
+            String words = camera ? (at ? "● Lined up" : before + " min before lined up")
+                    : (at ? "Lined up · " : "") + clock(15 * 60 + 20, 16 * 60 + 12, f) + " · Golden hour";
             cv.drawText(words, band.left + 14 * k, band.centerY() + paint.getTextSize() * 0.35f, paint);
             // the scale: ticks, a Lined up pin, the playhead
             float sy = b.bottom - 26 * k;

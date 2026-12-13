@@ -197,7 +197,7 @@ final class Cameras {
     }
 
     /**
-     * 6.8 (owner: "setting his gear then sign up while still keeping his changes"): the phone's cameras and the account's
+     * 6.9 (owner: "setting his gear then sign up while still keeping his changes"): the phone's cameras and the account's
      * together. The phone's first (so the cameras ticked keep their places), then each of the account's that is not already
      * on the phone; the same camera is the one that is the same gear (`describe`), whatever it is called.
      */

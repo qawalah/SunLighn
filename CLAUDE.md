@@ -176,7 +176,7 @@ are never in one list. Saved and Settings are on Home.
   `.sunwhere` file (plain text: each shot's name and its `sunwhere://shot?d=` link), sent through the share menu and opened
   from a chat, a file manager or Saved, Open a file (tested); `RangeBar.java` the two-thumb slider; `UserBuildings.java` the
   buildings the owner added.
-- `Welcome.java` (6.8) the **first start**, once on a fresh install: Welcome (an animated picture: a pin drops, the sun comes
+- `Welcome.java` (6.9) the **first start**, once on a fresh install: Welcome (an animated picture: a pin drops, the sun comes
   down a dashed line onto a tower's top, dusk, the moon rises into the same place; Make an account, I have an account, Skip for
   now), the account's form on the same page, **Your gear** (the cameras, as the Trip planner's rows), then Home and How it
   works once. `Welcome.due` (no overview seen, no account, shot or camera; `welcome_done`, `welcome_step`).
@@ -237,7 +237,7 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   (`LINE`, `FIND`, `BUILD`, `NOW`: only that mode's own steps, the first time it starts; the first mode started also
   carries the **Using the map** card, `MAP`, then never again); **Your shot** (`SHOT`, once, the first time Your shot
   shows without the viewfinder over it); **the viewfinder** (`FRAME`, once, the first time it opens). Replayed from
-  Settings, Guides (all eight), Home's How it works and Which mode?, a mode's three dots or Help, the viewfinder's
+  Settings, Guides (all twelve, 6.8: also `TRIP`, `ONE`, `DESCRIBE`, `STAND`), Home's How it works and Which mode?, a mode's three dots or Help, the viewfinder's
   Help. Seen once closed (`Tutorial.seenKey`); Skip always there; Back closes; a tap on a picture plays it again. The
   screen tests mark them all seen in their setups (`guide_choose`, `guide_map`, `guide_now`, `guide_shot` too).
 - `Reveal.java` the change of colours (Sun / Moon, Theme, Accent): a picture of the old screen lies on top and a
@@ -290,9 +290,9 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Welcome (first start, 6.8) | Make an account, I have an account, Skip for now (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
-| Make an account / I have an account (6.8) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
-| Your gear (first start, 6.8) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
+| Welcome (first start, 6.9) | Make an account, I have an account, Skip for now (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
+| Make an account / I have an account (6.9) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
+| Your gear (first start, 6.9) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7) | nothing: one tap each | the path's first step |
@@ -382,7 +382,7 @@ other end.
 | Where I'll stand's viewfinder (6.1) | Its spot (Where you stand) |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
-| Welcome (6.8) | Leaves the app; from the account's form or Your gear, Welcome (what was set up kept) |
+| Welcome (6.9) | Leaves the app; from the account's form or Your gear, Welcome (what was set up kept) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
 | People, a search (5.24) | Clears it: the page it was typed on |
@@ -395,7 +395,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
-Added in 6.8.0: **Welcome** = the first start's page; **Skip for now** = its key that goes on without an account; **Your gear**
+Added in 6.9.0: **Welcome** = the first start's page; **Skip for now** = its key that goes on without an account; **Your gear**
 = its last step (the same words as People's strip).
 Added in 6.7.0: **Compose it yourself** = the tile on How you want it that opens the compose view (A picture went).
 Added in 6.4.0: **Trip planner** = Home's first card and its screen (was AI planner); **Shot planner** = Home's second card
@@ -839,7 +839,7 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
-## Decisions for 6.8.0 (2026-12-13)
+## Decisions for 6.9.0 (2026-12-13)
 Owner: "Make a proper fresh install startup process, asking user to sign up, setting up his gear, skip signup option, setting his
 gear then sign up while still keeping his changes and shots, playing tutorial of course once at home, make an animated startup
 screen at the sign up option"; the proposal approved ("Proceed"). Design: `docs/superpowers/specs/2026-12-13-first-start-design.md`.
@@ -861,8 +861,40 @@ Claude's calls (not yet confirmed):
   after signing in or up merges the phone's cameras with the account's (the phone's first, then the account's that are other gear,
   `Cameras.merge`) and sends the result. Before, the phone's list wrote over the account's.
 - Settings' forgot-password and recovery-code dialogs are shared (`SettingsSheet.forgotPassword`, `recoveryCode`).
-- The screen tests run again here (Maven Central through Google's mirror, set on this machine only); two older guide tests
-  still asked for 6.0's old words ("Pick a mode", Which mode? on Home) and were brought up to date.
+- The screen tests run again here (Maven Central through Google's mirror, set on this machine only).
+
+## Decisions for 6.8.1 (2026-12-13)
+Owner: "Fix the 7 failing tests if still applicable, i think some are no longer needed". Claude's calls (not yet confirmed):
+- **Five were stale tests, none of them app bugs**: the screen tests' way Home waited for the Build the shot card (gone from
+  Home in 6.0), so it pressed Back on Home and closed the app, and the work after it was dropped (Saved's trip, People, Now's
+  location key, walking a trip's shot). It now waits for the Trip planner. Two more expected old words: the band's "Lined up
+  · " (6.6) and the Shot planner's question between Where to stand and Home (6.1). None were removed: each still checks
+  something the app does.
+- **One was the app**: Build the shot said "The sun never gets there here" for a height the midnight sun does reach later in
+  the days asked (McMurdo, the sun's lowest coming down through the 6 weeks). The search gave up after three days with no
+  pass (`Astro.upcomingPasses`); it now looks on to the end of the days asked, as the shading always did.
+
+## Decisions for 6.8.0 (2026-12-13)
+Owner: "Revise the tutorial reflecting the new app modes". Claude's calls (not yet confirmed):
+- **Four new guides** (`Tutorial.Kind` `TRIP`, `ONE`, `DESCRIBE`, `STAND`; kept seen as `guide_trip`, `guide_one`,
+  `guide_describe`, `guide_stand`), each one card with a picture of its own: the **Trip planner** (the city and days typed
+  in, the plan's places dropping in numbered and joined; shown once, as a card, the first time the planner opens), the
+  **Shot planner** (its question, the four answers coming in, Describe it tapped), **Describe it** (the words typed, the two
+  towers, the sun beyond the gap, where you stand dropping onto the line), **Where I'll stand** (the spot dropped, then the
+  view turned by a finger and fast forward running the days). The question, Describe it and Where I'll stand give a tip in
+  the bar the first time, like the other modes (they gave none); the three dots' "How … works" opens each one's own guide
+  (it opened Line up a street's).
+- **Which mode? follows Home**: seven cards, the Trip planner, then the Shot planner's answers (Describe it, A subject,
+  Compose it yourself, A street, Where I'll stand), then Now; the small line over each name says where to find it ("On
+  Home", "In the Shot planner", "In the Shot planner, after A subject", "In the Now tab").
+- **The overview** names Trip planner, Shot planner and Now on its keys. **Settings, Guides** lists them in Home's order.
+- **The viewfinder's guide** follows 6.2 to 6.6: a sideways drag turns the picture (the scene slides; it moved the sun), the
+  band shows the time on screen, a tap goes to the lined-up moment, Play and fast forward; the keys are AR, Turn, Save (the
+  Camera layout's shutter), Both, Move.
+- **No point in a guide ends in "…"**: every point shortened to one line on a 360 dp phone with words 15% larger, what it
+  gave up said in the card's words. `AllGuidesTest` checks every guide fits and nothing is cut, and draws each to
+  `app/build/screens/guide-<kind>.png`.
+- Home's Shot planner card reads "Your words, a subject, a street, or your spot." (it still named "a picture", gone in 6.7).
 
 ## Decisions for 6.7.0 (2026-12-13)
 Owner, with How you want it: "Building the frame composition can be included here I think, removing the separate mode".
