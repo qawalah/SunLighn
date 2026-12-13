@@ -861,8 +861,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             lensLabel.setContentDescription(Math.round(focal) + " millimetre lens, " + (portrait ? "portrait" : "landscape"));
         } else {
             headline.setText(small(Fmt.time(c, cursorMs, line.tz)));
-            status.setText(at ? "● Lined up" : hit > 0 ? "Lined up at " + Fmt.time(c, hit, line.tz) + " · "
-                    + apart(hit - cursorMs) + (hit > cursorMs ? " later" : " earlier") : "Not lined up these days");
+            // 6.6.1 (owner: "do the same for the Camera layout"): no second clock time; how far from lined up only
+            status.setText(at ? "● Lined up" : hit > 0 ? apart(hit - cursorMs) + (hit > cursorMs ? " before lined up" : " after lined up")
+                    + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")")
+                    : "Not lined up these days");
             dayLine.setText(Fmt.day(c, cursorMs, line.tz) + " · " + light
                     + (line.moon ? " · " + Math.round(lit * 100) + "% lit" : ""));
             read.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);

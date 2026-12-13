@@ -136,7 +136,7 @@ are never in one list. Saved and Settings are on Home.
   two layouts chosen in Settings (3.16, `Ui.viewfinder`): **Answer band** (the default: the time on screen in a one-row band
   of the body's colour (3.22; the lined-up moment until 6.6), a tap on it goes to the lined-up moment; the picture; the time on screen with Now; a radio-style **tuning scale**
   for time, `TimeRuler.TUNING`; the lens − +; the keys) or **Camera** (the picture on the whole screen, the time over the
-  sky, a lens scale of focal lengths, a slider for time, `TimeRuler.SLIM`, and one orange **Lined up** key between
+  sky (the time on screen; how far from lined up under it, 6.6.1), a lens scale of focal lengths, a slider for time, `TimeRuler.SLIM`, and one orange **Lined up** key between
   the keys, filled at the moment, a ring elsewhere). The subjects are pictograms (3.16).
   The scene (sky colour and glow from the sun's height, a deep blue night that is never black, stars, the sun and moon at real size on their paths with
   the hours marked, the land, the subject to scale when its height is set, a compass along the top, heights down
@@ -835,7 +835,9 @@ better have show current chosen time and that's it". Claude's calls (not yet con
   moment's clock time. This replaces 5.30's "the band names the moment to go to".
 - **The line under the picture says how far from lined up**, with no clock time: "4 h before lined up · tap the time to go
   there" (the day in brackets when it is another), "Lined up", or "Not lined up these days". A tap on the band still goes to
-  the moment; the ruler's Lined up pin still marks it. The Camera layout is unchanged.
+  the moment; the ruler's Lined up pin still marks it. 6.6.1 (owner: "do the same for the Camera layout"): its status
+  over the sky says "● Lined up", "4 h before lined up" (the day in brackets when another) or "Not lined up these days", never
+  the moment's clock time ("Lined up at 11:32 · 3 h later" went); a tap on it still goes there.
 
 ## Decisions for 6.5.0 (2026-12-13)
 Owner: "Make swiping left and right change composition not slide time in all". Claude's calls (not yet confirmed):

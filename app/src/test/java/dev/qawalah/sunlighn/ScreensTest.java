@@ -825,7 +825,8 @@ public class ScreensTest {
         assertNotNull("the widest stop", walk(root(), "Lens: 14 mm. Tap a length.", false, true));
         ((TimeRuler) ofType(root(), TimeRuler.class)).dragBy(-200);                         // the time moves on: the key turns to a ring and says how far
         idle();
-        waitForPrefix("Lined up at ");
+        assertNull("6.6.1: no second clock time", walk(root(), "Lined up at ", true, false));
+        assertNull("off the moment", walk(root(), "● Lined up", true, false));
         shot("6d-frame-camera-later");
         click(byDescription("Sun lined up"));
         waitForPrefix("● Lined up");
