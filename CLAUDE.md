@@ -828,6 +828,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.8.1 (2026-12-13)
+Owner: "Fix the 7 failing tests if still applicable, i think some are no longer needed". Claude's calls (not yet confirmed):
+- **Five were stale tests, none of them app bugs**: the screen tests' way Home waited for the Build the shot card (gone from
+  Home in 6.0), so it pressed Back on Home and closed the app, and the work after it was dropped (Saved's trip, People, Now's
+  location key, walking a trip's shot). It now waits for the Trip planner. Two more expected old words: the band's "Lined up
+  · " (6.6) and the Shot planner's question between Where to stand and Home (6.1). None were removed: each still checks
+  something the app does.
+- **One was the app**: Build the shot said "The sun never gets there here" for a height the midnight sun does reach later in
+  the days asked (McMurdo, the sun's lowest coming down through the 6 weeks). The search gave up after three days with no
+  pass (`Astro.upcomingPasses`); it now looks on to the end of the days asked, as the shading always did.
+
 ## Decisions for 6.8.0 (2026-12-13)
 Owner: "Revise the tutorial reflecting the new app modes". Claude's calls (not yet confirmed):
 - **Four new guides** (`Tutorial.Kind` `TRIP`, `ONE`, `DESCRIBE`, `STAND`; kept seen as `guide_trip`, `guide_one`,

@@ -758,7 +758,7 @@ public class ScreensTest {
         waitForPrefix("50 mm");
         click(byDescription("Turn the camera: landscape or portrait"));
         click(byDescription("Sun lined up"));
-        waitForPrefix("· Lined up ·");
+        waitForPrefix("Lined up · ");                     // 6.6: the band says the time on screen, "Lined up" at the moment
         shot("4-frame-portrait-50mm");
         assertEquals(50f, prefs().getFloat("focal_mm", 0), 0.01);
 
@@ -3234,7 +3234,7 @@ public class ScreensTest {
         assertFalse("the map is not drawn under Home", mapView.isShown());
         click(byDescription("Settings"));
         assertTrue("Settings is drawn", find("Look").isShown());
-        assertNull("Home is not drawn under Settings", walk(root(), "Build the shot", false, true));
+        assertNull("Home is not drawn under Settings", walk(root(), "Trip planner", false, true));
         act.onBackPressed();
         idle();
         assertTrue("Home again", byDescription("Shot planner").isShown());
@@ -3244,7 +3244,9 @@ public class ScreensTest {
     }
 
     private void goHome() {
-        for (int i = 0; i < 8 && walk(root(), "Build the shot", false, true) == null; i++) {
+        // 6.8: Home's cards are the Trip planner and the Shot planner (6.0); waiting for the old Build the shot card pressed
+        // Back on Home too, which closes the app, and every answer after that was thrown away
+        for (int i = 0; i < 8 && walk(root(), "Trip planner", false, true) == null; i++) {
             act.onBackPressed();
             idle();
         }

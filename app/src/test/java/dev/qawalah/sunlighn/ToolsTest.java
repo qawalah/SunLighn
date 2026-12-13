@@ -278,6 +278,8 @@ public class ToolsTest {
         back();
         assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
+        back();                                               // 6.1: A subject's first step goes back to the question
+        assertNotNull("back on the question", byDescription("Where I'll stand"));
         back();
         assertNotNull(byDescription("Shot planner"));
     }
