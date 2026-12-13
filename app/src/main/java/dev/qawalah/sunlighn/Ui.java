@@ -987,7 +987,7 @@ final class Ui {
         PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan), TOOL_PLAN(R.drawable.ic_tool_plan),
         CAMERA(R.drawable.ic_camera), PHONE(R.drawable.ic_phone), PERSON_ADD(R.drawable.ic_person_add), PERSON_CHECK(R.drawable.ic_person_check), GRID(R.drawable.ic_grid),
         MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off), BOTH(R.drawable.ic_both),
-        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days);
+        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days), GUIDE(R.drawable.ic_guide);
         final int res;
         Icon(int res) { this.res = res; }
     }

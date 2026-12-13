@@ -357,7 +357,7 @@ public class ToolsTest {
         assertNull(ofType(root(), Tutorial.class));
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         guide(Tutorial.Kind.ONE);
-        assertNotNull(find("First, say what you have in mind."));
+        assertNotNull(find("Pick the one that fits. The book on each row opens its guide."));
         shot("48b-shot-planner-guide");
         back();
         assertNull(ofType(root(), Tutorial.class));
@@ -366,8 +366,116 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_stand", false));
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         guide(Tutorial.Kind.STAND);
-        assertNotNull(find("Put your spot on the map, then look from it on any day."));
+        assertNotNull(find("Put your spot on the map. Next opens the view from there."));
         back();
+    }
+
+    /**
+     * 6.11 (owner: "make the wiki icon for each"; "make each one start the same way, then elaborate with interactive
+     * buttons"): each answer of the Shot planner has its guide's book; the guide opens on the mode's Which mode? card,
+     * and a point pressed says more, pressed again folds.
+     */
+    @Test public void eachWayInHasItsGuide() throws Exception {
+        open(prefs());
+        click(byDescription("Shot planner"));
+        for (String a : new String[]{"Describe it", "A subject", "A street", "Where I'll stand"})
+            assertNotNull(a, byDescription("Guide: " + a));
+        shot("43c-question-guides");
+        click(byDescription("Guide: A subject"));
+        Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
+        assertNotNull(t);
+        assertEquals(Tutorial.Kind.FIND, t.kind());
+        assertNotNull("the Which mode? card first", find("For a building, a peak, a tree."));
+        assertNotNull("its trade panel", walk(root(), " your subject, and how the sun should sit on it.", true, false));
+        View pointText = walk(root(), "Pick a ready-made picture.", false, false);
+        assertNotNull("the point", pointText);
+        View point = (View) pointText.getParent();
+        assertEquals("Pick a ready-made picture. Tap for more.", String.valueOf(point.getContentDescription()));
+        ViewGroup panel = (ViewGroup) point.getParent();
+        TextView more = (TextView) panel.getChildAt(panel.indexOfChild(point) + 1);
+        assertTrue(more.getText().toString().startsWith("Sun on top, Silhouette"));
+        assertEquals(View.GONE, more.getVisibility());
+        click(point);
+        assertEquals("pressed, it says more", View.VISIBLE, more.getVisibility());
+        click(point);
+        assertEquals("pressed again, it folds", View.GONE, more.getVisibility());
+        back();
+        assertNull(ofType(root(), Tutorial.class));
+        assertNotNull("back on the question", byDescription("A subject"));
+    }
+
+    /**
+     * 6.11 (owner: "a step by step tour for the user to make his first shots from start to finish, for at least two
+     * modes"): Where I'll stand's tour, from Home to a saved view; each step moves on when it is done.
+     */
+    @Test public void theTourMakesAFirstShot() throws Exception {
+        open(prefs());
+        act.startTour(Tour.STAND);
+        Tour tour = act.tourForTest();
+        assertNotNull(tour);
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Shot planner"));
+        assertNotNull("it rings Shot planner", tour.find(root(), "Shot planner"));
+        shot("60-tour-home");
+        click(byDescription("Shot planner"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Where I'll stand"));
+        shot("60b-tour-question");
+        click(byDescription("Where I'll stand"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap the map where you will stand"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Next to look from there"));
+        click(find("Next"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Drag sideways"));
+        shot("60c-tour-viewfinder");
+        click(walk(tour, "Next", false, false));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Found a view you like?"));
+        click(byDescription("Save this shot"));
+        android.app.AlertDialog asked = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        if (asked != null && asked.isShowing()) {                 // at night: the sun is below the horizon then
+            asked.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+            idle();
+        }
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Saved."));
+        click(walk(tour, "Done", false, false));
+        assertNull("the tour ends", act.tourForTest());
+        assertTrue(read().getBoolean("tour_done", false));
+    }
+
+    /** 6.11: A subject's tour follows the steps, and a wrong turn back shows the step that fits again. */
+    @Test public void theSubjectTourFollowsBack() throws Exception {
+        open(prefs());
+        click(byDescription("Shot planner"));
+        click(byDescription("Take the tour: your first shot, step by step"));
+        View pick = walk(root(), "A subject · " + Tour.LINES[Tour.SUBJECT], false, true);
+        click(pick);
+        Tour tour = act.tourForTest();
+        assertNotNull(tour);
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap A subject"));
+        click(byDescription("A subject"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Find your subject"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Check What is it?"));
+        shot("61-tour-subject");
+        back();                                                   // a wrong turn: the question again
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap A subject"));
+        click(walk(tour, "End the tour", false, true));
+        assertNull(act.tourForTest());
+    }
+
+    private void tick(Tour t) {
+        idle();
+        t.step();
+        idle();
     }
 
     /** The first time Find the spot starts, its guide; Back closes it; the three dots bring it back. */

@@ -74,6 +74,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private Ui.IconButton layersKey;
     private Sheet sheet;
     private Tutorial tutorial;
+    private Tour tour;                  // 6.11: the first-shot tour over the app
+    private int savesMade;              // 6.11: shots saved since the app started (the tour reads it)
     /** 6.9: the first start (Welcome, the account, Your gear), over everything until Done. */
     private Welcome welcome;
     private SettingsSheet settings;
@@ -1385,7 +1387,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (int i = 0; i < root.getChildCount(); i++) {
             View v = root.getChildAt(i);
             if (i < top) {
-                if (v.getVisibility() == View.VISIBLE && v != sideKeys && v != tabs) {   // the keys show or hide by the map's room; 5.10: never the tabs
+                if (v.getVisibility() == View.VISIBLE && v != sideKeys && v != tabs && v != tour) {   // the keys show or hide by the map's room; 5.10: never the tabs
                     v.setVisibility(View.INVISIBLE);
                     underPage.add(v);
                 }
@@ -3720,6 +3722,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 3.23 (sweep S10): a guide opens over Settings, so closing it comes back to Settings
             @Override public void onHelp() { showTutorial(); }
             @Override public void onGuide(Tutorial.Kind kind) { showTutorial(kind); }
+            @Override public void onTour(int which) { startTour(which); }
             @Override public void onClose() { closeSettings(); }
         });
         settings.setInsets(insetTop, navBottom());
@@ -3766,6 +3769,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (tutorial != null) return;
         tutorial = new Tutorial(this, p, kind, withMap, this::closeTutorial);
         tutorial.setInsets(insetTop, insetBottom);
+        if (kind == Tutorial.Kind.INTRO) tutorial.offerTour(this::chooseTour);   // 6.11: the overview ends on the tour
         root.addView(tutorial, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -4980,6 +4984,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (newShotTrip != null) draft.trip = newShotTrip;   // 4.30: a second angle of a trip's shot stays in that trip
         if (newShotCity != null) draft.city = newShotCity;
         Trip.Line l = Trip.addShot(this, draft);
+        savesMade++;
         mapLineIs(l);
         setSavedShot(l.id);
         nameShot(l);
@@ -5009,6 +5014,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * points, moment, body, height and framing; a reminder of it moves to the new moment.
      */
     private Trip.Line replaceShot(Trip.Line o) {
+        savesMade++;
         Trip.Line onMap = mapLine();
         Trip.Line m = new Trip.Line(o.id, o.name, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
         m.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();
@@ -5598,10 +5604,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.addView(Ui.text(this, "What do you have in mind?", 22, 700, p.text));
         String b = flow.moon ? "moon" : "sun";
         Object[][] rows = {
-                {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your own words.", Flow.AI, Flow.DESCRIBE},
-                {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak or a tree.", Flow.FIND, Flow.SUBJECT},
-                {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT},
-                {Ui.Icon.LOCATE, "Where I'll stand", "Look from a spot you already know.", Flow.STAND, Flow.YOU},
+                {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your own words.", Flow.AI, Flow.DESCRIBE, Tutorial.Kind.DESCRIBE},
+                {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak or a tree.", Flow.FIND, Flow.SUBJECT, Tutorial.Kind.FIND},
+                {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT, Tutorial.Kind.LINE},
+                {Ui.Icon.LOCATE, "Where I'll stand", "Look from a spot you already know.", Flow.STAND, Flow.YOU, Tutorial.Kind.STAND},
         };
         for (Object[] r : rows) {
             LinearLayout row = new LinearLayout(this);
@@ -5623,13 +5629,94 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             row.addView(words, wl);
             int tool = (Integer) r[3], step = (Integer) r[4];
             row.setOnClickListener(v -> branchTo(tool, step));
+            // 6.11 (owner, the empty end of each row circled: "make the wiki icon for each"): the row's own guide
+            Tutorial.Kind kind = (Tutorial.Kind) r[5];
+            Ui.IconButton guide = new Ui.IconButton(this, p, Ui.Icon.GUIDE, "Guide: " + r[1]).small();
+            guide.setOnClickListener(v -> showTutorial(kind));
+            row.addView(guide, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
             View rule = new View(this);
             rule.setBackgroundColor(p.line);
             sheet.head.addView(rule, top(8));
             rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
             sheet.head.addView(row);
         }
+        // 6.11 (owner: "a step by step tour for the user to make his first shots"): one quiet row under the four
+        View rule = new View(this);
+        rule.setBackgroundColor(p.line);
+        sheet.head.addView(rule, top(8));
+        rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
+        LinearLayout take = new LinearLayout(this);
+        take.setGravity(Gravity.CENTER_VERTICAL);
+        take.setMinimumHeight(Ui.dp(this, 48));
+        take.setPadding(0, Ui.dp(this, 6), 0, 0);
+        take.setClickable(true);
+        take.setContentDescription("Take the tour: your first shot, step by step");
+        android.widget.ImageView ti = new android.widget.ImageView(this);
+        ti.setImageDrawable(Ui.icon(this, Ui.Icon.PLAY, p.accent));
+        take.addView(ti, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView tw = Ui.text(this, "New here? Take the tour of a first shot.", 14, 500, p.accent);
+        LinearLayout.LayoutParams twl = new LinearLayout.LayoutParams(0, -2, 1f);
+        twl.setMarginStart(Ui.dp(this, 10));
+        take.addView(tw, twl);
+        take.setOnClickListener(v -> chooseTour());
+        sheet.head.addView(take);
     }
+
+    // ---- 6.11: the first-shot tours ----
+
+    /** Which tour: a short list, each a way in, with what it ends on. */
+    private void chooseTour() {
+        String[] names = new String[Tour.NAMES.length];
+        int[] colors = new int[names.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = Tour.NAMES[i] + " · " + Tour.LINES[i];
+            colors[i] = p.accent;
+        }
+        PickSheet.open(this, p, "Your first shot: a guided tour", names, null, Tour.ICONS, colors, -1, this::startTour);
+    }
+
+    /** Starts a tour from Home or the Shot planner's question (anywhere else, Home first). */
+    void startTour(int which) {
+        if (tour != null) root.removeView(tour);
+        tour = null;
+        closeTutorial();
+        closeSettings();
+        closePeople();
+        closeTrip();
+        if (flow.tool != Flow.HOME && flow.tool != Flow.ONE) {
+            flow.tool = Flow.HOME;
+            enterStep();
+        }
+        tour = new Tour(this, p, root, tourHost, which, flow.moon);
+        tour.setInsets(insetTop, navBottom());
+        root.addView(tour, new FrameLayout.LayoutParams(-1, -1));
+        updateTabs();
+    }
+
+    Tour tourForTest() { return tour; }
+
+    private final Tour.Host tourHost = new Tour.Host() {
+        @Override public int tool() { return flow.tool; }
+        @Override public int step() { return flow.current(); }
+        @Override public boolean hasYou() { return you != null; }
+        @Override public boolean hasSubject() { return subject != null; }
+        @Override public boolean frameOpen() { return frame != null; }
+        @Override public int saves() { return savesMade; }
+        @Override public boolean covered() {
+            if (search != null || tutorial != null || settings != null || people != null || trip != null || planner != null
+                    || welcome != null) return true;
+            android.view.ViewGroup content = findViewById(android.R.id.content);
+            for (int i = 0; content != null && i < content.getChildCount(); i++) {
+                if (content.getChildAt(i) instanceof PickSheet) return true;
+            }
+            return false;
+        }
+        @Override public void tourEnded(boolean finished) {
+            tour = null;
+            prefs.edit().putBoolean("tour_done", true).apply();
+            if (finished) say("Tour done. Plan your next shot from Home: Shot planner, or the Trip planner.");
+        }
+    };
 
     /** 6.1, Where I'll stand: the viewfinder from your spot, no subject; drag turns, the day row goes through the year. */
     private void showStandFrame() {

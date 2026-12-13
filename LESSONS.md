@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A tour over the real app points and waits; it never acts and never takes a touch outside its own card.** It reads the
+  app's state to move on, so a press, a point set or Back each show the step that fits where the person is; a tour that
+  counts taps or blocks the screen breaks the moment someone does it their own way. (2026-12-13) → DevStore
+- **A mode's guide starts with the same card as the mode picker, then its steps; a point that has more to say is a real
+  key (a bordered row with a chevron) that opens it in place.** The owner found the picker's card (what you give, what you
+  get) clearer than every mode's own guide, and the guides' flat points left nowhere to go for the why. (2026-12-13) → DevStore
 - **A guide's picture is an illustration of the world, never a drawn copy of the app's controls.** The overview drew the
   Sun / Moon switch and a filled "Stand here" in the same accent as the real Next, and other guides drew key discs, chips,
   a three-part switch and text fields with a caret; people read them as keys to press now. Show the city, the map or the

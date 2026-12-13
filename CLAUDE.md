@@ -181,6 +181,8 @@ are never in one list. Saved and Settings are on Home.
   now), the account's form on the same page, **Your gear** (the cameras, as the Trip planner's rows), then Home and How it
   works once. `Welcome.due` (no overview seen, no account, shot or camera; `welcome_done`, `welcome_step`).
   `Cameras.merge`: the gear set before an account joins the account's on the first sync (`CamerasMergeTest`).
+- `Tour.java` (6.11) the **first-shot tours** over the real app: a card and a ring on the control to press, moving on as the
+  app's state says the step is done (`Tour.Host`); three (A subject, A street, Where I'll stand). `ToolsTest.theTourMakesAFirstShot`.
 - `Taste.java` (5.8) the shots planned by hand, said to Claude with every plan so it learns their taste.
 - `Planner.java` (4.2) the AI planner: Claude's half (`prompt`, a hand-written `schema`, `parse`, `ask`; `fake` for the
   tests) and the app's half (`assemble`, `pickDay`, `line`), tested in `PlannerTest`; `PlannerScreen.java` its screen;
@@ -295,7 +297,8 @@ this table and add its row. A "words only" in the last column is a gap.
 | Your gear (first start, 6.9) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7) | nothing: one tap each | the path's first step |
+| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7); each row's book (its guide, 6.11); New here? Take the tour (6.11) | nothing: one tap each | the path's first step; the guide; the list of tours |
+| A tour (6.11) | press the ringed control (the app's own); Next on its card where nothing is pressed; ✕ ends it; Done at the end | anything the step offers: the tour follows | the ring moves to the next control and the card says the next step ("3 of 8") |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
@@ -339,7 +342,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
 | A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Saved, Now, Plan (Home, the middle, 4.8), People, Settings; hidden inside a tool, the viewfinder, search and the guides |
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Sun / Moon / Both (4.10, cycles since 5.14), Height, Move, Share, Save (Take the shot in the Camera layout) |
-| A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
+| A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`); a mode's opens on its Which mode? card, its points rows with a chevron that open what they say more (6.11) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | A line with a cloud (4.22) | The forecast at the shot's hour, green good, red bad | Plan cards, a trip's shot cards |
 | A press and hold on a landmark's photo (5.25) | Find another photo of it | A plan card, a trip's shot card, a guide's shot card |
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
@@ -364,6 +367,7 @@ other end.
 | Where | Back does |
 |---|---|
 | A dropdown list, a ? bubble (4.9), a guide (How it works, a tool's, the viewfinder's), Settings, a dialog, the share menu, the joystick, the compass calibration | Closes it, nothing changed |
+| A tour running (6.11) | What it does without the tour (the tour takes no key); the tour shows the step that fits where you land |
 | Viewfinder | Back to the step it was opened from (Your shot). Lens, orientation and height are saved as you go |
 | Your shot opened from Saved | Back to Saved (3.2.2) |
 | A shot opened from People (a guide, a person's page, 5.12) | Back (and Close) to that page as it was, its tab lit |
@@ -395,6 +399,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.11.0: **Tour** = a first shot made step by step over the real app (Tour: A subject, A street, Where I'll stand);
+**Take the tour** = the overview's last key; **the book** = a row's guide key on the Shot planner's question.
 Changed in 6.10.0: the first-time **Tip** in the bar went (the guides stay behind the three dots); the step bar's first
 Shot planner step says **Shot planner**; the overview's second card is **Where and when**.
 Added in 6.9.0: **Welcome** = the first start's page; **Skip for now** = its key that goes on without an account; **Your gear**
@@ -840,6 +846,37 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.11.0 (2026-12-13)
+Owner, with the Shot planner's question (the empty right end of each row circled): "Make the wiki icon for each, make a step
+by step tour for the user to make his first shots from start to finish, for at least two modes. The which mode tutorial is
+the best one, better than each one; make each one start the same way then elaborate further with interactive buttons: as
+the user presses, it tells more context". Claude's calls (not yet confirmed):
+- **A guide's book on each answer** (`ic_guide`, an open book in the CrossPaths style; `MainActivity.renderAsk`): Describe
+  it, A subject, A street and Where I'll stand each end in a 48 dp book key ("Guide: A subject") that opens that path's
+  guide; the row elsewhere starts the path, as before.
+- **Every mode's guide opens on its Which mode? card** (`Tutorial.which`): the same picture, name, one line, You give / You
+  get and where to find it; then its steps. The Shot planner's guide opens on a card of its own in that shape (the overview's
+  scene, "You give what you have in mind… You get where to stand and when"), then "Four ways in".
+- **A step's points are keys that say more** (`Page.more`, `Tutorial.pointsPanel`): one bordered panel, a row per point (its
+  icon, its line, a chevron, 48 dp), a press opens what it says more under it, a second press folds it; TalkBack reads the
+  more once open. A point with nothing more stays plain. The map's, Your shot's and the viewfinder's Swipe card have them too.
+  Only real controls look like keys (6.10): these are real.
+- **The tours** (`Tour.java`, three: **A subject**, **A street**, **Where I'll stand**): a card over the real app ("Your first
+  shot · 3 of 8", what to do and why, ✕ ends it) and a pulsing accent ring round the control to press, the rest dimmed; on a
+  step that asks for a point on the map, no dim and no ring. It never acts and never takes a touch outside its card: when you
+  press the control, set the point or save, it moves on by itself (read every quarter second from the app's state), and Back
+  or a wrong turn shows the step that fits where you are. A subject: Shot planner → A subject → your subject → What is it? and
+  Next → a picture and Next → a day and Stand here → Save → Open the viewfinder → Save there if not yet → done when the
+  viewfinder closes. A street: … → the far end → Next → where you stand → Next → See it in the viewfinder (or Line it up) →
+  Save. Where I'll stand: … → your spot → Next → turn and play (Next on the card) → Save. The card sits under the step bar,
+  so the sheet and the keys at the foot stay seen; under the control when it is high. It waits hidden under a list, the
+  search, a guide or a page.
+- **Where the tours are offered**: the overview's last card ("Take the tour" beside "Not now"), the Shot planner's question
+  ("New here? Take the tour of a first shot.", under the four answers), and Settings, Guides ("Tour: A subject" …). Each
+  opens the list of three (or starts the one named). Ending one is kept (`tour_done`), for later use.
+- Not done: the Trip planner and Describe it have no tour (both wait on Claude and the network); a tour does not survive a
+  restart of the screen (dark mode at sunset ends it).
 
 ## Decisions for 6.10.0 (2026-12-13)
 Owner, with a tip bar squeezed over Line up a street and the overview's first card: "do a fresh install and review every

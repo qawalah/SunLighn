@@ -34,6 +34,7 @@ import java.util.List;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AllGuidesTest {
     @Test public void everyGuideFitsAndIsDrawn() throws Exception {
+        List<String> over = new ArrayList<>();   // 6.11: every card that does not fit, named, not only the first
         for (Tutorial.Kind kind : Tutorial.Kind.values()) {
             Activity a = Robolectric.buildActivity(Activity.class).setup().get();
             Tutorial g = new Tutorial(a, new Ui.Palette(a), kind, () -> { });
@@ -51,7 +52,7 @@ public class AllGuidesTest {
                 if (v instanceof HorizontalScrollView) pager = (HorizontalScrollView) v;
                 if (v instanceof android.widget.ScrollView) {
                     View card = ((ViewGroup) v).getChildAt(0);
-                    assertTrue(kind + " fits without scrolling: " + card.getHeight() + " > " + v.getHeight(), card.getHeight() <= v.getHeight());
+                    if (card.getHeight() > v.getHeight()) over.add(kind + " " + firstWords(card) + ": " + card.getHeight() + " > " + v.getHeight());
                 }
                 if (v instanceof TextView && v.isShown()) {
                     Layout l = ((TextView) v).getLayout();
@@ -84,6 +85,14 @@ public class AllGuidesTest {
                 sheet.compress(Bitmap.CompressFormat.PNG, 100, out);
             }
         }
+        assertTrue("each card fits without scrolling: " + over, over.isEmpty());
+    }
+
+    private static String firstWords(View v) {
+        List<View> in = new ArrayList<>();
+        collect(v, in);
+        for (View t : in) if (t instanceof TextView && ((TextView) t).getText().length() > 0) return ((TextView) t).getText().toString();
+        return "?";
     }
 
     private static void collect(View v, List<View> out) {

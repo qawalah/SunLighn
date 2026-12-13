@@ -22,6 +22,7 @@ final class SettingsSheet extends FrameLayout {
         void onHelp();
         /** A tool's or the viewfinder's guide again (3.20). */
         void onGuide(Tutorial.Kind kind);
+        void onTour(int which);              // 6.11: the first-shot tours
         void onClose();
     }
 
@@ -622,6 +623,28 @@ final class SettingsSheet extends FrameLayout {
             row.setContentDescription(kind == Tutorial.Kind.INTRO ? "How it works" : "Guide: " + title);
             if (kind == Tutorial.Kind.INTRO) row.setOnClickListener(v -> listener.onHelp());
             else row.setOnClickListener(v -> listener.onGuide(kind));
+            guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        // 6.11 (owner: "a step by step tour to make the first shots, from start to finish"): the tours, after the guides
+        guides.addView(Ui.text(c, "Tours: your first shot, step by step", 13, 600, p.muted), full(14));
+        for (int i = 0; i < Tour.NAMES.length; i++) {
+            final int which = i;
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10));
+            android.widget.ImageView ic = new android.widget.ImageView(c);
+            ic.setImageDrawable(Ui.icon(c, Tour.ICONS[i], p.accent));
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+            TextView name = Ui.text(c, "Tour: " + Tour.NAMES[i], 15, 500, p.text);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+            nl.setMarginStart(Ui.dp(c, 12));
+            row.addView(name, nl);
+            android.widget.ImageView play = new android.widget.ImageView(c);
+            play.setImageDrawable(Ui.icon(c, Ui.Icon.PLAY, p.muted));
+            row.addView(play, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+            row.setClickable(true);
+            row.setContentDescription("Tour: " + Tour.NAMES[i]);
+            row.setOnClickListener(v -> listener.onTour(which));
             guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         card.addView(guides, full(4));
