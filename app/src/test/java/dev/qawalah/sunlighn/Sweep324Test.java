@@ -416,7 +416,7 @@ public class Sweep324Test {
     /** A first-time user: never two guides at once, Back closes each, and each comes only once, through a restart too. */
     @Test public void guidesNeverStackAndComeOnce() throws Exception {
         SharedPreferences.Editor e = RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                .putBoolean("asked_location", true);
+                .putBoolean("asked_location", true).putBoolean("welcome_done", true);   // 6.8: past Welcome, to its overview
         launch(e, null, null, null);
         List<String> seen = new ArrayList<>();
         for (int i = 0; i < 6 && ofType(root(), Tutorial.class) != null; i++) {
@@ -451,7 +451,7 @@ public class Sweep324Test {
     /** A guide showing when the screen restarts: it comes back, or it is gone and marked seen; never two. */
     @Test public void restartWithAGuideOpen() throws Exception {
         SharedPreferences.Editor e = RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                .putBoolean("asked_location", true);
+                .putBoolean("asked_location", true).putBoolean("welcome_done", true);   // 6.8: past Welcome, to its overview
         launch(e, null, null, null);
         assertNotNull(ofType(root(), Tutorial.class));
         recreate();
