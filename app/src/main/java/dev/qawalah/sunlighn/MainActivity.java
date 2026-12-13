@@ -3471,6 +3471,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.current() == Flow.SHOT && ms > 0 && (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || flow.tool == Flow.AI
                 || onLineAt(ms, flow.moon))) {
             if (flow.moon) l.moonNext = ms; else l.sunNext = ms;
+            // 6.12: a shot with the body beside the subject (Find the spot's Beside it) is lined up where the body is
+            // then, a little to the side, not right behind it: the ruler's Lined up pin and the band follow it
+            if ((flow.tool == Flow.FIND || flow.tool == Flow.AI) && mode == 0) {
+                double[] b = flow.moon ? Astro.moon(ms, l.youLat, l.youLon) : Astro.sun(ms, l.youLat, l.youLon);
+                double off = FrameMath.diff(b[0], lineBearing());
+                if (Math.abs(off) > 0.3 && Math.abs(off) < 5) l.offsetDeg = off;
+            }
         }
         cursorMs = ms;
         frame = new FrameScreen(this, this, l, ms, focal, portrait);
@@ -5484,7 +5491,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findFixed = false;
         findLensLo = (float) w.lensLo;
         findLensHi = (float) w.lensHi;
-        if (w.moon) findFull = 0;
+        // 6.12 (owner: a full moon asked for, a 23% moon at 11:35 given): every condition read goes on; this set the
+        // moon to Any before
+        findFull = w.full;
+        findSky = w.sky;
+        findBeside = w.beside && !w.behindYou;
+        Window.set(this, Window.FIND, w.days >= 365 && w.from - System.currentTimeMillis() < Spots.DAY ? ""
+                : "dates:" + w.from + ":" + w.days);
         drone = w.drone;
         prefs.edit().putBoolean("drone", drone).apply();
         saveFind();
@@ -5892,8 +5905,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     // ---- Find the spot (3.24): the subject, where the sun should sit, and every spot and date on the map ----
 
     private static final String[] FIND_SITS = {"Horizon", "Middle", "On top"};
-    private static final String[] FIND_FULL = {"Any", "Half or more", "Nearly full"};
-    private static final double[] FIND_FULL_LIT = {0, 0.5, 0.9};
+    private static final String[] FIND_FULL = Spots.FULL;          // 6.12: Full joins them
+    private static final double[] FIND_FULL_LIT = Spots.FULL_LIT;
     // 3.24.1 (owner): "step 2 should be setting how you want the sun; distance should be a driven variable unless
     // fixed by the user; some settings are collapsed while others are not, which is confusing; the collapsed ones are
     // critical too". How you want the sun is its own step, every setting open; the sun's height drives the distance
@@ -5907,7 +5920,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private double findDMin = 100, findDMax = 1000;   // that range, metres
     private int findBehind;                      // 0 behind the subject, 1 behind you
     private int findLight;                       // Spots.ANY, SETS, RISES
-    private int findFull = 1;                    // the moon: Any, Half or more, Nearly full
+    private int findFull = 1;                    // the moon: Any, Half or more, Nearly full, Full
+    private int findSky;                         // 6.12, the moon: Any, Blue hour or darker, Dark (Spots.SKY)
+    private boolean findBeside;                  // 6.12: the body beside the subject, not right behind it
     private float findLensLo = 14, findLensHi = 400;
     private int findPick = -1;                   // the run picked (-1: the soonest)
     private boolean findPickAuto;                // 5.15: the soonest was picked for you, not by a tap
@@ -5928,7 +5943,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findDMax = prefs.getFloat("find_dmax", 1000);
         findBehind = prefs.getInt("find_behind", 0);
         findLight = prefs.getInt("find_light", Spots.ANY);
-        findFull = prefs.getInt("find_full", 1);
+        findFull = Math.max(0, Math.min(FIND_FULL.length - 1, prefs.getInt("find_full", 1)));
+        findSky = Math.max(0, Math.min(Spots.SKY.length - 1, prefs.getInt("find_sky", 0)));
+        findBeside = prefs.getBoolean("find_beside", false);
         findLensLo = prefs.getFloat("find_lens_lo", 14);
         findLensHi = prefs.getFloat("find_lens_hi", 400);
     }
@@ -5936,7 +5953,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void saveFind() {
         prefs.edit().putInt("find_sits", findSits).putFloat("find_lo", findLo).putFloat("find_hi", findHi)
                 .putBoolean("find_fixed", findFixed).putFloat("find_dmin", (float) findDMin).putFloat("find_dmax", (float) findDMax).putInt("find_behind", findBehind).putInt("find_light", findLight)
-                .putInt("find_full", findFull).putFloat("find_lens_lo", findLensLo).putFloat("find_lens_hi", findLensHi).apply();
+                .putInt("find_full", findFull).putInt("find_sky", findSky).putBoolean("find_beside", findBeside).putFloat("find_lens_lo", findLensLo).putFloat("find_lens_hi", findLensHi).apply();
     }
 
     /** Where the body sits as worked out: behind you, only a height (there is no subject's top to sit on). */
@@ -5948,6 +5965,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         a.behindYou = findBehind == 1;
         a.sits = findSits;
         a.height = heightNow();
+        a.sunBelow = flow.moon ? Spots.SKY_SUN[findSky] : 90;
+        a.beside = findBeside && !a.behindYou;
+        a.width = FrameMath.KIND_WIDTHS[Math.max(0, Math.min(FrameMath.KIND_WIDTHS.length - 1, subjectKind))] * heightNow();
         if (!a.behindYou && findSits == Spots.HORIZON) {
             a.lo = FrameMath.LOWEST;
             a.hi = FrameMath.LOWEST + 1.5;
@@ -6005,10 +6025,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return Math.sqrt(Math.max(1, w[0]) * Math.max(1, w[1]));
     }
 
+    /** 6.12: the moon's own terms in words, " with the moon full, in a dark sky", or "". */
+    private String moonTerms() {
+        if (!flow.moon || findFull == 0 && findSky == 0) return "";
+        String full = findFull == 0 ? "" : " with the moon " + FIND_FULL[findFull].toLowerCase(Locale.ROOT)
+                .replace("half or more", "half lit or more");
+        String sky = findSky == 0 ? "" : (full.isEmpty() ? " in " : ", in ") + (findSky == 1 ? "the blue hour or darker" : "a dark sky");
+        return full + sky;
+    }
+
     /** "Just on top of the subject, 3° to 8°\u00A0up · Distance 120 m to 480 m": the choice in one line. */
     private String findSummary() {
         Spots.Ask a = findAsk();
-        String where = a.behindYou ? "Behind you" : findSits == Spots.HORIZON ? "On the horizon behind the subject"
+        String where = a.behindYou ? "Behind you" : a.beside ? (findSits == Spots.HORIZON ? "On the horizon beside the subject"
+                : findSits == Spots.MIDDLE ? "Beside the subject's middle" : "Beside the subject's top")
+                : findSits == Spots.HORIZON ? "On the horizon behind the subject"
                 : findSits == Spots.MIDDLE ? "Behind the subject's middle" : "Just on top of the subject";
         String up = !a.behindYou && findSits == Spots.HORIZON ? "" : ", " + heightRange(a.lo, a.hi).toLowerCase(Locale.ROOT);
         return where + up + " · Distance " + findDistances();
@@ -6078,7 +6109,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final int light = findLight;
         final double minLit = moon ? FIND_FULL_LIT[findFull] : 0;
         String key = lat + "|" + lon + "|" + ask.sits + "|" + ask.behindYou + "|" + ask.height + "|" + Math.round(ask.lo * 100) + "|"
-                + Math.round(ask.hi * 100) + "|" + Math.round(ask.dMin) + "|" + Math.round(ask.dMax) + "|" + moon + "|" + light + "|" + minLit
+                + Math.round(ask.hi * 100) + "|" + Math.round(ask.dMin) + "|" + Math.round(ask.dMax) + "|" + moon + "|" + light + "|" + minLit + "|" + ask.sunBelow + "|" + ask.beside + "|" + Math.round(ask.width * 10)
                 + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID() + "|" + fromTodo
                 + "|" + Window.get(this, Window.FIND);
         if (key.equals(findKey) && findRuns != null) return;
@@ -6428,6 +6459,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 findSits = i;
                 findChanged();
             }), top(6));
+            // 6.12 (owner: "the moon next to a flag pole, close to its tip"): right behind it, or just beside it
+            sb.addView(Ui.segmented(this, p, new String[]{"Right behind it", "Beside it"}, findBeside ? 1 : 0, i -> {
+                findBeside = i == 1;
+                findChanged();
+            }), top(8));
         }
         addFindHeight(sb, bn);
         addFindLens(sb);
@@ -6439,6 +6475,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }), top(14));
         if (flow.moon) sb.addView(Ui.dropdown(this, p, "How full", FIND_FULL, findFull, i -> {
             findFull = i;
+            findChanged();
+        }), top(12));
+        if (flow.moon) sb.addView(Ui.dropdown(this, p, "Sky", Spots.SKY, findSky, i -> {
+            findSky = i;
             findChanged();
         }), top(12));
         sb.addView(Ui.text(this, "How you get there", 14, 600, p.text), top(14));
@@ -6458,7 +6498,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         for (int i = 0; i < Presets.SITS.length; i++) {
             int[] k = Presets.SITS[i];
             if (findBehind != k[0] || findLight != k[2]) continue;
-            if (k[0] == 1 || findSits == k[1]) return i;
+            if (k[0] == 1 || findSits == k[1] && !findBeside) return i;
         }
         return -1;
     }
@@ -6469,6 +6509,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             int[] c = Presets.SITS[k];
             findBehind = c[0];
             if (c[0] == 0) findSits = c[1];
+            findBeside = false;                    // the four pictures are all right behind it
             findLight = c[2];
             findLo = Presets.HEIGHTS[k][0];
             findHi = Presets.HEIGHTS[k][1];
@@ -6532,7 +6573,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), todoTrip() != null ? "Not on your trip's days"
                     : "Not in " + findWhenWords(),
                     findSummary() + ": never" + (findLight == Spots.ANY ? "" : " at " + findSideName(findLight == Spots.RISES)
-                            .toLowerCase(Locale.ROOT)) + ".", moreKey()));
+                            .toLowerCase(Locale.ROOT)) + moonTerms() + ".", moreKey()));
             // "Never" comes with the nearest thing that works
             TextView fix = Ui.button(this, p, "Put the " + bn + " on the horizon", true);
             fix.setContentDescription("Put the " + bn + " on the horizon: it gets there every day");
@@ -6648,11 +6689,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         what.setSingleLine(true);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(what);
-        TextView t = Ui.text(this, light + " · " + lens + " · " + (drone ? "drone" : "on foot"), 12.5f, 400, p.muted);
+        String moonWords = flow.moon ? (findFull == 0 ? "" : " · " + FIND_FULL[findFull].toLowerCase(Locale.ROOT))
+                + (findSky == 0 ? "" : findSky == 1 ? " · blue hour or darker" : " · dark sky") : "";
+        TextView t = Ui.text(this, light + moonWords + " · " + lens + " · " + (drone ? "drone" : "on foot"), 12.5f, 400, p.muted);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(t, top(1));
-        col.setContentDescription("How you want the " + bodyWord() + ": " + findSummary() + " · " + light + " · " + lens);
+        col.setContentDescription("How you want the " + bodyWord() + ": " + findSummary() + " · " + light + moonWords + " · " + lens);
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView change = Ui.smallButton(this, p, "Change");
         change.setContentDescription("Change how you want the " + bodyWord());

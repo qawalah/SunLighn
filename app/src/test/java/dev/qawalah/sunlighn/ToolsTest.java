@@ -584,6 +584,58 @@ public class ToolsTest {
         }
     }
 
+    /**
+     * 6.12 (owner: "a full moon, high, next to a flag pole's tip in Khobar, the moon has to be lit" gave a 23% moon at
+     * 11:35): Describe it hands every condition on to Where to stand; it set How full to Any before.
+     */
+    @Test public void describeItKeepsTheMoonsTerms() throws Exception {
+        OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"subject\","
+                + "\"said\":\"A full moon high beside the flag pole's tip, in a dark sky.\",\"subjects\":["
+                + "{\"name\":\"Flag pole\",\"lat\":26.3,\"lon\":50.21,\"kind\":\"tower\",\"height_m\":50,\"height_sure\":false,\"wiki\":\"\"}],"
+                + "\"body\":\"moon\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"any\",\"moon_full\":\"full\","
+                + "\"sky\":\"dark\",\"beside\":true,\"height_low\":20,\"height_high\":40,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\","
+                + "\"days\":365,\"drone\":false}";
+        try {
+            open(prefs());
+            click(byDescription("Shot planner"));
+            click(byDescription("Describe it"));
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("A full moon high next to a flag pole");
+            click(find("Find it"));
+            for (int i = 0; i < 600 && !"Step 3 of 4 · Where to stand".equals(String.valueOf(
+                    describedFrom("Step ") == null ? "" : describedFrom("Step ").getContentDescription())); i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            assertEquals(3, read().getInt("find_full", 0));
+            assertEquals(2, read().getInt("find_sky", 0));
+            assertTrue("beside the tip", read().getBoolean("find_beside", false));
+            java.lang.reflect.Field f = MainActivity.class.getDeclaredField("findRuns");
+            f.setAccessible(true);
+            for (int i = 0; i < 600 && f.get(act) == null; i++) {
+                Thread.sleep(50);
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+            }
+            @SuppressWarnings("unchecked") java.util.List<Spots.Run> runs = (java.util.List<Spots.Run>) f.get(act);
+            assertNotNull(runs);
+            assertTrue("a full moon high over the pole comes this year", !runs.isEmpty());
+            for (Spots.Run r : runs) for (Spots.Spot sp : r.days) {
+                assertTrue("lit " + sp.lit, sp.lit >= 0.97);
+                assertTrue("dark", Astro.sun(sp.timeMs, 26.3, 50.21)[1] < -6);
+            }
+            assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
+            assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
+            shot("45-describe-full-moon");
+            click(find("Stand here"));
+            View see = findOrNull("Open the viewfinder");
+            if (see != null) {
+                click(see);
+                shot("45b-describe-full-moon-viewfinder");
+            }
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
     // ---- helpers ----
 
     private void back() {

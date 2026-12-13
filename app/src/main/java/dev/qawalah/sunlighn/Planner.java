@@ -448,13 +448,8 @@ final class Planner {
             if (h >= a.lo - 1e-6 && h <= a.hi + 1e-6) hs.add(h);
         }
         for (double h : hs) {
-            Spots.Ask one = new Spots.Ask();
-            one.behindYou = a.behindYou;
-            one.sits = a.sits;
-            one.height = a.height;
+            Spots.Ask one = a.copy();                         // 6.12: the sky and beside kept too
             one.lo = one.hi = h;
-            one.dMin = a.dMin;
-            one.dMax = a.dMax;
             for (Spots.Spot o : findFor(i, one, s.rises, day, 1, minLit)) {
                 if (Math.abs(o.timeMs - s.timeMs) < 6 * 3_600_000L) out.add(o);
             }

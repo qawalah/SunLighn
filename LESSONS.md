@@ -16,7 +16,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   read it as being forced into a tour. (2026-12-13) → DevStore
 - **A guide's example is one plain, real shot ("Sunset behind Big Ben"), never a clipped clever line.** "Even the sun
   between two towers." read as nonsense, and a card made only of examples taught nothing. (2026-12-13) → DevStore
-
+- **What the AI reads from someone's words is carried to the end, field by field; a hand-off never resets a choice to its
+  default.** "A full moon, high, the moon lit" became a 23% moon at 11:35 in daylight: Describe it's schema had no field
+  for how full or how dark, and the hand-off to Find the spot set How full to Any outright. Give the model a field for
+  every condition a user can say, tell it no condition may be dropped, and test the whole path with the user's own words.
+  (2026-12-13) → DevStore
 - **A tour over the real app points and waits; it never acts and never takes a touch outside its own card.** It reads the
   app's state to move on, so a press, a point set or Back each show the step that fits where the person is; a tour that
   counts taps or blocks the screen breaks the moment someone does it their own way. (2026-12-13) → DevStore

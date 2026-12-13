@@ -50,6 +50,48 @@ final class Spots {
         int sits = ON_TOP;
         boolean behindYou;
         double height = 30, lo = 3, hi = 6, dMin = NEAREST, dMax = FARTHEST;
+        /** 6.12: the moon only while the sun is lower than this, degrees ({@link #SKY_SUN}; 90: any sky). */
+        double sunBelow = 90;
+        /**
+         * 6.12 (owner: "the full moon high next to a flag pole, close to its tip, higher or lower"): the body beside the
+         * subject, not behind it; {@code width} is the subject's width in metres, as the viewfinder draws it.
+         */
+        boolean beside;
+        double width;
+
+        /**
+         * How far to the right of the subject the body stands, degrees, seen from {@code dist} metres: half the subject's
+         * width, the body's radius and a gap of {@link #BESIDE_GAP}, so its edge is just clear of the subject's side.
+         */
+        double besideDeg(double dist) {
+            if (!beside || behindYou) return 0;
+            return Math.toDegrees(Math.atan(width / 2 / Math.max(1, dist))) + FrameMath.BODY_RADIUS + BESIDE_GAP;
+        }
+
+        /** Where you stand, as a bearing from the subject, for the body at {@code bodyAz} from {@code dist} metres. */
+        double standBearing(double bodyAz, double dist) {
+            return behindYou ? bodyAz : Astro.norm360(bodyAz + 180 - besideDeg(dist));
+        }
+
+        Ask copy() {
+            Ask a = new Ask();
+            a.sits = sits;
+            a.behindYou = behindYou;
+            a.height = height;
+            a.lo = lo;
+            a.hi = hi;
+            a.dMin = dMin;
+            a.dMax = dMax;
+            a.sunBelow = sunBelow;
+            a.beside = beside;
+            a.width = width;
+            return a;
+        }
+
+        /** Is the sky dark enough at {@code t} for a moon shot? */
+        boolean skyOk(boolean moon, long t, double lat, double lon) {
+            return !moon || sunBelow >= 90 || Astro.sun(t, lat, lon)[1] < sunBelow;
+        }
 
         /** Does the height decide the distance (Middle, On top, behind the subject)? */
         boolean heightSetsDistance() { return !behindYou && (sits == MIDDLE || sits == ON_TOP); }
@@ -61,6 +103,18 @@ final class Spots {
             return new double[]{Math.max(dMin, near), Math.min(dMax, far)};
         }
     }
+
+    /**
+     * 6.12 (owner, a full moon asked for and a 23% moon at 11:35 given): the sky a moon shot asks for, as the sun's
+     * height: Any, Blue hour or darker (the sun 4° under the horizon or lower), Dark (6° or lower: after the blue hour).
+     */
+    static final double[] SKY_SUN = {90, Light.GOLDEN_BOTTOM, Light.BLUE_BOTTOM};
+    static final String[] SKY = {"Any", "Blue hour or darker", "Dark"};
+    /** The moon's lit share asked: Any, Half or more, Nearly full, Full (within about a day of it). */
+    static final double[] FULL_LIT = {0, 0.5, 0.9, 0.97};
+    static final String[] FULL = {"Any", "Half or more", "Nearly full", "Full"};
+    /** The gap between the body's edge and the subject's side when it is beside it, degrees (about half its width). */
+    static final double BESIDE_GAP = 0.25;
 
     /** The heights looked at in the range, five across it (one when the range is a point). */
     private static double[] heights(double lo, double hi) {
@@ -89,6 +143,7 @@ final class Spots {
             for (double h : hs) {
                 long t = crossing(moon, lat, lon, h, rises, a, alt);
                 if (t < 0) continue;
+                if (moon && (Astro.moonLit(t) < minLit || !ask.skyOk(true, t, lat, lon))) continue;
                 double dist = setsD ? distanceFor(ask.sits, ask.height, h) : pick;
                 if (setsD && (dist < ask.dMin - 1e-6 || dist > ask.dMax + 1e-6)) continue;
                 ok.add(new double[]{t, h, pos(moon, t, lat, lon)[0], dist});
@@ -98,7 +153,7 @@ final class Spots {
             long t = (long) mid[0];
             double lit = moon ? Astro.moonLit(t) : 1;
             if (moon && lit < minLit) continue;
-            double bearing = ask.behindYou ? mid[2] : Astro.norm360(mid[2] + 180);
+            double bearing = ask.standBearing(mid[2], mid[3]);
             double[] at = Astro.destination(lat, lon, bearing, mid[3]);
             Spot sp = new Spot(t, mid[1], mid[2], bearing, at[0], at[1], lit, rises);
             sp.dist = mid[3];
@@ -108,8 +163,8 @@ final class Spots {
                     if (o[3] < nearest[3]) nearest = o;
                     if (o[3] > farthest[3]) farthest = o;
                 }
-                sp.near = Astro.destination(lat, lon, ask.behindYou ? nearest[2] : Astro.norm360(nearest[2] + 180), nearest[3]);
-                sp.far = Astro.destination(lat, lon, ask.behindYou ? farthest[2] : Astro.norm360(farthest[2] + 180), farthest[3]);
+                sp.near = Astro.destination(lat, lon, ask.standBearing(nearest[2], nearest[3]), nearest[3]);
+                sp.far = Astro.destination(lat, lon, ask.standBearing(farthest[2], farthest[3]), farthest[3]);
             } else {
                 sp.near = Astro.destination(lat, lon, bearing, ask.dMin);
                 sp.far = Astro.destination(lat, lon, bearing, ask.dMax);
@@ -249,13 +304,14 @@ final class Spots {
                   double minLit, java.util.TimeZone tz) {
         double dist = Astro.distance(subLat, subLon, lat, lon);
         double fromSubject = Astro.bearing(subLat, subLon, lat, lon);
-        double az = ask.behindYou ? fromSubject : Astro.norm360(fromSubject + 180);
+        double az = ask.behindYou ? fromSubject : Astro.norm360(fromSubject + 180 + ask.besideDeg(dist));
         double want = ask.heightSetsDistance() ? FrameMath.targetAlt(ask.sits, ask.height, dist, -FrameMath.EYE) : Double.NaN;
         List<Spot> ok = new ArrayList<>();
         for (Astro.Hit h : Astro.searchAll(moon, lat, lon, az, from, from + days * DAY)) {
             boolean rises = pos(moon, h.timeMs + 5 * 60000L, lat, lon)[1] > h.alt;
             if (light == SETS && rises || light == RISES && !rises) continue;
             if (moon && h.lit < minLit) continue;
+            if (!ask.skyOk(moon, h.timeMs, lat, lon)) continue;
             if (Double.isNaN(want) ? h.alt < ask.lo - 1e-6 || h.alt > ask.hi + 1e-6 : Math.abs(h.alt - want) > PICK_SLACK) continue;
             Spot sp = new Spot(h.timeMs, h.alt, az, fromSubject, lat, lon, moon ? h.lit : 1, rises);
             sp.dist = dist;
