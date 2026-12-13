@@ -429,7 +429,23 @@ public class Sweep324Test {
         assertTrue("Home after the first guides: " + seen, onHome());
         recreate();
         assertNull("a restart does not show the first guides again", ofType(root(), Tutorial.class));
-        for (String mode : new String[]{"Line up a street", "Find the spot", "Build the shot", "Now, the light where you are"}) {
+        // 6.8: Home's ways in are the Trip planner and the Shot planner (6.0, 6.4), Now a tab (4.1); the planner's guide is
+        // a card over its page, once
+        click(byDescription("Trip planner"));
+        idle();
+        assertEquals("the Trip planner's guide, once", 1, count(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        assertNull("Back closed it", ofType(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        assertTrue("Back from the planner's form is Home", onHome());
+        click(byDescription("Trip planner"));
+        idle();
+        assertNull("the Trip planner's guide comes once", ofType(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        for (String mode : new String[]{"Shot planner", "Now, the light where you are"}) {
             click(byDescription(mode));
             for (int i = 0; i < 4; i++) {
                 idle();

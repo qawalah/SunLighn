@@ -2711,7 +2711,7 @@ public class ScreensTest {
         click(byDescription("Help: how Build the shot works"));
         idle();
         assertNotNull(find("Place the sun"));
-        assertNotNull(walk(root(), "Drag anywhere else to frame the picture", true, false));
+        assertNotNull(walk(root(), "Drag elsewhere to frame it.", true, false));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -3133,7 +3133,7 @@ public class ScreensTest {
         idle();
         waitFor("Swipe");
         assertNotNull(find("Pinch"));
-        assertNotNull(walk(root(), "Sideways changes the time", true, false));
+        assertNotNull(walk(root(), "Sideways turns the camera.", true, false));   // 6.5
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -3192,7 +3192,7 @@ public class ScreensTest {
             save(b, "23" + (char) ('b' + n++) + "-tutorial-art");
         }
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));                // 3.24.2: three short cards
+        assertNotNull(find("Answer a few questions"));     // 3.24.2: three short cards; 6.0: the planners
         assertNotNull(find("See it first"));
         act.onBackPressed();
         idle();
