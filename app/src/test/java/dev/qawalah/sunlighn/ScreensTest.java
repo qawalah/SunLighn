@@ -3149,6 +3149,7 @@ public class ScreensTest {
             Tutorial g = new Tutorial(act, act.palette(), kind, () -> { });
             int n = 0;
             for (View v : all(g)) {
+                if (v instanceof Welcome.Scene) { n++; continue; }   // 6.10: the overview's first picture is Welcome's scene
                 if (!v.getClass().getName().endsWith("Tutorial$Art")) continue;
                 java.lang.reflect.Field tf = v.getClass().getDeclaredField("t");
                 tf.setAccessible(true);

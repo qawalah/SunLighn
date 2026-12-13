@@ -314,12 +314,11 @@ public class ToolsTest {
         // the first mode: its own cards, then the map's
         startTool(Flow.LINE);
         idle();
-        // 5.0: the first mode says a tip in the bar; How it works opens its cards, the map's with them
+        // 6.10: no tip bar and no guide over the map; the three dots' How … works opens its cards
         assertNull(ofType(root(), Tutorial.class));
-        click(find("How it works"));
-        idle();
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.LINE);
         assertNotNull(find("Pick a street"));
-        assertNotNull("the map's card comes with the mode's guide", find("Using the map"));
         back();
         assertTrue(read().getBoolean("guide_map", false));
         back();                                                    // Home
@@ -377,11 +376,10 @@ public class ToolsTest {
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
-        // 5.0: a tip in the bar, and How it works opens the guide
+        // 6.10: no tip bar; the three dots' How … works opens the guide
         assertNull(ofType(root(), Tutorial.class));
         assertTrue(read().getBoolean("guide_find", false));
-        click(find("How it works"));
-        idle();
+        guide(Tutorial.Kind.FIND);
         assertNotNull(ofType(root(), Tutorial.class));
         shot("48-find-guide");
         back();
