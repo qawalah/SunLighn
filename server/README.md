@@ -98,6 +98,8 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 | `GET /api/feed` | newest 30: public guides of people I follow, public and friends-level of friends |
 | `GET /u/{handle}` | the profile page |
 | `GET /admin` | the owner's page (asks for `ADMIN_TOKEN`); `GET /api/admin/stats`, `POST /api/admin/accounts/{handle}/ban` and `/unban` |
+| `POST /api/admin/accounts/{handle}/password` | with `X-Admin-Token`: `{"password"}` sets it, an empty body makes one; answers `{password, made}`; the account's phones are signed out |
+| `GET /api/admin/list/{what}` | with `X-Admin-Token`: what a tile counts, `{kind, rows}` (500 at most): `accounts`, `new_7d`, `banned`, `pending`, `guides`, `public`, `friends`, `link`, `hidden`, `reports`, `likes`, `follows`, `friendships`, `blocks`, `ratings`, `photos`, `city?city={slug}` |
 
 A 0.1 database is migrated when 0.2 starts (handles are made from the names; `listed` becomes `level`).
 
@@ -106,3 +108,6 @@ guide's photos are served to its friends when the app sends its token.
 
 0.7 (app 5.26): a shot in `shots` may carry `"about"` (up to 400 characters: the AI planner's words for the picture),
 kept and given back with the guide.
+
+0.8: the admin page's tiles and top cities open the list behind them (an account with New password and Ban, a guide with
+Open page and Hide), and Actions sets an account's password (typed, or made and shown once).

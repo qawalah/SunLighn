@@ -839,6 +839,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for the server 0.8 (2026-12-13)
+Owner, with the admin page on the phone: "Let the server admin be able to reset a user password, next, I want most of these
+tiles to be clickable and show their content". Claude's calls (not yet confirmed):
+- **Set a password** (`POST /api/admin/accounts/{handle}/password`): Actions has a password field under the handle; typed, it
+  becomes the password (8 to 100 characters); empty, the server makes one (`K7QM-2XPD-9TRW`) and the page shows it once with
+  Copy. The old password and any emailed reset code stop working, and every phone signed in to the account is signed out (it
+  signs in again with I have an account). No mail is sent: the owner passes the password on.
+- **Every count opens its list** (`GET /api/admin/list/{what}`, newest first, 500 at most), the page's own Back and the
+  browser's: accounts (New password, Ban / Unban on each), guides by level, hidden, open reports (with who reported and why;
+  Open page, Hide / Unhide), pending requests, friendships, follows, blocks, likes, ratings, photos (per guide, with their
+  size), and each top city (its public guides). Not clickable: requests today and the database (nothing behind them).
+- Actions' rows wrap on a narrow screen (Unban and Unhide ran past the card's edge).
+- No app release: redeploy the server (Deploy app on fly.io).
+
 ## Decisions for 6.9.0 (2026-12-13)
 Owner: "Make a proper fresh install startup process, asking user to sign up, setting up his gear, skip signup option, setting his
 gear then sign up while still keeping his changes and shots, playing tutorial of course once at home, make an animated startup

@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /** The SQLite file and every question asked of it. One connection per call: SQLite opens in microseconds. */
@@ -695,12 +696,38 @@ final class Store {
         return update("UPDATE account SET banned=? WHERE handle=?", banned ? 1 : 0, handle.toLowerCase(java.util.Locale.ROOT)) > 0;
     }
 
-    /** City names with their public guide counts, the most first (no hold: this is for the admin). */
+    /** City names with their public guide counts and slugs, the most first (no hold: this is for the admin). */
     List<String[]> topCities(int limit) {
         List<String[]> out = new ArrayList<>();
-        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT MIN(city), COUNT(*) FROM guide WHERE level='public' AND hidden=0"
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT MIN(city), COUNT(*), city_slug FROM guide WHERE level='public' AND hidden=0"
                 + " GROUP BY city_slug ORDER BY COUNT(*) DESC, MIN(city) LIMIT " + limit); ResultSet r = p.executeQuery()) {
-            while (r.next()) out.add(new String[]{r.getString(1), String.valueOf(r.getInt(2))});
+            while (r.next()) out.add(new String[]{r.getString(1), String.valueOf(r.getInt(2)), r.getString(3)});
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+        return out;
+    }
+
+    /** The admin sets an account's password by handle: the old password, any reset code and every signed-in phone stop working.
+     *  False when there is no such account. */
+    boolean adminSetPassword(String handle, String password) {
+        return update("UPDATE account SET recovery_hash=?, token_hash=?, reset_hash=NULL, reset_expires=0, reset_tries=0 WHERE handle=?",
+                Text.hash(password), Text.hash(Text.token()), handle.toLowerCase(java.util.Locale.ROOT)) > 0;
+    }
+
+    /** Rows of a query as column name to value, in the query's order (for the admin's lists). */
+    List<Map<String, Object>> rows(String sql, Object... args) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
+            try (ResultSet r = p.executeQuery()) {
+                java.sql.ResultSetMetaData md = r.getMetaData();
+                while (r.next()) {
+                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    for (int i = 1; i <= md.getColumnCount(); i++) m.put(md.getColumnLabel(i), r.getObject(i));
+                    out.add(m);
+                }
+            }
         } catch (SQLException e) {
             throw wrap(e);
         }

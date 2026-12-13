@@ -161,4 +161,61 @@ class AdminTest {
         assertEquals(200, call("GET", "/api/me", a, null, null).status());
         assertEquals(200, call("GET", "/g/guide-0001", null, null, null).status());
     }
+
+    @Test
+    void theAdminSetsAPassword() throws Exception {
+        String a = account("aya");
+        assertEquals(403, call("POST", "/api/admin/accounts/aya/password", null, null, null).status());
+        assertEquals(404, call("POST", "/api/admin/accounts/nobody/password", null, "admin-secret", null).status());
+        assertEquals(400, call("POST", "/api/admin/accounts/aya/password", null, "admin-secret", Map.of("password", "short")).status());
+        R typed = call("POST", "/api/admin/accounts/aya/password", null, "admin-secret", Map.of("password", "a new password"));
+        assertEquals(200, typed.status(), typed.body());
+        assertEquals("a new password", typed.j().get("password").asText());
+        assertEquals(401, call("GET", "/api/me", a, null, null).status(), "the phones signed in are signed out");
+        R in = call("POST", "/api/accounts/recover", null, null, Map.of("name", "aya", "password", "a new password"));
+        assertEquals(200, in.status(), in.body());
+        R made = call("POST", "/api/admin/accounts/@aya/password", null, "admin-secret", null);
+        String pw = made.j().get("password").asText();
+        assertTrue(made.j().get("made").asBoolean() && pw.length() >= 8, pw);
+        assertEquals(403, call("POST", "/api/accounts/recover", null, null, Map.of("name", "aya", "password", "a new password")).status());
+        assertEquals(200, call("POST", "/api/accounts/recover", null, null, Map.of("name", "aya", "password", pw)).status());
+    }
+
+    @Test
+    void eachTileListsWhatItCounts() throws Exception {
+        String a = account("aya"), b = account("bader"), c = account("carl");
+        call("PUT", "/api/guides/guide-0001", a, null, guide("public", "Doha"));
+        call("PUT", "/api/guides/guide-0002", b, null, guide("link", "Dubai"));
+        call("PUT", "/api/guides/guide-0001/photos/1", a, null, JPEG);
+        call("POST", "/api/people/aya/follow", b, null, null);
+        call("POST", "/api/people/carl/friend", a, null, null);
+        call("POST", "/api/people/carl/block", b, null, null);
+        call("POST", "/api/guides/guide-0001/like", b, null, null);
+        call("POST", "/api/guides/guide-0001/rating", c, null, Map.of("stars", 4));
+        call("POST", "/api/guides/guide-0001/report", c, null, Map.of("reason", "spam"));
+        call("POST", "/api/admin/accounts/carl/ban", null, "admin-secret", null);
+        assertEquals(403, call("GET", "/api/admin/list/accounts", null, null, null).status());
+        assertEquals(404, call("GET", "/api/admin/list/nothing", null, "admin-secret", null).status());
+        JsonNode acc = call("GET", "/api/admin/list/accounts", null, "admin-secret", null).j();
+        assertEquals("account", acc.get("kind").asText());
+        assertEquals(3, acc.get("rows").size());
+        JsonNode banned = call("GET", "/api/admin/list/banned", null, "admin-secret", null).j().get("rows");
+        assertEquals(1, banned.size());
+        assertEquals("carl", banned.get(0).get("handle").asText());
+        JsonNode pub = call("GET", "/api/admin/list/public", null, "admin-secret", null).j();
+        assertEquals("guide", pub.get("kind").asText());
+        assertEquals("guide-0001", pub.get("rows").get(0).get("id").asText());
+        assertEquals(1, pub.get("rows").get(0).get("reports").asInt());
+        assertEquals("guide-0002", call("GET", "/api/admin/list/link", null, "admin-secret", null).j().get("rows").get(0).get("id").asText());
+        assertEquals(2, call("GET", "/api/admin/list/guides", null, "admin-secret", null).j().get("rows").size());
+        assertEquals("aya", call("GET", "/api/admin/list/pending", null, "admin-secret", null).j().get("rows").get(0).get("asked_by").asText());
+        assertEquals("bader", call("GET", "/api/admin/list/follows", null, "admin-secret", null).j().get("rows").get(0).get("follower").asText());
+        assertEquals("carl", call("GET", "/api/admin/list/blocks", null, "admin-secret", null).j().get("rows").get(0).get("blocked").asText());
+        assertEquals("bader", call("GET", "/api/admin/list/likes", null, "admin-secret", null).j().get("rows").get(0).get("liked_by").asText());
+        assertEquals(4, call("GET", "/api/admin/list/ratings", null, "admin-secret", null).j().get("rows").get(0).get("stars").asInt());
+        assertEquals("spam", call("GET", "/api/admin/list/reports", null, "admin-secret", null).j().get("rows").get(0).get("reason").asText());
+        assertEquals(1, call("GET", "/api/admin/list/photos", null, "admin-secret", null).j().get("rows").get(0).get("photos").asInt());
+        String slug = call("GET", "/api/admin/stats", null, "admin-secret", null).j().get("top_cities").get(0).get("slug").asText();
+        assertEquals("guide-0001", call("GET", "/api/admin/list/city?city=" + slug, null, "admin-secret", null).j().get("rows").get(0).get("id").asText());
+    }
 }
