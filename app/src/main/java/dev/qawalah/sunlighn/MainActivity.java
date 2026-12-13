@@ -3769,7 +3769,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (tutorial != null) return;
         tutorial = new Tutorial(this, p, kind, withMap, this::closeTutorial);
         tutorial.setInsets(insetTop, insetBottom);
-        if (kind == Tutorial.Kind.INTRO) tutorial.offerTour(this::chooseTour);   // 6.11: the overview ends on the tour
+        // 6.12 (owner: "after the first tutorial is done don't force the user to take a tour"): the overview ends on
+        // Got it; the tour waits on Home, beside How it works, glowing until it is used
         root.addView(tutorial, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -4227,6 +4228,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** Which mode? (3.24.2): from Home's link and Settings. */
     @Override public void showChooser() { showTutorial(Tutorial.Kind.CHOOSE); }
+
+    /** 6.12: Home's Take the tour, beside How it works; it glows until it is first pressed. */
+    @Override public void showTours() {
+        if (!prefs.getBoolean("tour_seen", false)) prefs.edit().putBoolean("tour_seen", true).apply();
+        chooseTour();
+    }
+
+    @Override public boolean toursNew() { return !prefs.getBoolean("tour_seen", false) && !prefs.getBoolean("tour_done", false); }
 
     /** The viewfinder's guide (3.20): its Help key. */
     @Override public void showFrameGuide() { showTutorial(Tutorial.Kind.FRAME); }
@@ -5632,7 +5641,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.11 (owner, the empty end of each row circled: "make the wiki icon for each"): the row's own guide
             Tutorial.Kind kind = (Tutorial.Kind) r[5];
             Ui.IconButton guide = new Ui.IconButton(this, p, Ui.Icon.GUIDE, "Guide: " + r[1]).small();
-            guide.setOnClickListener(v -> showTutorial(kind));
+            // 6.12 (owner: "make the guide glowing to invite the user to check the guide, it stops glowing when used")
+            String used = "book_used_" + kind.name();
+            if (!prefs.getBoolean(used, false)) Ui.glow(guide, p.accent, true);
+            guide.setOnClickListener(v -> {
+                prefs.edit().putBoolean(used, true).apply();
+                Ui.unglow(v);
+                showTutorial(kind);
+            });
             row.addView(guide, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
             View rule = new View(this);
             rule.setBackgroundColor(p.line);

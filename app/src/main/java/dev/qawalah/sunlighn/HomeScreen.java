@@ -23,6 +23,10 @@ final class HomeScreen extends FrameLayout {
         void showSettings();
         void showHelp();
         void showChooser();
+        /** 6.12: the first-shot tours, from Home. */
+        default void showTours() { }
+        /** 6.12: true until Take the tour was pressed (or a tour ended): it glows. */
+        default boolean toursNew() { return false; }
     }
 
     private final Ui.Palette p;
@@ -312,6 +316,25 @@ final class HomeScreen extends FrameLayout {
         help.setClickable(true);
         help.setOnClickListener(v -> host.showHelp());
         links.addView(help);     // 6.0: Which mode? went from Home (one path); it stays in Settings, Guides
+        // 6.12 (owner: "don't force the user to take a tour, make it in the home page next to how it works, and make
+        // it glowing"): Take the tour, glowing until it is first used
+        links.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tour = new LinearLayout(c);
+        tour.setGravity(Gravity.CENTER_VERTICAL);
+        tour.setClickable(true);
+        tour.setContentDescription("Take the tour of a first shot");
+        tour.setMinimumHeight(Ui.dp(c, 40));
+        tour.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 14), 0);
+        android.widget.ImageView ti = new android.widget.ImageView(c);
+        ti.setImageDrawable(Ui.icon(c, Ui.Icon.PLAY, p.accent));
+        tour.addView(ti, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+        TextView tw = Ui.text(c, "Take the tour", 15, 600, p.accent);
+        LinearLayout.LayoutParams twl = new LinearLayout.LayoutParams(-2, -2);
+        twl.setMarginStart(Ui.dp(c, 8));
+        tour.addView(tw, twl);
+        if (host.toursNew()) Ui.glow(tour, p.accent, false);
+        tour.setOnClickListener(v -> { Ui.unglow(v); host.showTours(); });
+        links.addView(tour);
         return links;
     }
 

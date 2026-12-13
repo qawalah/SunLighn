@@ -209,7 +209,7 @@ final class Tutorial extends FrameLayout {
                                 "You get", " a plan of shots in time order, each with its time, its spot and its lens."),
                 new Page("Describe it", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
                         "For a shot you can put into words.")
-                        .trade(sp, "You give", " the shot as you would say it: even the sun between two towers.",
+                        .trade(sp, "You give", " the shot in words, like \u201cSunset behind Big Ben\u201d.",
                                 "You get", " the days it works, and where to stand for each."),
                 new Page("A subject", Ui.Icon.TOOL_FIND, A_SPOTS,
                         "For a building, a peak, a tree.")
@@ -277,7 +277,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.TOOL_FIND, "A subject: where and when.",
                         Ui.Icon.TOOL_LINE, "A street: the sun down it.",
                         Ui.Icon.LOCATE, "Where I'll stand: any day.")
-                        .more("Type or say the shot: even the sun between two towers, or the sun and moon together. The app finds the days.",
+                        .more("Type or say the shot, like \u201cSunset behind Big Ben\u201d. The app finds the days and where to stand.",
                                 "Pick a building, a peak or a tree, say how the sun sits on it, and get every place you could stand.",
                                 "Give the street's far end and where you stand. You get the days the sun sits right down it.",
                                 "Put your spot on the map and look from it: turn, play the hours, run through the year."),
@@ -288,21 +288,13 @@ final class Tutorial extends FrameLayout {
     private static Page[] describe() {
         return new Page[]{
                 which(1),
-                new Page("Say it", Ui.Icon.TOOL_PLAN, A_HERO,
-                        "As you would tell a friend, then Find it.",
-                        Ui.Icon.SUN, "Even the sun between two towers.",
-                        Ui.Icon.MOON, "Or sun and moon with your subject.",
-                        Ui.Icon.MIC, "Type it, or speak.")
-                        .more("Name both. The app finds the days the sun sits in the gap, and where to stand so the gap fills your picture.",
-                                "It keeps the days both are up and fit in one frame with your lenses. The viewfinder opens on Both.",
-                                "Claude may ask one question back when it must: pick an answer, or say your own. The times are worked out by the app, never guessed."),
                 new Page("The days", null, A_SPOTS,
                         "When it works, and where to stand for each.",
                         Ui.Icon.LIST, "Days in a row are one row.",
-                        Ui.Icon.LAYERS, "Both subjects on the map.",
+                        Ui.Icon.LAYERS, "Your subject on the map.",
                         Ui.Icon.EDIT, "Change it by asking.")
                         .more("The rows come by month. Each is days in a row from nearly the same spot: tap one for Your shot on its first day.",
-                                "The soonest is drawn on the map: you, the line and both subjects.",
+                                "The soonest is drawn on the map: you, the line and your subject.",
                                 "Your words come back, kept. Change them and tap Find it again."),
         };
     }
@@ -554,8 +546,7 @@ final class Tutorial extends FrameLayout {
 
         skip.setOnClickListener(v -> listener.onClosed());
         next.setOnClickListener(v -> {
-            if (page >= pages.length - 1 && onTour != null) { Runnable t = onTour; listener.onClosed(); t.run(); }
-            else if (page >= pages.length - 1) listener.onClosed();
+            if (page >= pages.length - 1) listener.onClosed();
             else pager.goTo(page + 1);
         });
         pager.onPage = this::showPage;
@@ -724,16 +715,6 @@ final class Tutorial extends FrameLayout {
 
     Kind kind() { return kind; }
 
-    private Runnable onTour;
-
-    /** 6.11: the last card's main key starts the first-shot tour (the overview at the first start). */
-    void offerTour(Runnable start) {
-        onTour = start;
-        int at = page;
-        page = -1;
-        showPage(Math.max(at, 0));
-    }
-
     /** Tests: every picture stands still at {@code f} of its play (0..1). */
     void artAt(float f) {
         for (Art a : arts) {
@@ -877,9 +858,9 @@ final class Tutorial extends FrameLayout {
         }
         boolean last = i >= pages.length - 1;
         // 6.11 (owner: "a step by step tour for the user to make his first shots"): the overview ends offering it
-        next.setText(last ? (onTour != null ? "Take the tour" : "Got it") : "Next");
-        skip.setText(last && onTour != null ? "Not now" : "Skip");
-        skip.setVisibility(last && onTour == null ? GONE : VISIBLE);   // 6.10: Got it across the foot, no empty half
+        next.setText(last ? "Got it" : "Next");
+        skip.setText("Skip");
+        skip.setVisibility(last ? GONE : VISIBLE);   // 6.10: Got it across the foot, no empty half
         arts[i].play(); // the picture restarts each time its card becomes current
     }
 
@@ -1569,18 +1550,17 @@ final class Tutorial extends FrameLayout {
         }
 
         /**
-         * Describe it: the shot said in words, then the two towers come up on the map, the sun beyond the gap between
-         * them, the line through the gap, and where you stand drops onto it with its day and time.
+         * Describe it: the shot said in words ("Sunset behind Big Ben"), then the subject comes up on the map, the sun
+         * beyond it, the line through it, and where you stand drops onto it with its day and time.
          */
         private void drawDescribe(Canvas cv, RectF b, float k) {
             RectF top = new RectF(b.left, b.top, b.right, b.top + 40 * k);
             RectF map = new RectF(b.left, top.bottom + 10 * k, b.right, b.bottom);
             mapBox(cv, map, k);
-            field(cv, top, "The sun between the two towers", part(0.02f, 0.34f), k);
+            field(cv, top, "Sunset behind Big Ben", part(0.02f, 0.34f), k);
             float w = map.width(), h = map.height();
-            float ax = map.left + w * 0.46f, ay = map.top + h * 0.34f;   // the two towers
-            float bx = map.left + w * 0.62f, by = map.top + h * 0.42f;
-            float gx = (ax + bx) / 2, gy = (ay + by) / 2;                 // the gap
+            // 6.12 (owner: "stop using that sentence"): one subject, the example the guide says
+            float gx = map.left + w * 0.54f, gy = map.top + h * 0.38f;   // the subject
             float yx = map.left + w * 0.3f, yy = map.top + h * 0.8f;     // you
             float ux = gx - yx, uy = gy - yy, len = (float) Math.hypot(ux, uy);
             ux /= len; uy /= len;
@@ -1605,8 +1585,7 @@ final class Tutorial extends FrameLayout {
                 cv.drawLine(sunX, sunY, lerp(sunX, yx, line), lerp(sunY, yy, line), paint);
                 paint.setPathEffect(null);
             }
-            subjectDot(cv, ax, ay, ease(part(0.34f, 0.44f)), k);
-            subjectDot(cv, bx, by, ease(part(0.38f, 0.48f)), k);
+            subjectDot(cv, gx, gy, ease(part(0.34f, 0.44f)), k);
             float drop = part(0.66f, 0.84f);
             if (drop > 0) {
                 float back = drop - 1f;

@@ -295,9 +295,9 @@ this table and add its row. A "words only" in the last column is a gap.
 | Welcome (first start, 6.9) | Make an account, I have an account, Skip for now (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
 | Make an account / I have an account (6.9) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
 | Your gear (first start, 6.9) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
-| Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works, Take the tour (6.12, glowing until first pressed); the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7); each row's book (its guide, 6.11); New here? Take the tour (6.11) | nothing: one tap each | the path's first step; the guide; the list of tours |
+| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7); each row's book (its guide, 6.11; it glows until it is first pressed, 6.12); New here? Take the tour (6.11) | nothing: one tap each | the path's first step; the guide; the list of tours |
 | A tour (6.11) | press the ringed control (the app's own); Next on its card where nothing is pressed; ✕ ends it; Done at the end | anything the step offers: the tour follows | the ring moves to the next control and the card says the next step ("3 of 8") |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
@@ -399,6 +399,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.12.0: **Take the tour** = also Home's key beside How it works (the overview no longer offers it).
 Added in 6.11.0: **Tour** = a first shot made step by step over the real app (Tour: A subject, A street, Where I'll stand);
 **Take the tour** = the overview's last key; **the book** = a row's guide key on the Shot planner's question.
 Changed in 6.10.0: the first-time **Tip** in the bar went (the guides stay behind the three dots); the step bar's first
@@ -846,6 +847,22 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.12.0 (2026-12-13)
+Owner, with Describe it's "Say it" card ("Even the sun between two towers."): "That's a bullshit page, completely useless,
+remove it, and stop using that sentence; clarify one or two examples and that's it. After the first tutorial is done don't
+force the user to take a tour: make it in the home page next to How it works, and make it glowing; when pressing the shot
+planner, make the guide glowing to invite the user to check the guide; it stops glowing when used". Claude's calls (not yet
+confirmed):
+- **Describe it's guide is two cards**: its Which mode? card, then The days. "Say it" went. The example everywhere is one
+  plain shot: "Sunset behind Big Ben" (the Which mode? card, the Shot planner's guide, the picture's typed words, which now
+  draw one subject). One example, not two: the second squeezed the picture to nothing on a small phone with large words.
+- **The overview ends on Got it** (6.11's Take the tour / Not now went from its last card).
+- **Take the tour on Home**, beside How it works (a play icon and the words), with a breathing halo in the accent
+  (`Ui.glow`, a 1.3 s ease in and out; still with animations off) until it is first pressed (`tour_seen`) or a tour has ended
+  (`tour_done`); it stays there, plain, after.
+- **The Shot planner's books glow** the same way, each until it is pressed (`book_used_<KIND>`); starting the path does not
+  stop it (its guide was not seen).
 
 ## Decisions for 6.11.0 (2026-12-13)
 Owner, with the Shot planner's question (the empty right end of each row circled): "Make the wiki icon for each, make a step

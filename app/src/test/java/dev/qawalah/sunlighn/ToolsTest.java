@@ -381,7 +381,12 @@ public class ToolsTest {
         for (String a : new String[]{"Describe it", "A subject", "A street", "Where I'll stand"})
             assertNotNull(a, byDescription("Guide: " + a));
         shot("43c-question-guides");
-        click(byDescription("Guide: A subject"));
+        // 6.12: each book glows until it is used
+        View book = byDescription("Guide: A subject");
+        assertTrue("the book glows", book.getBackground() instanceof Ui.Glow);
+        click(book);
+        org.junit.Assert.assertFalse("used, it stops glowing", book.getBackground() instanceof Ui.Glow);
+        assertTrue(read().getBoolean("book_used_FIND", false));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
         assertEquals(Tutorial.Kind.FIND, t.kind());
@@ -402,6 +407,27 @@ public class ToolsTest {
         back();
         assertNull(ofType(root(), Tutorial.class));
         assertNotNull("back on the question", byDescription("A subject"));
+    }
+
+    /**
+     * 6.12 (owner: "after the first tutorial is done don't force the user to take a tour, make it in the home page next
+     * to How it works, and make it glowing"): the overview ends on Got it; Home's Take the tour glows until pressed.
+     */
+    @Test public void homeOffersTheTourGlowing() throws Exception {
+        open(prefs());
+        View take = byDescription("Take the tour of a first shot");
+        assertNotNull("beside How it works", take);
+        assertTrue("it glows", take.getBackground() instanceof Ui.Glow);
+        shot("01d-home-tour");
+        click(take);
+        org.junit.Assert.assertFalse("pressed, it stops glowing", take.getBackground() instanceof Ui.Glow);
+        assertTrue(read().getBoolean("tour_seen", false));
+        assertNotNull("the list of tours", find("Your first shot: a guided tour"));
+        back();
+        click(find("How it works"));
+        Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
+        assertNotNull(t);
+        assertNull("the overview never offers the tour", walk(root(), "Not now", false, false));
     }
 
     /**

@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A tour is offered, never pushed: the end of a guide is Got it, and the tour waits as its own key where the person
+  starts (Home), glowing until it is first used.** 6.11 ended the first overview on "Take the tour / Not now"; the owner
+  read it as being forced into a tour. (2026-12-13) → DevStore
+- **A guide's example is one plain, real shot ("Sunset behind Big Ben"), never a clipped clever line.** "Even the sun
+  between two towers." read as nonsense, and a card made only of examples taught nothing. (2026-12-13) → DevStore
+
 - **A tour over the real app points and waits; it never acts and never takes a touch outside its own card.** It reads the
   app's state to move on, so a press, a point set or Back each show the step that fits where the person is; a tour that
   counts taps or blocks the screen breaks the moment someone does it their own way. (2026-12-13) → DevStore

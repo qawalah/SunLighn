@@ -1027,6 +1027,88 @@ final class Ui {
     }
 
     /** Round button with a CrossPaths line icon. */
+    /**
+     * 6.12 (owner: "make it glowing ... it stops glowing when used"): a soft halo in the accent behind a key the app
+     * wants found (Home's Take the tour, the Shot planner's guide books), breathing slowly; still with animations off.
+     * {@link #unglow} takes it away for good once the key is used.
+     */
+    static final class Glow extends android.graphics.drawable.Drawable {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int color;
+        private final boolean round;
+        private final float corner, inset;
+        private float phase = 0.7f;
+        private android.animation.ValueAnimator anim;
+
+        Glow(Context c, int color, boolean round) {
+            this.color = color;
+            this.round = round;
+            corner = dp(c, 14);
+            inset = dp(c, 2);
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(Math.max(1, dp(c, 1.5f)));
+        }
+
+        @Override public void draw(Canvas cv) {
+            android.graphics.Rect b = getBounds();
+            RectF r = new RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+            fill.setColor(withAlpha(color, Math.round(22 + 48 * phase)));
+            ring.setColor(withAlpha(color, Math.round(70 + 150 * phase)));
+            if (round) {
+                float rad = Math.min(r.width(), r.height()) / 2f;
+                cv.drawCircle(r.centerX(), r.centerY(), rad, fill);
+                cv.drawCircle(r.centerX(), r.centerY(), rad - ring.getStrokeWidth() / 2f, ring);
+            } else {
+                cv.drawRoundRect(r, corner, corner, fill);
+                float h = ring.getStrokeWidth() / 2f;
+                cv.drawRoundRect(new RectF(r.left + h, r.top + h, r.right - h, r.bottom - h), corner, corner, ring);
+            }
+        }
+
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+
+        float phase() { return phase; }
+
+        void start() {
+            if (anim != null) return;
+            anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(1300);
+            anim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+            anim.addUpdateListener(a -> { phase = (float) a.getAnimatedValue(); invalidateSelf(); });
+            anim.start();
+        }
+
+        void stop() {
+            if (anim != null) anim.cancel();
+            anim = null;
+        }
+    }
+
+    /** 6.12: puts the breathing halo behind a key (round for an icon key, a rounded box for words). */
+    static Glow glow(View v, int color, boolean round) {
+        Glow g = new Glow(v.getContext(), color, round);
+        v.setBackground(g);
+        boolean moves = Reveal.motion(v.getContext());
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View x) { if (moves && x.getBackground() == g) g.start(); }
+            @Override public void onViewDetachedFromWindow(View x) { g.stop(); }
+        });
+        if (moves && v.isAttachedToWindow()) g.start();
+        return g;
+    }
+
+    /** 6.12: the key was used: no halo again. */
+    static void unglow(View v) {
+        if (v.getBackground() instanceof Glow) {
+            ((Glow) v.getBackground()).stop();
+            v.setBackground(null);
+        }
+    }
+
     static final class IconButton extends View {
         private Icon icon;
         private int sizeDp = 48;
