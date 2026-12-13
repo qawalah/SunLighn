@@ -80,6 +80,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         String[] extraNames;
         boolean hideSubject;
         double pitch = Double.NaN;          // its tilt; NaN: aimed as usual
+        /** 6.12: the body's place beside the subject, degrees to the right of it (0: right behind it) */
+        double offsetDeg = 0;
     }
 
     private static final int N = 97;                 // sixteen hours of path, a point every ten minutes
@@ -766,7 +768,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     private double lineAz() {
-        return line.mode == 0 ? subjectAz() : Astro.norm360(subjectAz() + 180);
+        return line.mode == 0 ? Astro.norm360(subjectAz() + line.offsetDeg) : Astro.norm360(subjectAz() + 180);
     }
 
     private double[] bodyAt(long ms) {

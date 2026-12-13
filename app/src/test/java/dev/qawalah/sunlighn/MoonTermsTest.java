@@ -71,4 +71,38 @@ public class MoonTermsTest {
             assertFalse(Astro.sun(s.timeMs, LAT, LON)[1] >= -6);
         }
     }
+
+    /**
+     * 6.12 (owner: "next to a flag pole, close to its tip"): beside, the body stands just clear of the subject's side as
+     * drawn (half its width, its own radius and a gap), at the tip's height, not right behind it.
+     */
+    @Test public void besideTheTipIsJustClearOfItsSide() {
+        Spots.Ask a = pole(Spots.SKY_SUN[2]);
+        a.beside = true;
+        a.width = FrameMath.KIND_WIDTHS[4] * 50;          // a tower, as the viewfinder draws it
+        int n = 0;
+        for (boolean rises : new boolean[]{false, true})
+            for (Spots.Spot s : year(a, rises, Spots.FULL_LIT[3])) {
+                n++;
+                double toSubject = Astro.bearing(s.lat, s.lon, LAT, LON);
+                double[] moon = Astro.moon(s.timeMs, s.lat, s.lon);
+                double off = FrameMath.diff(moon[0], toSubject);
+                double halfWidth = Math.toDegrees(Math.atan(a.width / 2 / s.dist));
+                assertTrue("the moon right of the pole: " + off, off > 0);
+                assertTrue("its edge clear of the pole's side: " + off + " vs " + halfWidth,
+                        off - FrameMath.BODY_RADIUS > halfWidth + 0.1);
+                assertTrue("and close to it: " + off, off - FrameMath.BODY_RADIUS < halfWidth + 0.5);
+                double tip = Math.toDegrees(Math.atan((50 - FrameMath.EYE) / s.dist));
+                assertTrue("about the tip's height: " + moon[1] + " vs " + tip, Math.abs(moon[1] - tip) < 1.0);
+            }
+        assertTrue(n >= 6);
+    }
+
+    @Test public void rightBehindIsOnTheLine() {
+        Spots.Ask a = pole(90);
+        for (Spots.Spot s : year(a, false, 0)) {
+            double off = FrameMath.diff(Astro.moon(s.timeMs, s.lat, s.lon)[0], Astro.bearing(s.lat, s.lon, LAT, LON));
+            assertTrue("on the line: " + off, Math.abs(off) < 0.3);
+        }
+    }
 }

@@ -70,8 +70,9 @@ final class OneShotClaude {
                 + "any, as their words say (for the moon, sunset means it is going down, sunrise going up). Heights: the "
                 + "body's height range in degrees, 0 to 40, in the app's words: low 0 to 6 (when they say nothing), medium 6 "
                 + "to 20, high 20 to 40; 'at the height of its top' with on_top or middle sets the distance, so keep the "
-                + "range their words give. Where it sits: next to or beside the subject's top, at about its height (a little "
-                + "higher or lower), is on_top; behind its middle is middle; on the skyline is horizon. Lens range within "
+                + "range their words give. Where it sits: at the height of the subject's top (a little higher or lower) is "
+                + "on_top, of its middle is middle, on the skyline is horizon; beside is true when they want the body next to "
+                + "or beside the subject rather than right behind it (beside the tip: on_top and beside). Lens range within "
                 + "their cameras, as their words say or their whole range. Days: from as YYYY-MM-DD and how many (1 to 365): "
                 + "the coming year (empty from, 365) unless they name dates.\n"
                 + "Every condition in their words must be kept; none may be dropped. For the moon: moon_full is full for "
@@ -123,6 +124,7 @@ final class OneShotClaude {
         top.put("height_high", prop("number", "Highest height of the body, degrees, at least height_low"));
         top.put("moon_full", choice("How full the moon must be: full within about a day; any for the sun", FULL));
         top.put("sky", choice("How dark the sky must be for a moon shot; any for the sun", SKY));
+        top.put("beside", prop("boolean", "true when the body is next to or beside the subject, not right behind it"));
         top.put("lens_low_mm", prop("number", "Shortest lens, full-frame mm"));
         top.put("lens_high_mm", prop("number", "Longest lens, full-frame mm"));
         top.put("from", prop("string", "The first day, YYYY-MM-DD; empty for today"));
@@ -193,6 +195,7 @@ final class OneShotClaude {
         w.light = Math.max(0, Arrays.asList(Planner.LIGHT_WORDS).indexOf(o.optString("light", "any")));
         w.lo = clamp(o.optDouble("height_low", 0), 0, 40, 0);
         w.hi = Math.max(w.lo, clamp(o.optDouble("height_high", 6), 0, 40, 6));
+        w.beside = o.optBoolean("beside", false) && w.mode == OneShot.SUBJECT && !w.behindYou;
         if (w.moon || w.mode == OneShot.TOGETHER)                           // the moon is in the picture
             w.full = Math.max(0, Arrays.asList(FULL).indexOf(o.optString("moon_full", "any")));
         if (w.moon && w.mode != OneShot.TOGETHER)                           // with the sun in it, it is day

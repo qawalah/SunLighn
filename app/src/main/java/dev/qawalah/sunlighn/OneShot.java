@@ -44,6 +44,7 @@ final class OneShot {
         double lensLo = 14, lensHi = 400;
         int full;                  // 6.12: the moon's lit share asked, an index of Spots.FULL_LIT
         int sky;                   // 6.12: the sky a moon shot asks for, an index of Spots.SKY_SUN
+        boolean beside;            // 6.12: the body beside the subject (its top, middle or foot), not right behind it
         long from;                 // the first day looked at
         int days = 365;
         String said = "";          // one line: what Claude understood

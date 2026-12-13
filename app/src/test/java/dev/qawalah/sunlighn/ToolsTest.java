@@ -567,7 +567,7 @@ public class ToolsTest {
                 + "\"said\":\"A full moon high beside the flag pole's tip, in a dark sky.\",\"subjects\":["
                 + "{\"name\":\"Flag pole\",\"lat\":26.3,\"lon\":50.21,\"kind\":\"tower\",\"height_m\":50,\"height_sure\":false,\"wiki\":\"\"}],"
                 + "\"body\":\"moon\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"any\",\"moon_full\":\"full\","
-                + "\"sky\":\"dark\",\"height_low\":20,\"height_high\":40,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\","
+                + "\"sky\":\"dark\",\"beside\":true,\"height_low\":20,\"height_high\":40,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\","
                 + "\"days\":365,\"drone\":false}";
         try {
             open(prefs());
@@ -582,6 +582,7 @@ public class ToolsTest {
             }
             assertEquals(3, read().getInt("find_full", 0));
             assertEquals(2, read().getInt("find_sky", 0));
+            assertTrue("beside the tip", read().getBoolean("find_beside", false));
             java.lang.reflect.Field f = MainActivity.class.getDeclaredField("findRuns");
             f.setAccessible(true);
             for (int i = 0; i < 600 && f.get(act) == null; i++) {
@@ -596,7 +597,14 @@ public class ToolsTest {
                 assertTrue("dark", Astro.sun(sp.timeMs, 26.3, 50.21)[1] < -6);
             }
             assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
+            assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
             shot("45-describe-full-moon");
+            click(find("Stand here"));
+            View see = findOrNull("Open the viewfinder");
+            if (see != null) {
+                click(see);
+                shot("45b-describe-full-moon-viewfinder");
+            }
         } finally {
             OneShotClaude.fake = null;
         }
