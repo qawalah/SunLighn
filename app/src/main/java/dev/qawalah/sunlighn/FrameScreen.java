@@ -268,11 +268,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         keysRow = keys;
         if (layout == Ui.VF_BAND) buildBand(c, keys); else buildCamera(c, keys);
-        if (line.roam) {
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-            dl.leftMargin = dl.rightMargin = Ui.dp(c, 12);
-            panel.addView(dayRow(c), 0, dl);
-        }
+        // 6.1: Where I'll stand's day row; 6.2.1 (owner: "in all"): with its play keys, in every viewfinder
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+        dl.leftMargin = dl.rightMargin = Ui.dp(c, 12);
+        panel.addView(dayRow(c), 0, dl);
 
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
         if (topBlock != null) topBlock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
@@ -739,6 +738,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void jump(long ms) {
         cursorMs = ms;
+        if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
         manualPitch = Double.NaN;
         update();
         host.frameTime(ms);

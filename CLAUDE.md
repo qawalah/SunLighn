@@ -827,7 +827,8 @@ I'll stand show the arcs of sun/moon". Claude's calls (not yet confirmed):
 - **Play** (`FrameScreen.play`): Where I'll stand's day row is now ▶ ‹ day › ▶▶. **Play the hours** runs the time an hour a
   second; **Play the days** runs a day every quarter second at the same time of day (a year in about 90 s). The key that plays
   shows Pause in the body's colour; a second press, the other key, ‹ ›, the date or a hand on the time scale stops it; closing
-  the viewfinder stops it. Only in Where I'll stand (a shot's viewfinder has no day row).
+  the viewfinder stops it. 6.2.1 (owner: "in all"): the day row and its play keys are in every viewfinder (a shot's, Now's),
+  over the time scale; a jump (the band, Now) updates its day.
 - **Save is the main key** in every viewfinder of the Answer band layout: in the middle of the row at the foot, a disc in the
   body's colour (AR, Turn, Save, Both, Move). **Height** went up to the top bar beside Help. The Camera layout keeps its
   shutter (Take the shot). Now's viewfinder has no Save, as before.
