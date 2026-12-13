@@ -184,7 +184,10 @@ final class SearchScreen extends FrameLayout {
         }
         row.setClickable(true);
         Ui.pressable(row);
-        row.setContentDescription(pl.name + ", set as " + (asYou ? "You" : farEnd ? "Far end" : "Subject"));
+        // 6.14 (Ali: five rows read "Tower Bridge, set as Subject" alike): the row says where it is too
+        String where = Places.heading(pl);
+        row.setContentDescription(pl.name + (d.length() > 0 ? ", " + d : "") + (where.isEmpty() ? "" : ", " + where)
+                + ", set as " + (asYou ? "You" : farEnd ? "Far end" : "Subject"));
         row.setOnClickListener(v -> host.placePicked(pl, asYou));
         return row;
     }
@@ -211,7 +214,7 @@ final class SearchScreen extends FrameLayout {
         // 5.11 (owner): grouped by city and country, the city named in the words first
         String q = field.getText().toString();
         double[] near = host.searchNear();
-        for (java.util.Map.Entry<String, List<Places.Place>> g : Places.grouped(places, q).entrySet()) {
+        for (java.util.Map.Entry<String, List<Places.Place>> g : Places.grouped(places, q, near).entrySet()) {
             TextView h = Ui.text(c, g.getKey(), 13, 700, p.muted);
             if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);

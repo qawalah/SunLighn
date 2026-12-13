@@ -311,6 +311,26 @@ public class AliDriver {
         send(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, x, y, 0));
         advance(60);
         send(MotionEvent.obtain(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0));
+        // 6.14: a tap on a text field gives it the keyboard, as on a phone (the run's typing went into the last field)
+        Dialog dl = dialog();
+        EditText e = editAt(dl != null ? dl.getWindow().getDecorView() : act.getWindow().getDecorView(), (int) x, (int) y);
+        if (e != null && !e.hasFocus()) e.requestFocus();
+    }
+
+    private static EditText editAt(View v, int x, int y) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof EditText) {
+            Rect r = new Rect();
+            return v.isShown() && v.getGlobalVisibleRect(r) && r.contains(x, y) ? (EditText) v : null;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                EditText e = editAt(g.getChildAt(i), x, y);
+                if (e != null) return e;
+            }
+        }
+        return null;
     }
 
     private void press(float x, float y, long ms) {

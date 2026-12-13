@@ -1320,7 +1320,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             @Override public void onSheetSettled() { refitMap(); }
         });
         // The map is squeezed into the room above the sheet (owner, 3.8): what the sheet changes stays in sight.
-        sheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (b - t != ob - ot) squeezeMap(); });
+        // 6.14 (Ali on Now: the sheet grew to hold the day after the bar was placed, and the bar lay over its answer)
+        sheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) {
+                squeezeMap();
+                if (snack != null && snack.getVisibility() == View.VISIBLE) snack.post(this::placeSnack);
+            }
+        });
         root.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         snack = new LinearLayout(this);
@@ -3968,8 +3974,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Flow last = Flow.decode(prefs.getString("flow", null));
         if (last.tool == Flow.HOME || (subject == null && you == null)) return null;
         // Where it goes on, by the step's own name: "your subject" opened on Where you stand (audit 3.2.2)
+        String tool = Flow.toolName(last.tool), step = last.stepTitle();
+        // 6.14 (Ali: "Shot planner, Big Ben · Shot planner"): the step is not said again when it is the tool's own name
+        if (step == null || step.equalsIgnoreCase(tool)) return tool + (subjectName != null ? ", " + subjectName : "");
         String what = subjectName != null ? subjectName + " · " : "";
-        return Flow.toolName(last.tool) + ", " + what + last.stepTitle();
+        return tool + ", " + what + step;
     }
 
     @Override public void startTool(int tool) {
@@ -3997,6 +4006,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             findPick = -1;
             findFit = true;
             saveFind();
+        }
+        if (tool == Flow.ONE) {                    // 6.14 (Ali: last time's words sat in Describe it): it starts empty too
+            aiWords = "";
+            prefs.edit().remove("ai_words").apply();
         }
         subject = null;
         subjectName = null;
@@ -6359,8 +6372,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String spotWords(Spots.Spot s) {
         String light = flow.moon ? Math.round(s.lit * 100) + "% lit"
                 : Light.name(Light.of(Astro.sun(s.timeMs, s.lat, s.lon)[1]));
-        return "Distance " + Fmt.distance(s.dist) + " " + Astro.compass(s.bearing) + " · " + light + " · "
-                + String.format(Locale.US, "%.1f°\u00A0up", s.alt);
+        // 6.14 (Ali, first-time user: asked for a sunset, the head said "Golden hour" and never "Sunset"): the side first
+        return Fmt.side(flow.moon, s.rises, s.alt) + " · Distance " + Fmt.distance(s.dist) + " " + Astro.compass(s.bearing)
+                + " · " + light + " · " + String.format(Locale.US, "%.1f°\u00A0up", s.alt);
     }
 
     /** Stand at the picked spot: Your shot at its next day's moment (and the viewfinder at once, from the picture). */
@@ -7174,7 +7188,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (nowBoth) text = text + "\n" + readOf(!flow.moon);
         nowRead.setText(text);
         View zt = sheet.head.findViewWithTag("now_zone");
-        if (zt instanceof TextView) ((TextView) zt).setText(Fmt.zoneName(tz) + " time · "
+        if (zt instanceof TextView) ((TextView) zt).setText(Fmt.zoneName(tz) + " · "
                 + Fmt.time(this, cursorMs, TimeZone.getDefault()) + " on your phone");
         View big = sheet.head.findViewWithTag("now_time");
         if (big instanceof TextView) {

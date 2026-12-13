@@ -65,4 +65,15 @@ public class SearchGroupsTest {
         a.city = "Liège"; a.country = "Belgium";
         assertEquals("Liège, Belgium", Places.grouped(all, "tower liege").keySet().iterator().next());
     }
+
+    /** 6.14 (Ali in London: "Tower Bridge" put a village in Ireland first): a place near the map comes first, unless a city is named. */
+    @Test public void aNearbyPlaceComesFirst() {
+        Places.Place ie = new Places.Place("Tower Bridge", "", 51.93, -8.6), uk = new Places.Place("Tower Bridge", "", 51.5055, -0.0754);
+        ie.city = "Tower"; ie.country = "Ireland";
+        uk.city = "Greater London"; uk.country = "United Kingdom";
+        List<Places.Place> all = Places.merge(new ArrayList<>(java.util.Arrays.asList(ie, uk)), null);
+        double[] london = {51.51, -0.12};
+        assertEquals("Greater London, United Kingdom", Places.grouped(all, "Tower Bridge", london).keySet().iterator().next());
+        assertEquals("Tower, Ireland", Places.grouped(all, "Tower Bridge").keySet().iterator().next());   // without the map, as before
+    }
 }

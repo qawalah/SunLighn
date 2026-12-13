@@ -851,6 +851,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.14.0 (2026-12-13)
+Owner: a subagent reviews the app as a first-time user, then does tasks and rates them, and the app is improved from it
+("Go ahead"). Ali (Haiku) ran 149 commands on a fresh install; report and scores in `docs/first-use-review-2026-12-13.md`.
+Claude's calls (not yet confirmed):
+- **Search** (`Places.grouped` with the map's middle): a city or country counts as named in the words only when its words
+  are not the place's own name ("Tower Bridge" no longer names the Irish town of Tower); a group with a place within
+  300 km of the map comes next after a named city; a row's spoken label names its district and city.
+- **Where to stand's answer starts with the side of the day** ("Sunset · Distance 397 m NE · Golden hour · 1.3° up").
+- **The Continue card** does not say the step again when it is the tool's name ("Shot planner, Big Ben").
+- **Describe it starts empty** when the Shot planner is started from Home (Starting clean); Change it by asking keeps the words.
+- **A dropdown with no label** has no empty label line and is not read as "null: 3 days".
+- **The bar over a sheet is placed again when the sheet changes size** (Now's location bar lay over its answer).
+- **A time zone with no city** is said by its short name ("UTC", not "UTC time"); Now's "London time time" went.
+- `AliDriver`: a tap on a text field gives it the focus (the Trip planner's "broken" city field was the driver's).
+- Not done: the long "Working it out…" Ali saw twice (not reproduced: the search itself takes under 0.1 s); a search's
+  "Bridge" losing to a small building under its pin ("House · 9 m").
+
 ## Decisions for 6.13.0 (2026-12-13)
 Owner, with Describe it's "Say it" card ("Even the sun between two towers."): "That's a bullshit page, completely useless,
 remove it, and stop using that sentence; clarify one or two examples and that's it. After the first tutorial is done don't

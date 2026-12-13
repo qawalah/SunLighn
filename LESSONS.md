@@ -453,3 +453,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Scrolled content stops at the system bars; padding is not enough on a clear bar** (2026-12-09). A sheet padded for the
   navigation bar still scrolled its words under it, and they read on the bar's keys on a phone with a clear bar. Use a margin
   on the scroll view, top and bottom. → DevStore
+- **A word of a place's own name does not name its town** (2026-12-13). Search put a village in Ireland above London's
+  Tower Bridge, because the village's town is called Tower and "Tower Bridge" contains it; the rule "a city named in the
+  words comes first" (5.11) never asked whose word it was. A city or country counts as named only when its words are not
+  the place's own; and a place near the map comes before far ones. Found by a first-time-user agent. → DevStore
+- **A test driver's tap must do what a finger does to focus** (2026-12-13). `AliDriver` sent touches that never moved the
+  focus, so with several text fields every "type" went into the last one, and the tester reported the Trip planner's city
+  field broken. Check a blocking finding by hand in the driver before fixing the app; the fix was in the driver.
+  → DevStore
+- **A bar placed over a sheet is placed again when the sheet changes size** (2026-12-13). On Now the location bar was
+  placed while the sheet was short; the sheet then grew to hold the day and its answer sat under the bar. → DevStore

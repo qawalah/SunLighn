@@ -915,7 +915,8 @@ final class Ui {
         field.setMinimumHeight(dp(c, 52));
         android.widget.LinearLayout col = new android.widget.LinearLayout(c);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        col.addView(text(c, label, 12, 500, p.muted));
+        // 6.14 (Ali: TalkBack read "null: 3 days"): with no label, no empty label line and no "null"
+        if (label != null) col.addView(text(c, label, 12, 500, p.muted));
         int sel = Math.max(0, Math.min(selected, options.length - 1));
         android.widget.LinearLayout valueRow = new android.widget.LinearLayout(c);
         valueRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -935,7 +936,7 @@ final class Ui {
         android.widget.ImageView chev = new android.widget.ImageView(c);
         chev.setImageDrawable(icon(c, Icon.CHEV_DOWN, p.muted));
         field.addView(chev, new android.widget.LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)));
-        field.setContentDescription(label + ": " + options[sel]);
+        field.setContentDescription(label == null ? options[sel] : label + ": " + options[sel]);
         field.setClickable(true);
         pressable(field);
         field.setOnClickListener(v -> {
@@ -951,7 +952,7 @@ final class Ui {
      */
     static android.widget.LinearLayout oneLine(android.widget.LinearLayout dropdown) {
         android.widget.LinearLayout col = (android.widget.LinearLayout) dropdown.getChildAt(0);
-        android.widget.LinearLayout valueRow = (android.widget.LinearLayout) col.getChildAt(1);
+        android.widget.LinearLayout valueRow = (android.widget.LinearLayout) col.getChildAt(col.getChildCount() - 1);
         TextView t = (TextView) valueRow.getChildAt(valueRow.getChildCount() - 1);
         t.setMaxLines(1);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);

@@ -270,6 +270,14 @@ final class Places {
      * then each group by its best place's order. Within a group, the answers' order.
      */
     static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query) {
+        return grouped(places, query, null);
+    }
+
+    /**
+     * 6.14 (Ali, a first-time user in London: "Tower Bridge" listed a village in Ireland above London's): a group with a
+     * place within 300 km of {@code near} (the map's middle) comes before the others, after a city named in the words.
+     */
+    static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query, double[] near) {
         String q = " " + fold(query).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
         java.util.Map<String, List<Place>> by = new java.util.HashMap<>();
         java.util.Map<String, Integer> score = new java.util.HashMap<>();
@@ -278,10 +286,12 @@ final class Places {
             if (!by.containsKey(key)) {
                 by.put(key, new ArrayList<>());
                 int s = pl.order;
-                if (named(q, pl.city)) s -= 2000;
-                else if (named(q, pl.country)) s -= 1000;
+                if (named(q, pl.city, pl.name)) s -= 2000;
+                else if (named(q, pl.country, pl.name)) s -= 1000;
                 score.put(key, s);
             }
+            if (near != null && !named(q, pl.city, pl.name) && Astro.distance(near[0], near[1], pl.lat, pl.lon) < 300_000)
+                score.put(key, Math.min(score.get(key), pl.order - 1500));
             by.get(key).add(pl);
         }
         List<String> keys = new ArrayList<>(by.keySet());
@@ -301,9 +311,16 @@ final class Places {
         return pl.country.isEmpty() ? pl.city : pl.city + ", " + pl.country;
     }
 
-    private static boolean named(String q, String what) {
+    /**
+     * The city or country is in the words. 6.14 (Ali: "Tower Bridge" named the Irish village of Tower): not when its words
+     * are the place's own name's ("Tower" in "Tower Bridge").
+     */
+    private static boolean named(String q, String what, String name) {
         if (what == null || what.length() < 3) return false;
-        return q.contains(" " + fold(what).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ");
+        String w = " " + fold(what).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ";
+        if (!q.contains(w)) return false;
+        String n = " " + fold(name == null ? "" : name).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ";
+        return !n.contains(w) || q.replace(n.trim(), " ").contains(w);
     }
 
     private static String fold(String s) {
