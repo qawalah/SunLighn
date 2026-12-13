@@ -270,7 +270,8 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.VIEWFINDER, "The white corners show what fits in the photo."),
                 new Page("Swipe", null, A_SWIPE,
                         "Drag on the sky.",
-                        Ui.Icon.CLOCK, "Sideways changes the time.",
+                        Ui.Icon.ROTATE, "Sideways turns the camera: frame your photo.",
+                        Ui.Icon.CLOCK, "The scale under the picture changes the time.",
                         Ui.Icon.HEIGHT, "Up or down tilts the camera.",
                         Ui.Icon.LOCATE, "Double tap to aim again."),
                 new Page("Pinch", null, A_PINCH,
@@ -1271,7 +1272,7 @@ final class Tutorial extends FrameLayout {
             }
         }
 
-        /** Swipe: sideways the sun walks along its path and the time follows; then up and down tilts. */
+        /** Swipe: sideways turns the camera (6.5); then up and down tilts. */
         private void drawSwipe(Canvas cv, RectF b, float k) {
             float side = ease(part(0.08f, 0.5f));
             float tiltF = part(0.58f, 0.95f);
@@ -1281,7 +1282,7 @@ final class Tutorial extends FrameLayout {
                 float fx = lerp(b.left + b.width() * 0.3f, b.right - b.width() * 0.3f, side), fy = b.top + b.height() * 0.45f;
                 finger(cv, fx, fy, part(0.02f, 0.08f) * (1 - part(0.5f, 0.55f)), k);
                 arrow(cv, b.centerX(), b.bottom - 26 * k, true, k);
-                tag(cv, clock(14 * 60 + 10, 16 * 60 + 50, side), b.centerX(), b.top + 30 * k, k, true);
+                tag(cv, "Turn", b.centerX(), b.top + 30 * k, k, true);
             } else {
                 float fy = b.top + b.height() * 0.45f - (float) Math.sin(Math.PI * tiltF) * b.height() * 0.16f;
                 finger(cv, b.centerX() - b.width() * 0.25f, fy, part(0.55f, 0.6f) * (1 - part(0.95f, 1f)), k);

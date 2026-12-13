@@ -24,7 +24,7 @@ import java.util.Random;
  * on the paths they travel; the subject stands on the horizon to scale. The bright corners mark what the lens
  * takes in; the dimmed part around it is what is just outside the picture.
  *
- * Touch: pinch changes the lens, a sideways drag moves through time, up and down tilts, a double tap aims again.
+ * Touch: pinch changes the lens, a sideways drag turns (6.5; the time is on the scale), up and down tilts, a double tap aims again.
  */
 final class FrameView extends View {
     interface Listener {
@@ -133,8 +133,8 @@ final class FrameView extends View {
                 if (listener != null) listener.onFocal(snapped, true);
             }
         });
-        setContentDescription("Viewfinder. Pinch to change the lens, drag sideways to change the time, "
-                + "up or down to tilt, double tap to aim at the subject again.");
+        setContentDescription("Viewfinder. Pinch to change the lens, drag sideways to turn the camera, "
+                + "up or down to tilt, the scale under the picture for the time, double tap to aim at the subject again.");
     }
 
     void setListener(Listener l) { listener = l; }

@@ -169,7 +169,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 update();
             }
         });
-        view.setTurns(line.roam);
+        view.setTurns(true);                  // 6.5 (owner: "swiping left and right change composition, not time, in all")
         sceneBox = new FrameLayout(c);
         sceneBox.addView(view, new LayoutParams(-1, -1));
 
@@ -738,7 +738,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** The framing now (for saving the shot). */
     double panDeg() { return line.panDeg; }
 
-    double framePitch() { return line.pitch; }
+    double framePitch() { return !Double.isNaN(manualPitch) ? manualPitch : line.pitch; }   // 6.5: the tilt as framed
 
     /** The host found a new moment (You moved): show it. */
     void jumpTo(long ms) { jump(ms); }
