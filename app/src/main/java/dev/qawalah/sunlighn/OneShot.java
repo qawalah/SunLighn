@@ -42,11 +42,16 @@ final class OneShot {
         int light = Spots.ANY;     // Spots.ANY, SETS, RISES
         double lo = 0, hi = 6;     // the body's heights, degrees
         double lensLo = 14, lensHi = 400;
+        int full;                  // 6.12: the moon's lit share asked, an index of Spots.FULL_LIT
+        int sky;                   // 6.12: the sky a moon shot asks for, an index of Spots.SKY_SUN
         long from;                 // the first day looked at
         int days = 365;
         String said = "";          // one line: what Claude understood
 
         double maxDist() { return drone ? Spots.FARTHEST : Planner.ON_FOOT_MAX; }
+
+        /** The moon's least lit share for this shot (a moon must at least show: 2%). */
+        double minLit() { return Math.max(0.02, Spots.FULL_LIT[full]); }
     }
 
     /** One day's answer. */
@@ -77,6 +82,7 @@ final class OneShot {
         a.hi = hi;
         a.dMin = NEAREST;
         a.dMax = w.maxDist();
+        a.sunBelow = w.mode == TOGETHER ? 90 : Spots.SKY_SUN[w.sky];   // the sun and the moon together: the sun is up
         return a;
     }
 
@@ -92,7 +98,7 @@ final class OneShot {
         Spots.Ask ask = ask(w, Math.max(a.height, b.height), w.lo, w.hi);
         ask.sits = Spots.HEIGHT;                 // the height range alone: the gap sets the distance
         ask.behindYou = false;
-        for (Spots.Spot s : Spots.find(w.moon, mLat, mLon, ask, rises, from, days, w.moon ? 0.02 : 0)) {
+        for (Spots.Spot s : Spots.find(w.moon, mLat, mLon, ask, rises, from, days, w.moon ? w.minLit() : 0)) {
             double across = sep * Math.abs(Math.sin(Math.toRadians(ab - s.bodyAz)));
             if (across < LEAST_GAP) continue;
             for (double f : stops(w)) {
@@ -130,12 +136,12 @@ final class OneShot {
         List<Double> stops = stops(w);
         for (double h : hs) {
             Spots.Ask ask = ask(w, s.height, h, h);
-            for (Spots.Spot sp : Spots.find(w.moon, s.lat, s.lon, ask, rises, from, days, w.moon ? 0.02 : 0)) {
+            for (Spots.Spot sp : Spots.find(w.moon, s.lat, s.lon, ask, rises, from, days, w.moon ? w.minLit() : 0)) {
                 int k = (int) ((sp.timeMs - from) / Spots.DAY);
                 if (k < 0 || k >= days) continue;
                 double[] o = w.moon ? Astro.sun(sp.timeMs, s.lat, s.lon) : Astro.moon(sp.timeMs, s.lat, s.lon);
                 double lit = w.moon ? sp.lit : Astro.moonLit(sp.timeMs);
-                if (o[1] <= 0.5 || lit < 0.02) continue;
+                if (o[1] <= 0.5 || lit < w.minLit()) continue;
                 double across = Math.abs(FrameMath.diff(o[0], sp.bodyAz)), up = Math.abs(o[1] - sp.alt);
                 double focal = 0;
                 for (double f : stops) {

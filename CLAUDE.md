@@ -305,7 +305,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
-| How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
+| How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
@@ -399,6 +399,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.12.0: **Sky** = how dark the sky must be for a moon shot (Any, Blue hour or darker, Dark); **Full** = How full's
+last choice (within about a day of the full moon).
 Added in 6.11.0: **Tour** = a first shot made step by step over the real app (Tour: A subject, A street, Where I'll stand);
 **Take the tour** = the overview's last key; **the book** = a row's guide key on the Shot planner's question.
 Changed in 6.10.0: the first-time **Tip** in the bar went (the guides stay behind the three dots); the step bar's first
@@ -846,6 +848,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.12.0 (2026-12-13)
+Owner, with Describe it ("I want a full moon shot, where the full moon is high next to a flag pole, at an elevation close to
+the flag pole tip higher or lower in khobar, the moon has to be lit") and what came back (Where to stand: the moon 23% lit
+at 11:35, in daylight): "make sure it takes in consideration all relevant variables". Claude's calls (not yet confirmed):
+- **Why**: Claude had no field for how full the moon is or how dark the sky must be, so both were dropped; and the hand-off
+  to Find the spot set How full to Any outright (`describeToFind`). "High" had no range in the prompt (it came back medium,
+  17.5° up), the light was left Any, and the days Claude read were not handed on at all.
+- **Two new terms Claude gives** (`OneShotClaude`: `moon_full` any / half_or_more / nearly_full / full, `sky` any /
+  blue_hour_or_darker / dark): "full moon" is full (within about a day, 97% lit); a moon lit up, glowing or at night is a
+  dark sky; a moon shot with no word on the sky is blue hour or darker (a moon in daylight is pale); a daytime moon only when
+  asked. For the sun both are any; for the sun and the moon together the sky is any (the sun is up). Claude is told no
+  condition in the words may be dropped, the app's height words (low 0 to 6°, medium 6 to 20°, high 20 to 40°), and that
+  "next to the subject's top, at about its height" is On top; `said` names each condition kept.
+- **Find the spot keeps them** (`Spots.Ask.sunBelow`, `Spots.SKY_SUN`, `Spots.FULL_LIT`): How full gains **Full** (97%), and
+  a moon shot has **Sky**: Any, Blue hour or darker (the sun 4° under the horizon or lower), Dark (6° or lower). Each height
+  of a day is kept only when the moon is lit enough and the sky dark enough then; a spot tapped by hand too. A manual Find
+  the spot starts on Any sky, as before. Where to stand's choice row names them ("Any light · full · dark sky · …"), and its
+  "never" says them. Describe it's days go on as Find the spot's Days (the coming year unless named).
+- Describe it's between and together keep how full the moon is (at least 2%, as before) and, for between, the sky.
+- The owner's words now give, in Khobar (the pole 50 m, Claude faked in `ToolsTest.describeItKeepsTheMoonsTerms`): Dec 23
+  to 24, 98% lit, 25° up, at night, 105 m away. Not done: "next to" puts the moon on the line just over the tip, not beside
+  it (the framing is turned by hand in the viewfinder); the Trip planner's moon keeps its half-lit rule and has no sky term.
 
 ## Decisions for 6.11.0 (2026-12-13)
 Owner, with the Shot planner's question (the empty right end of each row circled): "Make the wiki icon for each, make a step

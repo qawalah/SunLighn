@@ -57,4 +57,21 @@ public class OneShotParseTest {
         assertEquals(Spots.HEIGHT, a.want.sits);
         assertTrue(a.want.moon);
     }
+
+    /** 6.12: "a full moon, high, the moon lit" keeps how full and how dark; with the sun, both are any. */
+    @Test public void parseKeepsTheMoonsTerms() throws Exception {
+        String json = "{\"question\":\"\",\"options\":[],\"mode\":\"subject\",\"said\":\"A full moon high beside the flag pole's tip.\","
+                + "\"subjects\":[{\"name\":\"Flag pole\",\"lat\":26.3,\"lon\":50.21,\"kind\":\"tower\",\"height_m\":50,\"height_sure\":false,\"wiki\":\"\"}],"
+                + "\"body\":\"moon\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"any\",\"moon_full\":\"full\",\"sky\":\"dark\","
+                + "\"height_low\":20,\"height_high\":40,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\",\"days\":365,\"drone\":false}";
+        OneShot.Want w = OneShotClaude.parse(json, new double[]{14, 72}, TODAY, TZ, false).want;
+        assertEquals(3, w.full);
+        assertEquals(2, w.sky);
+        assertEquals(0.97, w.minLit(), 1e-9);
+        assertEquals(20, w.lo, 1e-9);
+        assertEquals(40, w.hi, 1e-9);
+        OneShot.Want sun = OneShotClaude.parse(json.replace("\"body\":\"moon\"", "\"body\":\"sun\""), new double[]{14, 72}, TODAY, TZ, false).want;
+        assertEquals(0, sun.sky);
+        assertEquals(0, sun.full);
+    }
 }

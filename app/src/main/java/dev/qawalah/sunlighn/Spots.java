@@ -50,6 +50,13 @@ final class Spots {
         int sits = ON_TOP;
         boolean behindYou;
         double height = 30, lo = 3, hi = 6, dMin = NEAREST, dMax = FARTHEST;
+        /** 6.12: the moon only while the sun is lower than this, degrees ({@link #SKY_SUN}; 90: any sky). */
+        double sunBelow = 90;
+
+        /** Is the sky dark enough at {@code t} for a moon shot? */
+        boolean skyOk(boolean moon, long t, double lat, double lon) {
+            return !moon || sunBelow >= 90 || Astro.sun(t, lat, lon)[1] < sunBelow;
+        }
 
         /** Does the height decide the distance (Middle, On top, behind the subject)? */
         boolean heightSetsDistance() { return !behindYou && (sits == MIDDLE || sits == ON_TOP); }
@@ -61,6 +68,16 @@ final class Spots {
             return new double[]{Math.max(dMin, near), Math.min(dMax, far)};
         }
     }
+
+    /**
+     * 6.12 (owner, a full moon asked for and a 23% moon at 11:35 given): the sky a moon shot asks for, as the sun's
+     * height: Any, Blue hour or darker (the sun 4° under the horizon or lower), Dark (6° or lower: after the blue hour).
+     */
+    static final double[] SKY_SUN = {90, Light.GOLDEN_BOTTOM, Light.BLUE_BOTTOM};
+    static final String[] SKY = {"Any", "Blue hour or darker", "Dark"};
+    /** The moon's lit share asked: Any, Half or more, Nearly full, Full (within about a day of it). */
+    static final double[] FULL_LIT = {0, 0.5, 0.9, 0.97};
+    static final String[] FULL = {"Any", "Half or more", "Nearly full", "Full"};
 
     /** The heights looked at in the range, five across it (one when the range is a point). */
     private static double[] heights(double lo, double hi) {
@@ -89,6 +106,7 @@ final class Spots {
             for (double h : hs) {
                 long t = crossing(moon, lat, lon, h, rises, a, alt);
                 if (t < 0) continue;
+                if (moon && (Astro.moonLit(t) < minLit || !ask.skyOk(true, t, lat, lon))) continue;
                 double dist = setsD ? distanceFor(ask.sits, ask.height, h) : pick;
                 if (setsD && (dist < ask.dMin - 1e-6 || dist > ask.dMax + 1e-6)) continue;
                 ok.add(new double[]{t, h, pos(moon, t, lat, lon)[0], dist});
@@ -256,6 +274,7 @@ final class Spots {
             boolean rises = pos(moon, h.timeMs + 5 * 60000L, lat, lon)[1] > h.alt;
             if (light == SETS && rises || light == RISES && !rises) continue;
             if (moon && h.lit < minLit) continue;
+            if (!ask.skyOk(moon, h.timeMs, lat, lon)) continue;
             if (Double.isNaN(want) ? h.alt < ask.lo - 1e-6 || h.alt > ask.hi + 1e-6 : Math.abs(h.alt - want) > PICK_SLACK) continue;
             Spot sp = new Spot(h.timeMs, h.alt, az, fromSubject, lat, lon, moon ? h.lit : 1, rises);
             sp.dist = dist;
