@@ -41,7 +41,7 @@ sun path to read, which is the point: PhotoPills does the latter. Rebuilt as 2.0
 `AUDIT-2026-11-14.md`, and as 3.0.0 around Home and three tools (`docs/superpowers/specs/2026-11-15-three-tools-design.md`;
 read it before changing screens); two tools since 3.6.0 (Where to stand folded into Build the shot); three tools and
 Now since 3.24.0 (owner, 2026-11-22: each tool starts from something else); **one path since 6.0.0** (owner, 2026-12-12:
-"four modes and search are confusing, make it a linear process"): Home offers the AI planner and **Plan one shot**
+"four modes and search are confusing, make it a linear process"): Home offers the AI planner and **Plan one shot** (since 6.3 its first answer is **Describe it**: the shot in words, `OneShot.java`, `OneShotClaude.java`)
 (Find the spot's steps); Line up a street and Build the shot are branches taken on that path
 (`docs/superpowers/specs/2026-12-12-one-path-design.md`).
 
@@ -287,7 +287,9 @@ this table and add its row. A "words only" in the last column is a gap.
 |---|---|---|---|
 | Home (the Plan tab) | (6.0) the AI planner or Plan one shot (two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| Plan one shot's question (6.1) | A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
+| Plan one shot's question (6.1) | Describe it (6.3), A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
+| Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
+| The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ the days, 6.2), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
@@ -368,6 +370,7 @@ other end.
 | A tool, step 2 or later | The step before. Points and settings stay |
 | A tool, step 1 | Home |
 | A branch's first step (6.1: a path opened from Plan one shot's question; Where to stand's Build the shot) | The question (or the step it left), choices kept |
+| Describe it's days, Where to stand opened from Describe it (6.3) | Describe it, the words kept; Your shot: the days |
 | Where I'll stand's viewfinder (6.1) | Its spot (Where you stand) |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | Home | Leaves the app (the system default for the first screen) |
@@ -383,6 +386,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.3.0: **Describe it** = Plan one shot's first answer and its step (the shot in words); **Find it** = its key;
+**The days** = its second step (the runs found).
 Added in 6.2.0: **Play the hours** / **Play the days** = the two play keys of Where I'll stand's day row.
 Added in 6.1.0: **What do you have in mind?** = Plan one shot's first step; **A subject / A street / A picture / Where
 I'll stand** = its answers; **Where I'll stand** = the path from a spot you choose to its viewfinder (turn, any day, walk).
@@ -819,6 +824,37 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.3.0 (2026-12-13)
+Owner: "I want an a.i. single shot mode, that can take my desired options as described only, no buttons to choose, and finds
+everything; my difficult use case is to find a spot to show the sun between two known subjects, and to be flexible enough to
+show me when I can shoot the moon and sun together along with my subject". Design and plan:
+`docs/superpowers/specs/2026-12-13-describe-it-design.md`, `docs/superpowers/plans/2026-12-13-describe-it.md`. Claude's calls
+(not yet confirmed):
+- **Describe it** is Plan one shot's first answer (`Flow.AI`: `DESCRIBE`, `FOUND`, `SHOT`): a text box with a microphone, Find
+  it. Claude (`OneShotClaude`, the planner's way: a hand-written schema, the server when no key of your own) reads the words as
+  one shot: mode (one subject, between two, sun and moon together), the subjects with coordinates and heights (checked on the
+  map within 3 km, the map's height wins), the body, where it sits, the light, heights, lenses (within your cameras; a phone's
+  12 to 72 mm with none), the days (the coming year unless named), drone. It may ask one question (its answers as rows, or
+  your words, Go on). It never gives times or spots.
+- **One subject** goes into Find the spot's Where to stand, set as read (a branch: Back returns to Describe it).
+- **Between two** (`OneShot.between`, tested): the body at the heights asked (0 to 6° by default) behind the point halfway
+  between them; you on the line from the body through that point, far enough that the gap across the view fills about half
+  the picture with the longest lens in range that keeps you within reach (1.5 km on foot); a day the two stand nearly behind
+  each other (under 20 m apart across the view) is left out.
+- **Sun and moon together** (`OneShot.together`, tested): the anchor body (the sun unless said) behind the subject at each
+  height; kept when the other is up (over 0.5°), seen (the moon at least 2% lit) and both fit in the picture (0.8 of the
+  lens's width and height) with a lens in range; the longest such lens; the framing turned half the gap; the viewfinder opens
+  on Both.
+- **The days**: what was understood, then the runs by month (days in a row, the same side, spots within 150 m); the soonest
+  on the map with both subjects; a run opens Your shot at its first day with its lens and framing; **Change it by asking**
+  goes back to the words, kept.
+- **The viewfinder draws the other subject** (`FrameView.setExtras`) and, for between, not the gap's point; saved shots keep
+  them (`Trip.Line.extras`, `hide`, `both`) and reopen as Build the shot's.
+- Not done: the spots of between and together are not checked for water or buildings; Your shot's small picture draws one
+  subject; a shared link or file drops the second subject.
+- Not tested on the computer: Maven Central still refused this session (429); `OneShotTest` and `FlowTest` ran with plain
+  JUnit; `OneShotParseTest` and `ToolsTest.describeItFindsTheGap` compile but did not run.
 
 ## Decisions for 6.2.0 (2026-12-13)
 Owner, with Where I'll stand's viewfinder and its map step: "I want a method to fast forward time and days like a play button;

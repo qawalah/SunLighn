@@ -75,6 +75,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         /** 4.10: show the other body too (Now's Both; else the viewfinder's own Both key, remembered) */
         Boolean both;
         double panDeg = 0;                  // the framing from Build the shot (3.3)
+        /** 6.3, Describe it: other subjects to draw, each {lat, lon, height, kind}, and their names; the gap's point unseen */
+        double[][] extras;
+        String[] extraNames;
+        boolean hideSubject;
         double pitch = Double.NaN;          // its tilt; NaN: aimed as usual
     }
 
@@ -791,6 +795,15 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         view.setAim(az, pitch, live);
         view.setSubject(subjectAz(), distance(), line.height, line.kind, lineAz(), line.mode == 1, rise());
         view.setFree(line.free);
+        if (line.extras != null) {
+            double[][] ex = new double[line.extras.length][];
+            for (int i = 0; i < ex.length; i++) {
+                double[] e = line.extras[i];
+                ex[i] = new double[]{Astro.bearing(line.youLat, line.youLon, e[0], e[1]),
+                        Math.max(1, Astro.distance(line.youLat, line.youLon, e[0], e[1])), e[2], e[3], -FrameMath.EYE};
+            }
+            view.setExtras(ex, line.extraNames, line.hideSubject);
+        }
         view.setBodies(s[0], s[1], m[0], m[1], lit, Astro.moonWaxing(cursorMs));
         houses();
         paths();

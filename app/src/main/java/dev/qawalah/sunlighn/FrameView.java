@@ -601,7 +601,8 @@ final class FrameView extends View {
             drawGround(c, w, h, yH, sun);
             drawShadows(c);                       // on the ground, under everything that stands on it
             drawBuildings(c, true);               // beyond the subject: behind it
-            if (!free) drawSubject(c, yH);
+            if (!free && !hideSubject) drawSubject(c, yH);
+            if (!free) drawExtras(c, yH);         // 6.3: the other subjects named in Describe it
             drawBuildings(c, false);              // between you and the subject: in front of it
         } else if (!free) {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
@@ -957,6 +958,46 @@ final class FrameView extends View {
         return tmp.height() >= 2 * k;
     }
 
+    // ---- 6.3, Describe it: the other subjects (the sun between two towers: both drawn, the gap between not) ----
+
+    private double[][] extras;          // {az, metres, height, kind, rise}
+    private String[] extraNames;
+    private boolean hideSubject, drawingExtra;
+    private String labelOverride;
+
+    void setExtras(double[][] extras, String[] names, boolean hideSubject) {
+        this.extras = extras;
+        this.extraNames = names;
+        this.hideSubject = hideSubject;
+        invalidate();
+    }
+
+    private void drawExtras(Canvas c, float yH) {
+        if (extras == null) return;
+        double az = subjectAz, dist = subjectDist, hgt = subjectHeight, rise = subjectRise;
+        int kind = subjectKind;
+        drawingExtra = true;
+        try {
+            for (int i = 0; i < extras.length; i++) {
+                subjectAz = extras[i][0];
+                subjectDist = extras[i][1];
+                subjectHeight = extras[i][2];
+                subjectKind = (int) extras[i][3];
+                subjectRise = extras[i][4];
+                labelOverride = extraNames != null && i < extraNames.length ? extraNames[i] : null;
+                drawSubject(c, yH);
+            }
+        } finally {
+            drawingExtra = false;
+            labelOverride = null;
+            subjectAz = az;
+            subjectDist = dist;
+            subjectHeight = hgt;
+            subjectKind = kind;
+            subjectRise = rise;
+        }
+    }
+
     /** The subject, standing on the horizon in the direction of the line, drawn to scale when its height is known. */
     private void drawSubject(Canvas c, float yH) {
         if (Math.abs(FrameMath.diff(subjectAz, azCenter)) > 80) return;
@@ -971,7 +1012,7 @@ final class FrameView extends View {
         if (subjectHeight > 0) {
             float[] t = at(subjectAz, FrameMath.topAngle(subjectHeight, subjectDist, subjectRise));
             float hp = t == null ? 0 : y - t[1];
-            boolean[] own = ownToDraw();
+            boolean[] own = drawingExtra || hideSubject ? null : ownToDraw();
             boolean real = own != null && ownOutline(own);        // the building itself, as the map has it
             if (real || hp >= 2 * k) {
                 if (!real) outline(x, y + 1.5f * k, (float) (hp * FrameMath.KIND_WIDTHS[subjectKind]), hp);
@@ -1009,7 +1050,8 @@ final class FrameView extends View {
         paint.setColor(Ui.ROUTE_BLUE);
         c.drawCircle(x, y, 3 * k, paint);
         // Its name sits under its feet, out of the sky where the sun and moon are.
-        String label = subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
+        String label = labelOverride != null ? labelOverride
+                : subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
         label(c, label, x, Math.min(getHeight() - bottomInset + 40 * k, y + 24 * k), 0xF2FFFFFF, 12);
     }
 

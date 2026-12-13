@@ -397,6 +397,36 @@ public class ToolsTest {
         assertNotNull(describedFrom("Continue"));
     }
 
+    /** 6.3: Describe it: the words, Claude's answer (fake), the days found, a day opens Your shot and the viewfinder. */
+    @Test public void describeItFindsTheGap() throws Exception {
+        OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"between\","
+                + "\"said\":\"The sun setting between the two towers.\",\"subjects\":["
+                + "{\"name\":\"North tower\",\"lat\":24.7163,\"lon\":46.6753,\"kind\":\"tower\",\"height_m\":120,\"height_sure\":true,\"wiki\":\"\"},"
+                + "{\"name\":\"South tower\",\"lat\":24.7136,\"lon\":46.6753,\"kind\":\"tower\",\"height_m\":100,\"height_sure\":true,\"wiki\":\"\"}],"
+                + "\"body\":\"sun\",\"sits\":\"horizon\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":0,"
+                + "\"height_high\":5,\"lens_low_mm\":14,\"lens_high_mm\":200,\"from\":\"\",\"days\":60,\"drone\":false}";
+        try {
+            open(prefs());
+            click(byDescription("Plan one shot"));
+            click(byDescription("Describe it"));
+            assertEquals("Step 1 of 3 · Describe it", describedFrom("Step ").getContentDescription().toString());
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("The sun setting between the two towers");
+            click(find("Find it"));
+            waitForPrefix("Sunset · ");
+            assertEquals("Step 2 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
+            shot("44-describe-found");
+            click((View) walk(root(), "Sunset · ", true, false).getParent());
+            assertEquals("Step 3 of 3 · Your shot", describedFrom("Step ").getContentDescription().toString());
+            back();
+            assertEquals("Step 2 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
+            back();
+            back();
+            assertNotNull("back on the question", byDescription("Where I'll stand"));
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
     // ---- helpers ----
 
     private void back() {

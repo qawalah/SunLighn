@@ -13,8 +13,10 @@ final class Flow {
     static final int PLAN = 6;
     /** 6.1: Plan one shot's question (What do you have in mind?), and Where I'll stand (a spot, then the viewfinder). */
     static final int ONE = 7, STAND = 8;
+    /** 6.3: Describe it: the shot said in words, then the days found (or Find the spot's Where to stand), then Your shot. */
+    static final int AI = 9;
     private static final int OLD_STAND = 2;
-    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9, ASK = 10;
+    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9, ASK = 10, DESCRIBE = 11, FOUND = 12;
 
     private static final int[][] STEPS = {
             {},
@@ -26,12 +28,13 @@ final class Flow {
             {},                              // 4.2: the AI planner, its own screen
             {ASK},                           // 6.1: What do you have in mind?
             {YOU},                           // 6.1: Where I'll stand: the spot; Next opens the viewfinder there
+            {DESCRIBE, FOUND, SHOT},         // 6.3: Describe it
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
-            "What do you have in mind?"};
+            "What do you have in mind?", "Describe it", "The days"};
     private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "AI planner",
-            "Plan one shot", "Where I'll stand"};
+            "Plan one shot", "Where I'll stand", "Describe it"};
 
     int tool = HOME;
     boolean moon;
@@ -138,7 +141,7 @@ final class Flow {
         if (a.length != 3 && a.length != 4) return f;
         try {
             int t = Integer.parseInt(a[0].trim());
-            if (t < HOME || t > STAND || t == PLAN) return f;
+            if (t < HOME || t > AI || t == PLAN) return f;
             int step = Integer.parseInt(a[2].trim().replace("+", ""));
             if (t == OLD_STAND) {                  // subject, how you want it, spots, your shot: the same places here
                 t = BUILD;
@@ -152,7 +155,7 @@ final class Flow {
                 for (String one : a[3].trim().substring(1).split(";")) {
                     String[] b = one.split("\\.");
                     int t0 = Integer.parseInt(b[0]);
-                    if (b.length == 3 && t0 > HOME && t0 <= STAND && t0 != OLD_STAND && t0 != PLAN)
+                    if (b.length == 3 && t0 > HOME && t0 <= AI && t0 != OLD_STAND && t0 != PLAN)
                         f.from.add(new int[]{t0, Integer.parseInt(b[1]), Integer.parseInt(b[2])});
                 }
             }

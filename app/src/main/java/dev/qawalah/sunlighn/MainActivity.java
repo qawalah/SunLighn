@@ -1947,6 +1947,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             subjectHeight = 0;
         }
         if (tool == Flow.STAND) cursorMs = System.currentTimeMillis();   // 6.2: the arcs on the map are today's
+        clearExtras();                             // 6.3: only Describe it's shots have a second subject
+        if (tool == Flow.AI) {                     // 6.3: Describe it finds both points itself
+            aiFound = null;
+            aiQuestion = "";
+            aiOptions = new java.util.ArrayList<>();
+            if (you != null && asideYou == null) asideYou = you;
+            you = null;
+            subject = null;
+            subjectName = null;
+        }
         if ((tool == Flow.LINE || tool == Flow.STAND) && you != null) {   // they ask where you stand: start clean
             if (asideYou == null) asideYou = you;
             you = null;
@@ -1955,7 +1965,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         mapLineId = MAP_LINE;
         saveState();
         enterStep();
-        if (tool != Flow.STAND) guideOnce(guideOf(tool));
+        if (tool != Flow.STAND && tool != Flow.AI) guideOnce(guideOf(tool));
     }
 
     /**
@@ -3405,10 +3415,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         l.panDeg = shotPan;
         l.pitch = shotPitch;
         l.moon = flow.moon;
+        if (shotExtras != null) {                 // 6.3: Describe it's other subjects; the gap's point is not drawn
+            java.util.List<double[]> ex = new java.util.ArrayList<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            readExtras(shotExtras, ex, names);
+            l.extras = ex.toArray(new double[0][]);
+            l.extraNames = names.toArray(new String[0]);
+            l.hideSubject = shotHide;
+        }
+        if (shotBoth) l.both = true;
         // Opened on Your shot: "Sun lined up" goes back to that moment, not to the soonest one (Ali, 2026-11-15)
         // 3.23 (phase 3, B-03): only a moment that is lined up is called so. A time saved from the viewfinder after
         // the scale was dragged is not; Build the shot's planned moment is (the body sits where the picture put it).
-        if (flow.current() == Flow.SHOT && ms > 0 && (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || onLineAt(ms, flow.moon))) {
+        if (flow.current() == Flow.SHOT && ms > 0 && (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || flow.tool == Flow.AI
+                || onLineAt(ms, flow.moon))) {
             if (flow.moon) l.moonNext = ms; else l.sunNext = ms;
         }
         cursorMs = ms;
@@ -3905,6 +3925,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             startNow();
             return;
         }
+        clearExtras();                             // 6.3: a tool's own shot has one subject
         setOrigin(null);                           // 4.23: a tool started from Home makes a new shot
         setFromPeople(false);
         setFromTodo(null);
@@ -4160,6 +4181,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case Flow.WHEN: case Flow.SHOT: return you != null && subject != null;
             case Flow.COMPOSE: case Flow.SUN: return subject != null;
             case Flow.SPOTS: return subject != null && !findTooHigh();   // B-02: no spots for a picture that cannot be
+            case Flow.FOUND: return aiFound != null;                       // 6.3: the days, once worked out
             default: return true;
         }
     }
@@ -4238,7 +4260,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 .putString("shot_pitch", Double.isNaN(pitch) ? "" : Double.toString(pitch)).apply();
     }
 
-    private void goShot(long ms) { goShot(ms, flow.tool == Flow.BUILD); }
+    private void goShot(long ms) { goShot(ms, flow.tool == Flow.BUILD || flow.tool == Flow.AI); }
 
     /** A moment picked on When opens straight in the viewfinder (owner, 3.8); Back from it shows Your shot. */
     private void openMoment(long ms) {
@@ -4884,7 +4906,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         draft.subjectName = subjectName;
         draft.panDeg = onMap.panDeg;             // as framed (3.3)
         draft.pitch = onMap.pitch;
-        draft.tool = flow.tool == Flow.STAND ? Flow.BUILD   // 6.1: a view kept from your spot, framed by hand
+        draft.extras = shotExtras;                // 6.3: Describe it's other subject, and both bodies
+        draft.hide = shotHide;
+        draft.both = shotBoth;
+        draft.tool = flow.tool == Flow.STAND || flow.tool == Flow.AI ? Flow.BUILD   // 6.1: a view kept from your spot, framed by hand
                 : flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : Flow.LINE;
         if (newShotTrip != null) draft.trip = newShotTrip;   // 4.30: a second angle of a trip's shot stays in that trip
         if (newShotCity != null) draft.city = newShotCity;
@@ -4928,7 +4953,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         m.subjectName = subjectName != null ? subjectName : o.subjectName;
         m.panDeg = onMap.panDeg;
         m.pitch = onMap.pitch;
-        m.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : o.tool;
+        m.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : flow.tool == Flow.AI ? Flow.BUILD : o.tool;
+        m.extras = shotExtras;
+        m.hide = shotHide;
+        m.both = shotBoth;
         m.city = o.city;
         m.trip = o.trip;                                       // 4.25: it stays in its trip
         java.util.List<Trip.Line> all = Trip.loadLines(this);
@@ -5072,12 +5100,384 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * 6.1 (owner: "it needs more questions"): Plan one shot asks first what you have in mind, and each answer is the
      * path for it: a subject (Find the spot's steps), a street, a picture, or the spot you will stand on.
      */
+    // ---- 6.3, Describe it (owner: "an AI single shot mode: my options as described only, no buttons, it finds
+    // everything; the sun between two known subjects; the moon and sun together with my subject") ----
+
+    /** The other subjects of the shot shown, as JSON [{n, lat, lon, h, k}]; null: none. */
+    private String shotExtras;
+    /** The shot's own subject is the gap's point (between two): not drawn in the viewfinder. */
+    private boolean shotHide;
+    /** The sun and the moon both shown (sun and moon together). */
+    private boolean shotBoth;
+
+    private String aiWords = "";
+    private final java.util.List<String[]> aiAnswers = new java.util.ArrayList<>();
+    private String aiQuestion = "";
+    private java.util.List<String> aiOptions = new java.util.ArrayList<>();
+    private boolean aiBusy;
+    private String aiStatus = "";
+    private int aiGen;
+    private OneShot.Want aiWant;
+    private java.util.List<OneShot.Found> aiFound;
+    private java.util.List<java.util.List<OneShot.Found>> aiRuns;
+
+    private void setExtras(String json, boolean hide, boolean both) {
+        shotExtras = json;
+        shotHide = hide && json != null;
+        shotBoth = both;
+        prefs.edit().putString("shot_extras", json).putBoolean("shot_hide", shotHide).putBoolean("shot_both", both).apply();
+    }
+
+    private void clearExtras() {
+        if (shotExtras != null || shotHide || shotBoth) setExtras(null, false, false);
+    }
+
+    /** The extras' points {lat, lon, height, kind} and names. */
+    static void readExtras(String json, java.util.List<double[]> pts, java.util.List<String> names) {
+        if (json == null) return;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                pts.add(new double[]{o.getDouble("lat"), o.getDouble("lon"), o.optDouble("h", 30), o.optInt("k", 3)});
+                names.add(o.optString("n", "Subject"));
+            }
+        } catch (org.json.JSONException ignored) {
+        }
+    }
+
+    private static String extrasJson(java.util.List<OneShot.Thing> things) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            for (OneShot.Thing t : things) a.put(new org.json.JSONObject().put("n", t.name).put("lat", t.lat).put("lon", t.lon)
+                    .put("h", t.height).put("k", t.kind));
+        } catch (org.json.JSONException ignored) {
+        }
+        return a.toString();
+    }
+
+    /** Describe it: the words (typed or spoken), Find it; a question from Claude when it must ask. */
+    private void renderDescribe() {
+        sheet.setPullable(false);
+        sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
+        sheet.head.addView(Ui.text(this, "Describe the shot", 22, 700, p.text));
+        boolean asking = !aiQuestion.isEmpty() && !aiBusy;
+        if (asking) {
+            TextView q = Ui.text(this, aiQuestion, 16, 600, p.text);
+            sheet.head.addView(q, top(10));
+            for (String o : aiOptions) {
+                TextView row = Ui.text(this, o, 15, 500, p.accent);
+                row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+                row.setContentDescription(o);
+                row.setOnClickListener(v -> answerAi(o));
+                sheet.head.addView(row);
+            }
+        }
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.shape(this, p.panel, p.line, 14, false));
+        bar.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 2), 0);
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setBackground(null);
+        field.setMinLines(2);
+        field.setMaxLines(5);
+        field.setGravity(Gravity.TOP | Gravity.START);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setHint(asking ? "Or your own answer" : "The sun setting between Kingdom Centre and Al Faisaliah, any day this year");
+        Ui.ink(field, p);
+        field.setTextSize(15);
+        field.setContentDescription(asking ? "Your answer" : "The shot in your words");
+        if (!asking) field.setText(aiWords);
+        field.setEnabled(!aiBusy);
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                if (!asking) {
+                    aiWords = e.toString();
+                    prefs.edit().putString("ai_words", aiWords).apply();
+                }
+            }
+        });
+        bar.addView(field, new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.IconButton mic = new Ui.IconButton(this, p, Ui.Icon.MIC, "Speak the shot").small();
+        mic.setOnClickListener(v -> listen(asking ? "Your answer" : "Say the shot you want", heard -> {
+            if (heard == null || heard.trim().isEmpty()) return;
+            String was = field.getText().toString().trim();
+            field.setText(was.isEmpty() || asking ? heard.trim() : was + " " + heard.trim());
+            field.setSelection(field.getText().length());
+        }));
+        bar.addView(mic);
+        sheet.head.addView(bar, top(12));
+        if (aiBusy) {
+            sheet.head.addView(note(Ui.Icon.CLOCK, aiStatus.isEmpty() ? "Working it out…" : aiStatus), top(10));
+        } else if (!asking) {
+            sheet.head.addView(note(Ui.Icon.INFO, "Name the subject or two, sun or moon, the light, a lens or the days."), top(10));
+        }
+        TextView go = Ui.button(this, p, aiBusy ? "Working it out…" : asking ? "Go on" : "Find it", true);
+        go.setAlpha(aiBusy ? 0.5f : 1f);
+        go.setOnClickListener(v -> {
+            if (aiBusy) return;
+            String w = field.getText().toString().trim();
+            if (asking) {
+                if (w.isEmpty()) {
+                    say("Pick an answer, or write your own.");
+                    return;
+                }
+                answerAi(w);
+                return;
+            }
+            if (w.isEmpty()) {
+                say("Say the shot first: what, sun or moon, and how.");
+                return;
+            }
+            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                    getSystemService(INPUT_METHOD_SERVICE);
+            if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            aiWords = w;
+            aiAnswers.clear();
+            runDescribe();
+        });
+        sheet.head.addView(go, top(14));
+    }
+
+    private void answerAi(String answer) {
+        aiAnswers.add(new String[]{aiQuestion, answer});
+        aiQuestion = "";
+        aiOptions = new java.util.ArrayList<>();
+        runDescribe();
+    }
+
+    private void aiStatus(int gen, String words) {
+        runOnUiThread(() -> {
+            if (gen != aiGen || isFinishing()) return;
+            aiStatus = words;
+            if (flow.current() == Flow.DESCRIBE && frame == null) buildSheet();
+        });
+    }
+
+    /** Claude reads the words, the subjects are found on the map, then the days are worked out; on a worker thread. */
+    private void runDescribe() {
+        final int gen = ++aiGen;
+        aiBusy = true;
+        aiStatus = "Claude is reading your words";
+        buildSheet();
+        final String words = aiWords;
+        final java.util.List<String[]> answers = new java.util.ArrayList<>(aiAnswers);
+        GeoPoint c = map != null ? map.center() : null;
+        final double lat = c != null ? c.getLatitude() : 0, lon = c != null ? c.getLongitude() : 0;
+        java.util.List<Cameras.Camera> cams = Cameras.load(this);
+        final double[] lens = cams.isEmpty() ? new double[]{12, 72} : Cameras.range(cams);
+        final boolean droneNow = drone;
+        final TimeZone zone = tz;
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                long today = System.currentTimeMillis();
+                String json = OneShotClaude.ask(Covers.key(app, Covers.CLAUDE),
+                        OneShotClaude.prompt(words, lat, lon, "", lens, droneNow, today, zone, answers));
+                OneShotClaude.Answer a = OneShotClaude.parse(json, lens, today, zone, droneNow);
+                if (a.want == null) {
+                    runOnUiThread(() -> {
+                        if (gen != aiGen) return;
+                        aiBusy = false;
+                        aiQuestion = a.question;
+                        aiOptions = a.options;
+                        if (flow.current() == Flow.DESCRIBE) buildSheet();
+                    });
+                    return;
+                }
+                OneShot.Want w = a.want;
+                if (OneShotClaude.fake == null) for (OneShot.Thing t : w.things) {
+                    aiStatus(gen, "Finding " + t.name + " on the map");
+                    java.util.List<Places.Place> found = Places.searchNow(t.name, new double[]{t.lat, t.lon});
+                    if (found != null) for (Places.Place pl : found) {
+                        if (Astro.distance(pl.lat, pl.lon, t.lat, t.lon) < 3000) {   // the map's point for the same thing
+                            t.lat = pl.lat;
+                            t.lon = pl.lon;
+                            if (pl.height > 0) {
+                                t.height = pl.height;
+                                t.heightFrom = "map";
+                            }
+                            break;
+                        }
+                    }
+                    Thread.sleep(1100);                                        // Nominatim: one search a second
+                }
+                java.util.List<OneShot.Found> found = null;
+                if (w.mode != OneShot.SUBJECT) {
+                    aiStatus(gen, "Working out every day " + (w.days >= 365 ? "of the coming year" : "you named"));
+                    found = OneShot.find(w, w.from);
+                }
+                final java.util.List<OneShot.Found> f = found;
+                runOnUiThread(() -> {
+                    if (gen != aiGen || isFinishing()) return;
+                    aiBusy = false;
+                    aiStatus = "";
+                    if (flow.tool != Flow.AI || flow.current() != Flow.DESCRIBE) return;   // gone Back meanwhile
+                    aiWant = w;
+                    if (w.mode == OneShot.SUBJECT) describeToFind(w);
+                    else showFound(f);
+                });
+            } catch (Throwable e) {
+                runOnUiThread(() -> {
+                    if (gen != aiGen) return;
+                    aiBusy = false;
+                    aiStatus = "";
+                    if (flow.current() == Flow.DESCRIBE) buildSheet();
+                    say(Planner.reason(e).replace("The plan could not be made", "The shot could not be read")
+                            .replace("Claude's plan", "Claude's answer"));
+                });
+            }
+        }, "describe-it").start();
+    }
+
+    /** One subject: Find the spot's Where to stand, set as Claude read the words. */
+    private void describeToFind(OneShot.Want w) {
+        OneShot.Thing t = w.things.get(0);
+        subject = new GeoPoint(t.lat, t.lon);
+        subjectName = t.name;
+        subjectKind = t.kind;
+        subjectHeight = t.height;
+        heightFrom = "map".equals(t.heightFrom) ? H_MAP : H_KIND;
+        flow.moon = w.moon;
+        findBehind = w.behindYou ? 1 : 0;
+        findSits = w.sits == Spots.HEIGHT ? Spots.HORIZON : w.sits;
+        findLo = (float) w.lo;
+        findHi = (float) Math.max(w.hi, w.lo + 1);
+        findLight = w.light;
+        findFixed = false;
+        findLensLo = (float) w.lensLo;
+        findLensHi = (float) w.lensHi;
+        if (w.moon) findFull = 0;
+        drone = w.drone;
+        prefs.edit().putBoolean("drone", drone).apply();
+        saveFind();
+        findRuns = null;
+        findKey = "";
+        findPick = -1;
+        clearExtras();
+        flow.branch(Flow.FIND, Flow.SPOTS);
+        mapLineId = MAP_LINE;
+        saveState();
+        enterStep();
+        if (!w.said.isEmpty()) say(w.said);
+    }
+
+    private void showFound(java.util.List<OneShot.Found> found) {
+        aiFound = found;
+        aiRuns = OneShot.runs(found, tz);
+        flow.moon = aiWant.moon;
+        if (!aiRuns.isEmpty()) previewRun(aiRuns.get(0));
+        flow.go(Flow.FOUND);
+        saveState();
+        enterStep();
+    }
+
+    /** A run's first day on the map: you, the subject (or the gap) and the other subject. */
+    private void previewRun(java.util.List<OneShot.Found> run) {
+        OneShot.Found f = run.get(0);
+        you = new GeoPoint(f.youLat, f.youLon);
+        subject = new GeoPoint(f.subLat, f.subLon);
+        mode = 0;
+        OneShot.Thing first = aiWant.things.get(0);
+        if (aiWant.mode == OneShot.BETWEEN) {
+            OneShot.Thing b = aiWant.things.get(1);
+            subjectName = "Between " + first.name + " and " + b.name;
+            subjectKind = 0;
+            subjectHeight = 0.1;
+            setExtras(extrasJson(aiWant.things), true, false);
+        } else {
+            subjectName = first.name;
+            subjectKind = first.kind;
+            subjectHeight = first.height;
+            setExtras(null, false, true);
+        }
+        mapLineId = MAP_LINE;
+    }
+
+    /** A run opens Your shot at its first day, framed and with the lens it was worked out for. */
+    private void openRun(java.util.List<OneShot.Found> run) {
+        previewRun(run);
+        OneShot.Found f = run.get(0);
+        frameLens(f.focal, false);
+        setShotFraming(f.pan, Double.NaN);
+        saveState();
+        goShot(f.timeMs, true);
+    }
+
+    /** The days found: what was understood, then the runs by month; a run opens Your shot. */
+    private void renderFound() {
+        sheet.setPullable(true);
+        sheet.setHalfShare(0.5f);
+        sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        OneShot.Want w = aiWant;
+        if (w == null || aiRuns == null) {
+            sheet.head.addView(Ui.text(this, "Find it again", 22, 700, p.text));
+            TextView again = Ui.button(this, p, "Back to your words", true);
+            again.setOnClickListener(v -> { flow.go(Flow.DESCRIBE); enterStep(); });
+            sheet.head.addView(again, top(12));
+            return;
+        }
+        int days = aiFound.size();
+        sheet.head.addView(Ui.text(this, days == 0 ? "No day found" : days == 1 ? "1 day" : days + " days", 22, 700, p.text));
+        sheet.head.addView(note(Ui.Icon.INFO, w.said), top(6));
+        String what = (w.mode == OneShot.BETWEEN ? "Between " + w.things.get(0).name + " and " + w.things.get(1).name
+                : w.things.get(0).name + " · sun and moon together") + " · " + Math.round(w.lensLo) + "–" + Math.round(w.lensHi)
+                + " mm · " + (w.drone ? "drone" : "on foot");
+        sheet.head.addView(note(w.mode == OneShot.BETWEEN ? Ui.Icon.TOOL_LINE : Ui.Icon.BOTH, what), top(4));
+        if (days == 0) {
+            String why = w.mode == OneShot.BETWEEN
+                    ? "From where the " + (w.moon ? "moon" : "sun") + " is, the two stand nearly behind each other, or the gap needs you farther than "
+                    + Fmt.distance(w.maxDist()) + ". Try a wider lens, another light, or a drone."
+                    : "The moon is never up and in the frame with the " + (w.moon ? "moon" : "sun") + " here with these lenses. Try a wider lens, or higher.";
+            sheet.head.addView(note(Ui.Icon.WARNING, why).color(p.bad).size(13, 600), top(6));
+        }
+        TextView change = Ui.button(this, p, "Change it by asking", days == 0);
+        change.setOnClickListener(v -> { flow.go(Flow.DESCRIBE); enterStep(); });
+        sheet.head.addView(change, top(12));
+
+        Calendar cal = Calendar.getInstance(tz);
+        int lastMonth = -1;
+        for (java.util.List<OneShot.Found> run : aiRuns) {
+            OneShot.Found a = run.get(0), z = run.get(run.size() - 1);
+            cal.setTimeInMillis(a.timeMs);
+            int month = cal.get(Calendar.YEAR) * 12 + cal.get(Calendar.MONTH);
+            if (month != lastMonth) {
+                lastMonth = month;
+                TextView m = Ui.text(this, String.format(Locale.getDefault(), "%1$tB %1$tY", cal), 13, 600, p.muted);
+                sheet.body.addView(m, top(14));
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            String when = run.size() == 1 ? Fmt.day(this, a.timeMs, tz)
+                    : Fmt.days(this, a.timeMs, z.timeMs, tz) + " · " + run.size() + " days";
+            String side = a.rises ? (w.moon ? "Moonrise" : "Sunrise") : (w.moon ? "Moonset" : "Sunset");
+            TextView t1 = Ui.text(this, when, 16, 600, p.text);
+            TextView t2 = Ui.text(this, side + " · " + Fmt.time(this, a.timeMs, tz) + " · " + String.format(Locale.US, "%.1f°", a.alt)
+                    + " up · Distance " + Fmt.distance(a.dist) + " · " + Math.round(a.focal) + " mm"
+                    + (w.mode == OneShot.TOGETHER ? " · moon " + Math.round(a.lit * 100) + "% lit" : ""), 13.5f, 400, p.muted);
+            row.addView(t1);
+            row.addView(t2);
+            row.setClickable(true);
+            row.setContentDescription(when + ", " + side);
+            row.setOnClickListener(v -> openRun(run));
+            View rule = new View(this);
+            rule.setBackgroundColor(p.line);
+            sheet.body.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
+            sheet.body.addView(row);
+        }
+    }
+
     private void renderAsk() {
         sheet.setPullable(false);
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
         sheet.head.addView(Ui.text(this, "What do you have in mind?", 22, 700, p.text));
         String b = flow.moon ? "moon" : "sun";
         Object[][] rows = {
+                {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your words: the app finds where and when.", Flow.AI, Flow.DESCRIBE},
                 {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak, a tree: where to stand, and when.", Flow.FIND, Flow.SUBJECT},
                 {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT},
                 {Ui.Icon.TOOL_BUILD, "A picture", "Place the " + b + " in the frame yourself.", Flow.BUILD, Flow.SUBJECT},
@@ -5148,6 +5548,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case Flow.SUN: if (subject != null) renderFindSun(); break;
             case Flow.HERE: renderNow(); break;
             case Flow.ASK: renderAsk(); break;
+            case Flow.DESCRIBE: renderDescribe(); break;
+            case Flow.FOUND: renderFound(); break;
             default: break;
         }
     }
@@ -6674,6 +7076,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         subjectName = l.subjectName;              // as it was when saved (Ali, 3.3)
         subjectHeight = l.height;
         subjectKind = l.kind;
+        setExtras(l.extras, l.hide, l.both);      // 6.3
         backupYou = backupSubject = null;
         tab = 0;
         prefs.edit().putInt("mode", mode).apply();
@@ -6748,6 +7151,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         savedShotId = prefs.getString("saved_shot", null);
         originShotId = prefs.getString("origin_shot", null);
+        shotExtras = prefs.getString("shot_extras", null);   // 6.3
+        shotHide = prefs.getBoolean("shot_hide", false);
+        shotBoth = prefs.getBoolean("shot_both", false);
+        aiWords = prefs.getString("ai_words", "");
         flow.moon = prefs.getBoolean("moon", Flow.decode(prefs.getString("flow", null)).moon);
         p.setMoon(flow.moon);
         drone = prefs.getBoolean("drone", false);
@@ -7111,6 +7518,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 return;
             }
             if (flow.current() == Flow.SPOTS && subject != null) drawSpots(c, pr, k);
+            if (shotExtras != null && (flow.tool == Flow.AI || flow.current() == Flow.SHOT)) {   // 6.3: both subjects
+                java.util.List<double[]> pts = new java.util.ArrayList<>();
+                java.util.List<String> names = new java.util.ArrayList<>();
+                readExtras(shotExtras, pts, names);
+                for (int i = 0; i < pts.size(); i++) {
+                    Point e = pr.toPixels(new GeoPoint(pts.get(i)[0], pts.get(i)[1]));
+                    if (e == null) continue;
+                    dot(c, e, subjectColor(), k, false);
+                    label(c, names.get(i), e.x, e.y - 20 * k, k);
+                }
+            }
             if (flow.current() == Flow.SUN && subject != null) drawRing(c, pr, k);
             if (you == null) {
                 if (subject == null) return;

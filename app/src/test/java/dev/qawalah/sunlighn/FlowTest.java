@@ -197,4 +197,35 @@ public class FlowTest {
         f.back();
         assertEquals(Flow.ASK, f.current());
     }
+
+    @Test public void describeItIsTwoStepsThenYourShot() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        f.branch(Flow.AI, Flow.DESCRIBE);
+        assertEquals(Flow.DESCRIBE, f.current());
+        assertTrue(f.next());
+        assertEquals(Flow.FOUND, f.current());
+        assertTrue(f.next());
+        assertEquals(Flow.SHOT, f.current());
+        Flow g = Flow.decode(f.encode());
+        assertEquals(Flow.AI, g.tool);
+        assertEquals(Flow.SHOT, g.current());
+        g.back();
+        g.back();
+        assertEquals(Flow.DESCRIBE, g.current());
+        g.back();
+        assertEquals(Flow.ONE, g.tool);
+        assertEquals(Flow.ASK, g.current());
+    }
+
+    @Test public void describeItsSubjectGoesToWhereToStand() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        f.branch(Flow.AI, Flow.DESCRIBE);
+        f.branch(Flow.FIND, Flow.SPOTS);
+        assertEquals(Flow.SPOTS, f.current());
+        f.back();
+        assertEquals(Flow.AI, f.tool);
+        assertEquals(Flow.DESCRIBE, f.current());
+    }
 }

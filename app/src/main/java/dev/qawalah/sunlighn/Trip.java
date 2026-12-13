@@ -56,6 +56,9 @@ final class Trip extends FrameLayout {
         /** 4.27 (owner: "save the monument even if no spots were identified, for manual planning"): a landmark kept in a
          *  trip with no shot yet; the shot planned for it by hand takes its place (and its day in the plan) */
         boolean todo;
+        /** 6.3, Describe it: the other subjects (JSON [{n, lat, lon, h, k}]), the subject point not drawn, both bodies */
+        String extras;
+        boolean hide, both;
         /** 4.28.4: a shot made to stay in no trip (kept when its trip was deleted, or saved as new from Shots): not given one */
         transient boolean looseOnPurpose;
 
@@ -531,6 +534,9 @@ final class Trip extends FrameLayout {
                 l.city = o.has("city") ? o.optString("city", "") : null;
                 l.trip = o.has("trip") ? o.optString("trip", null) : null;
                 l.todo = o.optBoolean("todo", false);
+                l.extras = o.has("ex") ? o.optString("ex", null) : null;
+                l.hide = o.optBoolean("hide", false);
+                l.both = o.optBoolean("both", false);
                 out.add(l);
             }
         } catch (JSONException ignored) {
@@ -552,6 +558,9 @@ final class Trip extends FrameLayout {
                 if (l.city != null) o.put("city", l.city);
                 if (l.trip != null) o.put("trip", l.trip);
                 if (l.todo) o.put("todo", true);
+                if (l.extras != null) o.put("ex", l.extras);
+                if (l.hide) o.put("hide", true);
+                if (l.both) o.put("both", true);
                 a.put(o);
             }
         } catch (JSONException ignored) {
