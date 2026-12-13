@@ -243,7 +243,7 @@ public class BackStressTest {
         launch(null, null, null);
         fakePlanner("sunset");
         prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         click(find("Make the plan"));
         waitForPrefix("Save the trip · ");
         click(walk(root(), "Save the trip · ", true, false));
@@ -360,7 +360,7 @@ public class BackStressTest {
         back();
         assertTrue("Back: the book", inBook());
         goHome();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         assertTrue(inPlanner());
         assertNotNull("a new plan starts on its form", findOrNull("Make the plan"));
         assertNull("not the trip's plan", walk(root(), "Save the changes", true, false));
@@ -390,7 +390,7 @@ public class BackStressTest {
         back();
         assertTrue("then the book it was opened from", inBook() || onHome());
         goHome();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         assertNotNull("a clean form", findOrNull("Make the plan"));
         assertNull(walk(root(), "Save the changes", true, false));
     }
@@ -439,7 +439,7 @@ public class BackStressTest {
     // ---------------------------------------------------------------- Find the spot: back, change, forward
 
     private void findToSpots() throws Exception {
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -524,7 +524,7 @@ public class BackStressTest {
         plannedTrip();
         click(tab("Plan"));
         assertTrue("Plan over the book: Home", onHome());
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         View plan = walk(root(), "Plan", false, true);
         if (plan != null && plan.isShown()) {                    // the tabs step aside over the planner
             click(plan);
@@ -539,14 +539,14 @@ public class BackStressTest {
         launch(null, null, null);
         fakePlanner("sunset");
         prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         click(find("Make the plan"));
         waitForPrefix("Save the trip · ");
         back();
         assertNotNull("Back from the plan: the form", findOrNull("Make the plan"));
         back();
         assertTrue("Back from the form: Home", onHome());
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         assertNotNull(findOrNull("Make the plan"));
         assertEquals("nothing saved", 0, Trip.loadLines(act).size());
         back();
@@ -735,7 +735,7 @@ public class BackStressTest {
     /** Leaving the app mid-tool (Home key, another app) and coming back, or the process killed: the same step. */
     @Test public void leaveAndComeBackMidTool() throws Exception {
         launch(null, null, null);
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -763,7 +763,7 @@ public class BackStressTest {
             return Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"ideas\":[" + String.format(IDEA, "sunset") + "]}", r.bodies);
         };
         prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         click(find("Make the plan"));
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500));
         act.onBackPressed();

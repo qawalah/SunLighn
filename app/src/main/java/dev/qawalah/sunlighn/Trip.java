@@ -899,7 +899,7 @@ final class Trip extends FrameLayout {
     private void renderShelf() {
         Context c = getContext();
         if (trips.isEmpty()) {
-            note("No trip yet. Make one, or let the AI planner make one.");
+            note("No trip yet. Make one, or let the Trip planner make one.");
         }
         List<TripDef> order = new ArrayList<>(trips);
         order.sort((a, b) -> Long.compare(a.start, b.start));
@@ -1010,9 +1010,9 @@ final class Trip extends FrameLayout {
         bookHead(mine, n);
         // Re-plan: the AI planner again, on this trip's city and days; saving replaces the trip's shots
         String city = tripCity(mine);
-        TextView replan = Ui.button(c, p, n == 0 ? "Plan it with the AI planner" : "Change the plan", false);
-        replan.setContentDescription(n == 0 ? "Plan this trip with the AI planner"
-                : "Change the plan: the AI planner on this trip's days; saving replaces its shots");
+        TextView replan = Ui.button(c, p, n == 0 ? "Plan it with the Trip planner" : "Change the plan", false);
+        replan.setContentDescription(n == 0 ? "Plan this trip with the Trip planner"
+                : "Change the plan: the Trip planner on this trip's days; saving replaces its shots");
         replan.setOnClickListener(v -> host.replan(cur, city));
         body.addView(replan, rowParams());
 

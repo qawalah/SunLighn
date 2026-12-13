@@ -94,7 +94,7 @@ public class LandscapeTest {
         // 5.1.1 (owner: "remove the 3rd pane"): one page beside the rail, the masthead over two columns
         shot("L01-home");
         org.junit.Assert.assertNull("no room for Today on a phone on its side", ofType(root(), TodayPanel.class));
-        View name = find("SunWhere"), planner = byDescription("AI planner"), street = byDescription("Plan one shot");
+        View name = find("SunWhere"), planner = byDescription("Trip planner"), street = byDescription("Shot planner");
         int[] a = at(name), b = at(planner), s = at(street);
         assertTrue("the masthead over the contents", b[1] > a[1] + name.getHeight());
         assertTrue("Plan one shot in a column beside the AI planner", s[0] > b[0] + Ui.dp(act, 200));
@@ -126,7 +126,7 @@ public class LandscapeTest {
         idle();
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     @Test public void yourShotAndTheViewfinder() throws Exception {
@@ -200,7 +200,7 @@ public class LandscapeTest {
         click(byDescription("Saved"));
         shot("L09-saved");
         click(byDescription("Plan"));
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         PlannerScreen ps = (PlannerScreen) ofType(root(), PlannerScreen.class);
         assertTrue("the planner's column is no wider than a page",
                 ps.getWidth() - ps.getPaddingLeft() - ps.getPaddingRight() <= max);

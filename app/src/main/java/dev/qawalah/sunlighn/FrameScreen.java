@@ -117,6 +117,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private double focal;
     private boolean portrait;
     private double manualPitch = Double.NaN;
+    /** 6.4: the body's height the picture was aimed at; kept while the time moves (owner: no tilting after it) */
+    private double aimBody = Double.NaN;
     private long pathCenter = Long.MIN_VALUE, marksCenter = Long.MIN_VALUE;
     private final double[] sunAz = new double[N], sunAlt = new double[N], moonAz = new double[N], moonAlt = new double[N];
     private final String[] labels = new String[N];
@@ -726,6 +728,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** Double tap: aimed at the subject again, centred, at the usual tilt (the framing goes). */
     void aimAgain() {
         manualPitch = Double.NaN;
+        aimBody = Double.NaN;
         line.panDeg = 0;
         line.pitch = Double.NaN;
         if (live) setLive(false);
@@ -743,7 +746,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void jump(long ms) {
         cursorMs = ms;
         if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
-        manualPitch = Double.NaN;
         update();
         host.frameTime(ms);
     }
@@ -788,8 +790,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             az = subjectAz() + line.panDeg;                 // framed in Build the shot: the same picture (3.3)
             double b = line.mode == 0 ? (line.moon ? m[1] : s[1]) : -1;   // the shot's body; behind you: nothing to aim at
             double top = FrameMath.topAngle(line.height, distance(), rise());
+            if (Double.isNaN(aimBody)) aimBody = b;      // aimed once; a moving body is pointed to, not followed
             pitch = !Double.isNaN(manualPitch) ? manualPitch : !Double.isNaN(line.pitch) ? line.pitch
-                    : FrameMath.aimPitch(fovV, Math.max(b, top));
+                    : FrameMath.aimPitch(fovV, Math.max(aimBody, top));
         }
         view.setLens(focal, portrait);
         view.setAim(az, pitch, live);
@@ -1613,7 +1616,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         on.setContentDescription("The day after");
         on.setOnClickListener(v -> { play(0); shiftDays(1); });
         row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
-        playDays = playKey(c, row, Ui.Icon.PLAY_DAYS, "Play the days");
+        playDays = playKey(c, row, Ui.Icon.PLAY_DAYS, "Fast forward");
         playDays.setOnClickListener(v -> play(playing == 2 ? 0 : 2));
         return row;
     }
@@ -1621,10 +1624,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     // ---- 6.2 (owner: "a method to fast forward time and days, like a play button") ----
 
     private Ui.IconButton playHours, playDays;
-    /** 0 still, 1 the hours run (an hour a second), 2 the days run (a day every quarter second, the time of day kept). */
+    /** 0 still, 1 the hours run (an hour a second), 2 fast forward (6.4: a day a second, the time running through it). */
     private int playing;
     private boolean ticking;
-    static final long HOUR_TICK_MS = 40, DAY_TICK_MS = 250;
+    static final long HOUR_TICK_MS = 40, DAY_TICK_MS = 40;
+    /** how far each tick moves: an hour a second, or a day a second (owner, 6.4: "not skip days but fast forward") */
+    static final long HOUR_STEP = 3_600_000L * HOUR_TICK_MS / 1000, DAY_STEP = 86_400_000L * DAY_TICK_MS / 1000;
 
     private Ui.IconButton playKey(Context c, LinearLayout row, Ui.Icon icon, String what) {
         Ui.IconButton b = new Ui.IconButton(c, p, icon, what).size(44);
@@ -1637,14 +1642,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (playing == 0 || getParent() == null) return;
-            long next;
-            if (playing == 1) next = cursorMs + 3_600_000L * HOUR_TICK_MS / 1000;
-            else {
-                java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
-                cal.setTimeInMillis(cursorMs);
-                cal.add(java.util.Calendar.DAY_OF_MONTH, 1);
-                next = cal.getTimeInMillis();
-            }
+            long next = cursorMs + (playing == 1 ? HOUR_STEP : DAY_STEP);
             ticking = true;
             if (Fmt.midnight(next, line.tz) != Fmt.midnight(cursorMs, line.tz)) setDay(next); else jump(next);
             ticking = false;
@@ -1661,7 +1659,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             playHours.setContentDescription(how == 1 ? "Stop the hours" : "Play the hours");
             playHours.tint(how == 1 ? (line.moon ? 0xFFAE9FFF : 0xFFF7A33A) : TEXT);
             playDays.setIcon(how == 2 ? Ui.Icon.PAUSE : Ui.Icon.PLAY_DAYS);
-            playDays.setContentDescription(how == 2 ? "Stop the days" : "Play the days");
+            playDays.setContentDescription(how == 2 ? "Stop fast forward" : "Fast forward");
             playDays.tint(how == 2 ? (line.moon ? 0xFFAE9FFF : 0xFFF7A33A) : TEXT);
         }
         if (how != 0) postDelayed(tick, how == 1 ? HOUR_TICK_MS : DAY_TICK_MS);

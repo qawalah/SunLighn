@@ -41,7 +41,7 @@ sun path to read, which is the point: PhotoPills does the latter. Rebuilt as 2.0
 `AUDIT-2026-11-14.md`, and as 3.0.0 around Home and three tools (`docs/superpowers/specs/2026-11-15-three-tools-design.md`;
 read it before changing screens); two tools since 3.6.0 (Where to stand folded into Build the shot); three tools and
 Now since 3.24.0 (owner, 2026-11-22: each tool starts from something else); **one path since 6.0.0** (owner, 2026-12-12:
-"four modes and search are confusing, make it a linear process"): Home offers the AI planner and **Plan one shot** (since 6.3 its first answer is **Describe it**: the shot in words, `OneShot.java`, `OneShotClaude.java`)
+"four modes and search are confusing, make it a linear process"): Home offers the **Trip planner** (was AI planner) and the **Shot planner** (was Plan one shot, 6.4) (since 6.3 its first answer is **Describe it**: the shot in words, `OneShot.java`, `OneShotClaude.java`)
 (Find the spot's steps); Line up a street and Build the shot are branches taken on that path
 (`docs/superpowers/specs/2026-12-12-one-path-design.md`).
 
@@ -285,12 +285,12 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Home (the Plan tab) | (6.0) the AI planner or Plan one shot (two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
+| Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| Plan one shot's question (6.1) | Describe it (6.3), A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
+| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
-| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ the days, 6.2), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
+| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
@@ -386,6 +386,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.4.0: **Trip planner** = Home's first card and its screen (was AI planner); **Shot planner** = Home's second card
+and its path (was Plan one shot); **Fast forward** = the ▶▶ key of the viewfinder's day row (was Play the days).
 Added in 6.3.0: **Describe it** = Plan one shot's first answer and its step (the shot in words); **Find it** = its key;
 **The days** = its second step (the runs found).
 Added in 6.2.0: **Play the hours** / **Play the days** = the two play keys of Where I'll stand's day row.
@@ -825,6 +827,26 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.4.0 (2026-12-13)
+Owner: "Do the rest, and make seek not skip days but fast forwards, make the map show the two subjects, make the home trip
+planner and shot planner, I don't want the viewfinder keeps tilting up when the moon or sun are out of frame but only indicate
+where the sun/moon is". Claude's calls (not yet confirmed):
+- **The rest of 6.3**: on foot, Describe it's between and together days are kept only when the spot is on land, not inside a
+  building, and no building hides most of either subject (`MainActivity.onLand`, `spotClear`; each ~11 m checked once, at
+  most 240 checks); The days says how many were left out. Your shot's still picture draws the other subject (and both bodies).
+  A shared link or `.sunwhere` file carries the other subjects, the hidden gap and both bodies (`ShotLink`, three fields after
+  the 14 older apps read; such a shot reopens as Build the shot's).
+- **Fast forward** (was Play the days): ▶▶ runs the time on without skipping, a day a second (an hour each 40 ms tick); ▶
+  still plays the hours, an hour a second.
+- **The map shows both subjects**: The days fits the map to you, the line and both subjects (it was not fitted at all), the
+  other subjects drawn as subjects on top, the gap's point a small cross, not a pin.
+- **Home's two cards are Trip planner and Shot planner** (`Flow.toolName`; the words through the app follow).
+- **The viewfinder no longer tilts after the body**: it is aimed once, at the body's height when it opens (or Aim again's
+  double tap), and keeps that tilt while the time moves (play, fast forward, the scale, the band); a body out of the picture
+  is pointed to by the words that say where it is (4.16). Before, every change of time aimed again at the body.
+- Not tested on the computer: Maven Central still refused this session (429); the app and tests compile, `OneShotTest` and
+  `FlowTest` ran with plain JUnit.
+
 ## Decisions for 6.3.0 (2026-12-13)
 Owner: "I want an a.i. single shot mode, that can take my desired options as described only, no buttons to choose, and finds
 everything; my difficult use case is to find a spot to show the sun between two known subjects, and to be flexible enough to
@@ -851,7 +873,7 @@ show me when I can shoot the moon and sun together along with my subject". Desig
   goes back to the words, kept.
 - **The viewfinder draws the other subject** (`FrameView.setExtras`) and, for between, not the gap's point; saved shots keep
   them (`Trip.Line.extras`, `hide`, `both`) and reopen as Build the shot's.
-- Not done: the spots of between and together are not checked for water or buildings; Your shot's small picture draws one
+- Not done (done in 6.4): the spots of between and together are not checked for water or buildings; Your shot's small picture draws one
   subject; a shared link or file drops the second subject.
 - Not tested on the computer: Maven Central still refused this session (429); `OneShotTest` and `FlowTest` ran with plain
   JUnit; `OneShotParseTest` and `ToolsTest.describeItFindsTheGap` compile but did not run.

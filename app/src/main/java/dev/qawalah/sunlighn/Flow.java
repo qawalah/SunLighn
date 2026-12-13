@@ -33,8 +33,8 @@ final class Flow {
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
             "What do you have in mind?", "Describe it", "The days"};
-    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "AI planner",
-            "Plan one shot", "Where I'll stand", "Describe it"};
+    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "Trip planner",
+            "Shot planner", "Where I'll stand", "Describe it"};
 
     int tool = HOME;
     boolean moon;

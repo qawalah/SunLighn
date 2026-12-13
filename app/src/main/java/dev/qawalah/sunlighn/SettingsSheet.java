@@ -278,7 +278,7 @@ final class SettingsSheet extends FrameLayout {
 
         // ---- Weather (4.22) ----
         card("Weather");
-        named("Forecast", "The sky at each planned shot's hour, in the AI planner and the trip: clouds low and high, the "
+        named("Forecast", "The sky at each planned shot's hour, in the Trip planner and the trip: clouds low and high, the "
                 + "chance of rain, the temperature; green when it helps, red when it may spoil the shot. Up to 16 days ahead, "
                 + "fetched again every hour. From Open-Meteo, free, no key.",
                 Ui.segmented(c, p, new String[]{"Show", "Hide"}, Weather.on(c) ? 0 : 1, i -> {
@@ -303,7 +303,7 @@ final class SettingsSheet extends FrameLayout {
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
         key.setContentDescription(has ? "Change the Anthropic key" : "Enter the Anthropic key");
         key.setOnClickListener(v -> Covers.askKey(c, p, this::build, false));
-        row(key, "Your own key (optional)", "Without a key, the AI planner and City covers ask Claude through SunWhere's "
+        row(key, "Your own key (optional)", "Without a key, the Trip planner and City covers ask Claude through SunWhere's "
                 + "server, a few times a day. Your own Anthropic API key has no such limit: it is kept only on this phone, "
                 + "sent only to Anthropic, and spends a little of its credit (not a chat plan).");
         if (has) {

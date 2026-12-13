@@ -147,7 +147,7 @@ public class Sweep324Test {
     /** Find the spot: Back, a restart and process death at every step; double taps on Next, Stand here and Change. */
     @Test public void findBackRestartDoubleTapAtEveryStep() throws Exception {
         launch(null, null, null);
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         assertStep("Step 1 of 4");
         recreate();

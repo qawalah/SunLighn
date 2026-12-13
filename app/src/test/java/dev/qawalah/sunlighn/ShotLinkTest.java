@@ -43,6 +43,20 @@ public class ShotLinkTest {
         assertTrue(b.named);
     }
 
+    /** 6.4: Describe it's second subject, the hidden gap and both bodies travel with the link */
+    @Test public void theOtherSubjectTravels() {
+        Trip.Line a = shot();
+        a.extras = "[{\"n\":\"Al Faisaliah\",\"lat\":24.69,\"lon\":46.685,\"h\":267,\"k\":4}]";
+        a.hide = true;
+        Trip.Line b = ShotLink.decode(ShotLink.encode(a));
+        assertNotNull(b);
+        assertTrue(b.extras.contains("Al Faisaliah"));
+        assertTrue(b.hide);
+        assertFalse(b.both);
+        assertEquals(Flow.BUILD, b.tool);
+        assertNull(ShotLink.decode(ShotLink.encode(shot())).extras);
+    }
+
     @Test public void noTiltAndNoNameSurvive() {
         Trip.Line a = new Trip.Line("x", "", 26.3, 50.2, 26.31, 50.21, 1);
         a.pitch = Double.NaN;

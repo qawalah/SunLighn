@@ -306,7 +306,7 @@ final class Covers {
                 .setTitle("Your Anthropic API key")
                 .setMessage(covers ? "Claude draws a cover for each city in Saved. The key is kept only on this phone and sent only "
                         + "to Anthropic. Each new city spends about 2 US cents of the key's credit (not a chat plan)."
-                        : "The AI planner asks Claude for the places. The key is kept only on this phone and sent only to "
+                        : "The Trip planner asks Claude for the places. The key is kept only on this phone and sent only to "
                         + "Anthropic. Each plan spends a little of the key's credit (not a chat plan).")
                 .setView(wrap)
                 .setPositiveButton("Save", (d, w) -> {

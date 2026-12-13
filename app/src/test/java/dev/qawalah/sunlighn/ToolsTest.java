@@ -80,7 +80,7 @@ public class ToolsTest {
             // with Continue showing: the fullest Home
             open(prefs().putInt("design", d).putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                     .putString("subject_name", "Big Ben").putString("flow", "1,0,1"));
-            View plan = byDescription("AI planner"), find = byDescription("Plan one shot");
+            View plan = byDescription("Trip planner"), find = byDescription("Shot planner");
             View now = describedFrom("Continue");
             int[] at = new int[2];
             int last = 0;
@@ -105,7 +105,7 @@ public class ToolsTest {
      */
     @Test public void planOneShotAsksFirst() throws Exception {
         open(prefs());
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         assertEquals("Step What do you have in mind?", describedFrom("Step ").getContentDescription().toString());
         for (String a : new String[]{"A subject", "A street", "A picture", "Where I'll stand"}) assertNotNull(a, byDescription(a));
         shot("43-path-question");
@@ -129,20 +129,20 @@ public class ToolsTest {
         String day = ((TextView) byDescription("Pick a day of the year")).getText().toString();
         click(byDescription("The day after"));
         assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
-        // 6.2: play the days; the key turns to Stop, a second press stops
+        // 6.4: fast forward runs the time through the days (a day a second); a second press stops
         String before = ((TextView) byDescription("Pick a day of the year")).getText().toString();
-        click(byDescription("Play the days"));
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        click(byDescription("Fast forward"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue("the days ran", !before.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
-        click(byDescription("Stop the days"));
-        assertNotNull(byDescription("Play the days"));
+        click(byDescription("Stop fast forward"));
+        assertNotNull(byDescription("Fast forward"));
         shot("43b-path-stand");
         back();
         assertNull(ofType(root(), FrameScreen.class));
         back();
         assertNotNull("back on the question", byDescription("Where I'll stand"));
         back();
-        assertNotNull("Home", byDescription("Plan one shot"));
+        assertNotNull("Home", byDescription("Shot planner"));
     }
 
     /** Line up a street asks for a line: the far end, then where you stand; When has only the Sun height slider. */
@@ -183,7 +183,7 @@ public class ToolsTest {
         assertEquals("Step 2 of 4 · Where you stand", describedFrom("Step ").getContentDescription().toString());
         back();
         back();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     /**
@@ -192,7 +192,7 @@ public class ToolsTest {
      */
     @Test public void findTheSpot() throws Exception {
         open(prefs());
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
@@ -281,7 +281,7 @@ public class ToolsTest {
         assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
         back();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     /** A height the sun never reaches says so, and offers what works. */
@@ -324,7 +324,7 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_map", false));
         back();                                                    // Home
         // the second mode: a tip of its own, no guide over the map
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         assertNull(ofType(root(), Tutorial.class));
@@ -349,7 +349,7 @@ public class ToolsTest {
     /** The first time Find the spot starts, its guide; Back closes it; the three dots bring it back. */
     @Test public void findTheSpotGuide() throws Exception {
         open(prefs().putBoolean("guide_find", false));
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         // 5.0: a tip in the bar, and How it works opens the guide
@@ -407,7 +407,7 @@ public class ToolsTest {
                 + "\"height_high\":5,\"lens_low_mm\":14,\"lens_high_mm\":200,\"from\":\"\",\"days\":60,\"drone\":false}";
         try {
             open(prefs());
-            click(byDescription("Plan one shot"));
+            click(byDescription("Shot planner"));
             click(byDescription("Describe it"));
             assertEquals("Step 1 of 3 · Describe it", describedFrom("Step ").getContentDescription().toString());
             ((android.widget.EditText) byDescription("The shot in your words")).setText("The sun setting between the two towers");

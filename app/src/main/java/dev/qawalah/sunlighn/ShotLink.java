@@ -32,7 +32,9 @@ final class ShotLink {
     static String encode(Trip.Line l) {
         String text = String.join("|", VERSION, enc(l.name), num(l.youLat), num(l.youLon), num(l.subLat), num(l.subLon),
                 String.valueOf(l.mode), num(l.height), String.valueOf(l.kind), String.valueOf(l.timeMs), l.moon ? "1" : "0",
-                enc(l.subjectName), num(l.panDeg), Double.isNaN(l.pitch) ? "" : num(l.pitch));
+                enc(l.subjectName), num(l.panDeg), Double.isNaN(l.pitch) ? "" : num(l.pitch),
+                // 6.4: Describe it's other subjects (JSON), the gap's point unseen, both bodies; older apps read the first 14
+                enc(l.extras), l.hide ? "1" : "0", l.both ? "1" : "0");
         byte[] in = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Deflater d = new Deflater(9, true);
         d.setInput(in);
@@ -57,7 +59,7 @@ final class ShotLink {
                 int n = inf.inflate(buf);
                 if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break;
                 out.write(buf, 0, n);
-                if (out.size() > 4096) return null;            // not a shot
+                if (out.size() > 8192) return null;            // not a shot
             }
             inf.end();
             String[] f = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).split("\\|", -1);
@@ -75,6 +77,19 @@ final class ShotLink {
             l.panDeg = Double.parseDouble(f[12]);
             l.pitch = f[13].isEmpty() ? Double.NaN : Double.parseDouble(f[13]);
             l.named = !name.isEmpty();
+            if (f.length >= 17) {
+                String ex = dec(f[14]);
+                if (!ex.isEmpty()) {
+                    try {
+                        new org.json.JSONArray(ex);
+                        l.extras = ex;
+                    } catch (org.json.JSONException ignored) {
+                    }
+                }
+                l.hide = l.extras != null && f[15].equals("1");
+                l.both = f[16].equals("1");
+                if (l.extras != null || l.both) l.tool = Flow.BUILD;   // as Describe it saves them
+            }
             return l;
         } catch (IllegalArgumentException | DataFormatException | java.io.UnsupportedEncodingException e) {
             return null;                                    // includes NumberFormatException

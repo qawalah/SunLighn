@@ -156,7 +156,7 @@ public class ScreensTest {
         idle();
         click(tab("Trip"));
         idle();
-        assertNotNull("a phone with no trip shows none", find("No trip yet. Make one, or let the AI planner make one."));
+        assertNotNull("a phone with no trip shows none", find("No trip yet. Make one, or let the Trip planner make one."));
         assertTrue("no trip was made by itself", Trip.loadTrips(app).isEmpty());
         act.onBackPressed();
         idle();
@@ -234,7 +234,7 @@ public class ScreensTest {
     /** 5.29 (phone audit of 5.26, 1): a tip in the bar never lies over the search's results. */
     @Test public void searchHidesTheTip() throws Exception {
         fresh(null, null, null);
-        click(byDescription("Plan one shot"));
+        click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class);
@@ -403,8 +403,8 @@ public class ScreensTest {
 
     @Test public void opensOnHome() throws Exception {
         fresh(null, null, null);
-        assertNotNull(byDescription("AI planner"));
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Trip planner"));
+        assertNotNull(byDescription("Shot planner"));
         assertNull("6.0: no ask box on Home", firstField(root()));
         assertNull("6.0: the street is a branch, not a card", walk(root(), "Line up a street", false, true));
         assertNull(findOrNull("Continue"));
@@ -421,7 +421,7 @@ public class ScreensTest {
         shot("01c-home-slid");
         for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown()) v.scrollTo(0, 0);
         idle();
-        assertTrue("the cards have a size", byDescription("Plan one shot").getHeight() > 0);
+        assertTrue("the cards have a size", byDescription("Shot planner").getHeight() > 0);
         boolean night = act.palette().night;
         int design = act.palette().design;   // 3.7: the design's own sun and moon
         assertEquals("the sun's accent is amber", Ui.accentColor(Ui.ACCENT_FOLLOW, false, night, design), act.palette().accent);
@@ -447,7 +447,7 @@ public class ScreensTest {
     @Test public void toolCardsAreRowsAndFit() throws Exception {
         goHome();
         assertNotNull(describedFrom("Continue"));
-        for (String tool : new String[]{"AI planner", "Plan one shot"}) {     // 6.0: two ways in
+        for (String tool : new String[]{"Trip planner", "Shot planner"}) {     // 6.0: two ways in
             android.widget.LinearLayout card = (android.widget.LinearLayout) byDescription(tool);
             assertEquals(tool, android.widget.LinearLayout.HORIZONTAL, card.getOrientation());
             ViewGroup words = (ViewGroup) card.getChildAt(0);
@@ -458,7 +458,7 @@ public class ScreensTest {
             assertTrue(tool + ": an icon", glyph instanceof android.widget.ImageView);
         }
         int[] at = new int[2];
-        View last = byDescription("Plan one shot");
+        View last = byDescription("Shot planner");
         last.getLocationInWindow(at);
         assertTrue("Plan one shot ends on screen: " + (at[1] + last.getHeight()), at[1] + last.getHeight() <= 2340);
         View cont = describedFrom("Continue");
@@ -651,7 +651,7 @@ public class ScreensTest {
         assertTrue(prefs().contains("subject_lat"));
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
         act.onBackPressed();
         idle();
         assertTrue(act.isFinishing());
@@ -1272,12 +1272,12 @@ public class ScreensTest {
         shot("50e-tabs-now");
         click(byDescription("Plan"));
         idle();
-        assertNotNull("Plan is Home", byDescription("Plan one shot"));
+        assertNotNull("Plan is Home", byDescription("Shot planner"));
         click(byDescription("Saved"));
         idle();
         act.onBackPressed();                                   // Back from a tab over Home: Home
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
         startTool(Flow.LINE);               // inside a tool the tabs step aside
         idle();
         View plan = walk(root(), "Plan", false, true);
@@ -1315,7 +1315,7 @@ public class ScreensTest {
     @Test public void plannerCamerasDialogAndSeveral() throws Exception {
         fresh(null, null, null);
         goHome();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         waitFor("Make the plan");
         click(find("Add a camera"));
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
@@ -1351,7 +1351,7 @@ public class ScreensTest {
         Cameras.chooseSet(act, java.util.Arrays.asList(0));
         act.onBackPressed();
         idle();
-        click(byDescription("AI planner"));
+        click(byDescription("Trip planner"));
         waitFor("Make the plan");
         click(byDescription("A7C, left out. Press to take it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
@@ -1386,7 +1386,7 @@ public class ScreensTest {
         shot("55-settings-bottom");
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     /** 5.31.1 (owner, Now): with the "Pull up" line showing, no empty band lies between the body and it (the chart hid). */
@@ -1515,7 +1515,7 @@ public class ScreensTest {
             prefs().edit().putString("plan_city", "London").putInt("plan_days", 14).apply();
             goHome();
             shot("40-home-planner");
-            click(byDescription("AI planner"));
+            click(byDescription("Trip planner"));
             waitFor("Make the plan");
             shot("41-planner-form");
             // 4.5: voice typing: the phone's own voice screen answers, the words go in the field, read-aloud comes on
@@ -1567,8 +1567,8 @@ public class ScreensTest {
             assertNotNull(find("Make the plan"));
             act.onBackPressed();                                  // the form: out to Home
             idle();
-            assertNotNull(byDescription("AI planner"));
-            click(byDescription("AI planner"));
+            assertNotNull(byDescription("Trip planner"));
+            click(byDescription("Trip planner"));
             click(find("Make the plan"));
             waitFor("Go on");
             click(find("Go on"));
@@ -1616,7 +1616,7 @@ public class ScreensTest {
         try {
             prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
             goHome();
-            click(byDescription("AI planner"));
+            click(byDescription("Trip planner"));
             click(find("Make the plan"));
             waitForPrefix("Save the trip · ");
             // one answer card: the plan's card says the shot in Fmt.shotLine's words
@@ -1679,7 +1679,7 @@ public class ScreensTest {
         try {
             prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).apply();
             goHome();
-            click(byDescription("AI planner"));
+            click(byDescription("Trip planner"));
             click(find("Make the plan"));
             waitForPrefix("Save the trip · ");
             click(walk(root(), "Save the trip · ", true, false));
@@ -1777,7 +1777,7 @@ public class ScreensTest {
         shot("51c-trip-shelf");
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     /**
@@ -2171,7 +2171,7 @@ public class ScreensTest {
         assertNotNull(describedFrom("Open Shot 1"));
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));    // and from Saved, Home
+        assertNotNull(byDescription("Shot planner"));    // and from Saved, Home
     }
 
     /** The viewfinder: Move shows the joystick to walk where you stand; Back closes it first; Save saves the shot. */
@@ -2329,7 +2329,7 @@ public class ScreensTest {
         // Back closes Saved (back on Home), then leaves the app.
         act.onBackPressed();
         idle();
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
         assertFalse(act.isFinishing());
         act.onBackPressed();
         assertTrue(act.isFinishing());
@@ -3236,7 +3236,7 @@ public class ScreensTest {
         assertNull("Home is not drawn under Settings", walk(root(), "Build the shot", false, true));
         act.onBackPressed();
         idle();
-        assertTrue("Home again", byDescription("Plan one shot").isShown());
+        assertTrue("Home again", byDescription("Shot planner").isShown());
         click(byDescription("Now, the light where you are"));
         waitFor("Look through the camera");
         assertTrue("the map on Now", mapView.isShown());
@@ -3247,7 +3247,7 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
         }
-        assertNotNull(byDescription("Plan one shot"));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     private SharedPreferences prefs() {

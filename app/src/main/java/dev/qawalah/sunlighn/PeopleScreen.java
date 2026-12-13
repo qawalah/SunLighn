@@ -435,7 +435,7 @@ final class PeopleScreen extends FrameLayout {
             t.setOnClickListener(v -> CameraDialog.show(c, p, idx, host::say, this::render));
             tiles.addView(t, gearParams(i));
         }
-        LinearLayout add = gearTile(Ui.Icon.PLUS, "Add a camera", cams.isEmpty() ? "The AI planner plans for it" : "Phone or camera", true);
+        LinearLayout add = gearTile(Ui.Icon.PLUS, "Add a camera", cams.isEmpty() ? "The Trip planner plans for it" : "Phone or camera", true);
         add.setContentDescription("Add a camera");
         add.setOnClickListener(v -> CameraDialog.show(c, p, -1, host::say, this::render));
         tiles.addView(add, gearParams(cams.size()));

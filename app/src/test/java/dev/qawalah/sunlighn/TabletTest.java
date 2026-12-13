@@ -117,7 +117,7 @@ public class TabletTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi") public void aTabletOnItsSideKeepsItsMeasure() throws Exception {
         open(true);
         assertTrue(Ui.sideways(act));
-        View planner = byDescription("AI planner"), build = byDescription("Plan one shot");
+        View planner = byDescription("Trip planner"), build = byDescription("Shot planner");
         int span = at(build)[0] + build.getWidth() - at(planner)[0];
         assertTrue("Home no wider than its page: " + span, span <= Ui.dp(act, HomeScreen.WIDE_MAX_DP));
         int left = at(planner)[0] - Ui.dp(act, TabBar.RAIL_DP);

@@ -1880,7 +1880,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (you == null || subject == null) return;
         int st = flow.current();
         if (st == Flow.WHEN && tab == 1) map.view().post(() -> map.animateTo(you, Double.NaN));   // the day's path is round you
-        else if (st == Flow.WHEN || st == Flow.SHOT) map.view().post(() -> fit(you, subject));
+        else if (st == Flow.WHEN || st == Flow.SHOT || st == Flow.FOUND) map.view().post(() -> fit(you, subject));
     }
 
     private void fit(GeoPoint a, GeoPoint b) {
@@ -1900,6 +1900,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         double minLat = Math.min(a.getLatitude(), b.getLatitude()), maxLat = Math.max(a.getLatitude(), b.getLatitude());
         double minLon = Math.min(a.getLongitude(), b.getLongitude()), maxLon = Math.max(a.getLongitude(), b.getLongitude());
+        if (extrasShown()) {                      // 6.4 (owner): both subjects in sight, not only the line
+            java.util.List<double[]> pts = new java.util.ArrayList<>();
+            readExtras(shotExtras, pts, new java.util.ArrayList<>());
+            for (double[] q : pts) {
+                if (Math.abs(q[1] - a.getLongitude()) > 180) continue;
+                minLat = Math.min(minLat, q[0]); maxLat = Math.max(maxLat, q[0]);
+                minLon = Math.min(minLon, q[1]); maxLon = Math.max(maxLon, q[1]);
+            }
+        }
         double span = Math.max(Math.max(maxLat - minLat, (maxLon - minLon) * Math.cos(Math.toRadians(minLat))), 0.0008);
         // The map ends above the sheet (3.8), so only a little room to the south; more to the north clears the bar.
         map.fit(maxLat + span * 0.55, maxLon + span * 0.25, minLat - span * 0.3, minLon - span * 0.25, Ui.dp(this, 40));
@@ -4309,6 +4318,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double pitch = !Double.isNaN(shotPitch) ? shotPitch : FrameMath.aimPitch(FrameMath.fovV(focal, portrait),
                 Math.max(body, FrameMath.topAngle(height, dist, rise)));
         v.setAim(az + shotPan, pitch, false);
+        if (shotExtras != null) {                // 6.4 (the rest of 6.3): the other subject in the picture too
+            java.util.List<double[]> pts = new java.util.ArrayList<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            readExtras(shotExtras, pts, names);
+            double[][] ex = new double[pts.size()][];
+            for (int i = 0; i < ex.length; i++) {
+                double[] e = pts.get(i);
+                ex[i] = new double[]{Astro.bearing(yLat, yLon, e[0], e[1]), Math.max(1, Astro.distance(yLat, yLon, e[0], e[1])),
+                        e[2], e[3], Heights.rise(this, yLat, yLon, e[0], e[1])};
+            }
+            v.setExtras(ex, names.toArray(new String[0]), shotHide);
+        }
+        if (shotBoth) v.setShowing(-1);
         return v;
     }
 
@@ -5105,6 +5127,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** The other subjects of the shot shown, as JSON [{n, lat, lon, h, k}]; null: none. */
     private String shotExtras;
+    /** 6.4: days left out of Describe it's answer because their spot is on water, in a building or behind one */
+    private int aiLeftOut;
+
+    /** 6.4: the other subjects show on the map on Describe it's steps and on Your shot */
+    private boolean extrasShown() {
+        return shotExtras != null && (flow.tool == Flow.AI || flow.current() == Flow.SHOT);
+    }
     /** The shot's own subject is the gap's point (between two): not drawn in the viewfinder. */
     private boolean shotHide;
     /** The sun and the moon both shown (sun and moon together). */
@@ -5261,6 +5290,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void runDescribe() {
         final int gen = ++aiGen;
         aiBusy = true;
+        aiLeftOut = 0;
         aiStatus = "Claude is reading your words";
         buildSheet();
         final String words = aiWords;
@@ -5309,6 +5339,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 if (w.mode != OneShot.SUBJECT) {
                     aiStatus(gen, "Working out every day " + (w.days >= 365 ? "of the coming year" : "you named"));
                     found = OneShot.find(w, w.from);
+                    if (!w.drone && OneShotClaude.fake == null) found = onLand(gen, w, found);
                 }
                 final java.util.List<OneShot.Found> f = found;
                 runOnUiThread(() -> {
@@ -5331,6 +5362,50 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 });
             }
         }, "describe-it").start();
+    }
+
+    /**
+     * 6.4 (the rest of 6.3): on foot, a day is kept only when its spot is on land, not inside a building, and no building
+     * hides most of either subject from it (with the buildings counted). The spots of days in a row are a few metres
+     * apart, so each ~11 m is checked once; at most 240 checks, the rest kept as they are. Off the main thread.
+     */
+    private java.util.List<OneShot.Found> onLand(int gen, OneShot.Want w, java.util.List<OneShot.Found> found) {
+        java.util.Map<String, Boolean> seen = new java.util.HashMap<>();
+        java.util.List<OneShot.Found> kept = new java.util.ArrayList<>();
+        int checks = 0, out = 0;
+        for (OneShot.Found f : found) {
+            String key = Math.round(f.youLat * 1e4) + ":" + Math.round(f.youLon * 1e4);
+            Boolean ok = seen.get(key);
+            if (ok == null) {
+                if (checks >= 240) { kept.add(f); continue; }
+                if (checks++ % 10 == 0) aiStatus(gen, "Checking the spots: on land, and nothing in the way (" + checks + ")");
+                ok = spotClear(w, f.youLat, f.youLon);
+                seen.put(key, ok);
+            }
+            if (ok) kept.add(f); else out++;
+        }
+        aiLeftOut = out;
+        return kept;
+    }
+
+    private boolean spotClear(OneShot.Want w, double lat, double lon) {
+        try {
+            int g = Ground.at(lat, lon, getPackageName());
+            if (g == Ground.WATER) return false;
+            OneShot.Thing t0 = w.things.get(0);
+            Buildings.Area area = Buildings.loadNow(this, lat, lon, t0.lat, t0.lon, true);
+            if (Ground.inBuilding(g, area != null, Buildings.standsIn(area, lat, lon, 2))) return false;
+            if (!Buildings.on(this)) return true;
+            for (OneShot.Thing t : w.things) {
+                if (Buildings.ignored(this, t.lat, t.lon)) continue;
+                Buildings.Area a = t == t0 ? area : Buildings.loadNow(this, lat, lon, t.lat, t.lon, true);
+                Buildings.Cover cover = Buildings.cover(a, lat, lon, t.lat, t.lon, t.height);
+                if (Buildings.blocks(cover, t.height, Spots.HORIZON)) return false;
+            }
+            return true;
+        } catch (Throwable e) {
+            return true;                          // unknown is no problem, as Find the spot
+        }
     }
 
     /** One subject: Find the spot's Where to stand, set as Claude read the words. */
@@ -5427,6 +5502,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : w.things.get(0).name + " · sun and moon together") + " · " + Math.round(w.lensLo) + "–" + Math.round(w.lensHi)
                 + " mm · " + (w.drone ? "drone" : "on foot");
         sheet.head.addView(note(w.mode == OneShot.BETWEEN ? Ui.Icon.TOOL_LINE : Ui.Icon.BOTH, what), top(4));
+        if (aiLeftOut > 0) sheet.head.addView(note(Ui.Icon.WARNING, aiLeftOut + (aiLeftOut == 1 ? " day" : " days")
+                + " left out: its spot is on water, inside a building or behind one"), top(4));
         if (days == 0) {
             String why = w.mode == OneShot.BETWEEN
                     ? "From where the " + (w.moon ? "moon" : "sun") + " is, the two stand nearly behind each other, or the gap needs you farther than "
@@ -7518,17 +7595,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 return;
             }
             if (flow.current() == Flow.SPOTS && subject != null) drawSpots(c, pr, k);
-            if (shotExtras != null && (flow.tool == Flow.AI || flow.current() == Flow.SHOT)) {   // 6.3: both subjects
-                java.util.List<double[]> pts = new java.util.ArrayList<>();
-                java.util.List<String> names = new java.util.ArrayList<>();
-                readExtras(shotExtras, pts, names);
-                for (int i = 0; i < pts.size(); i++) {
-                    Point e = pr.toPixels(new GeoPoint(pts.get(i)[0], pts.get(i)[1]));
-                    if (e == null) continue;
-                    dot(c, e, subjectColor(), k, false);
-                    label(c, names.get(i), e.x, e.y - 20 * k, k);
-                }
-            }
             if (flow.current() == Flow.SUN && subject != null) drawRing(c, pr, k);
             if (you == null) {
                 if (subject == null) return;
@@ -7560,10 +7626,39 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 paint.setColor(p.accent);
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setShader(null);
-                dot(c, b, subjectColor(), k, drag == 2);
-                label(c, subjectName == null ? (flow.tool == Flow.LINE ? "Far end" : "Subject") : subjectName, b.x, b.y - 20 * k, k);
+                if (extrasShown() && shotHide) gapMark(c, b, k);   // 6.4: the gap's point is a small cross, not a subject
+                else {
+                    dot(c, b, subjectColor(), k, drag == 2);
+                    label(c, subjectName == null ? (flow.tool == Flow.LINE ? "Far end" : "Subject") : subjectName, b.x, b.y - 20 * k, k);
+                }
             }
+            drawExtras(c, pr, k);
             drawYou(c, a, k, false);
+        }
+
+        /** 6.3, 6.4 (owner: "make the map show the two subjects"): Describe it's other subjects, as subjects, on top. */
+        private void drawExtras(Canvas c, GeoMap pr, float k) {
+            if (!extrasShown()) return;
+            java.util.List<double[]> pts = new java.util.ArrayList<>();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            readExtras(shotExtras, pts, names);
+            for (int i = 0; i < pts.size(); i++) {
+                Point e = pr.toPixels(new GeoPoint(pts.get(i)[0], pts.get(i)[1]));
+                if (e == null) continue;
+                dot(c, e, subjectColor(), k, false);
+                label(c, names.get(i), e.x, e.y - 20 * k, k);
+            }
+        }
+
+        private void gapMark(Canvas c, Point b, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(2.5f * k);
+            paint.setColor(subjectColor());
+            c.drawLine(b.x - 6 * k, b.y - 6 * k, b.x + 6 * k, b.y + 6 * k, paint);
+            c.drawLine(b.x - 6 * k, b.y + 6 * k, b.x + 6 * k, b.y - 6 * k, paint);
         }
 
         /**

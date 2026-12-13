@@ -161,7 +161,7 @@ final class Tutorial extends FrameLayout {
                         "Get the sun or the moon exactly where you want it in your photo."),
                 // 6.0 (owner: one path, not four modes): the AI planner, or one shot step by step
                 new Page("Answer a few questions", null, A_KEYS,
-                        "Plan a trip with the AI planner, or one shot step by step. SunWhere tells you where to stand and when.")
+                        "Plan a trip with the Trip planner, or one shot with the Shot planner. SunWhere tells you where to stand and when.")
                         .keys(new Ui.Icon[]{Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.NOW},
                                 new String[]{"Trip", "One shot", "Now"}),
                 new Page("See it first", null, A_SHOT,
@@ -177,15 +177,15 @@ final class Tutorial extends FrameLayout {
         String k = "Which mode?";
         return new Page[]{
                 new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
-                        "Plan one shot, then A subject.")
+                        "Shot planner, then A subject.")
                         .trade(k, "You give", " your subject, and how the sun should sit on it.",
                                 "You get", " every place you could stand (the shaded area), and the day for each."),
                 new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "Plan one shot, then A street.")
+                        "Shot planner, then A street.")
                         .trade(k, "You give", " the street: its far end, then where you stand.",
                                 "You get", " the days and times it sits right down the street."),
                 new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "Plan one shot, then A picture.")
+                        "Shot planner, then A picture.")
                         .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
