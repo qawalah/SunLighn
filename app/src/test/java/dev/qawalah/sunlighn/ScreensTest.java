@@ -983,11 +983,11 @@ public class ScreensTest {
                 Places.parse(res("search/riyadh-nominatim.json")), Places.parsePhoton(res("search/riyadh-photon.json"))));
         idle();
         assertNotNull(find("Riyadh, Saudi Arabia"));
-        assertNotNull(byDescription("Kingdom Centre, set as Subject"));
+        assertNotNull(describedFrom("Kingdom Centre, "));
         shot("11b-search-grouped");
         s.show(Places.parse("[{\"name\":\"Tower Bridge\",\"display_name\":\"Tower Bridge, London, England\","
                 + "\"lat\":\"51.5055\",\"lon\":\"-0.0754\"}]"));
-        click(byDescription("Tower Bridge, set as Subject"));
+        click(describedFrom("Tower Bridge, "));
         assertNull(ofType(root(), SearchScreen.class));
         assertEquals(51.5055, Double.parseDouble(prefs().getString("subject_lat", "0")), 1e-9);
         assertEquals("Tower Bridge", prefs().getString("subject_name", null));

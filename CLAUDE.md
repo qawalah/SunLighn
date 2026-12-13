@@ -865,6 +865,7 @@ Claude's calls (not yet confirmed):
 - **The bar over a sheet is placed again when the sheet changes size** (Now's location bar lay over its answer).
 - **A time zone with no city** is said by its short name ("UTC", not "UTC time"); Now's "London time time" went.
 - `AliDriver`: a tap on a text field gives it the focus (the Trip planner's "broken" city field was the driver's).
+- `LandscapeTest.yourShotAndTheViewfinder` fails on 6.13.0 as on 6.14.0 (not looked into).
 - Not done: the long "Working it out…" Ali saw twice (not reproduced: the search itself takes under 0.1 s); a search's
   "Bridge" losing to a small building under its pin ("House · 9 m").
 
