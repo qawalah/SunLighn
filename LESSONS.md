@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A release that adds or renames a way in updates its guides in the same change: the overview, the chooser, a guide of
+  its own, its first-time tip, Settings' list and the "How … works" behind the three dots.** 6.1 to 6.7 added the Trip and
+  Shot planners, Describe it and Where I'll stand with no guide; the three dots on those screens opened Line up a street's
+  guide, and the overview still said "Pick a mode". A test now draws every guide and fails on a cut line. (2026-12-13)
+  → DevStore
 - **A check limited by distance says what it skipped, or checks everything.** The ground check stopped at 3 km and returned
   "unknown", which the screen read as fine: a spot 4 km out at sea showed with no warning and Stand here allowed it.
   (2026-12-08) → DevStore

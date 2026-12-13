@@ -202,7 +202,7 @@ public class MonkeyTest {
                 .edit().clear().putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15");
         if (!fresh) {
             e.putBoolean("tutorial_done", true).putBoolean("asked_location", true);
-            for (String g : new String[]{"line", "build", "find", "choose", "map", "now", "shot", "frame"}) e.putBoolean("guide_" + g, true);
+            for (String g : new String[]{"line", "build", "find", "choose", "map", "now", "shot", "frame", "trip", "one", "describe", "stand"}) e.putBoolean("guide_" + g, true);
             e.putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
                     .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                     .putString("flow", seed % 3 == 0 ? "1,0,2" : seed % 3 == 1 ? "3,0,1" : "4,0,2+");

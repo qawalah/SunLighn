@@ -48,7 +48,7 @@ import java.util.function.BooleanSupplier;
 public class Sweep324Test {
     private static final double YOU_LAT = 51.5033, YOU_LON = -0.1196, SUB_LAT = 51.5007, SUB_LON = -0.1246;
     private static final Double[] YOU = {YOU_LAT, YOU_LON}, SUB = {SUB_LAT, SUB_LON};
-    private static final String[] GUIDES = {"line", "build", "find", "choose", "map", "now", "shot", "frame"};
+    private static final String[] GUIDES = {"line", "build", "find", "choose", "map", "now", "shot", "frame", "trip", "one", "describe", "stand"};
 
     private ActivityController<MainActivity> ctl;
     private MainActivity act;

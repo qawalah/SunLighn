@@ -57,7 +57,7 @@ public class ToolsTest {
         Application app = RuntimeEnvironment.getApplication();
         return app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
                 .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true)
-                .putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("asked_location", true)
+                .putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true).putBoolean("asked_location", true)
                 .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15");
     }
 
@@ -302,13 +302,12 @@ public class ToolsTest {
         open(prefs().putBoolean("tutorial_done", false).putBoolean("guide_choose", false).putBoolean("guide_map", false)
                 .putBoolean("guide_line", false).putBoolean("guide_find", false).putBoolean("guide_shot", false));
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));
+        assertNotNull(find("Answer a few questions"));
         assertNotNull(find("See it first"));
         shot("51-guide-overview");
         back();
-        // 4.15 (Ali: the modes were explained twice): the overview alone; Which mode? waits on Home
+        // 4.15 (Ali: the modes were explained twice): the overview alone; Which mode? waits in Settings (6.0)
         assertNull(ofType(root(), Tutorial.class));
-        assertNotNull(find("Which mode?"));
         // the first mode: its own cards, then the map's
         startTool(Flow.LINE);
         idle();
@@ -339,8 +338,35 @@ public class ToolsTest {
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
         click(byDescription("Settings"));
-        for (String g : new String[]{"Which mode?", "Line up a street", "Find the spot", "Build the shot", "Now", "Using the map",
-                "Your shot", "The viewfinder"}) assertNotNull(g, byDescription("Guide: " + g));
+        for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "Line up a street", "Find the spot",
+                "Build the shot", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
+            assertNotNull(g, byDescription("Guide: " + g));
+        back();
+    }
+
+    /**
+     * 6.8 (owner: "revise the tutorial reflecting the new app modes"): the Shot planner's question and its answers have
+     * tips and guides of their own, and the three dots open the right one (they opened Line up a street's).
+     */
+    @Test public void shotPlannerGuides() throws Exception {
+        open(prefs().putBoolean("guide_one", false).putBoolean("guide_stand", false));
+        click(byDescription("Shot planner"));
+        idle();
+        assertNull(ofType(root(), Tutorial.class));
+        assertNotNull(walk(root(), "Tip: pick how you start", true, false));
+        click(find("How it works"));
+        idle();
+        assertNotNull(find("First, say what you have in mind."));
+        shot("48b-shot-planner-guide");
+        back();
+        assertNull(ofType(root(), Tutorial.class));
+        click(byDescription("Where I'll stand"));
+        idle();
+        assertTrue(read().getBoolean("guide_stand", false));
+        assertNotNull(walk(root(), "Tip: put your spot on the map", true, false));
+        click(find("How it works"));
+        idle();
+        assertNotNull(find("Put your spot on the map, then look from it on any day."));
         back();
     }
 

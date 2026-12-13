@@ -584,9 +584,12 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout guides = new LinearLayout(c);
         guides.setOrientation(LinearLayout.VERTICAL);
         // 3.24.2: one guide per thing, each said once
-        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.LINE, Tutorial.Kind.FIND,
-                Tutorial.Kind.BUILD, Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
-        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_LINE, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.NOW,
+        // 6.8: in the order Home leads to them: the Trip planner, the Shot planner and its answers, then Now
+        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.TRIP, Tutorial.Kind.ONE,
+                Tutorial.Kind.DESCRIBE, Tutorial.Kind.FIND, Tutorial.Kind.BUILD, Tutorial.Kind.LINE, Tutorial.Kind.STAND,
+                Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
+        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_PLAN,
+                Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE, Ui.Icon.NOW,
                 Ui.Icon.LAYERS, Ui.Icon.SAVED, Ui.Icon.VIEWFINDER};
         for (int i = 0; i < kinds.length; i++) {
             final Tutorial.Kind kind = kinds[i];

@@ -232,7 +232,7 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
   (`LINE`, `FIND`, `BUILD`, `NOW`: only that mode's own steps, the first time it starts; the first mode started also
   carries the **Using the map** card, `MAP`, then never again); **Your shot** (`SHOT`, once, the first time Your shot
   shows without the viewfinder over it); **the viewfinder** (`FRAME`, once, the first time it opens). Replayed from
-  Settings, Guides (all eight), Home's How it works and Which mode?, a mode's three dots or Help, the viewfinder's
+  Settings, Guides (all twelve, 6.8: also `TRIP`, `ONE`, `DESCRIBE`, `STAND`), Home's How it works and Which mode?, a mode's three dots or Help, the viewfinder's
   Help. Seen once closed (`Tutorial.seenKey`); Skip always there; Back closes; a tap on a picture plays it again. The
   screen tests mark them all seen in their setups (`guide_choose`, `guide_map`, `guide_now`, `guide_shot` too).
 - `Reveal.java` the change of colours (Sun / Moon, Theme, Accent): a picture of the old screen lies on top and a
@@ -827,6 +827,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.8.0 (2026-12-13)
+Owner: "Revise the tutorial reflecting the new app modes". Claude's calls (not yet confirmed):
+- **Four new guides** (`Tutorial.Kind` `TRIP`, `ONE`, `DESCRIBE`, `STAND`; kept seen as `guide_trip`, `guide_one`,
+  `guide_describe`, `guide_stand`), each one card with a picture of its own: the **Trip planner** (the city and days typed
+  in, the plan's places dropping in numbered and joined; shown once, as a card, the first time the planner opens), the
+  **Shot planner** (its question, the four answers coming in, Describe it tapped), **Describe it** (the words typed, the two
+  towers, the sun beyond the gap, where you stand dropping onto the line), **Where I'll stand** (the spot dropped, then the
+  view turned by a finger and fast forward running the days). The question, Describe it and Where I'll stand give a tip in
+  the bar the first time, like the other modes (they gave none); the three dots' "How … works" opens each one's own guide
+  (it opened Line up a street's).
+- **Which mode? follows Home**: seven cards, the Trip planner, then the Shot planner's answers (Describe it, A subject,
+  Compose it yourself, A street, Where I'll stand), then Now; the small line over each name says where to find it ("On
+  Home", "In the Shot planner", "In the Shot planner, after A subject", "In the Now tab").
+- **The overview** names Trip planner, Shot planner and Now on its keys. **Settings, Guides** lists them in Home's order.
+- **The viewfinder's guide** follows 6.2 to 6.6: a sideways drag turns the picture (the scene slides; it moved the sun), the
+  band shows the time on screen, a tap goes to the lined-up moment, Play and fast forward; the keys are AR, Turn, Save (the
+  Camera layout's shutter), Both, Move.
+- **No point in a guide ends in "…"**: every point shortened to one line on a 360 dp phone with words 15% larger, what it
+  gave up said in the card's words. `AllGuidesTest` checks every guide fits and nothing is cut, and draws each to
+  `app/build/screens/guide-<kind>.png`.
+- Home's Shot planner card reads "Your words, a subject, a street, or your spot." (it still named "a picture", gone in 6.7).
 
 ## Decisions for 6.7.0 (2026-12-13)
 Owner, with How you want it: "Building the frame composition can be included here I think, removing the separate mode".
