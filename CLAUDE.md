@@ -133,8 +133,8 @@ are never in one list. Saved and Settings are on Home.
 - `ComposeScreen.java` Build the shot's compose view. `Sky.java` where the sun or moon can and cannot be for it
   (tested). `PickSheet.java` the list a dropdown opens; `Ui.oneLine` keeps a dropdown's value on one line (When).
 - `FrameScreen.java` + `FrameView.java` + `TimeRuler.java` the **viewfinder**: full screen and always dark, in one of
-  two layouts chosen in Settings (3.16, `Ui.viewfinder`): **Answer band** (the default: the lined-up moment in a one-row band
-  of the body's colour (3.22), a tap on it goes there; the picture; the time on screen with Now; a radio-style **tuning scale**
+  two layouts chosen in Settings (3.16, `Ui.viewfinder`): **Answer band** (the default: the time on screen in a one-row band
+  of the body's colour (3.22; the lined-up moment until 6.6), a tap on it goes to the lined-up moment; the picture; the time on screen with Now; a radio-style **tuning scale**
   for time, `TimeRuler.TUNING`; the lens − +; the keys) or **Camera** (the picture on the whole screen, the time over the
   sky, a lens scale of focal lengths, a slider for time, `TimeRuler.SLIM`, and one orange **Lined up** key between
   the keys, filled at the moment, a ring elsewhere). The subjects are pictograms (3.16).
@@ -826,6 +826,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.6.0 (2026-12-13)
+Owner, with the viewfinder's band at 11:32 over a picture at 07:58: "Answer card having a different time is confusing, I think
+better have show current chosen time and that's it". Claude's calls (not yet confirmed):
+- **The band says the time on screen** (Answer band layout): the time, its day ("Lined up · " before it when it is the
+  moment), the light (the moon: % lit), the body's height and bearing then and the distance. It no longer names the lined-up
+  moment's clock time. This replaces 5.30's "the band names the moment to go to".
+- **The line under the picture says how far from lined up**, with no clock time: "4 h before lined up · tap the time to go
+  there" (the day in brackets when it is another), "Lined up", or "Not lined up these days". A tap on the band still goes to
+  the moment; the ruler's Lined up pin still marks it. The Camera layout is unchanged.
 
 ## Decisions for 6.5.0 (2026-12-13)
 Owner: "Make swiping left and right change composition not slide time in all". Claude's calls (not yet confirmed):

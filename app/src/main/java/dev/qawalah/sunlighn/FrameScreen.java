@@ -843,28 +843,19 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             return;
         }
         if (layout == Ui.VF_BAND) {
-            // The band names the moment; the line under the picture names the time on screen.
-            if (hit > 0) {
-                double[] b = bodyAt(hit);
-                // 5.30 (phone audit of 5.26, 4): with the time dragged away, Ali read the band's time as wrong; it says
-                // it is the moment to go to, and the line under the picture says it is the time shown
-                bandLabel.setText(at ? "Lined up · " + Fmt.day(c, hit, line.tz)
-                        : "Lined up · " + Fmt.dayShort(c, hit, line.tz) + " · tap to go");
-                bandTime.setText(small(Fmt.time(c, hit, line.tz)));
-                bandLight.setText((line.moon ? Math.round(Astro.moonLit(hit) * 100) + "% lit"
-                        : Light.name(Light.of(Astro.sun(hit, lat, lon)[1]))) + " · " + Fmt.until(hit, now));
-                bandNums.setText(up(b[1]) + " · " + Math.round(b[0]) % 360 + "° " + Astro.compass(b[0]) + " · " + stand);
-            } else {
-                bandLabel.setText("Not lined up these days");
-                bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
-                bandLight.setText(Fmt.day(c, cursorMs, line.tz) + " · " + light);
-                bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
-            }
-            String where = at ? "Lined up" : hit < 0 ? up(here[1])
-                    : apart(hit - cursorMs) + (hit > cursorMs ? " before lined up" : " after lined up");
-            // 3.23 (phase 3, B-15): the day too, once the time on screen is on another day than the band's
-            String dayOn = Fmt.dayShort(c, cursorMs, line.tz), dayBand = Fmt.dayShort(c, hit > 0 ? hit : cursorMs, line.tz);
-            nowLine.setText((at ? "" : "Showing ") + (dayOn.equals(dayBand) ? "" : dayOn + " ") + Fmt.time(c, cursorMs, line.tz) + " · " + where + " · " + light);
+            // 6.6 (owner, with the band at 11:32 and the picture at 07:58: "Answer card having a different time is
+            // confusing, better show current chosen time and that's it"): the band says the time on screen, its day,
+            // light and the body then; the line under the picture says only how far that is from lined up (no clock
+            // time). A tap on the band still goes to the lined-up moment.
+            String litNow = line.moon ? " · " + Math.round(lit * 100) + "% lit" : "";
+            bandLabel.setText((at ? "Lined up · " : "") + Fmt.day(c, cursorMs, line.tz));
+            bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
+            bandLight.setText(light + litNow);
+            bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
+            nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
+                    : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
+                    + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")")
+                    + " · tap the time to go there");
             lensLabel.setText(Math.round(focal) + " mm");
             lensKind.setText((focal < 30 ? "wide" : focal < 70 ? "normal" : "long") + " · " + Spots.phoneZoom(focal) + " phone");
             lensLabel.setContentDescription(Math.round(focal) + " millimetre lens, " + (portrait ? "portrait" : "landscape"));
