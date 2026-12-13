@@ -196,6 +196,19 @@ final class Cameras {
         Social.putCameras(c);
     }
 
+    /**
+     * 6.8 (owner: "setting his gear then sign up while still keeping his changes"): the phone's cameras and the account's
+     * together. The phone's first (so the cameras ticked keep their places), then each of the account's that is not already
+     * on the phone; the same camera is the one that is the same gear (`describe`), whatever it is called.
+     */
+    static List<Camera> merge(List<Camera> phone, List<Camera> account) {
+        List<Camera> out = new ArrayList<>(phone);
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (Camera c : phone) have.add(c.describe());
+        for (Camera c : account) if (have.add(c.describe())) out.add(c);
+        return out;
+    }
+
     /** 4.8: the lengths of several cameras together, {shortest, longest} mm full frame. */
     static double[] range(List<Camera> cams) {
         if (cams == null || cams.isEmpty()) return new double[]{24, 24};
