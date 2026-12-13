@@ -288,7 +288,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Home (the Plan tab) | (6.0) the AI planner or Plan one shot (two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | Plan one shot's question (6.1) | A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
-| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date), the time scale, Move, Save | the view from the spot at that day and time |
+| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ the days, 6.2), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
@@ -299,7 +299,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Now | Look through the camera; Now (in the day's row, 5.26) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
-| Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
+| Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band: the main key, the middle of the foot row since 6.2; Height in the top bar), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time, tilt, height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
 | People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit (its accent line); a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
@@ -383,6 +383,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.2.0: **Play the hours** / **Play the days** = the two play keys of Where I'll stand's day row.
 Added in 6.1.0: **What do you have in mind?** = Plan one shot's first step; **A subject / A street / A picture / Where
 I'll stand** = its answers; **Where I'll stand** = the path from a spot you choose to its viewfinder (turn, any day, walk).
 It's a street and Compose it myself went (6.0 only). Find the spot is again the name of the subject's path (its guide).
@@ -818,6 +819,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.2.0 (2026-12-13)
+Owner, with Where I'll stand's viewfinder and its map step: "I want a method to fast forward time and days like a play button;
+in the viewfinder Save should be the main button, at the bottom in the middle (five at the bottom is fine); once I select Where
+I'll stand show the arcs of sun/moon". Claude's calls (not yet confirmed):
+- **Play** (`FrameScreen.play`): Where I'll stand's day row is now ▶ ‹ day › ▶▶. **Play the hours** runs the time an hour a
+  second; **Play the days** runs a day every quarter second at the same time of day (a year in about 90 s). The key that plays
+  shows Pause in the body's colour; a second press, the other key, ‹ ›, the date or a hand on the time scale stops it; closing
+  the viewfinder stops it. Only in Where I'll stand (a shot's viewfinder has no day row).
+- **Save is the main key** in every viewfinder of the Answer band layout: in the middle of the row at the foot, a disc in the
+  body's colour (AR, Turn, Save, Both, Move). **Height** went up to the top bar beside Help. The Camera layout keeps its
+  shutter (Take the shot). Now's viewfinder has no Save, as before.
+- **Where I'll stand's map** draws the day's arcs round your spot as Now does: the sun's outside, the moon's inside, each body
+  where it is at the time (today when the path starts; the viewfinder's day and time once it was opened).
+- Not tested on the computer: Maven Central still refused this session (429); the app and tests compile.
 
 ## Decisions for 6.1.0 (2026-12-12)
 Owner, on 6.0: "It needs more questions I think, and I have a scenario in mind where the user has a specific location to stand

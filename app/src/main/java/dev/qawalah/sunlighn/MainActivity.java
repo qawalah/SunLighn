@@ -1946,6 +1946,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             branchHeight = subjectHeight;
             subjectHeight = 0;
         }
+        if (tool == Flow.STAND) cursorMs = System.currentTimeMillis();   // 6.2: the arcs on the map are today's
         if ((tool == Flow.LINE || tool == Flow.STAND) && you != null) {   // they ask where you stand: start clean
             if (asideYou == null) asideYou = you;
             you = null;
@@ -7102,6 +7103,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
 
             drawMine(c, pr, k);
+            if (flow.tool == Flow.STAND && you != null) {   // 6.2 (owner): your spot with the sun's and moon's arcs round it
+                Point a = pr.toPixels(you);
+                if (a == null) return;
+                drawStandDay(c, a, k);
+                drawYou(c, a, k, false);
+                return;
+            }
             if (flow.current() == Flow.SPOTS && subject != null) drawSpots(c, pr, k);
             if (flow.current() == Flow.SUN && subject != null) drawRing(c, pr, k);
             if (you == null) {
@@ -7382,6 +7390,30 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 trailOf(c, a, sunAz, sunAlt, rSun, p.amber, k);
                 body(c, a, Astro.sun(ms, lat, lon), rSun, p.amber, 1f, false, k);
             }
+        }
+
+        private double standLat = Double.NaN, standLon;
+        private long standDay = Long.MIN_VALUE;
+
+        /**
+         * 6.2, Where I'll stand: the day's paths of the sun (outside) and the moon (inside) round your spot, each body
+         * where it is at the time, so the spot is seen against the light before the viewfinder opens.
+         */
+        private void drawStandDay(Canvas c, Point a, float k) {
+            long ms = cursorMs > 0 ? cursorMs : System.currentTimeMillis();
+            double lat = you.getLatitude(), lon = you.getLongitude();
+            long day = Fmt.midnight(ms, tz);
+            if (lat != standLat || lon != standLon || day != standDay) {
+                buildDayAt(lat, lon, ms);
+                standLat = lat;
+                standLon = lon;
+                standDay = day;
+            }
+            float rSun = 104 * k, rMoon = 78 * k;
+            trailOf(c, a, moonAz, moonAlt, rMoon, p.violet, k);
+            body(c, a, Astro.moon(ms, lat, lon), rMoon, p.violet, (float) Astro.moonLit(ms), true, k);
+            trailOf(c, a, sunAz, sunAlt, rSun, p.amber, k);
+            body(c, a, Astro.sun(ms, lat, lon), rSun, p.amber, 1f, false, k);
         }
 
         private void trailOf(Canvas c, Point a, double[] az, double[] alt, float r, int color, float k) {

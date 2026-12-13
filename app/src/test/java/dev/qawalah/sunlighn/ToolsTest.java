@@ -129,6 +129,13 @@ public class ToolsTest {
         String day = ((TextView) byDescription("Pick a day of the year")).getText().toString();
         click(byDescription("The day after"));
         assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
+        // 6.2: play the days; the key turns to Stop, a second press stops
+        String before = ((TextView) byDescription("Pick a day of the year")).getText().toString();
+        click(byDescription("Play the days"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue("the days ran", !before.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
+        click(byDescription("Stop the days"));
+        assertNotNull(byDescription("Play the days"));
         shot("43b-path-stand");
         back();
         assertNull(ofType(root(), FrameScreen.class));

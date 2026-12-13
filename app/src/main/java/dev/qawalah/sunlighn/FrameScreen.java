@@ -171,6 +171,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ruler.setStyle(layout == Ui.VF_BAND ? TimeRuler.TUNING : TimeRuler.SLIM);
         ruler.setPlace(line.youLat, line.youLon, line.tz);
         ruler.setListener(ms -> {
+            if (!ticking && playing != 0) play(0);   // 6.2: a hand on the scale stops the play
             cursorMs = ms;
             if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
             update();
@@ -184,17 +185,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         close.setOnClickListener(v -> host.closeFrame());
         // 3.20 (owner: a guide to the viewfinder): Help beside Back opens it again
         key(topBar, Ui.Icon.HELP, "Help", "Help: how the viewfinder works").setOnClickListener(v -> host.showFrameGuide());
+        // 6.2 (owner: "Save should be the main button, at the bottom in the middle"): Height steps up here
+        Ui.IconButton tallTop = layout == Ui.VF_CAMERA ? null : key(topBar, Ui.Icon.HEIGHT, "Height", "Subject height");
         topBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         bell = key(topBar, Ui.Icon.BELL, "Remind me", "Remind me: keep this shot and remind me 30 minutes before");
         bell.setOnClickListener(v -> host.planShoot(cursorMs, this::update));
         Ui.IconButton share = key(topBar, Ui.Icon.SHARE, "Share", "Share this moment");
         share.setOnClickListener(this::shareMenu);
-        if (layout != Ui.VF_CAMERA) {
-            // The Camera layout has no Save up here: the shutter is "Take the shot" and saves it (3.19.6)
-            Ui.IconButton save = key(topBar, Ui.Icon.SAVED, "Save", "Save this shot");
-            save.setOnClickListener(v -> host.saveShot(cursorMs));
-            save.setTag("save");
-        }
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -221,6 +218,16 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             host.frameLens(this.focal, this.portrait);
             update();
         });
+        // 6.2 (owner): Save is the main key, in the middle of the row at the foot, filled in the body's colour.
+        // The Camera layout keeps its shutter ("Take the shot", 3.19.6) for it.
+        if (layout != Ui.VF_CAMERA) {
+            Ui.IconButton save = key(keys, Ui.Icon.SAVED, "Save", "Save this shot");
+            save.setBackground(Ui.shape(c, line.moon ? BAND_MOON : BAND_SUN, 0, 99, false));
+            save.tint(line.moon ? INK_MOON : INK_SUN);
+            ((TextView) ((LinearLayout) save.getParent()).getChildAt(1)).setTextColor(TEXT);
+            save.setOnClickListener(v -> host.saveShot(cursorMs));
+            save.setTag("save");
+        }
         // 4.10: the other body too (Both), in AR as in the drawn sky; 5.14: a toggle through Sun, Moon and Both, the key
         // showing (icon and name) what shows now; remembered
         Ui.IconButton bothKey = key(keys, Ui.Icon.BOTH, "Both", "");
@@ -246,7 +253,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
-        Ui.IconButton tall = key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
+        Ui.IconButton tall = tallTop != null ? tallTop : key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
         tall.setOnClickListener(v -> askHeight());
         Ui.IconButton move = key(keys, Ui.Icon.MOVE, "Move", "Move: walk where you stand");
         move.setOnClickListener(v -> { if (walkPanel == null) openWalk(); else closeWalk(); });
@@ -256,7 +263,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // 6.1: Where I'll stand walks (Move) and keeps the view (Save)
             for (View v : line.roam ? new View[]{tall, bell, share} : new View[]{tall, move, bell, share})
                 ((View) v.getParent()).setVisibility(GONE);
-            View save = topBar.findViewWithTag("save");
+            View save = keys.findViewWithTag("save");
             if (save != null && !line.roam) ((View) save.getParent()).setVisibility(GONE);
         }
         keysRow = keys;
@@ -1438,6 +1445,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        removeCallbacks(tick);                 // 6.2: the play stops with the viewfinder
+        playing = 0;
         if (sensors != null) sensors.unregisterListener(this);
     }
 
@@ -1574,23 +1583,78 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(Ui.shape(c, CARD, 0, 10, false));
+        playHours = playKey(c, row, Ui.Icon.PLAY, "Play the hours");
+        playHours.setOnClickListener(v -> play(playing == 1 ? 0 : 1));
         TextView back = Ui.text(c, "\u2039", 22, 600, TEXT);
         back.setGravity(Gravity.CENTER);
         back.setContentDescription("The day before");
-        back.setOnClickListener(v -> shiftDays(-1));
-        row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 44)));
+        back.setOnClickListener(v -> { play(0); shiftDays(-1); });
+        row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         dayText = Ui.text(c, Fmt.day(c, cursorMs, line.tz), 15, 600, TEXT);
         dayText.setGravity(Gravity.CENTER);
         dayText.setContentDescription("Pick a day of the year");
-        dayText.setOnClickListener(v -> pickDay());
+        dayText.setOnClickListener(v -> { play(0); pickDay(); });
         row.addView(dayText, new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f));
         TextView on = Ui.text(c, "\u203a", 22, 600, TEXT);
         on.setGravity(Gravity.CENTER);
         on.setContentDescription("The day after");
-        on.setOnClickListener(v -> shiftDays(1));
-        row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 44)));
+        on.setOnClickListener(v -> { play(0); shiftDays(1); });
+        row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
+        playDays = playKey(c, row, Ui.Icon.PLAY_DAYS, "Play the days");
+        playDays.setOnClickListener(v -> play(playing == 2 ? 0 : 2));
         return row;
     }
+
+    // ---- 6.2 (owner: "a method to fast forward time and days, like a play button") ----
+
+    private Ui.IconButton playHours, playDays;
+    /** 0 still, 1 the hours run (an hour a second), 2 the days run (a day every quarter second, the time of day kept). */
+    private int playing;
+    private boolean ticking;
+    static final long HOUR_TICK_MS = 40, DAY_TICK_MS = 250;
+
+    private Ui.IconButton playKey(Context c, LinearLayout row, Ui.Icon icon, String what) {
+        Ui.IconButton b = new Ui.IconButton(c, p, icon, what).size(44);
+        b.bare();
+        b.tint(TEXT);
+        row.addView(b, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
+        return b;
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (playing == 0 || getParent() == null) return;
+            long next;
+            if (playing == 1) next = cursorMs + 3_600_000L * HOUR_TICK_MS / 1000;
+            else {
+                java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
+                cal.setTimeInMillis(cursorMs);
+                cal.add(java.util.Calendar.DAY_OF_MONTH, 1);
+                next = cal.getTimeInMillis();
+            }
+            ticking = true;
+            if (Fmt.midnight(next, line.tz) != Fmt.midnight(cursorMs, line.tz)) setDay(next); else jump(next);
+            ticking = false;
+            postDelayed(this, playing == 1 ? HOUR_TICK_MS : DAY_TICK_MS);
+        }
+    };
+
+    /** Plays the hours (1), the days (2), or stops (0); the key playing shows Pause. */
+    void play(int how) {
+        removeCallbacks(tick);
+        playing = how;
+        if (playHours != null) {
+            playHours.setIcon(how == 1 ? Ui.Icon.PAUSE : Ui.Icon.PLAY);
+            playHours.setContentDescription(how == 1 ? "Stop the hours" : "Play the hours");
+            playHours.tint(how == 1 ? (line.moon ? 0xFFAE9FFF : 0xFFF7A33A) : TEXT);
+            playDays.setIcon(how == 2 ? Ui.Icon.PAUSE : Ui.Icon.PLAY_DAYS);
+            playDays.setContentDescription(how == 2 ? "Stop the days" : "Play the days");
+            playDays.tint(how == 2 ? (line.moon ? 0xFFAE9FFF : 0xFFF7A33A) : TEXT);
+        }
+        if (how != 0) postDelayed(tick, how == 1 ? HOUR_TICK_MS : DAY_TICK_MS);
+    }
+
+    int playing() { return playing; }
 
     private void shiftDays(int n) {
         java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
