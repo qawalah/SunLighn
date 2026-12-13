@@ -287,14 +287,14 @@ this table and add its row. A "words only" in the last column is a gap.
 |---|---|---|---|
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works; the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
-| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, A picture, Where I'll stand (each opens its path) | nothing: one tap each | the path's first step |
+| The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7) | nothing: one tap each | the path's first step |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
-| How you want it (Find the spot) | Next | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
+| How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
@@ -386,6 +386,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.7.0: **Compose it yourself** = the tile on How you want it that opens the compose view (A picture went).
 Added in 6.4.0: **Trip planner** = Home's first card and its screen (was AI planner); **Shot planner** = Home's second card
 and its path (was Plan one shot); **Fast forward** = the ▶▶ key of the viewfinder's day row (was Play the days).
 Added in 6.3.0: **Describe it** = Plan one shot's first answer and its step (the shot in words); **Find it** = its key;
@@ -826,6 +827,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.7.0 (2026-12-13)
+Owner, with How you want it: "Building the frame composition can be included here I think, removing the separate mode".
+Claude's calls (not yet confirmed):
+- **Compose it yourself** is a fifth choice on How you want it, a wide tile under the four pictures (the Build the shot icon,
+  "Drag the sun anywhere in the frame: get where and when", a chevron): it opens Build the shot's compose view with the
+  subject kept (`MainActivity.composeTile`, a branch: Back comes back to How you want it, the choices kept).
+- **"A picture" left the Shot planner's question** (Describe it, A subject, A street, Where I'll stand). Build the shot
+  stays as the compose view behind that tile and Where to stand's Build the shot; a saved Build the shot shot reopens there.
+- Which mode?'s Build the shot card says "Shot planner, A subject, then Compose it yourself."
 
 ## Decisions for 6.6.0 (2026-12-13)
 Owner, with the viewfinder's band at 11:32 over a picture at 07:58: "Answer card having a different time is confusing, I think

@@ -5557,7 +5557,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your words: the app finds where and when.", Flow.AI, Flow.DESCRIBE},
                 {Ui.Icon.TOOL_FIND, "A subject", "A building, a peak, a tree: where to stand, and when.", Flow.FIND, Flow.SUBJECT},
                 {Ui.Icon.TOOL_LINE, "A street", "When the " + b + " sits right down a street.", Flow.LINE, Flow.SUBJECT},
-                {Ui.Icon.TOOL_BUILD, "A picture", "Place the " + b + " in the frame yourself.", Flow.BUILD, Flow.SUBJECT},
                 {Ui.Icon.LOCATE, "Where I'll stand", "Look around from your spot, any day of the year.", Flow.STAND, Flow.YOU},
         };
         for (Object[] r : rows) {
@@ -6255,6 +6254,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (todoTrip() != null) sb.addView(note(Ui.Icon.CLOCK, "Days: " + findWhenWords() + " · only these days"), top(4));
         else sb.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), top(4));
         sb.addView(findPresets(bn), top(12));
+        sb.addView(composeTile(bn), top(8));
         TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
         more.setContentDescription(findMore ? "Fold the other choices"
                 : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
@@ -6328,6 +6328,39 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             findFixed = false;
             findChanged();
         });
+    }
+
+    /**
+     * 6.7 (owner, on How you want it: "building the frame composition can be included here, removing the separate
+     * mode"): a fifth choice under the four pictures, as wide as two: the compose view (Build the shot's picture) with
+     * this subject; Back comes back here. "A picture" left the Shot planner's question.
+     */
+    private View composeTile(String bn) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        tile.setBackground(Ui.shape(this, p.panel, p.line, 16, false));
+        android.widget.ImageView ic = new android.widget.ImageView(this);
+        ic.setImageDrawable(Ui.toolIcon(this, Ui.Icon.TOOL_BUILD, p.text, p.accent, flow.moon));
+        tile.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(Ui.text(this, "Compose it yourself", 14.5f, 600, p.text));
+        TextView line = Ui.text(this, "Drag the " + bn + " anywhere in the frame: get where and when.", 12.5f, 400, p.muted);
+        line.setMaxLines(2);
+        words.addView(line);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+        wl.setMarginStart(Ui.dp(this, 12));
+        tile.addView(words, wl);
+        android.widget.ImageView go = new android.widget.ImageView(this);
+        go.setImageDrawable(Ui.icon(this, Ui.Icon.CHEV_DOWN, p.muted));
+        go.setRotation(-90);
+        tile.addView(go, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        tile.setClickable(true);
+        Ui.pressable(tile);
+        tile.setContentDescription("Compose it yourself");
+        tile.setOnClickListener(v -> branchTo(Flow.BUILD, Flow.COMPOSE));
+        return tile;
     }
 
     private LinearLayout.LayoutParams pictureParams(int topDp) {

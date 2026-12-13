@@ -107,15 +107,13 @@ public class ToolsTest {
         open(prefs());
         click(byDescription("Shot planner"));
         assertEquals("Step What do you have in mind?", describedFrom("Step ").getContentDescription().toString());
-        for (String a : new String[]{"A subject", "A street", "A picture", "Where I'll stand"}) assertNotNull(a, byDescription(a));
+        for (String a : new String[]{"A subject", "A street", "Where I'll stand"}) assertNotNull(a, byDescription(a));
+        assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
         click(byDescription("A street"));
         assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
         back();
-        assertNotNull("back on the question", byDescription("A picture"));
-        click(byDescription("A picture"));
-        assertEquals("Step 1 of 3 · Your subject", describedFrom("Step ").getContentDescription().toString());
-        back();
+        assertNotNull("back on the question", byDescription("A street"));
         click(byDescription("Where I'll stand"));
         assertEquals("Step Where you stand", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));

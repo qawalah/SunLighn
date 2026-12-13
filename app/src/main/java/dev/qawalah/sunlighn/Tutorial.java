@@ -185,7 +185,7 @@ final class Tutorial extends FrameLayout {
                         .trade(k, "You give", " the street: its far end, then where you stand.",
                                 "You get", " the days and times it sits right down the street."),
                 new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "Shot planner, then A picture.")
+                        "Shot planner, A subject, then Compose it yourself.")
                         .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
