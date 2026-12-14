@@ -463,3 +463,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   → DevStore
 - **A bar placed over a sheet is placed again when the sheet changes size** (2026-12-13). On Now the location bar was
   placed while the sheet was short; the sheet then grew to hold the day and its answer sat under the bar. → DevStore
+- **Keys at a card's foot keep their places from card to card** (2026-12-14). On a guide's last card Got it spread across
+  Skip's room, so a tap meant for Skip closed the guide and the next tap fell on Home's Sun / Moon switch, which changed
+  the whole app with no word said. Hide a key that is not needed, keep its room; and a switch that changes the whole app
+  says what it did, with Undo. → DevStore
+- **A wait that the app cannot promise to end says its seconds and offers a way out** (2026-12-14). A tester saw
+  "Working it out…" twice and took it for a freeze; the worker caught only RuntimeException, so an Error would have left
+  it waiting for ever. Count the seconds, offer Cancel, and catch Throwable in a worker whose result a screen waits on.
+  → DevStore

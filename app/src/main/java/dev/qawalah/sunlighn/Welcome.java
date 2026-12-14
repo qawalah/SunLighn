@@ -194,16 +194,23 @@ final class Welcome extends FrameLayout {
             add(on, 10);
             return;
         }
-        TextView make = Ui.button(c, p, "Make an account", true);
-        make.setOnClickListener(v -> go(MAKE));
-        add(make, 24);
-        TextView why = Ui.text(c, "Your shots and gear on every phone, and guides to share with friends.", 13, 400, p.muted);
+        TextView first = Ui.button(c, p, "Skip for now", true);       // 6.15: the way in first; an account is optional
+        first.setOnClickListener(v -> go(GEAR));
+        add(first, 24);
+        TextView why = Ui.text(c, "An account is optional: it keeps your shots and gear on every phone, and lets you share guides.", 13, 400, p.muted);
         why.setGravity(Gravity.CENTER_HORIZONTAL);
-        add(why, 6);
-        TextView have = Ui.button(c, p, "I have an account", false);
+        add(why, 14);
+        TextView make = Ui.button(c, p, "Make an account", false);
+        make.setOnClickListener(v -> go(MAKE));
+        add(make, 8);
+        TextView have = Ui.text(c, "I have an account", 15, 600, p.text);
+        have.setGravity(Gravity.CENTER);
+        have.setMinHeight(Ui.dp(c, 48));
+        have.setClickable(true);
+        have.setContentDescription("I have an account");
+        Ui.pressable(have);
         have.setOnClickListener(v -> go(SIGN_IN));
-        add(have, 12);
-        add(skip(), 4);
+        add(have, 4);
     }
 
     /** Skip for now: straight to the gear; an account can be made later in Settings, nothing lost. */

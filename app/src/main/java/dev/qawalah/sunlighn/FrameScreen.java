@@ -322,7 +322,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         band.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
         band.setClickable(true);
         band.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
-        band.setOnClickListener(v -> { long t = nearestHit(); if (t > 0) jump(t); });
+        // 6.15 (first-use review: a tap on the band did nothing in a view with no subject): it always answers
+        band.setOnClickListener(v -> {
+            if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
+            long t = nearestHit();
+            if (t > 0) jump(t);
+            else host.say("The " + (line.moon ? "moon" : "sun") + " does not line up here in these days.");
+        });
         bandTime = Ui.text(c, "", 30, 700, ink);
         Ui.figures(c, bandTime, 500);
         bandTime.setLetterSpacing(-0.02f);

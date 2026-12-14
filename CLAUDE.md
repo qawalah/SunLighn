@@ -292,7 +292,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Welcome (first start, 6.9) | Make an account, I have an account, Skip for now (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
+| Welcome (first start, 6.9) | Skip for now (first since 6.15), Make an account, I have an account (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
 | Make an account / I have an account (6.9) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
 | Your gear (first start, 6.9) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works, Take the tour (6.13, glowing until first pressed); the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
@@ -850,6 +850,27 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.15.0 (2026-12-14)
+Owner, after the 6.14.0 review ("What else can be made to reduce confusing and complexity?", eight proposals): "Do all and
+release 6.15.0". Claude's calls (not yet confirmed):
+- **Welcome leads with Skip for now** (filled), then one line on why an account helps ("optional: it keeps your shots and
+  gear on every phone, and lets you share guides"), then Make an account (outlined) and I have an account (words). This
+  reverses 6.9's order (sign-up first).
+- **Sun / Moon on Home says what changed**: "Moon shots now: every tool plans for the moon." with Undo (Ali switched it by
+  accident while skipping a guide).
+- **A guide's Skip and Next keep their places on every card**: on the last card Skip is hidden but keeps its room, so Got it
+  sits where Next was (6.10's Got it across the foot went).
+- **Home's cards give an example**: "… Like 3 days in Rome.", "… Like sunset behind Big Ben." (not with Continue showing, nor on
+  a wide Home, where the line is one).
+- **Where to stand counts its seconds** while it works ("Working it out… 7 s"), with **Cancel** (the step before) and, after
+  20 s, **Try again**; an Error in the worker no longer leaves it waiting for ever.
+- **The viewfinder's band always answers a tap**: with no subject (Now, Where I'll stand) it says nothing lines up there; with
+  no moment in the days, it says so.
+- **Where it sits is said in plain words** under Horizon / Middle / On top ("The sun just above the subject's top.").
+- Already so: How you want it shows the four pictures and folds the rest under More choices (5.0).
+- Not done: hiding the viewfinder's keys behind More (the owner set its keys in 6.2); other words for Lined up and Golden hour
+  (each has its ?).
 
 ## Decisions for 6.14.0 (2026-12-13)
 Owner: a subagent reviews the app as a first-time user, then does tasks and rates them, and the app is improved from it

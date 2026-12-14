@@ -860,7 +860,9 @@ final class Tutorial extends FrameLayout {
         // 6.11 (owner: "a step by step tour for the user to make his first shots"): the overview ends offering it
         next.setText(last ? "Got it" : "Next");
         skip.setText("Skip");
-        skip.setVisibility(last ? GONE : VISIBLE);   // 6.10: Got it across the foot, no empty half
+        // 6.15 (first-use review: on the last card Got it took Skip's place, so a tap meant for Skip closed the guide,
+        // and the next tap fell on Home): Skip and Next keep their places on every card; Skip is only hidden at the end
+        skip.setVisibility(last ? INVISIBLE : VISIBLE);
         arts[i].play(); // the picture restarts each time its card becomes current
     }
 

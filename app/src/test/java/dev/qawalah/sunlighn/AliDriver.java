@@ -124,6 +124,16 @@ public class AliDriver {
         here.setTime(System.currentTimeMillis());
         shadowOf(lm).simulateLocation(here);
 
+        // 6.15: ALI_NOGUIDES set, a fresh install with every guide and tour already seen (to compare with and without)
+        if (System.getenv("ALI_NOGUIDES") != null) {
+            android.content.SharedPreferences.Editor e = app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit();
+            for (Tutorial.Kind k : Tutorial.Kind.values()) {
+                e.putBoolean(Tutorial.seenKey(k), true);
+                e.putBoolean("book_used_" + k.name(), true);
+            }
+            e.putBoolean("tour_seen", true).putBoolean("tour_done", true)
+                    .putInt(Welcome.STEP, 0).apply();      // Welcome still shows (it is the start, not a guide)
+        }
         ctl = Robolectric.buildActivity(MainActivity.class).setup();
         act = ctl.get();
         settle(600);

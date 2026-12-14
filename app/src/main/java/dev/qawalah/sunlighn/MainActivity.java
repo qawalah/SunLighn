@@ -4043,8 +4043,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             prefs.edit().putBoolean("moon", moon).apply();
             p.setMoon(moon);
             if (tabs != null) tabs.select(tabs.selected());   // the lit tab takes the new accent
-            if (home != null) home.refresh(moon, continueText());
-            else if (flow.current() == Flow.SHOT) {
+            if (home != null) {
+                home.refresh(moon, continueText());
+                // 6.15 (first-use review: Sun / Moon was switched by accident and stayed): say what changed, with Undo
+                say(moon ? "Moon shots now: every tool plans for the moon." : "Sun shots now: every tool plans for the sun.",
+                        "Undo", () -> setMoon(!moon));
+            } else if (flow.current() == Flow.SHOT) {
                 flow.back();                       // Your shot was the other body's moment: choose again for this one
                 enterStep();
             } else {
@@ -6114,6 +6118,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** Works out every spot of the coming year in the background, if the choice changed. */
+    private long findStarted;
+    /** 6.15: while Where to stand works, its seconds are counted on screen. */
+    private final Runnable findTick = () -> {
+        if (findRuns == null && flow.current() == Flow.SPOTS && sheet != null) buildSheet();
+    };
+
     private void computeSpots() {
         if (subject == null) return;
         final double lat = subject.getLatitude(), lon = subject.getLongitude();
@@ -6128,6 +6138,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (key.equals(findKey) && findRuns != null) return;
         findKey = key;
         final int g = ++findGen;
+        findStarted = System.currentTimeMillis();
         findRuns = null;
         findHandRun = null;
         findPick = -1;
@@ -6144,7 +6155,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     out.addAll(Spots.runs(before(Spots.find(moon, lat, lon, ask, false, from, days, minLit), until), 2, 14, zone));
                 if (light != Spots.SETS && days > 0)
                     out.addAll(Spots.runs(before(Spots.find(moon, lat, lon, ask, true, from, days, minLit), until), 2, 14, zone));
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {      // 6.15: an Error too, or the step waited for ever
                 CrashLog.caught(this, "computeSpots", e);
             }
             runOnUiThread(() -> {
@@ -6473,6 +6484,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 findSits = i;
                 findChanged();
             }), top(6));
+            // 6.15 (first-use review: Horizon / Middle / On top stopped a first-time user): the choice in plain words
+            String said = findSits == Spots.HORIZON ? "The " + bn + " low on the horizon, behind the subject."
+                    : findSits == Spots.MIDDLE ? "The " + bn + " behind the middle of the subject."
+                    : "The " + bn + " just above the subject's top.";
+            sb.addView(Ui.text(this, said, 13, 400, p.muted), top(6));
             // 6.12 (owner: "the moon next to a flag pole, close to its tip"): right behind it, or just beside it
             sb.addView(Ui.segmented(this, p, new String[]{"Right behind it", "Beside it"}, findBeside ? 1 : 0, i -> {
                 findBeside = i == 1;
@@ -6581,8 +6597,26 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String bn = bodyWord();
         Spots.Run r = pickedRun();
         if (findRuns == null) {
-            sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), "Working it out…",
+            // 6.15 (first-use review: "Working it out…" read as a freeze): the seconds count, Cancel steps back, and
+            // after 20 s Try again starts it over
+            int secs = (int) ((System.currentTimeMillis() - findStarted) / 1000);
+            sheet.head.addView(headRow(badge(flow.moon, false, 1, 0),
+                    secs >= 2 ? "Working it out… " + secs + " s" : "Working it out…",
                     "Every spot round the subject, for " + findWhenWords() + ".", moreKey()));
+            LinearLayout keys = new LinearLayout(this);
+            TextView cancel = Ui.button(this, p, "Cancel", false);
+            cancel.setOnClickListener(v -> { findGen++; findKey = null; onBackPressed(); });
+            keys.addView(cancel, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (secs >= 20) {
+                TextView again = Ui.button(this, p, "Try again", true);
+                again.setOnClickListener(v -> { findKey = null; buildSheet(); });
+                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(0, -2, 1f);
+                al.leftMargin = Ui.dp(this, 8);
+                keys.addView(again, al);
+            }
+            sheet.head.addView(keys, top(10));
+            root.removeCallbacks(findTick);
+            root.postDelayed(findTick, 1000);
         } else if (r == null) {
             sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), todoTrip() != null ? "Not on your trip's days"
                     : "Not in " + findWhenWords(),

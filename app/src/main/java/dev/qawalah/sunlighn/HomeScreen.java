@@ -208,8 +208,10 @@ final class HomeScreen extends FrameLayout {
     /** 6.0: the two ways in, each under its own firm rule, named as large as the other. */
     private void addModes(boolean tight) {
         headTool = true;
-        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", tight ? 6 : 16);
-        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "One shot: where to stand, and when.", tight ? 6 : 16);
+        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, tight ? "A city and your days: a plan of shots."     // 6.15: an example
+                : "A city and your days: a plan of shots. Like 3 days in Rome.", tight ? 6 : 16);
+        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, tight ? "One shot: where to stand, and when."
+                : "One shot: where to stand, and when. Like sunset behind Big Ben.", tight ? 6 : 16);
         headTool = false;
     }
 
