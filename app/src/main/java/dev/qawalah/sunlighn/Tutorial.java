@@ -190,7 +190,7 @@ final class Tutorial extends FrameLayout {
                 new Page("Sun or moon", null, A_HERO,
                         "Get the sun or the moon exactly where you want it in your photo."),
                 new Page("Where and when", null, A_SPOTS,
-                        "Plan a trip, or a single shot. SunWhere says where to stand, and when."),
+                        "Plan a trip, or a single shot: both start on Home. SunWhere says where to stand, and when."),
                 new Page("See it first", null, A_SCENE,
                         "See the photo before you go. Save it, and get a reminder."),
         };
@@ -209,7 +209,7 @@ final class Tutorial extends FrameLayout {
                                 "You get", " a plan of shots in time order, each with its time, its spot and its lens."),
                 new Page("Describe it", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
                         "For a shot you can put into words.")
-                        .trade(sp, "You give", " the shot in words, like \u201cSunset behind Big Ben\u201d.",
+                        .trade(sp, "You give", " the shot in words: what, sun or moon, and the light, like \u201cSunset behind Big Ben\u201d.",
                                 "You get", " the days it works, and where to stand for each."),
                 new Page("A subject", Ui.Icon.TOOL_FIND, A_SPOTS,
                         "For a building, a peak, a tree.")
@@ -260,7 +260,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.SAVED, "Save the trip.")
                         .more("The landmark's photo is a free one from Wikipedia: hold it for another. The cloud line is the forecast at that hour.",
                                 "Sunset or Sunrise, Another day, or the pencil for one shot: closer, farther. Change it by asking changes the plan in your words.",
-                                "The shots go to Saved under the city, each with a reminder 30 minutes before."),
+                                "Save the trip is right under the plan's summary, and at its foot. The shots go to Saved under the city, each with a reminder 30 minutes before."),
         };
     }
 
@@ -358,7 +358,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.LIST, "All times: the year. Day chart: a day.")
                         .more("A range from the horizon up, with two thumbs. Any height keeps every time it lines up.",
                                 "When says where along the street it clears them. Move along the street takes you there.",
-                                "All times lists the year by month. The Day chart shows one day: drag it, or the sun on the map, for the time."),
+                                "All times lists the year by month. The Day chart shows one day: drag it, or the sun on the map, for the time. If it never lines up facing the far end, turn round: Show Behind you."),
         };
     }
 
@@ -378,7 +378,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.CLOCK, "Days: the year, or your trip.",
                         Ui.Icon.TOOL_BUILD, "Or Compose it yourself.")
                         .more("Sun on top, Silhouette, Sunset behind, Lit by low sun. More choices opens every setting.",
-                                "Auto: where your lens makes the subject about a third of the picture. Fixed: a range of your own.",
+                                "Auto: where your lens makes the subject about a third of the picture. Fixed: a range of your own. When no distance works, it says what to widen.",
                                 "Next 2 or 6 weeks, the coming year, one of your trips, or Pick the days…",
                                 "Drag the sun anywhere in the frame instead. The app works out where to stand for it."),
                 new Page("Where to stand", null, A_SPOTS,

@@ -851,6 +851,12 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.16.1 (2026-12-14)
+Owner: "improve slightly them" (the guides). Claude's calls (not yet confirmed): words only, no new cards or pictures. The
+overview's Where and when says both start on Home; Describe it's You give names what to say (what, sun or moon, the light);
+the Trip planner's Save the trip says it is under the summary and at the foot; Line up a street's When says to turn round
+(Show Behind you) when it lines up the other way; Find the spot's distance says it names what to widen when none works.
+
 ## Decisions for 6.16.0 (2026-12-14)
 Owner: "Do fix" (the four findings still open after the 6.15 first-use runs). Claude's calls (not yet confirmed):
 - **Describe it never hands on a shot no distance can give** (`Spots.Ask.fitHeights`, `SpotsTest`): on top or middle, when
