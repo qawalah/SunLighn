@@ -851,6 +851,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.17.1 (2026-12-14)
+Owner: "Now run a blind test with and without guides to compare before and after". Two first-use runs on 6.17.0 against
+6.15.0's (`docs/first-use-review-2026-12-14.md`). Claude's calls (not yet confirmed):
+- **"It lines up the other way" names no time** (the other end is searched before its hills and buildings are known, so its
+  time could be one Behind you then leaves out): "Turn round: the sun can be behind you. Show Behind you finds when, with the
+  hills and buildings that way."
+- **A question in the bar (two keys, not Undo) stays 20 s** ("Look from here? Place it / No" went in 7 s, unanswered).
+- **Now's zone follows its pin** (it kept the last place worked out: "Paris time" over London).
+
 ## Decisions for 6.17.0 (2026-12-14)
 Owner, with Home: "Make the two modes bigger with more graphics, and make the app start in light mode, map in map/soft; when I
 press go to my location it should ask me to place the pin or not; remove the undo when switching between sun and moon; when

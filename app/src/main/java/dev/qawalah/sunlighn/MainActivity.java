@@ -1518,7 +1518,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         hideUnderPages();                          // the order changed: what is under the top page now
         snack.removeCallbacks(hideSnack);
         // 5.30 (phone audit of 5.26): Undo had gone when Ali reached for it; a bar with Undo stays 10 s
-        snack.postDelayed(hideSnack, names[0] == null ? 4000 : "Undo".equals(a1) ? 10000 : 7000);
+        // 6.17.1 (first-use run): "Look from here? Place it / No" went before it was answered; a question (two keys) stays 20 s
+        snack.postDelayed(hideSnack, names[0] == null ? 4000 : "Undo".equals(a1) ? 10000 : a2 != null ? 20000 : 7000);
     }
 
     private void placeSnack() {
@@ -7139,6 +7140,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         SharedPreferences.Editor e = prefs.edit();
         put(e, "here", here);
         e.apply();
+        // 6.17.1 (first-use run: London on the map, "Paris time" in the words): the zone is the new place's, not the
+        // last place worked out (the trip's city)
+        tz = Zones.of(this, pt.getLatitude(), pt.getLongitude());
+        Zones.fetch(this, pt.getLatitude(), pt.getLongitude(), () -> {
+            if (isFinishing() || here != pt) return;
+            tz = Zones.of(this, pt.getLatitude(), pt.getLongitude());
+            if (flow.current() == Flow.HERE) buildSheet();
+        });
         dropPin();
         fetchHere();
         buildSheet();
