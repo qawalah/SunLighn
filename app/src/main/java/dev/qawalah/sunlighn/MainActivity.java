@@ -3530,6 +3530,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return new double[]{c.getLatitude(), c.getLongitude()};
     }
 
+    /** 6.19.1: a search for the subject looks round where you stand; one for where you stand, round the subject. */
+    @Override public double[] searchFrom(boolean asYou) {
+        GeoPoint at = asYou ? subject : you;
+        if (at == null || flow.tool == Flow.NOW) return null;
+        return new double[]{at.getLatitude(), at.getLongitude()};
+    }
+
     @Override public void closeSearch() {
         if (search == null) return;
         search.hideKeyboard();

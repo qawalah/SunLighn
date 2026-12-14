@@ -399,6 +399,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.19.1: **Farther away** = the folded results of a search more than 300 km from the point it looks round.
 Added in 6.19.0: **Search a subject to look at** = Where I'll stand's key for a subject of its own.
 Added in 6.18.0: **Google Maps link** = a link from Google Maps, pasted into the search or opened from Google Maps' Share.
 Added in 6.13.0: **Take the tour** = also Home's key beside How it works (the overview no longer offers it).
@@ -852,6 +853,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.19.1 (2026-12-14)
+Owner, with a search for "Damac" from Where I'll stand (Dubai first) and Move's small map: "The results should be filtered
+closest to the location I set where I stand in, and the mini map does not rotate around where I stand as an axis of rotation".
+Claude's calls (not yet confirmed):
+- **A search about a point already placed looks round it** (`SearchScreen.Host.searchFrom`, `Places.search` with `local`): a
+  search for the subject looks round where you stand, one for where you stand round the subject (not on Now). Nominatim is
+  asked only within about 110 km of it (`bounded`), Photon is biased to it, and the groups come in order of their nearest
+  place, the nearest first in each (a city named in the words still first). A line says "Nearest to where you stand first.";
+  groups farther than 300 km are folded under **Farther away · N places ▾**; with nothing near, the nearest found are shown
+  and the line says so. Without a placed point, as 6.14.
+- **The small map turns round you** (`FrameScreen.headUp`): you stay fixed, a little below its middle (22% of its height), so
+  the view has room ahead, and the map turns round that point; its middle is set ahead of you along the way you look. After
+  a finger (two-finger zoom, a drag) you come back to that place.
 
 ## Decisions for 6.19.0 (2026-12-14)
 Owner, with the viewfinder's Move from Where I'll stand: "When in move mode, it rotate in the map, and show my field of view, and

@@ -60,7 +60,14 @@ final class Places {
     static void search(String query, Callback cb) { search(query, null, cb); }
 
     /** Searches by name, places near {lat, lon} first (the map's middle): "London Eye" in London before Albania. */
-    static void search(String query, double[] near, Callback cb) {
+    static void search(String query, double[] near, Callback cb) { search(query, near, false, cb); }
+
+    /**
+     * 6.19.1 (owner, Where I'll stand: "Damac" listed Dubai first): {@code local} = {@code near} is a point already placed
+     * (where you stand, or the subject), so the search looks round it: Nominatim only within about 110 km of it, Photon
+     * biased to it, and the results are put in order of distance from it.
+     */
+    static void search(String query, double[] near, boolean local, Callback cb) {
         Place typed = coordinates(query);
         if (typed != null) {
             List<Place> one = new ArrayList<>();
@@ -70,7 +77,7 @@ final class Places {
         }
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            final List<Place> result = searchBoth(query, near);
+            final List<Place> result = searchBoth(query, near, local);
             main.post(() -> cb.done(result));
         }).start();
     }
@@ -80,7 +87,7 @@ final class Places {
     static List<Place> searchNow(String query, double[] near) {
         Place typed = coordinates(query);
         if (typed != null) return new ArrayList<>(java.util.Collections.singletonList(typed));
-        return merge(nominatim(query, near));
+        return merge(nominatim(query, near, false));
     }
 
     // ---- 6.8 (owner: "open Google Maps links, and search by Google Maps addresses") ----
@@ -263,7 +270,9 @@ final class Places {
     }
 
     /** 5.11: the search screen's: Nominatim and Photon together. */
-    static List<Place> searchBoth(String query, double[] near) {
+    static List<Place> searchBoth(String query, double[] near) { return searchBoth(query, near, false); }
+
+    static List<Place> searchBoth(String query, double[] near, boolean local) {
         Place typed = coordinates(query);
         if (typed != null) {
             List<Place> one = new ArrayList<>();
@@ -277,7 +286,7 @@ final class Places {
             if (got != null) one.add(got);
             return link.shortUrl != null && got == null ? null : one;   // a short link not followed: most likely no network
         }
-        List<Place> found = searchNames(query, near);
+        List<Place> found = searchNames(query, near, local);
         if (found != null && found.isEmpty()) {             // 6.8: an address: try it simpler, one request a second
             for (String t : addressTries(query)) {
                 try {
@@ -285,7 +294,7 @@ final class Places {
                 } catch (InterruptedException e) {
                     break;
                 }
-                List<Place> again = merge(nominatim(t, near), photon(t));
+                List<Place> again = merge(nominatim(t, near, false), photon(t, near));
                 if (again != null && !again.isEmpty()) {
                     for (Place pl : again) pl.type = "nearest to your address";
                     return again;
@@ -295,15 +304,15 @@ final class Places {
         return found;
     }
 
-    private static List<Place> searchNames(String query, double[] near) {
+    private static List<Place> searchNames(String query, double[] near, boolean local) {
         // 5.11 (owner: "search is shit … I was unable to find the subject"): two OpenStreetMap searches at once, one
         // request each per press. Nominatim knows the famous names; Photon (komoot) forgives a wrong or loose name
         // ("Riyadh, Kingdom Tower" is "Kingdom Centre" on the map, which Nominatim cannot find from those words).
         // And Wikipedia for the famous ones: "big ben" is Elizabeth Tower on the map, and neither map search finds it.
         final List<List<Place>> got = new ArrayList<>(java.util.Arrays.asList(null, null, null));
         Thread a = new Thread(() -> got.set(0, wikipedia(query)));
-        Thread b = new Thread(() -> got.set(1, nominatim(query, near)));
-        Thread c = new Thread(() -> got.set(2, photon(query)));
+        Thread b = new Thread(() -> got.set(1, nominatim(query, near, local)));
+        Thread c = new Thread(() -> got.set(2, photon(query, near)));
         a.start();
         b.start();
         c.start();
@@ -316,10 +325,12 @@ final class Places {
         return merge(got.get(0), got.get(1), got.get(2));
     }
 
-    private static List<Place> nominatim(String query, double[] near) {
+    private static List<Place> nominatim(String query, double[] near, boolean local) {
         try {
+            double d = local ? 1.0 : 0.5;
             String box = near == null ? "" : String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f",
-                    near[1] - 0.6, near[0] + 0.4, near[1] + 0.6, near[0] - 0.4);   // a bias, not a limit
+                    near[1] - d * 1.2, near[0] + d * 0.8, near[1] + d * 1.2, near[0] - d * 0.8)
+                    + (local ? "&bounded=1" : "");   // a bias, not a limit; round a placed point, a limit
             URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&addressdetails=1"
                     + "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
             return parse(get(u));
@@ -328,9 +339,10 @@ final class Places {
         }
     }
 
-    private static List<Place> photon(String query) {
+    private static List<Place> photon(String query, double[] near) {
         try {
-            URL u = new URL("https://photon.komoot.io/api/?lang=en&limit=15&q=" + URLEncoder.encode(query, "UTF-8"));
+            String bias = near == null ? "" : String.format(Locale.US, "&lat=%.4f&lon=%.4f", near[0], near[1]);
+            URL u = new URL("https://photon.komoot.io/api/?lang=en&limit=15&q=" + URLEncoder.encode(query, "UTF-8") + bias);
             return parsePhoton(get(u));
         } catch (Exception e) {
             return null;
@@ -483,6 +495,37 @@ final class Places {
      * place within 300 km of {@code near} (the map's middle) comes before the others, after a city named in the words.
      */
     static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query, double[] near) {
+        return grouped(places, query, near, false);
+    }
+
+    /**
+     * 6.19.1: {@code local} (near is a point already placed): the groups in order of their nearest place to it, a city
+     * named in the words still first, and in each group the nearest first.
+     */
+    static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query, double[] near,
+                                                                 boolean local) {
+        if (local && near != null) {
+            String lq = " " + fold(query).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
+            java.util.Map<String, List<Place>> by = new java.util.HashMap<>();
+            java.util.Map<String, Double> score = new java.util.HashMap<>();
+            for (Place pl : places) {
+                String key = heading(pl);
+                double km = Astro.distance(near[0], near[1], pl.lat, pl.lon) / 1000.0;
+                if (named(lq, pl.city, pl.name)) km -= 1e7;
+                by.computeIfAbsent(key, k -> new ArrayList<>()).add(pl);
+                score.merge(key, km, Math::min);
+            }
+            List<String> keys = new ArrayList<>(by.keySet());
+            keys.sort((x, y) -> Double.compare(score.get(x), score.get(y)));
+            java.util.LinkedHashMap<String, List<Place>> out = new java.util.LinkedHashMap<>();
+            for (String k : keys) {
+                List<Place> l = by.get(k);
+                l.sort((x, y) -> Double.compare(Astro.distance(near[0], near[1], x.lat, x.lon),
+                        Astro.distance(near[0], near[1], y.lat, y.lon)));
+                out.put(k, l);
+            }
+            return out;
+        }
         String q = " " + fold(query).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
         java.util.Map<String, List<Place>> by = new java.util.HashMap<>();
         java.util.Map<String, Integer> score = new java.util.HashMap<>();

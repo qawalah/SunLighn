@@ -1749,8 +1749,23 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      * subject; 6.19, owner: "when in move mode it rotates in the map, and shows my field of view").
      */
     private void headUp() {
-        if (walkMap != null) walkMap.setMapOrientation((float) -shownAz);
+        if (walkMap == null) return;
+        walkMap.setMapOrientation((float) -shownAz);
+        // 6.19.1 (owner: "it doesn't rotate around where I stand as an axis"): you stay put on the map, low in it so the
+        // view has room ahead, and the map turns round you. The map's middle is set ahead of you along the way you look.
+        double ahead = 0;
+        int h = walkMap.getHeight();
+        if (h > 0) {
+            float px = walkMap.getProjection().metersToPixels(1f);
+            if (px > 0) ahead = h * YOU_LOW / px;
+        }
+        double[] m = ahead > 0 ? Astro.destination(line.youLat, line.youLon, shownAz, ahead)
+                : new double[]{line.youLat, line.youLon};
+        walkMap.getController().setCenter(new org.osmdroid.util.GeoPoint(m[0], m[1]));
     }
+
+    /** How far under the small map's middle you sit, as a share of its height (6.19.1). */
+    private static final double YOU_LOW = 0.22;
 
     /** Where the small map shows you (for tests). */
 
@@ -1802,14 +1817,20 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         double span = Math.max(150, distance() * 1.3) / 111320.0;   // you in the middle, the subject in sight
         walkMap.getController().setZoom(16.0);
         headUp();
-        walkMap.getController().setCenter(new org.osmdroid.util.GeoPoint(line.youLat, line.youLon));
         walkMap.addOnFirstLayoutListener((v, l, t, r, b) -> {
             if (walkMap == null) return;
             double lonSpan = span / Math.cos(Math.toRadians(line.youLat));
             walkMap.zoomToBoundingBox(new org.osmdroid.util.BoundingBox(line.youLat + span, line.youLon + lonSpan,
                     line.youLat - span, line.youLon - lonSpan), false, 0);
-            walkMap.getController().setCenter(new org.osmdroid.util.GeoPoint(line.youLat, line.youLon));
-            walkMap.post(() -> { if (walkMap != null) walkMap.getController().setCenter(new org.osmdroid.util.GeoPoint(line.youLat, line.youLon)); });
+            headUp();
+            walkMap.post(() -> { if (walkMap != null) headUp(); });
+        });
+        // Two fingers zoom it (5.23); whatever a finger did, you come back to your place on it and it turns round you
+        walkMap.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL)
+                v.post(() -> { if (walkMap != null) { headUp(); walkMap.invalidate(); } });
+            return false;
         });
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -1, 1f);
         ml.rightMargin = Ui.dp(c, 8);
@@ -1896,7 +1917,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         sayWhere();
         if (walkMap != null) {                      // the small map follows you
             headUp();
-            walkMap.getController().setCenter(new org.osmdroid.util.GeoPoint(line.youLat, line.youLon));
             walkMap.invalidate();
         }
     }
