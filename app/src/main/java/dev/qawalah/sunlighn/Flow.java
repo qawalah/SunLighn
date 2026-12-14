@@ -32,7 +32,7 @@ final class Flow {
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
-            "What do you have in mind?", "Describe it", "The days"};
+            "Shot planner", "Describe it", "The days"};   // 6.10: the question is the sheet's own heading; the bar names the path
     private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "Trip planner",
             "Shot planner", "Where I'll stand", "Describe it"};
 

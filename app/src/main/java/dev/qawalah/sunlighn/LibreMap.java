@@ -379,11 +379,22 @@ final class LibreMap extends GeoMap {
                 .target(now.target).zoom(now.zoom).tilt(on ? TILT : 0).bearing(on ? now.bearing : 0).build()), 600);
     }
 
+    /** The way the map faced before North up, so a second press turns it back (6.17, owner). */
+    private double beforeNorth = Double.NaN;
+
     @Override void northUp() {
         if (ml == null) return;
         CameraPosition now = ml.getCameraPosition();
+        double turn = Math.abs(((now.bearing % 360) + 540) % 360 - 180);   // degrees from north, 0 to 180
+        double to = 0;
+        if (turn < 1 && !Double.isNaN(beforeNorth)) {
+            to = beforeNorth;
+            beforeNorth = Double.NaN;
+        } else if (turn >= 1) {
+            beforeNorth = now.bearing;
+        }
         ml.animateCamera(CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder()
-                .target(now.target).zoom(now.zoom).tilt(now.tilt).bearing(0).build()), 400);
+                .target(now.target).zoom(now.zoom).tilt(now.tilt).bearing(to).build()), 400);
     }
 
     @Override void onStart() { mv.onStart(); }

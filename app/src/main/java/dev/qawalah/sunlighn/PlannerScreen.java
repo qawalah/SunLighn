@@ -565,6 +565,36 @@ final class PlannerScreen extends FrameLayout {
         add(go, 16);
     }
 
+    private TextView saveKey() {
+        Context c = getContext();
+        String saveWords = editing ? "Save the changes" : "Save the trip";
+        // 4.28.4 (audit: Save dimmed with no reason when no shot worked): with none, the landmarks can still be kept to plan
+        // by hand; with nothing at all the key says so when tapped
+        int toPlan = editing ? 0 : plan.leftOutIdeas.size();
+        String saveLabel = !plan.shots.isEmpty() ? saveWords + " · " + plan.shots.size() + (plan.shots.size() == 1 ? " shot" : " shots")
+                : toPlan > 0 ? saveWords + " · " + toPlan + " to plan by hand" : saveWords;
+        TextView save = Ui.button(c, p, saveLabel, true);
+        save.setAlpha(plan.shots.isEmpty() && toPlan == 0 ? 0.5f : 1f);
+        save.setOnClickListener(v -> saveTrip());
+        return save;
+    }
+
+    /** 6.16: the city's own zone was found (not the phone's stand-in). */
+    private boolean zoneFound() {
+        return request != null && request.tz != null && Zones.known(getContext(), request.lat, request.lon);
+    }
+
+    /** 6.16: "Times are Paris time, 1 h ahead of this phone.", or "" when the city keeps the phone's time. */
+    private String zoneWords() {
+        if (request == null || request.tz == null) return "";
+        long at = request.firstDay;
+        int diff = request.tz.getOffset(at) - TimeZone.getDefault().getOffset(at);
+        if (diff == 0) return "";
+        int min = Math.abs(diff) / 60000;
+        String gap = min % 60 == 0 ? (min / 60) + " h" : (min / 60) + " h " + (min % 60) + " min";
+        return "Times are " + Fmt.zoneName(request.tz) + ", " + gap + (diff > 0 ? " ahead of" : " behind") + " this phone.";
+    }
+
     private void renderPlan() {
         Context c = getContext();
         String summary = (city.trim().isEmpty() ? "" : city.trim() + " · ") + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
@@ -584,6 +614,10 @@ final class PlannerScreen extends FrameLayout {
         });
         row.addView(change);
         add(row, 6);
+        // 6.16 (first-use review: Save the trip took 9 to 26 scrolls to reach): the main key also under the summary
+        if (!plan.shots.isEmpty() || (!editing && !plan.leftOutIdeas.isEmpty())) add(saveKey(), 12);
+        String zw = zoneWords();
+        if (!zw.isEmpty()) add(Ui.note(c, p, Ui.Icon.CLOCK, zw), 8);
         Trip.TripDef again = editing ? replacing(c) : null;
         if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + ": move or remove a shot below, or ask for more."), 8);
         if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);
@@ -630,16 +664,7 @@ final class PlannerScreen extends FrameLayout {
             start(words, before);
         });
         add(redo, 8);
-        String saveWords = editing ? "Save the changes" : "Save the trip";
-        // 4.28.4 (audit: Save dimmed with no reason when no shot worked): with none, the landmarks can still be kept to plan
-        // by hand; with nothing at all the key says so when tapped
-        int toPlan = editing ? 0 : plan.leftOutIdeas.size();
-        String saveLabel = !plan.shots.isEmpty() ? saveWords + " · " + plan.shots.size() + (plan.shots.size() == 1 ? " shot" : " shots")
-                : toPlan > 0 ? saveWords + " · " + toPlan + " to plan by hand" : saveWords;
-        TextView save = Ui.button(c, p, saveLabel, true);
-        save.setAlpha(plan.shots.isEmpty() && toPlan == 0 ? 0.5f : 1f);
-        save.setOnClickListener(v -> saveTrip());
-        add(save, 18);
+        add(saveKey(), 18);
         add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like the Shot planner. Open a saved shot to count the hills and buildings."), 10);
         // 4.20 (owner: "allow debugging in the AI planner"): what Claude was asked and how the app worked it out
         TextView debug = Ui.smallButton(c, p, "Debug the plan");
@@ -1987,6 +2012,9 @@ final class PlannerScreen extends FrameLayout {
             ideas.putString("plan_idea_" + o.id, Planner.keep(s.idea, request.tz));
         }
         Trip.saveLines(c, all);
+        // 6.16 (first-use review: a card said 2:35 AM, the saved trip 1:35 AM): the trip says its shots in the city's time,
+        // as the plan did; the zone found for the city is kept for each landmark (not the phone's, when none was found)
+        if (zoneFound()) for (Planner.Shot s : plan.shots) Zones.remember(c, s.idea.lat, s.idea.lon, request.tz);
         int reminded = 0;
         for (Planner.Shot s : fresh) {
             Trip.Line made = Planner.line(s, cityName);

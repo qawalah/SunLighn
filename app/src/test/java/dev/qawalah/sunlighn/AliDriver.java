@@ -124,6 +124,16 @@ public class AliDriver {
         here.setTime(System.currentTimeMillis());
         shadowOf(lm).simulateLocation(here);
 
+        // 6.15: ALI_NOGUIDES set, a fresh install with every guide and tour already seen (to compare with and without)
+        if (System.getenv("ALI_NOGUIDES") != null) {
+            android.content.SharedPreferences.Editor e = app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit();
+            for (Tutorial.Kind k : Tutorial.Kind.values()) {
+                e.putBoolean(Tutorial.seenKey(k), true);
+                e.putBoolean("book_used_" + k.name(), true);
+            }
+            e.putBoolean("tour_seen", true).putBoolean("tour_done", true)
+                    .putInt(Welcome.STEP, 0).apply();      // Welcome still shows (it is the start, not a guide)
+        }
         ctl = Robolectric.buildActivity(MainActivity.class).setup();
         act = ctl.get();
         settle(600);
@@ -311,6 +321,26 @@ public class AliDriver {
         send(MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, x, y, 0));
         advance(60);
         send(MotionEvent.obtain(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0));
+        // 6.14: a tap on a text field gives it the keyboard, as on a phone (the run's typing went into the last field)
+        Dialog dl = dialog();
+        EditText e = editAt(dl != null ? dl.getWindow().getDecorView() : act.getWindow().getDecorView(), (int) x, (int) y);
+        if (e != null && !e.hasFocus()) e.requestFocus();
+    }
+
+    private static EditText editAt(View v, int x, int y) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof EditText) {
+            Rect r = new Rect();
+            return v.isShown() && v.getGlobalVisibleRect(r) && r.contains(x, y) ? (EditText) v : null;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                EditText e = editAt(g.getChildAt(i), x, y);
+                if (e != null) return e;
+            }
+        }
+        return null;
     }
 
     private void press(float x, float y, long ms) {
@@ -419,11 +449,28 @@ public class AliDriver {
     }
 
     private EditText field() {
-        View f = act.getCurrentFocus();
-        if (f instanceof EditText && f.isShown()) return (EditText) f;
         Dialog dl = dialog();
         View root = dl != null ? dl.getWindow().getDecorView() : act.getWindow().getDecorView();
+        // 6.15: the focused field itself (getCurrentFocus could name another view while a field held the focus, so
+        // the run's typing went into the last field: the account form, the Trip planner's city)
+        EditText focused = focusedEdit(root);
+        if (focused != null) return focused;
+        View f = act.getCurrentFocus();
+        if (f instanceof EditText && f.isShown()) return (EditText) f;
         return firstEdit(root);
+    }
+
+    private static EditText focusedEdit(View v) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof EditText) return v.isFocused() && v.isShown() ? (EditText) v : null;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                EditText e = focusedEdit(g.getChildAt(i));
+                if (e != null) return e;
+            }
+        }
+        return null;
     }
 
     private static EditText firstEdit(View v) {
@@ -506,7 +553,7 @@ public class AliDriver {
         StringBuilder t = new StringBuilder();
         for (String s : notes) t.append("What happened: ").append(s).append('\n');
         notes.clear();
-        if (openPerm != null) t.append("The PHONE (not the app) is asking: Allow SunLighn to ").append(permWords(openPerm))
+        if (openPerm != null) t.append("The PHONE (not the app) is asking: Allow SunWhere to ").append(permWords(openPerm))
                 .append("? Answer with: allow, or deny.\n");
         t.append("Picture: ").append(new File(dir, "out." + n + ".png").getAbsolutePath()).append("  (540 wide, 1170 tall)\n");
         if (dl != null) t.append("A box is open over the app (Back or a tap outside it closes it).\n");
@@ -574,10 +621,10 @@ public class AliDriver {
             return "The phone's share menu opened (to send to another app), with this text:\n---\n" + text + "\n---";
         }
         if (Intent.ACTION_INSERT.equals(a)) return "Your calendar app opened a new event: \"" + i.getStringExtra("title")
-                + "\", " + i.getStringExtra("eventLocation") + ". You came back to SunLighn.";
+                + "\", " + i.getStringExtra("eventLocation") + ". You came back to SunWhere.";
         if (Intent.ACTION_VIEW.equals(a) && i.getData() != null && "geo".equals(i.getData().getScheme()))
-            return "Your maps app opened at " + i.getData() + ". You came back to SunLighn.";
-        return "Another app opened: " + a + " " + i.getData() + ". You came back to SunLighn.";
+            return "Your maps app opened at " + i.getData() + ". You came back to SunWhere.";
+        return "Another app opened: " + a + " " + i.getData() + ". You came back to SunWhere.";
     }
 
     private void drawMenu(Canvas c) {

@@ -48,7 +48,7 @@ import java.util.function.BooleanSupplier;
 public class Sweep324Test {
     private static final double YOU_LAT = 51.5033, YOU_LON = -0.1196, SUB_LAT = 51.5007, SUB_LON = -0.1246;
     private static final Double[] YOU = {YOU_LAT, YOU_LON}, SUB = {SUB_LAT, SUB_LON};
-    private static final String[] GUIDES = {"line", "build", "find", "choose", "map", "now", "shot", "frame"};
+    private static final String[] GUIDES = {"line", "build", "find", "choose", "map", "now", "shot", "frame", "trip", "one", "describe", "stand"};
 
     private ActivityController<MainActivity> ctl;
     private MainActivity act;
@@ -416,7 +416,7 @@ public class Sweep324Test {
     /** A first-time user: never two guides at once, Back closes each, and each comes only once, through a restart too. */
     @Test public void guidesNeverStackAndComeOnce() throws Exception {
         SharedPreferences.Editor e = RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                .putBoolean("asked_location", true);
+                .putBoolean("asked_location", true).putBoolean("welcome_done", true);   // 6.8: past Welcome, to its overview
         launch(e, null, null, null);
         List<String> seen = new ArrayList<>();
         for (int i = 0; i < 6 && ofType(root(), Tutorial.class) != null; i++) {
@@ -429,7 +429,23 @@ public class Sweep324Test {
         assertTrue("Home after the first guides: " + seen, onHome());
         recreate();
         assertNull("a restart does not show the first guides again", ofType(root(), Tutorial.class));
-        for (String mode : new String[]{"Line up a street", "Find the spot", "Build the shot", "Now, the light where you are"}) {
+        // 6.8: Home's ways in are the Trip planner and the Shot planner (6.0, 6.4), Now a tab (4.1); the planner's guide is
+        // a card over its page, once
+        click(byDescription("Trip planner"));
+        idle();
+        assertEquals("the Trip planner's guide, once", 1, count(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        assertNull("Back closed it", ofType(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        assertTrue("Back from the planner's form is Home", onHome());
+        click(byDescription("Trip planner"));
+        idle();
+        assertNull("the Trip planner's guide comes once", ofType(root(), Tutorial.class));
+        act.onBackPressed();
+        idle();
+        for (String mode : new String[]{"Shot planner", "Now, the light where you are"}) {
             click(byDescription(mode));
             for (int i = 0; i < 4; i++) {
                 idle();
@@ -451,7 +467,7 @@ public class Sweep324Test {
     /** A guide showing when the screen restarts: it comes back, or it is gone and marked seen; never two. */
     @Test public void restartWithAGuideOpen() throws Exception {
         SharedPreferences.Editor e = RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                .putBoolean("asked_location", true);
+                .putBoolean("asked_location", true).putBoolean("welcome_done", true);   // 6.8: past Welcome, to its overview
         launch(e, null, null, null);
         assertNotNull(ofType(root(), Tutorial.class));
         recreate();

@@ -80,6 +80,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         String[] extraNames;
         boolean hideSubject;
         double pitch = Double.NaN;          // its tilt; NaN: aimed as usual
+        /** 6.12: the body's place beside the subject, degrees to the right of it (0: right behind it) */
+        double offsetDeg = 0;
     }
 
     private static final int N = 97;                 // sixteen hours of path, a point every ten minutes
@@ -320,7 +322,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         band.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
         band.setClickable(true);
         band.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
-        band.setOnClickListener(v -> { long t = nearestHit(); if (t > 0) jump(t); });
+        // 6.15 (first-use review: a tap on the band did nothing in a view with no subject): it always answers
+        band.setOnClickListener(v -> {
+            if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
+            long t = nearestHit();
+            if (t > 0) jump(t);
+            else host.say("The " + (line.moon ? "moon" : "sun") + " does not line up here in these days.");
+        });
         bandTime = Ui.text(c, "", 30, 700, ink);
         Ui.figures(c, bandTime, 500);
         bandTime.setLetterSpacing(-0.02f);
@@ -766,7 +774,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     private double lineAz() {
-        return line.mode == 0 ? subjectAz() : Astro.norm360(subjectAz() + 180);
+        return line.mode == 0 ? Astro.norm360(subjectAz() + line.offsetDeg) : Astro.norm360(subjectAz() + 180);
     }
 
     private double[] bodyAt(long ms) {

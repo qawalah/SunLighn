@@ -62,7 +62,7 @@ public class ScreensTest {
         GeoMap.libreAllowed = false; // the flat map: MapLibre's engine is native code (3.15)
         Application app = RuntimeEnvironment.getApplication();
         SharedPreferences p = app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
-        p.edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+        p.edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                 .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15")
@@ -77,7 +77,7 @@ public class ScreensTest {
     /** Opens the app afresh with these points (null: none) and this flow (null: none). */
     private void fresh(Double[] youPt, Double[] subPt, String flow) {
         SharedPreferences.Editor e = RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE)
-                .edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+                .edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15");
         if (youPt != null) e.putString("you_lat", "" + youPt[0]).putString("you_lon", "" + youPt[1]);
         if (subPt != null) e.putString("subject_lat", "" + subPt[0]).putString("subject_lon", "" + subPt[1])
@@ -286,7 +286,7 @@ public class ScreensTest {
             if (d == 3) continue;
             for (int theme = 1; theme <= 2; theme++) {
                 RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                        .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putInt("design", d).putInt("theme", theme)
+                        .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true).putInt("design", d).putInt("theme", theme)
                         .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15")
                         .putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
                         .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
@@ -447,16 +447,17 @@ public class ScreensTest {
     @Test public void toolCardsAreRowsAndFit() throws Exception {
         goHome();
         assertNotNull(describedFrom("Continue"));
-        for (String tool : new String[]{"Trip planner", "Shot planner"}) {     // 6.0: two ways in
+        int[] a0 = new int[2], a1 = new int[2];
+        for (String tool : new String[]{"Trip planner", "Shot planner"}) {     // 6.17: two picture cards side by side
             android.widget.LinearLayout card = (android.widget.LinearLayout) byDescription(tool);
-            assertEquals(tool, android.widget.LinearLayout.HORIZONTAL, card.getOrientation());
-            ViewGroup words = (ViewGroup) card.getChildAt(0);
-            assertEquals(tool, ((TextView) words.getChildAt(0)).getText().toString());
-            View disc = card.getChildAt(1);
-            assertTrue(tool + ": icon on the right", disc.getLeft() >= words.getRight());
-            View glyph = disc instanceof ViewGroup ? ((ViewGroup) disc).getChildAt(0) : disc;   // Pocket map: the icon alone
-            assertTrue(tool + ": an icon", glyph instanceof android.widget.ImageView);
+            assertEquals(tool, android.widget.LinearLayout.VERTICAL, card.getOrientation());
+            assertTrue(tool + ": a picture on top", card.getChildAt(0).getHeight() > 0);
+            assertEquals(tool, ((TextView) card.getChildAt(1)).getText().toString());
         }
+        byDescription("Trip planner").getLocationInWindow(a0);
+        byDescription("Shot planner").getLocationInWindow(a1);
+        assertEquals("side by side", a0[1], a1[1]);
+        assertTrue("Shot planner on the right", a1[0] > a0[0]);
         int[] at = new int[2];
         View last = byDescription("Shot planner");
         last.getLocationInWindow(at);
@@ -758,7 +759,7 @@ public class ScreensTest {
         waitForPrefix("50 mm");
         click(byDescription("Turn the camera: landscape or portrait"));
         click(byDescription("Sun lined up"));
-        waitForPrefix("· Lined up ·");
+        waitForPrefix("Lined up · ");                     // 6.6: the band says the time on screen, "Lined up" at the moment
         shot("4-frame-portrait-50mm");
         assertEquals(50f, prefs().getFloat("focal_mm", 0), 0.01);
 
@@ -983,11 +984,11 @@ public class ScreensTest {
                 Places.parse(res("search/riyadh-nominatim.json")), Places.parsePhoton(res("search/riyadh-photon.json"))));
         idle();
         assertNotNull(find("Riyadh, Saudi Arabia"));
-        assertNotNull(byDescription("Kingdom Centre, set as Subject"));
+        assertNotNull(describedFrom("Kingdom Centre, "));
         shot("11b-search-grouped");
         s.show(Places.parse("[{\"name\":\"Tower Bridge\",\"display_name\":\"Tower Bridge, London, England\","
                 + "\"lat\":\"51.5055\",\"lon\":\"-0.0754\"}]"));
-        click(byDescription("Tower Bridge, set as Subject"));
+        click(describedFrom("Tower Bridge, "));
         assertNull(ofType(root(), SearchScreen.class));
         assertEquals(51.5055, Double.parseDouble(prefs().getString("subject_lat", "0")), 1e-9);
         assertEquals("Tower Bridge", prefs().getString("subject_name", null));
@@ -2395,7 +2396,7 @@ public class ScreensTest {
     /** Build the shot: a drag off the sun frames the picture, a drag on it moves it, Centre puts it back (3.3). */
     @Test public void buildTheShotFramesByDrag() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
-        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                 .putString("subject_name", "Big Ben").putFloat("subject_h", 96).putInt("subject_kind", 4)
                 .putBoolean("drone", true)
@@ -2452,7 +2453,7 @@ public class ScreensTest {
     private ComposeScreen openBuild(String pan, String pitch) {
         Application app = RuntimeEnvironment.getApplication();
         SharedPreferences.Editor e = app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
-                .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+                .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                 .putString("subject_name", "Big Ben").putFloat("subject_h", 96).putInt("subject_kind", 4)
                 .putBoolean("drone", true)
@@ -2711,7 +2712,7 @@ public class ScreensTest {
         click(byDescription("Help: how Build the shot works"));
         idle();
         assertNotNull(find("Place the sun"));
-        assertNotNull(walk(root(), "Drag anywhere else to frame the picture", true, false));
+        assertNotNull(walk(root(), "Drag elsewhere to frame it.", true, false));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -2985,7 +2986,7 @@ public class ScreensTest {
     /** The framing made in Build the shot is the viewfinder's, and is kept with the saved shot (3.3). */
     @Test public void framingCarriesToTheViewfinder() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
-        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                 .putString("subject_name", "Big Ben").putFloat("subject_h", 96).putInt("subject_kind", 4)
                 .putBoolean("drone", true)
@@ -3020,7 +3021,7 @@ public class ScreensTest {
     /** Plan a frame: make the picture, and the app says where to stand and when. */
     @Test public void planAFrameThenStandThere() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
-        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true)
+        app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true).putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true)
                 .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON)
                 .putString("subject_name", "Big Ben").putFloat("subject_h", 96).putInt("subject_kind", 4)
                 .putBoolean("drone", true)   // anywhere will do: the ground under the spot is not this test's business
@@ -3098,11 +3099,11 @@ public class ScreensTest {
         prefs().edit().remove("guide_line").remove("guide_build").remove("guide_frame").apply();
         startTool(Flow.LINE);
         idle();
-        // 5.0: a tool's guide is a tip in the bar the first time, with How it works for the whole guide
-        waitForPrefix("Tip: tap the far end of the street");
+        // 6.10 (owner: "what is this"): no tip bar over the map the first time; the sheet says what to do, the guide waits
+        // behind the three dots
         assertTrue(prefs().getBoolean("guide_line", false));
-        click(find("How it works"));
-        idle();
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.LINE);
         waitFor("Pick a street");
         assertNotNull(find("Skip"));
         shot("26a-guide-line-first-card");
@@ -3114,12 +3115,12 @@ public class ScreensTest {
         idle();
         startTool(Flow.LINE);
         idle();
-        assertNull("seen once: not again", walk(root(), "Tip: tap the far end", true, false));
+        assertNull("no guide over the map", ofType(root(), Tutorial.class));
         act.onBackPressed();
         idle();
         startTool(Flow.BUILD);
         idle();
-        waitForPrefix("Tip: put your subject on the map");
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
         act.onBackPressed();
         idle();
         assertTrue(prefs().getBoolean("guide_build", false));
@@ -3133,7 +3134,7 @@ public class ScreensTest {
         idle();
         waitFor("Swipe");
         assertNotNull(find("Pinch"));
-        assertNotNull(walk(root(), "Sideways changes the time", true, false));
+        assertNotNull(walk(root(), "Sideways turns the camera.", true, false));   // 6.5
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -3149,6 +3150,7 @@ public class ScreensTest {
             Tutorial g = new Tutorial(act, act.palette(), kind, () -> { });
             int n = 0;
             for (View v : all(g)) {
+                if (v instanceof Welcome.Scene) { n++; continue; }   // 6.10: the overview's first picture is Welcome's scene
                 if (!v.getClass().getName().endsWith("Tutorial$Art")) continue;
                 java.lang.reflect.Field tf = v.getClass().getDeclaredField("t");
                 tf.setAccessible(true);
@@ -3169,7 +3171,7 @@ public class ScreensTest {
 
     /** The tutorial: Back closes it, like Skip. */
     @Test public void tutorialPicturesAndBack() throws Exception {
-        prefs().edit().remove("tutorial_done").apply();
+        prefs().edit().remove("tutorial_done").putBoolean("welcome_done", true).apply();
         act = Robolectric.buildActivity(MainActivity.class).setup().get();
         waitFor("Skip");
         for (int i = 0; i < 5; i++) idle();
@@ -3192,12 +3194,112 @@ public class ScreensTest {
             save(b, "23" + (char) ('b' + n++) + "-tutorial-art");
         }
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));                // 3.24.2: three short cards
+        assertNotNull(find("Where and when"));     // 3.24.2: three short cards; 6.10: pictures, no drawn keys
         assertNotNull(find("See it first"));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
         assertTrue(prefs().getBoolean("tutorial_done", false));
+    }
+
+    /**
+     * 6.9 (owner: "a proper fresh install startup process"): a fresh install opens on Welcome (animated, Make an account,
+     * I have an account, Skip for now), Back from a step comes to Welcome, Skip goes to Your gear, Done saves the phone as
+     * the gear and lands on Home with How it works once. Nothing of it shows again.
+     */
+    @Test public void firstStartWelcomesThenGearThenGuide() throws Exception {
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().commit();
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNotNull(act.welcomeForTest());
+        assertNotNull(find("Make an account"));
+        assertNotNull(find("I have an account"));
+        assertNull("no guide over Welcome", ofType(root(), Tutorial.class));
+        shot("60-welcome");
+        click(find("Make an account"));
+        idle();
+        assertEquals(Welcome.MAKE, act.welcomeForTest().step());
+        shot("60b-welcome-make");
+        act.onBackPressed();
+        idle();
+        assertEquals("Back from the form is Welcome", Welcome.START, act.welcomeForTest().step());
+        click(find("I have an account"));
+        idle();
+        assertNotNull(find("Forgot password"));
+        act.onBackPressed();
+        idle();
+        click(find("Skip for now"));
+        idle();
+        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+        assertNotNull(find("My phone"));
+        shot("60c-welcome-gear");
+        // a restart of the screen keeps the step
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+        act.onBackPressed();
+        idle();
+        assertEquals(Welcome.START, act.welcomeForTest().step());
+        click(find("Skip for now"));
+        idle();
+        click(find("Done"));
+        idle();
+        assertNull(act.welcomeForTest());
+        assertEquals("the phone is the gear now", 1, Cameras.load(act).size());
+        assertNotNull("How it works, once, on Home", find("Sun or moon"));
+        act.onBackPressed();
+        idle();
+        assertNotNull(byDescription("Shot planner"));
+        assertTrue(prefs().getBoolean("tutorial_done", false));
+        // the next start: Home, nothing over it
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNull(act.welcomeForTest());
+        assertNull(ofType(root(), Tutorial.class));
+    }
+
+    /** 6.9: an account made on Welcome goes on to Your gear, signed in; a phone that had the app never sees Welcome. */
+    @Test public void firstStartMakesAnAccount() throws Exception {
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().commit();
+        StubServer stub = new StubServer();
+        try {
+            stub.on("POST /api/accounts", 201, "{\"token\":\"tok-tok-tok-tok\",\"name\":\"Sara\"}");
+            stub.on("GET /api/me/saved", 200, "{\"lines\":[],\"trips\":[],\"gone\":{}}");
+            stub.on("PUT /api/me/saved", 204, "");
+            Social.setBase(RuntimeEnvironment.getApplication(), stub.url());
+            ctl = Robolectric.buildActivity(MainActivity.class).setup();
+            act = ctl.get();
+            idle();
+            click(find("Make an account"));
+            idle();
+            android.widget.EditText[] fields = new android.widget.EditText[3];
+            int n = 0;
+            for (View v : all(act.welcomeForTest())) if (v instanceof android.widget.EditText && n < 3) fields[n++] = (android.widget.EditText) v;
+            fields[0].setText("Sara");
+            fields[1].setText("a long password");
+            fields[2].setText("sara@example.com");
+            click(find("Make it"));
+            for (int i = 0; i < 100 && act.welcomeForTest().step() != Welcome.GEAR; i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            assertEquals(Welcome.GEAR, act.welcomeForTest().step());
+            assertTrue(Social.signedIn(act));
+            assertNotNull(find("Kept in your account too."));
+        } finally {
+            stub.stop();
+        }
+        // a phone that had the app (its overview seen) never sees Welcome
+        RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
+                .putBoolean("tutorial_done", true).commit();
+        ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        assertNull(act.welcomeForTest());
+        assertTrue(prefs().getBoolean("welcome_done", false));
     }
 
     // ---- helpers ----
@@ -3234,7 +3336,7 @@ public class ScreensTest {
         assertFalse("the map is not drawn under Home", mapView.isShown());
         click(byDescription("Settings"));
         assertTrue("Settings is drawn", find("Look").isShown());
-        assertNull("Home is not drawn under Settings", walk(root(), "Build the shot", false, true));
+        assertNull("Home is not drawn under Settings", walk(root(), "Trip planner", false, true));
         act.onBackPressed();
         idle();
         assertTrue("Home again", byDescription("Shot planner").isShown());
@@ -3244,7 +3346,9 @@ public class ScreensTest {
     }
 
     private void goHome() {
-        for (int i = 0; i < 8 && walk(root(), "Build the shot", false, true) == null; i++) {
+        // 6.8: Home's cards are the Trip planner and the Shot planner (6.0); waiting for the old Build the shot card pressed
+        // Back on Home too, which closes the app, and every answer after that was thrown away
+        for (int i = 0; i < 8 && walk(root(), "Trip planner", false, true) == null; i++) {
             act.onBackPressed();
             idle();
         }
@@ -3259,13 +3363,13 @@ public class ScreensTest {
     @Test public void dropdownsReplacePills() throws Exception {
         fresh(null, null, null);
         click(byDescription("Settings"));
-        click(byDescription("Theme: System"));
+        click(byDescription("Theme: Light"));
         assertNotNull(find("Dark"));
         shot("17-dropdown");
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Dark"));
-        assertNotNull(byDescription("Theme: System"));
+        assertNotNull(byDescription("Theme: Light"));
         pick("Theme", "Dark");
         assertEquals(2, act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 0));
     }
@@ -3290,6 +3394,14 @@ public class ScreensTest {
         View v = find(text);
         assertTrue(text + " never became ready", v.isEnabled());
         click(v);
+    }
+
+    /** Opens a guide as the three dots' "How … works" does (6.10: no tip bar leads to it). */
+    private void guide(Tutorial.Kind kind) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showTutorial", Tutorial.Kind.class);
+        m.setAccessible(true);
+        m.invoke(act, kind);
+        idle();
     }
 
     private void idle() {

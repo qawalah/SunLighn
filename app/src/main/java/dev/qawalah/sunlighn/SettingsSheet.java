@@ -22,6 +22,7 @@ final class SettingsSheet extends FrameLayout {
         void onHelp();
         /** A tool's or the viewfinder's guide again (3.20). */
         void onGuide(Tutorial.Kind kind);
+        void onTour(int which);              // 6.11: the first-shot tours
         void onClose();
     }
 
@@ -516,8 +517,19 @@ final class SettingsSheet extends FrameLayout {
                 }))).setNegativeButton("Cancel", null).show();
     }
 
+    private void askForgot(Context c) { forgotPassword(c, p, this::build); }
+
+    private void showRecovery(Context c, String code) { recoveryCode(c, p, code); }
+
+    private static android.app.AlertDialog.Builder dialog(Context c, Ui.Palette p) {
+        return new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT);
+    }
+
+    private static void main(Runnable r) { new android.os.Handler(android.os.Looper.getMainLooper()).post(r); }
+
     /** 5.6: Forgot password: the email, then the mailed code with a new password. */
-    private void askForgot(Context c) {
+    static void forgotPassword(Context c, Ui.Palette p, Runnable after) {
         android.widget.EditText f = new android.widget.EditText(c);
         Ui.ink(f, p);
         f.setSingleLine(true);
@@ -526,17 +538,17 @@ final class SettingsSheet extends FrameLayout {
         android.widget.FrameLayout w = new android.widget.FrameLayout(c);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
         w.addView(f);
-        dialog(c).setTitle("Forgot your password?").setMessage("We mail you a code. It works for 30 minutes.").setView(w)
+        dialog(c, p).setTitle("Forgot your password?").setMessage("We mail you a code. It works for 30 minutes.").setView(w)
                 .setPositiveButton("Send the code", (d, i) -> {
                     String email = f.getText().toString().trim();
-                    Social.forgot(c, email, (err, x) -> onMain(() -> {
+                    Social.forgot(c, email, (err, x) -> main(() -> {
                         if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
-                        else askReset(c, email);
+                        else askReset(c, p, email, after);
                     }));
                 }).setNegativeButton("Cancel", null).show();
     }
 
-    private void askReset(Context c, String email) {
+    private static void askReset(Context c, Ui.Palette p, String email, Runnable after) {
         LinearLayout w = new LinearLayout(c);
         w.setOrientation(LinearLayout.VERTICAL);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
@@ -552,21 +564,21 @@ final class SettingsSheet extends FrameLayout {
         pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pw.setHint("A new password (8 or more characters)");
         w.addView(pw);
-        dialog(c).setTitle("Check your email").setMessage("If an account has " + email + ", a code is on its way.").setView(w)
+        dialog(c, p).setTitle("Check your email").setMessage("If an account has " + email + ", a code is on its way.").setView(w)
                 .setPositiveButton("Set the password", (d, i) -> {
                     if (pw.getText().length() < 8) {
                         android.widget.Toast.makeText(c, "A password is 8 or more characters.", android.widget.Toast.LENGTH_LONG).show();
                         return;
                     }
-                    Social.reset(c, email, code.getText().toString(), pw.getText().toString(), (err, x) -> onMain(() -> {
+                    Social.reset(c, email, code.getText().toString(), pw.getText().toString(), (err, x) -> main(() -> {
                         if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
-                        build();
+                        after.run();
                     }));
                 }).setNegativeButton("Cancel", null).show();
     }
 
-    private void showRecovery(Context c, String code) {
-        dialog(c).setTitle("Your recovery code").setMessage(code + "\n\nWrite it down. It is shown once. With your name it gives the "
+    static void recoveryCode(Context c, Ui.Palette p, String code) {
+        dialog(c, p).setTitle("Your recovery code").setMessage(code + "\n\nWrite it down. It is shown once. With your name it gives the "
                 + "account back on a new phone; nobody can look it up for you.")
                 .setPositiveButton("I have it", null)
                 .setNeutralButton("Copy", (d, i) -> {
@@ -584,9 +596,12 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout guides = new LinearLayout(c);
         guides.setOrientation(LinearLayout.VERTICAL);
         // 3.24.2: one guide per thing, each said once
-        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.LINE, Tutorial.Kind.FIND,
-                Tutorial.Kind.BUILD, Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
-        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_LINE, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.NOW,
+        // 6.8: in the order Home leads to them: the Trip planner, the Shot planner and its answers, then Now
+        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.TRIP, Tutorial.Kind.ONE,
+                Tutorial.Kind.DESCRIBE, Tutorial.Kind.FIND, Tutorial.Kind.BUILD, Tutorial.Kind.LINE, Tutorial.Kind.STAND,
+                Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
+        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_PLAN,
+                Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE, Ui.Icon.NOW,
                 Ui.Icon.LAYERS, Ui.Icon.SAVED, Ui.Icon.VIEWFINDER};
         for (int i = 0; i < kinds.length; i++) {
             final Tutorial.Kind kind = kinds[i];
@@ -608,6 +623,28 @@ final class SettingsSheet extends FrameLayout {
             row.setContentDescription(kind == Tutorial.Kind.INTRO ? "How it works" : "Guide: " + title);
             if (kind == Tutorial.Kind.INTRO) row.setOnClickListener(v -> listener.onHelp());
             else row.setOnClickListener(v -> listener.onGuide(kind));
+            guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        // 6.11 (owner: "a step by step tour to make the first shots, from start to finish"): the tours, after the guides
+        guides.addView(Ui.text(c, "Tours: your first shot, step by step", 13, 600, p.muted), full(14));
+        for (int i = 0; i < Tour.NAMES.length; i++) {
+            final int which = i;
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10));
+            android.widget.ImageView ic = new android.widget.ImageView(c);
+            ic.setImageDrawable(Ui.icon(c, Tour.ICONS[i], p.accent));
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+            TextView name = Ui.text(c, "Tour: " + Tour.NAMES[i], 15, 500, p.text);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, -2, 1f);
+            nl.setMarginStart(Ui.dp(c, 12));
+            row.addView(name, nl);
+            android.widget.ImageView play = new android.widget.ImageView(c);
+            play.setImageDrawable(Ui.icon(c, Ui.Icon.PLAY, p.muted));
+            row.addView(play, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+            row.setClickable(true);
+            row.setContentDescription("Tour: " + Tour.NAMES[i]);
+            row.setOnClickListener(v -> listener.onTour(which));
             guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         card.addView(guides, full(4));

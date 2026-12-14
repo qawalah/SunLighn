@@ -68,7 +68,7 @@ final class Social {
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("people_cache").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("people_cache").remove("cameras_pulled").apply();
     }
 
     interface Done {
@@ -729,6 +729,19 @@ final class Social {
     /** Cameras changed on this phone go up (the outbox's pass). Throws when there is no network: tried again next pass. */
     static void syncCameras(Context c) throws IOException {
         android.content.SharedPreferences sp = prefs(c);
+        if (!sp.getBoolean("cameras_pulled", false) && !Cameras.fromJson(sp.getString("cameras", "[]")).isEmpty()) {
+            // 6.9: the first pass after signing in or up: the gear set on this phone (the first start's Your gear, before an
+            // account) joins the account's, instead of writing over it
+            Reply got = call(c, "GET", "/api/me/cameras", token(c), null, null);
+            if (got.status == 200) {
+                List<Cameras.Camera> account = Cameras.fromJson(got.text());
+                List<Cameras.Camera> mine = Cameras.fromJson(sp.getString("cameras", "[]"));
+                List<Cameras.Camera> both = Cameras.merge(mine, account);
+                String json = Cameras.toJson(both).toString();
+                android.content.SharedPreferences.Editor e = sp.edit().putBoolean("cameras_pulled", true).putString("cameras", json);
+                e.putBoolean("cameras_dirty", sp.getBoolean("cameras_dirty", false) || both.size() != account.size()).apply();
+            } else if (got.status == 404) sp.edit().putBoolean("cameras_pulled", true).apply();   // an older server
+        }
         if (!sp.getBoolean("cameras_dirty", false)) return;
         Reply r = call(c, "PUT", "/api/me/cameras", token(c), sp.getString("cameras", "[]").getBytes(StandardCharsets.UTF_8),
                 "application/json");

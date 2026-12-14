@@ -36,7 +36,7 @@ import java.util.Locale;
 final class Tutorial extends FrameLayout {
     interface Listener { void onClosed(); }
 
-    enum Kind { INTRO, CHOOSE, MAP, LINE, FIND, BUILD, NOW, SHOT, FRAME }
+    enum Kind { INTRO, CHOOSE, MAP, LINE, FIND, BUILD, NOW, SHOT, FRAME, TRIP, ONE, DESCRIBE, STAND }
 
     /** The preference that remembers a guide as seen. */
     static String seenKey(Kind k) {
@@ -49,6 +49,10 @@ final class Tutorial extends FrameLayout {
             case MAP: return "guide_map";
             case NOW: return "guide_now";
             case SHOT: return "guide_shot";
+            case TRIP: return "guide_trip";        // 6.8: the ways in that 6.1 to 6.7 added
+            case ONE: return "guide_one";
+            case DESCRIBE: return "guide_describe";
+            case STAND: return "guide_stand";
             default: return "tutorial_done";
         }
     }
@@ -64,13 +68,18 @@ final class Tutorial extends FrameLayout {
             case NOW: return Flow.toolName(Flow.NOW);
             case SHOT: return "Your shot";
             case FRAME: return "The viewfinder";
+            case TRIP: return Flow.toolName(Flow.PLAN);
+            case ONE: return Flow.toolName(Flow.ONE);
+            case DESCRIBE: return Flow.toolName(Flow.AI);
+            case STAND: return Flow.toolName(Flow.STAND);
             default: return "How it works";
         }
     }
 
     // The pictures
-    static final int A_LINE = 0, A_BUILD = 2, A_SWITCH = 3, A_TAP = 4, A_SUN_DRAG = 5, A_SHOT = 6, A_KEYS = 7,
-            A_SCENE = 8, A_SWIPE = 9, A_PINCH = 10, A_TIME = 11, A_SITS = 12, A_SPOTS = 13, A_TAP_END = 14;
+    static final int A_LINE = 0, A_BUILD = 2, A_TAP = 4, A_SUN_DRAG = 5, A_SHOT = 6, A_KEYS = 7,
+            A_SCENE = 8, A_SWIPE = 9, A_PINCH = 10, A_TIME = 11, A_SITS = 12, A_SPOTS = 13, A_TAP_END = 14,
+            A_TRIP = 15, A_ASK = 16, A_DESCRIBE = 17, A_STAND = 18, A_HERO = 19;
 
     /** One card. */
     static final class Page {
@@ -81,8 +90,15 @@ final class Tutorial extends FrameLayout {
         final String[] notes;
         Ui.Icon[] keys;                // the keys a picture shows (A_SHOT, A_KEYS)
         String[] keyNames;
-        String kicker;                 // a small line over the title (Which mode?'s cards)
+        String kicker;                 // a small line over the title: where to find it (Which mode?'s cards)
         String[] trade;                // 5.31: what you give and what you get, each a lead in bold and the rest (wraps)
+        String[] more;                 // 6.11: what a point says when it is pressed (null: a plain point)
+
+        /** 6.11 (owner: "interactive buttons: as the user presses, it tells more context"): each point's longer word. */
+        Page more(String... m) {
+            this.more = m;
+            return this;
+        }
 
         /** 5.31 (owner): a mode's card says what you give and what you get, whole, the leads in bold. */
         Page trade(String kicker, String giveLead, String give, String getLead, String get) {
@@ -120,6 +136,13 @@ final class Tutorial extends FrameLayout {
         }
         Page m = new Page(moonWords(g.title), g.tool, g.art, moonWords(g.body), notes);
         if (g.keys != null) m.keys(g.keys, g.keyNames);
+        if (g.trade != null) m.trade(moonWords(g.kicker), g.trade[0], moonWords(g.trade[1]), g.trade[2], moonWords(g.trade[3]));
+        else m.kicker = moonWords(g.kicker);
+        if (g.more != null) {
+            String[] mm = new String[g.more.length];
+            for (int i = 0; i < mm.length; i++) mm[i] = moonWords(g.more[i]);
+            m.more(mm);
+        }
         return m;
     }
 
@@ -127,7 +150,8 @@ final class Tutorial extends FrameLayout {
         if (s == null) return null;
         return s.replace("sunsets and sunrises", "moonsets and moonrises").replace("Sunset", "Moonset").replace("Sunrise", "Moonrise")
                 .replace("sun's", "moon's").replace("Sun's", "Moon's").replace("the sun", "the moon").replace("The sun", "The moon")
-                .replace("Sun height", "Moon height").replace("Place the sun", "Place the moon");
+                .replace("Sun height", "Moon height").replace("Place the sun", "Place the moon").replace("Sun on top", "Moon on top")
+                .replace("Sunset behind", "Moonset behind").replace("drag the sun", "drag the moon").replace("Drag the sun", "Drag the moon");
     }
 
     /** The cards of a guide. */
@@ -141,6 +165,10 @@ final class Tutorial extends FrameLayout {
             case NOW: return now();
             case SHOT: return new Page[]{shotPage()};
             case FRAME: return frame(Ui.viewfinder(c));
+            case TRIP: return trip();
+            case ONE: return one();
+            case DESCRIBE: return describe();
+            case STAND: return stand();
             default: return intro();
         }
     }
@@ -157,41 +185,134 @@ final class Tutorial extends FrameLayout {
     /** The overview: what the app is for, in three short cards (owner: "very brief, no jargon"). */
     private static Page[] intro() {
         return new Page[]{
-                new Page("Sun or moon", null, A_SWITCH,
+                // 6.10 (owner: "the buttons confuse the user as if they have to be pressed now"): the overview's pictures
+                // are the world (a city, a map, the view), never the app's keys
+                new Page("Sun or moon", null, A_HERO,
                         "Get the sun or the moon exactly where you want it in your photo."),
-                // 6.0 (owner: one path, not four modes): the AI planner, or one shot step by step
-                new Page("Answer a few questions", null, A_KEYS,
-                        "Plan a trip with the Trip planner, or one shot with the Shot planner. SunWhere tells you where to stand and when.")
-                        .keys(new Ui.Icon[]{Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.NOW},
-                                new String[]{"Trip", "One shot", "Now"}),
-                new Page("See it first", null, A_SHOT,
-                        "See the photo before you go. Save it, and get a reminder.")
-                        .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL},
-                                new String[]{"See it", "Save", "Remind me"}),
+                new Page("Where and when", null, A_SPOTS,
+                        "Plan a trip, or a single shot: both start on Home. SunWhere says where to stand, and when."),
+                new Page("See it first", null, A_SCENE,
+                        "See the photo before you go. Save it, and get a reminder."),
         };
     }
 
     /** Which mode? One card a mode (owner, 5.31: "each mode needs a full page"): its picture, what it is for, and what you
-     *  give and what you get back, said whole. */
+     *  give and what you get back, said whole. 6.8 (owner: "revise the tutorial reflecting the new app modes"): the cards
+     *  follow Home as it is: the Trip planner, then the Shot planner's four answers (Compose it yourself under A subject),
+     *  then Now; the small line over each name says where to find it. */
     private static Page[] choose() {
-        String k = "Which mode?";
+        String sp = "In the " + Flow.toolName(Flow.ONE);
         return new Page[]{
-                new Page("Find the spot", Ui.Icon.TOOL_FIND, A_SPOTS,
-                        "Shot planner, then A subject.")
-                        .trade(k, "You give", " your subject, and how the sun should sit on it.",
+                new Page(Flow.toolName(Flow.PLAN), Ui.Icon.TOOL_PLAN, A_TRIP,
+                        "For a trip: shots across your days.")
+                        .trade("On Home", "You give", " the city, your days and your cameras.",
+                                "You get", " a plan of shots in time order, each with its time, its spot and its lens."),
+                new Page("Describe it", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
+                        "For a shot you can put into words.")
+                        .trade(sp, "You give", " the shot in words: what, sun or moon, and the light, like \u201cSunset behind Big Ben\u201d.",
+                                "You get", " the days it works, and where to stand for each."),
+                new Page("A subject", Ui.Icon.TOOL_FIND, A_SPOTS,
+                        "For a building, a peak, a tree.")
+                        .trade(sp, "You give", " your subject, and how the sun should sit on it.",
                                 "You get", " every place you could stand (the shaded area), and the day for each."),
-                new Page("Line up a street", Ui.Icon.TOOL_LINE, A_LINE,
-                        "Shot planner, then A street.")
-                        .trade(k, "You give", " the street: its far end, then where you stand.",
-                                "You get", " the days and times it sits right down the street."),
-                new Page("Build the shot", Ui.Icon.TOOL_BUILD, A_BUILD,
-                        "Shot planner, A subject, then Compose it yourself.")
-                        .trade(k, "You give", " the composition: drag the sun or moon anywhere in the frame.",
+                new Page("Compose it yourself", Ui.Icon.TOOL_BUILD, A_BUILD,
+                        "For a picture you already see.")
+                        .trade(sp + ", after A subject", "You give", " the composition: drag the sun or moon anywhere in the frame.",
                                 "You get", " where to stand, and when it looks like that."),
+                new Page("A street", Ui.Icon.TOOL_LINE, A_LINE,
+                        "For the sun or moon at the end of a street.")
+                        .trade(sp, "You give", " the street: its far end, then where you stand.",
+                                "You get", " the days and times it sits right down the street."),
+                new Page("Where I'll stand", Ui.Icon.LOCATE, A_STAND,
+                        "For a spot you already know.")
+                        .trade(sp, "You give", " the place you will stand.",
+                                "You get", " the view from there on any day: turn, run through the days, save it."),
                 new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
                         "For the light around you today.")
-                        .trade(k, "It takes", " your location and the time now. Change either to look ahead.",
+                        .trade("In the Now tab", "It takes", " your location and the time now. Change either to look ahead.",
                                 "You get", " the sun and moon on their paths, and the shadows around you."),
+        };
+    }
+
+    /**
+     * 6.11 (owner: "the Which mode tutorial is the best one, better than each one; make each one start the same way, then
+     * elaborate further with interactive buttons"): a mode's guide opens on its own Which mode? card (the picture, what it
+     * is for, what you give and what you get), then its steps; each point there is a key that says more when pressed.
+     */
+    private static Page which(int i) { return choose()[i]; }
+
+    /** 6.8: the Trip planner, the first time it opens. */
+    private static Page[] trip() {
+        return new Page[]{
+                which(0),
+                new Page("Fill in the form", Ui.Icon.TOOL_PLAN, A_DESCRIBE,
+                        "Where, which days, and what you bring.",
+                        Ui.Icon.CAMERA, "Tick the cameras you bring.",
+                        Ui.Icon.CLOCK, "Times you planned stay free.",
+                        Ui.Icon.MIC, "Speak instead of typing.")
+                        .more("The plan uses only the lenses they reach. Each shot names its camera and its setting, like 38 mm on your GH4.",
+                                "Write what you already planned under Already planned. Those hours get no shot, and a place you planned joins on its day.",
+                                "The microphone beside each field is your phone's voice typing. The speaker key reads the plan aloud."),
+                new Page("Your plan", null, A_SPOTS,
+                        "The shots in time order, day by day.",
+                        Ui.Icon.PHOTO, "Each card: photo, time, spot, lens.",
+                        Ui.Icon.EDIT, "Move or edit a shot.",
+                        Ui.Icon.SAVED, "Save the trip.")
+                        .more("The landmark's photo is a free one from Wikipedia: hold it for another. The cloud line is the forecast at that hour.",
+                                "Sunset or Sunrise, Another day, or the pencil for one shot: closer, farther. Change it by asking changes the plan in your words.",
+                                "Save the trip is right under the plan's summary, and at its foot. The shots go to Saved under the city, each with a reminder 30 minutes before."),
+        };
+    }
+
+    /** 6.8: the Shot planner's question. */
+    private static Page[] one() {
+        return new Page[]{
+                new Page("Shot planner", Ui.Icon.TOOL_FIND, A_HERO,
+                        "For one shot.")
+                        .trade("On Home", "You give", " what you have in mind: your words, a subject, a street or a spot.",
+                                "You get", " where to stand and when, and the photo it makes."),
+                new Page("Four ways in", Ui.Icon.TOOL_FIND, A_ASK,
+                        "Pick the one that fits. The book on each row opens its guide.",
+                        Ui.Icon.TOOL_PLAN, "Describe it: in your words.",
+                        Ui.Icon.TOOL_FIND, "A subject: where and when.",
+                        Ui.Icon.TOOL_LINE, "A street: the sun down it.",
+                        Ui.Icon.LOCATE, "Where I'll stand: any day.")
+                        .more("Type or say the shot, like \u201cSunset behind Big Ben\u201d. The app finds the days and where to stand.",
+                                "Pick a building, a peak or a tree, say how the sun sits on it, and get every place you could stand.",
+                                "Give the street's far end and where you stand. You get the days the sun sits right down it.",
+                                "Put your spot on the map and look from it: turn, play the hours, run through the year."),
+        };
+    }
+
+    /** 6.8: Describe it. */
+    private static Page[] describe() {
+        return new Page[]{
+                which(1),
+                new Page("The days", null, A_SPOTS,
+                        "When it works, and where to stand for each.",
+                        Ui.Icon.LIST, "Days in a row are one row.",
+                        Ui.Icon.LAYERS, "Your subject on the map.",
+                        Ui.Icon.EDIT, "Change it by asking.")
+                        .more("The rows come by month. Each is days in a row from nearly the same spot: tap one for Your shot on its first day.",
+                                "The soonest is drawn on the map: you, the line and your subject.",
+                                "Your words come back, kept. Change them and tap Find it again."),
+        };
+    }
+
+    /** 6.8: Where I'll stand. */
+    private static Page[] stand() {
+        return new Page[]{
+                which(5),
+                new Page("Look from your spot", Ui.Icon.LOCATE, A_SWIPE,
+                        "Put your spot on the map. Next opens the view from there.",
+                        Ui.Icon.ROTATE, "Drag sideways to turn.",
+                        Ui.Icon.CLOCK, "Play the hours, or fast forward.",
+                        Ui.Icon.MOVE, "Move walks you elsewhere.",
+                        Ui.Icon.SAVED, "Save keeps the view.")
+                        .more("Up or down tilts the camera. A double tap aims at the sun again.",
+                                "▶ runs an hour a second, ▶▶ a day a second. ‹ › and the date jump to any day of the year.",
+                                "A joystick: up walks the way you look. A small map beside it follows you.",
+                                "The view becomes a shot in Saved, with its day and time."),
         };
     }
 
@@ -200,8 +321,11 @@ final class Tutorial extends FrameLayout {
         return new Page("Using the map", null, A_TAP,
                 "Tap to put a point down. Drag a pin to move it.",
                 Ui.Icon.SEARCH, "Or search for a place above.",
-                Ui.Icon.HEIGHT, "What is it? sets how tall your subject is.",
-                Ui.Icon.CUBE, "Two fingers tilt the map. The cube shows the buildings.");
+                Ui.Icon.HEIGHT, "What is it? sets its height.",
+                Ui.Icon.CUBE, "Two fingers tilt the map.")
+                .more("Search by name: the places come grouped by city, the one you named first.",
+                        "Pick a kind for its usual height, or Set the height… The map's own height is used when it has one.",
+                        "The cube key tilts it too and stands the buildings up. Again lays it flat, north up.");
     }
 
     /** Your shot: once, the first time a mode gets there. */
@@ -209,55 +333,94 @@ final class Tutorial extends FrameLayout {
         return new Page("Your shot", null, A_SHOT,
                 "Every mode ends here: the moment, and the photo it makes.",
                 Ui.Icon.VIEWFINDER, "Tap the picture to look closer.",
-                Ui.Icon.BELL, "Save it, or get a reminder 30 minutes before.",
+                Ui.Icon.BELL, "Save it, or get a reminder.",
                 Ui.Icon.CLOSE, "Close when you are done.")
+                .more("The viewfinder shows the photo as your camera will see it, at any time of that day.",
+                        "Save puts it in Saved. Remind me rings 30 minutes before the moment, and saves it too.",
+                        "Close goes Home. The shot stays as it is, and Continue on Home brings it back.")
                 .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL, Ui.Icon.DIRECTIONS},
                         new String[]{"Look", "Save", "Remind me", "Directions"});
     }
 
     private static Page[] line() {
         return new Page[]{
+                which(4),
                 new Page("Pick a street", Ui.Icon.TOOL_LINE, A_TAP_END,
-                        "Tap the end of a street. Then tap where you stand."),
+                        "Tap the far end of a street. Then tap where you stand.",
+                        Ui.Icon.SEARCH, "Or search for the far end.",
+                        Ui.Icon.LOCATE, "Use my location for you.")
+                        .more("Any place works as the far end: the end of an avenue, a bridge, a gap between buildings.",
+                                "Stand where you will shoot. Drag your pin along the street to try another spot."),
                 new Page("When", null, A_SUN_DRAG,
                         "See when the sun lines up with your street.",
                         Ui.Icon.CHART, "Sun height: how high you want it.",
-                        Ui.Icon.CUBE, "You see where buildings hide it, and where the street is clear.",
-                        Ui.Icon.LIST, "All times shows the year. Day chart shows one day."),
+                        Ui.Icon.CUBE, "Buildings that hide it are counted.",
+                        Ui.Icon.LIST, "All times: the year. Day chart: a day.")
+                        .more("A range from the horizon up, with two thumbs. Any height keeps every time it lines up.",
+                                "When says where along the street it clears them. Move along the street takes you there.",
+                                "All times lists the year by month. The Day chart shows one day: drag it, or the sun on the map, for the time. If it never lines up facing the far end, turn round: Show Behind you."),
         };
     }
 
     private static Page[] find() {
         return new Page[]{
+                which(2),
+                new Page("Your subject", Ui.Icon.TOOL_FIND, A_TAP,
+                        "Search for it by name, or tap it on the map.",
+                        Ui.Icon.SEARCH, "Search a place above.",
+                        Ui.Icon.HEIGHT, "What is it? sets its height.")
+                        .more("Landmarks come grouped by city, the city you named first.",
+                                "The height decides how far away you stand. The map's own height is used when it has one."),
                 new Page("How you want it", Ui.Icon.TOOL_FIND, A_SITS,
                         "Say where the sun sits on your subject, and how high.",
-                        Ui.Icon.LOCATE, "The distance follows. Or fix it yourself."),
+                        Ui.Icon.CHECK, "Pick a ready-made picture.",
+                        Ui.Icon.LOCATE, "The distance follows, or fix it.",
+                        Ui.Icon.CLOCK, "Days: the year, or your trip.",
+                        Ui.Icon.TOOL_BUILD, "Or Compose it yourself.")
+                        .more("Sun on top, Silhouette, Sunset behind, Lit by low sun. More choices opens every setting.",
+                                "Auto: where your lens makes the subject about a third of the picture. Fixed: a range of your own. When no distance works, it says what to widen.",
+                                "Next 2 or 6 weeks, the coming year, one of your trips, or Pick the days…",
+                                "Drag the sun anywhere in the frame instead. The app works out where to stand for it."),
                 new Page("Where to stand", null, A_SPOTS,
                         "A dot for every day you can get it. Pick one, then Stand here.",
-                        Ui.Icon.LIST, "The days come by month, sunsets and sunrises apart."),
+                        Ui.Icon.LIST, "The days come by month.",
+                        Ui.Icon.LAYERS, "Tap anywhere in the shaded area.",
+                        Ui.Icon.WARNING, "Water and buildings are checked.")
+                        .more("Days in a row from nearly the same spot are one row. Tap a row or a dot to pick it.",
+                                "That very spot's own days are worked out for you.",
+                                "On foot, a spot on water, in a building or behind one moves along the line to a clear one, or is said in red."),
         };
     }
 
     private static Page[] build() {
         return new Page[]{
+                which(3),
                 new Page("Place the sun", Ui.Icon.TOOL_BUILD, A_BUILD,
                         "Drag the sun where you want it in the picture.",
-                        Ui.Icon.MOVE, "Drag anywhere else to frame the picture.",
-                        Ui.Icon.PLUS, "Pinch to make the subject bigger or smaller."),
+                        Ui.Icon.MOVE, "Drag elsewhere to frame it.",
+                        Ui.Icon.PLUS, "Pinch to size the subject.")
+                        .more("Swing and tilt the picture as your camera would. Centre puts it straight again.",
+                                "A bigger subject means standing closer. Distance, in Settings, says how far."),
                 new Page("Stand here", null, A_SITS,
                         "Horizon, Middle and On top put the sun there for you.",
-                        Ui.Icon.WARNING, "Red: the sun can never be there.",
-                        Ui.Icon.LOCATE, "Stand here takes you to the spot."),
+                        Ui.Icon.WARNING, "Red: the sun is never there.",
+                        Ui.Icon.LOCATE, "Stand here goes to the spot.")
+                        .more("In the days you look in, the sun never gets that high or that low there. The reason is written on the red.",
+                                "When, beside it, lists the days that give this picture. Pick one first if you like."),
         };
     }
 
     private static Page[] now() {
         return new Page[]{
-                new Page("Now", Ui.Icon.NOW, A_SUN_DRAG,
-                        "The sun where you are, all day.",
-                        Ui.Icon.CHART, "Drag the chart, or the sun on the map, to change the time.",
-                        Ui.Icon.CUBE, "Tilt the map to see the shadows.",
-                        Ui.Icon.LIVE, "Look through the camera to see its path over the real view."),
+                which(6),
+                new Page("Now", Ui.Icon.NOW, A_SCENE,
+                        "Sun and moon where you are, all day.",
+                        Ui.Icon.CHART, "Drag the chart to change the time.",
+                        Ui.Icon.CUBE, "Tilt the map for the shadows.",
+                        Ui.Icon.LIVE, "Look through the camera.")
+                        .more("Or drag the sun along its path on the map. Now, beside the day, brings back the time now. Tap the map to look from elsewhere.",
+                                "Two fingers or the cube key stand the buildings up. Their shadows follow the time.",
+                                "The viewfinder with no subject. AR follows your phone, with the camera behind."),
         };
     }
 
@@ -266,28 +429,34 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("The viewfinder", null, A_SCENE,
                         "Your photo as the camera will see it.",
-                        Ui.Icon.SUN, "The dotted line is the sun's path, with the hours.",
-                        Ui.Icon.VIEWFINDER, "The white corners show what fits in the photo."),
+                        Ui.Icon.SUN, "Dots: the sun's path and hours.",
+                        Ui.Icon.VIEWFINDER, "The corners frame the photo."),
                 new Page("Swipe", null, A_SWIPE,
                         "Drag on the sky.",
-                        Ui.Icon.ROTATE, "Sideways turns the camera: frame your photo.",
-                        Ui.Icon.CLOCK, "The scale under the picture changes the time.",
+                        Ui.Icon.ROTATE, "Sideways turns the camera.",
+                        Ui.Icon.CLOCK, "The scale below sets the time.",
                         Ui.Icon.HEIGHT, "Up or down tilts the camera.",
-                        Ui.Icon.LOCATE, "Double tap to aim again."),
+                        Ui.Icon.LOCATE, "Double tap to aim again.")
+                        .more("It frames your photo, as you would turn your camera. In AR the phone is the camera, so a drag there moves the time.",
+                                "The day row over it goes to any day: ‹ › a day, the date for any, ▶ and ▶▶ play.",
+                                "The sun or moon may leave the picture: words at the edge say where it went.",
+                                "Your framing goes, and the camera points at the sun or moon again."),
                 new Page("Pinch", null, A_PINCH,
                         "Two fingers zoom in and out.",
                         Ui.Icon.CHECK, camera ? "Or tap a lens on the scale." : "Or use − and +."),
                 new Page("The time", null, A_TIME,
-                        camera ? "The time is over the sky. The slider moves it." : "The band at the top says when it lines up.",
-                        Ui.Icon.SUN, camera ? "The orange key takes you to that moment." : "Tap the band to go there.",
-                        Ui.Icon.CLOCK, camera ? "Drag the slider to move through the day." : "Drag the scale to move through the day."),
-                new Page("The keys", null, A_KEYS,
-                        "Each key says its name.",
-                        Ui.Icon.LIVE, "AR follows your phone, with the camera behind.",
-                        Ui.Icon.MOVE, "Move walks you to another spot.",
-                        Ui.Icon.HEIGHT, "Height: how tall the subject is. Turn: tall or wide photo.")
-                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.ROTATE, Ui.Icon.HEIGHT, Ui.Icon.MOVE},
-                                new String[]{"AR", "Turn", "Height", "Move"}),
+                        camera ? "The time is over the sky, and how far it is from lined up." : "The band shows the time on screen.",
+                        Ui.Icon.SUN, camera ? "A tap goes to the lined-up moment." : "A tap goes to the lined-up moment.",
+                        Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
+                        Ui.Icon.CHEV_RIGHT, "Play the hours, or fast forward."),
+                new Page("The keys", null, A_SHOT,
+                        "Each key says its name. Both shows sun and moon.",
+                        Ui.Icon.LIVE, "AR follows your phone.",
+                        Ui.Icon.MOVE, "Move walks you elsewhere.",
+                        Ui.Icon.SAVED, camera ? "The shutter saves the shot."
+                                : "Save keeps the shot.")
+                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.ROTATE, Ui.Icon.SAVED, Ui.Icon.SUN, Ui.Icon.MOVE},
+                                new String[]{"AR", "Turn", camera ? "Shutter" : "Save", "Both", "Move"}),
         };
     }
 
@@ -414,62 +583,49 @@ final class Tutorial extends FrameLayout {
             int pad = Ui.dp(c, 28);
             // 5.32 (owner: "some of the screen is hidden and you have to scroll"): the card stops above the foot (the
             // pager is padded by the foot's height) and, on a phone, the picture takes only what the words leave
-            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 24), pad + side, Ui.dp(c, 16));
+            card.setPadding(pad + side, Ui.dp(c, big ? 72 : 24), pad + side, Ui.dp(c, pg.more != null ? 10 : 16));
             if (big) card.setGravity(Gravity.CENTER);   // the picture and words in the middle of the page
             arts[i] = new Art(c, pg);
             final Art art = arts[i];
             art.setOnClickListener(v -> art.play());   // a tap plays the picture again
+            // 6.10: the overview opens on the Welcome page's own picture (the sun onto a tower, then the moon), a scene,
+            // not a drawn key
+            View shown = pg.art == A_HERO ? hero(c) : art;
             LinearLayout split = null;
             if (wide) {
                 // 5.1 (landscape): the picture on the left, the words beside it, scrolling on their own
                 split = new LinearLayout(c);
                 split.setGravity(Gravity.CENTER_VERTICAL);
                 split.setPadding(Ui.dp(c, 24), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 76));
-                split.addView(arts[i], new LinearLayout.LayoutParams(0, -1, 1f));
+                split.addView(shown, new LinearLayout.LayoutParams(0, -1, 1f));
                 card.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 12));
                 card.setGravity(Gravity.CENTER_VERTICAL);
-            } else if (big) card.addView(arts[i], new LinearLayout.LayoutParams(-1, artH));
+            } else if (big) card.addView(shown, new LinearLayout.LayoutParams(-1, artH));
             else {
-                arts[i].setMinimumHeight(Ui.dp(c, 116));   // a short window scrolls rather than lose the picture
+                shown.setMinimumHeight(Ui.dp(c, 116));   // a short window scrolls rather than lose the picture
                 arts[i].maxH = artH + Ui.dp(c, 40);
+                if (shown != art) ((Capped) shown).maxH = Math.min(artH + Ui.dp(c, 40), Ui.dp(c, 300));
                 card.setGravity(Gravity.CENTER);
-                card.addView(arts[i], new LinearLayout.LayoutParams(-1, 0, 1f));
+                card.addView(shown, new LinearLayout.LayoutParams(-1, 0, 1f));
             }
-            if (pg.tool != null && pg.trade == null) {   // the tool's icon, as on its Home card
-                FrameLayout disc = new FrameLayout(c);
-                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
-                android.widget.ImageView glyph = new android.widget.ImageView(c);
-                glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
-                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.CENTER));
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
-                dl.topMargin = Ui.dp(c, 14);
-                card.addView(disc, dl);
-            }
-            if (pg.kicker != null) {
-                TextView kick = Ui.text(c, pg.kicker, big ? 15 : 13, false, p.muted);
-                kick.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
-                kl.topMargin = Ui.dp(c, 12);
-                card.addView(kick, kl);
-            }
+            // 6.10 (owner: drawn things "confuse the user as if they have to be pressed now"): the mode's icon stands
+            // bare beside its name, never in a tinted disc (it read as a key), and nothing stands over the title
             TextView title = Ui.text(c, pg.title, (kind == Kind.INTRO ? 28 : 26) + (big ? 6 : 0), true, p.text);
             title.setGravity(Gravity.CENTER);
+            title.setLineSpacing(0, 1.05f);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-            tl.topMargin = Ui.dp(c, pg.kicker != null ? 2 : 12);
-            if (pg.tool != null && pg.trade != null) {
-                // 5.32: on Which mode?'s cards the mode's icon stands beside its name (a row of its own cost the room)
+            tl.topMargin = Ui.dp(c, pg.more != null ? 12 : 16);
+            if (pg.tool != null) {
                 LinearLayout named = new LinearLayout(c);
                 named.setGravity(Gravity.CENTER);
-                FrameLayout disc = new FrameLayout(c);
-                disc.setBackground(Ui.shape(c, Ui.withAlpha(p.accent, 28), 0, 99, false));
                 android.widget.ImageView glyph = new android.widget.ImageView(c);
                 glyph.setImageDrawable(Ui.icon(c, pg.tool, p.accent));
-                disc.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.CENTER));
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
-                dl.rightMargin = Ui.dp(c, 12);
-                named.addView(disc, dl);
+                glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28));
+                gl.rightMargin = Ui.dp(c, 10);
+                named.addView(glyph, gl);
                 title.setGravity(Gravity.CENTER_VERTICAL);
-                named.addView(title, new LinearLayout.LayoutParams(-2, -2));
+                named.addView(title, new LinearLayout.LayoutParams(-2, -2, 0f));
                 card.addView(named, tl);
             } else card.addView(title, tl);
             TextView body = Ui.text(c, pg.body, big ? 18 : 15, false, p.muted);
@@ -478,7 +634,19 @@ final class Tutorial extends FrameLayout {
             bl.topMargin = Ui.dp(c, 8);
             card.addView(body, bl);
             if (pg.trade != null) card.addView(tradePanel(c, pg.trade, big), tradeParams(c));
-            for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
+            if (pg.kicker != null) {   // where to find it, said after what it does (it stood over the name: a kicker)
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+                kl.topMargin = Ui.dp(c, 12);
+                kl.gravity = Gravity.CENTER_HORIZONTAL;
+                card.addView(Ui.note(c, p, Ui.Icon.LOCATE, pg.kicker).size(big ? 15 : 13, 500).color(p.muted)
+                        .icon(Ui.Icon.LOCATE, p.muted), kl);
+            }
+            if (pg.more != null && pg.notes.length > 0) {
+                LinearLayout.LayoutParams pl = tradeParams(c);
+                pl.topMargin = Ui.dp(c, 12);
+                card.addView(pointsPanel(c, pg, big), pl);
+            }
+            else for (int k = 0; k < pg.notes.length; k++) {   // the points, each with its icon in the accent
                 LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
                 nl.topMargin = Ui.dp(c, k == 0 ? 16 : 9);
                 card.addView(Ui.note(c, p, pg.noteIcons[k], pg.notes[k]).size(big ? 16 : 14, 400).color(p.text)
@@ -489,6 +657,30 @@ final class Tutorial extends FrameLayout {
                 split.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1.15f));
                 pageRow.addView(split, new LinearLayout.LayoutParams(0, -1));
             } else pageRow.addView(scroll, new LinearLayout.LayoutParams(0, -1)); // as wide as the pager: see PageRow
+        }
+    }
+
+    /** The overview's first picture: the Welcome page's scene, its corners rounded as the other pictures. */
+    private View hero(Context c) {
+        Welcome.Scene sc = new Welcome.Scene(c, p);
+        final float r = Ui.dp(c, 16);
+        Capped box = new Capped(c);
+        box.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); }
+        });
+        box.setClipToOutline(true);
+        box.addView(sc, new LayoutParams(-1, -1));
+        return box;
+    }
+
+    /** 6.11: a picture that takes what the words leave, as the drawn ones do, never taller than {@code maxH}. */
+    private static final class Capped extends FrameLayout {
+        int maxH = Integer.MAX_VALUE;
+        Capped(Context c) { super(c); }
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            int h = MeasureSpec.getSize(hSpec), mode = MeasureSpec.getMode(hSpec);
+            int want = mode == MeasureSpec.UNSPECIFIED ? getSuggestedMinimumHeight() : Math.max(getSuggestedMinimumHeight(), Math.min(maxH, h));
+            super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY));
         }
     }
 
@@ -588,6 +780,70 @@ final class Tutorial extends FrameLayout {
         return box;
     }
 
+    /**
+     * 6.11 (owner: "interactive buttons: as the user presses it, it tells more"): the points on one panel, as the trade
+     * panel is drawn, each a row with its icon, its line and a chevron; a press opens what it says more under it (and
+     * closes it again). A point with nothing more stays a plain row.
+     */
+    private View pointsPanel(Context c, Page pg, boolean big) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        box.setClipToOutline(true);   // a press's ripple keeps to the panel's corners
+        if (Reveal.motion(c)) {
+            android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
+            lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
+            lt.setDuration(220);
+            box.setLayoutTransition(lt);
+        }
+        int pad = Ui.dp(c, 14), icon = Ui.dp(c, 20), gap = Ui.dp(c, 12);
+        for (int k = 0; k < pg.notes.length; k++) {
+            if (k > 0) {
+                View rule = new View(c);
+                rule.setBackgroundColor(p.line);
+                box.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
+            }
+            String more = k < pg.more.length ? pg.more[k] : null;
+            LinearLayout head = new LinearLayout(c);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setMinimumHeight(Ui.dp(c, 48));
+            head.setPadding(pad, Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
+            android.widget.ImageView ic = new android.widget.ImageView(c);
+            ic.setImageDrawable(Ui.icon(c, pg.noteIcons[k], p.accent));
+            ic.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            head.addView(ic, new LinearLayout.LayoutParams(icon, icon));
+            TextView line = Ui.text(c, pg.notes[k], big ? 16 : 15, more != null ? 500 : 400, p.text);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, -2, 1f);
+            ll.setMarginStart(gap);
+            head.addView(line, ll);
+            box.addView(head, new LinearLayout.LayoutParams(-1, -2));
+            if (more == null) continue;
+            android.widget.ImageView chev = new android.widget.ImageView(c);
+            chev.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.muted));
+            chev.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20));
+            cl.setMarginStart(Ui.dp(c, 8));
+            head.addView(chev, cl);
+            TextView detail = Ui.text(c, more, big ? 16 : 14, 400, p.muted);
+            detail.setLineSpacing(Ui.dp(c, 2), 1f);
+            detail.setPadding(pad + icon + gap, 0, Ui.dp(c, 16), Ui.dp(c, 14));
+            detail.setVisibility(GONE);
+            box.addView(detail, new LinearLayout.LayoutParams(-1, -2));
+            head.setClickable(true);
+            head.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(p.line), null, new android.graphics.drawable.ColorDrawable(0xFFFFFFFF)));
+            final String said = pg.notes[k].endsWith(".") ? pg.notes[k] : pg.notes[k] + ".";
+            head.setContentDescription(said + " Tap for more.");
+            head.setOnClickListener(v -> {
+                boolean open = detail.getVisibility() != VISIBLE;
+                detail.setVisibility(open ? VISIBLE : GONE);
+                if (Reveal.motion(c)) chev.animate().rotation(open ? 180 : 0).setDuration(200).start();
+                else chev.setRotation(open ? 180 : 0);
+                head.setContentDescription(said + (open ? " " + more : " Tap for more."));
+            });
+        }
+        return box;
+    }
+
     private static LinearLayout.LayoutParams tradeParams(Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = Ui.dp(c, 16);
@@ -600,8 +856,13 @@ final class Tutorial extends FrameLayout {
         for (int k = 0; k < pages.length; k++) {
             dots[k].setBackground(Ui.shape(getContext(), k == i ? p.accent : p.line, 0, 99, false));
         }
-        next.setText(i >= pages.length - 1 ? "Got it" : "Next");
-        skip.setVisibility(i >= pages.length - 1 ? INVISIBLE : VISIBLE);
+        boolean last = i >= pages.length - 1;
+        // 6.11 (owner: "a step by step tour for the user to make his first shots"): the overview ends offering it
+        next.setText(last ? "Got it" : "Next");
+        skip.setText("Skip");
+        // 6.15 (first-use review: on the last card Got it took Skip's place, so a tap meant for Skip closed the guide,
+        // and the next tap fell on Home): Skip and Next keep their places on every card; Skip is only hidden at the end
+        skip.setVisibility(last ? INVISIBLE : VISIBLE);
         arts[i].play(); // the picture restarts each time its card becomes current
     }
 
@@ -688,7 +949,8 @@ final class Tutorial extends FrameLayout {
             anim.setInterpolator(null);    // linear: the parts below ease themselves
             anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
             // 3.11: a slow whole lets each part be seen; the gestures take longer, they have two halves
-            anim.setDuration(kind == A_SWITCH ? 3800 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS ? 3600 : 2800);
+            anim.setDuration(kind == A_STAND ? 4400 : kind == A_SWIPE || kind == A_TIME || kind == A_SITS
+                    || kind == A_TRIP || kind == A_DESCRIBE ? 3600 : 2800);
             anim.start();
         }
 
@@ -710,7 +972,6 @@ final class Tutorial extends FrameLayout {
             paint.setPathEffect(null);
             paint.setStrokeCap(Paint.Cap.ROUND);
             switch (kind) {
-                case A_SWITCH: drawSwitch(cv); return;
                 case A_BUILD: drawViewfinder(cv, cx, cy, half, k); return;
                 case A_TAP: drawTap(cv, box(cx, cy, half), k, true); return;
                 case A_TAP_END: drawTap(cv, box(cx, cy, half), k, false); return;
@@ -723,6 +984,10 @@ final class Tutorial extends FrameLayout {
                 case A_TIME: drawTime(cv, box(cx, cy, half), k); return;
                 case A_SITS: drawSits(cv, box(cx, cy, half), k); return;
                 case A_SPOTS: drawSpotsArt(cv, box(cx, cy, half), k); return;
+                case A_TRIP: drawTrip(cv, box(cx, cy, half), k); return;
+                case A_ASK: drawAsk(cv, box(cx, cy, half), k); return;
+                case A_DESCRIBE: drawDescribe(cv, box(cx, cy, half), k); return;
+                case A_STAND: drawStand(cv, box(cx, cy, half), k); return;
                 default: break;
             }
             // Line up a street (3.11, owner: the picture was "empty"): a street map; the subject is tapped, you drop at
@@ -924,6 +1189,7 @@ final class Tutorial extends FrameLayout {
             clip.addRoundRect(b, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
             cv.save();
             cv.clipPath(clip);
+            cv.translate(scenePan, 0);
             float horizon = b.top + b.height() * 0.70f + tilt;
             float cx = b.centerX();
             float tw = b.width() * 0.07f, th = b.height() * 0.30f, ttop = horizon - th;
@@ -987,6 +1253,7 @@ final class Tutorial extends FrameLayout {
         }
 
         private float sunX, sunY;   // where scene() drew the sun, for the finger
+        private float scenePan;     // the camera turned: the scene moves sideways under the corners
 
         private void corners(Canvas cv, RectF b, float k) {
             paint.setStyle(Paint.Style.STROKE);
@@ -1006,30 +1273,22 @@ final class Tutorial extends FrameLayout {
         private float slot = Float.MAX_VALUE;   // the width each key of a row has, for its name
 
         private void key(Canvas cv, float x, float y, float r, Ui.Icon icon, String name, float lit, float k) {
+            // 6.10 (owner: "the buttons confuse the user as if they have to be pressed now"): a legend, the icon and its
+            // name, lit in turn; no disc, ring or finger that would make it read as a key on the screen
             paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawCircle(x, y, r, paint);
-            if (lit > 0) {
-                paint.setColor(Ui.withAlpha(p.accent, Math.round(60 * lit)));
-                cv.drawCircle(x, y, r + 5 * k * lit, paint);
-            }
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.2f * k);
-            paint.setColor(lit > 0.5f ? p.accent : p.line);
-            cv.drawCircle(x, y, r, paint);
-            android.graphics.drawable.Drawable d = Ui.icon(getContext(), icon, lit > 0.5f ? p.accent : p.text);
-            int ih = Math.round(r * 0.95f);
+            boolean on = lit > 0.5f;
+            android.graphics.drawable.Drawable d = Ui.icon(getContext(), icon, on ? p.accent : p.muted);
+            int ih = Math.round(r * 1.05f);
             d.setBounds(Math.round(x - ih / 2f), Math.round(y - ih / 2f), Math.round(x + ih / 2f), Math.round(y + ih / 2f));
             d.draw(cv);
             paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(Ui.font(getContext(), lit > 0.5f ? 700 : 500));
-            paint.setTextSize(11.5f * getResources().getDisplayMetrics().scaledDensity);
-            float room = slot - 4 * k;   // the name fits its key's share of the row
+            paint.setTypeface(Ui.font(getContext(), on ? 600 : 500));
+            paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
+            float room = slot - 12 * k;   // the name fits its share of the row, with a gap to the next
             if (paint.measureText(name) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(name));
-            paint.setColor(lit > 0.5f ? p.text : p.muted);
+            paint.setColor(on ? p.text : p.muted);
             float tw = paint.measureText(name);
-            cv.drawText(name, x - tw / 2, y + r + 16 * k, paint);
+            cv.drawText(name, x - tw / 2, y + ih / 2f + 18 * k, paint);
         }
 
         // ---- the pictures ----
@@ -1054,34 +1313,8 @@ final class Tutorial extends FrameLayout {
                 if (pop > 0.9f) tag(cv, "Far end", sx, sy - 32 * k, k, false);
                 return;
             }
-            // What is it? A kind is picked and its usual height said
-            float ask = ease(part(0.55f, 0.7f));
-            if (ask > 0) {
-                String[] kinds = {"Tree", "Building", "Tower"};
-                float y = b.bottom - 34 * k;
-                paint.setTypeface(Ui.font(getContext(), 600));
-                paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
-                float gap = 8 * k, total = 0;
-                float[] ws = new float[kinds.length];
-                for (int i = 0; i < kinds.length; i++) { ws[i] = paint.measureText(kinds[i]) + 24 * k; total += ws[i]; }
-                total += gap * (kinds.length - 1);
-                float x = b.centerX() - total / 2;
-                boolean pick = t > 0.85f;
-                for (int i = 0; i < kinds.length; i++) {
-                    boolean on = pick && i == 1;
-                    RectF r = new RectF(x, y - 15 * k + (1 - ask) * 12 * k, x + ws[i], y + 15 * k + (1 - ask) * 12 * k);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(on ? p.accent : p.raised);
-                    paint.setAlpha(Math.round(255 * ask));
-                    cv.drawRoundRect(r, 10 * k, 10 * k, paint);
-                    paint.setColor(on ? p.ink : p.text);
-                    paint.setAlpha(Math.round(255 * ask));
-                    cv.drawText(kinds[i], x + 12 * k, r.centerY() + paint.getTextSize() * 0.35f, paint);
-                    x += ws[i] + gap;
-                }
-                paint.setAlpha(255);
-                tag(cv, pick ? "Building · 30 m" : "What is it?", sx, sy - 32 * k, k, false);
-            }
+            // What is it? said by the subject's label, then its kind and height (6.10: the kinds as chips read as keys)
+            if (t > 0.55f) tag(cv, t > 0.85f ? "Building \u00b7 30 m" : "What is it?", sx, sy - 32 * k, k, false);
         }
 
         /**
@@ -1209,6 +1442,212 @@ final class Tutorial extends FrameLayout {
             if (t > 0.12f) tag(cv, clock(10 * 60, 16 * 60 + 40, f), sx, sy - 30 * k, k, false);
         }
 
+        // ---- 6.8: the ways in that 6.1 to 6.7 added ----
+
+        /** A text field over a picture, its words typed in as {@code typed} goes from 0 to 1, a caret after them. */
+        private void field(Canvas cv, RectF r, String words, float typed, float k) {
+            // 6.10: the words come as said, in quotes; a drawn box with a caret read as a field to type in now
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Ui.font(getContext(), 500));
+            paint.setTextSize(15f * getResources().getDisplayMetrics().scaledDensity);
+            String all = "\u201C" + words + "\u201D";
+            float room = r.width() - 8 * k;
+            if (paint.measureText(all) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(all));
+            float x = r.centerX() - paint.measureText(all) / 2;
+            String shown = all.substring(0, Math.round(all.length() * Math.max(0, Math.min(1, typed))));
+            paint.setColor(p.text);
+            cv.drawText(shown, x, r.centerY() + paint.getTextSize() * 0.35f, paint);
+        }
+
+        /** A numbered disc on the map, in the body's colour, dropping in as {@code drop} goes from 0 to 1. */
+        private void numberPin(Canvas cv, float x, float y, String n, float drop, float k) {
+            if (drop <= 0) return;
+            float back = drop - 1f;
+            float lift = (1f - Math.min(1f, 1f + 2.7f * back * back * back + 1.7f * back * back)) * 18 * k;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(Math.round(255 * Math.min(1, drop * 3)));
+            cv.drawCircle(x, y + lift, 12.5f * k, paint);
+            paint.setColor(bodyColor());
+            paint.setAlpha(Math.round(255 * Math.min(1, drop * 3)));
+            cv.drawCircle(x, y + lift, 10.5f * k, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setTypeface(Ui.font(getContext(), 700));
+            paint.setTextSize(11.5f * getResources().getDisplayMetrics().scaledDensity);
+            cv.drawText(n, x - paint.measureText(n) / 2, y + lift + paint.getTextSize() * 0.36f, paint);
+            paint.setAlpha(255);
+        }
+
+        /**
+         * The Trip planner: the city and the days typed in, then the plan comes up on the map as numbered places
+         * joined in time order, and the trip is said.
+         */
+        private void drawTrip(Canvas cv, RectF b, float k) {
+            RectF top = new RectF(b.left, b.top, b.right, b.top + 40 * k);
+            RectF map = new RectF(b.left, top.bottom + 10 * k, b.right, b.bottom);
+            mapBox(cv, map, k);
+            field(cv, top, "Seville · 3 days from Dec 20", part(0.02f, 0.3f), k);
+            float w = map.width(), h = map.height();
+            float[][] at = {{0.22f, 0.36f}, {0.5f, 0.66f}, {0.8f, 0.3f}};
+            float join = part(0.62f, 0.82f);
+            if (join > 0) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.4f * k);
+                paint.setColor(Ui.withAlpha(p.text, 150));
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{6 * k, 5 * k}, 0));
+                android.graphics.Path way = new android.graphics.Path();
+                way.moveTo(map.left + w * at[0][0], map.top + h * at[0][1]);
+                for (int i = 1; i < at.length; i++) way.lineTo(map.left + w * at[i][0], map.top + h * at[i][1]);
+                android.graphics.PathMeasure pm = new android.graphics.PathMeasure(way, false);
+                android.graphics.Path part = new android.graphics.Path();
+                pm.getSegment(0, pm.getLength() * join, part, true);
+                cv.drawPath(part, paint);
+                paint.setPathEffect(null);
+            }
+            for (int i = 0; i < at.length; i++)
+                numberPin(cv, map.left + w * at[i][0], map.top + h * at[i][1], String.valueOf(i + 1), part(0.34f + 0.1f * i, 0.5f + 0.1f * i), k);
+            if (t > 0.84f) tag(cv, "3 shots · Dec 20 to 22", map.centerX(), map.bottom - 20 * k, k, false);
+            else if (t > 0.32f) tag(cv, "Making the plan…", map.centerX(), map.bottom - 20 * k, k, false);
+        }
+
+        /**
+         * The Shot planner's question: its four answers come in one by one, each its icon and words, and the first
+         * lights. 6.10 (owner: drawn keys "confuse the user as if they have to be pressed now"): a list said, not the
+         * sheet's rows drawn with a finger on one.
+         */
+        private void drawAsk(Canvas cv, RectF b, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            float sp = getResources().getDisplayMetrics().scaledDensity;
+            Ui.Icon[] icons = {Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE};
+            String[] names = {"Describe it", "A subject", "A street", "Where I'll stand"};
+            float rowH = Math.min(44 * k, b.height() / 4f);
+            float y0 = b.centerY() - rowH * 2;
+            paint.setTextSize(Math.min(16 * sp, rowH * 0.46f));
+            paint.setTypeface(Ui.font(getContext(), 600));
+            float widest = 0;
+            for (String n : names) widest = Math.max(widest, paint.measureText(n));
+            int ih = Math.round(Math.min(24 * k, rowH * 0.55f));
+            float left = b.centerX() - (ih + 14 * k + widest) / 2;
+            boolean lit0 = t > 0.62f;
+            for (int i = 0; i < 4; i++) {
+                float in = ease(part(0.06f + 0.11f * i, 0.26f + 0.11f * i));
+                if (in <= 0) continue;
+                boolean lit = i == 0 && lit0;
+                float cy = y0 + rowH * (i + 0.5f) + (1 - in) * 10 * k;
+                int a = Math.round(255 * in * (lit0 && !lit ? 0.55f : 1f));
+                android.graphics.drawable.Drawable d = Ui.icon(getContext(), icons[i], lit ? p.accent : p.text);
+                d.setAlpha(a);
+                d.setBounds(Math.round(left), Math.round(cy - ih / 2f), Math.round(left + ih), Math.round(cy + ih / 2f));
+                d.draw(cv);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTypeface(Ui.font(getContext(), lit ? 700 : 500));
+                paint.setColor(lit ? p.accent : p.text);
+                paint.setAlpha(a);
+                cv.drawText(names[i], left + ih + 14 * k, cy + paint.getTextSize() * 0.35f, paint);
+                paint.setAlpha(255);
+            }
+        }
+
+        /**
+         * Describe it: the shot said in words ("Sunset behind Big Ben"), then the subject comes up on the map, the sun
+         * beyond it, the line through it, and where you stand drops onto it with its day and time.
+         */
+        private void drawDescribe(Canvas cv, RectF b, float k) {
+            RectF top = new RectF(b.left, b.top, b.right, b.top + 40 * k);
+            RectF map = new RectF(b.left, top.bottom + 10 * k, b.right, b.bottom);
+            mapBox(cv, map, k);
+            field(cv, top, "Sunset behind Big Ben", part(0.02f, 0.34f), k);
+            float w = map.width(), h = map.height();
+            // 6.12 (owner: "stop using that sentence"): one subject, the example the guide says
+            float gx = map.left + w * 0.54f, gy = map.top + h * 0.38f;   // the subject
+            float yx = map.left + w * 0.3f, yy = map.top + h * 0.8f;     // you
+            float ux = gx - yx, uy = gy - yy, len = (float) Math.hypot(ux, uy);
+            ux /= len; uy /= len;
+            float reach = Math.min((map.right - 22 * k - gx) / Math.max(0.01f, ux), (gy - map.top - 22 * k) / Math.max(0.01f, -uy));
+            float sunX = gx + ux * reach, sunY = gy + uy * reach;
+            float sun = ease(part(0.42f, 0.54f));
+            if (sun > 0) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(bodyColor(), Math.round(70 * sun)));
+                cv.drawCircle(sunX, sunY, 17 * k, paint);
+                paint.setColor(bodyColor());
+                paint.setAlpha(Math.round(255 * sun));
+                cv.drawCircle(sunX, sunY, 10.5f * k, paint);
+                paint.setAlpha(255);
+            }
+            float line = part(0.54f, 0.7f);
+            if (line > 0) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.5f * k);
+                paint.setColor(Ui.withAlpha(bodyColor(), 200));
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{0.1f, 7 * k}, 0));
+                cv.drawLine(sunX, sunY, lerp(sunX, yx, line), lerp(sunY, yy, line), paint);
+                paint.setPathEffect(null);
+            }
+            subjectDot(cv, gx, gy, ease(part(0.34f, 0.44f)), k);
+            float drop = part(0.66f, 0.84f);
+            if (drop > 0) {
+                float back = drop - 1f;
+                float eased = 1f + 2.7f * back * back * back + 1.7f * back * back;
+                Ui.drawPinHalo(cv, yx, yy, 2.2f * k, p.you, drop);
+                Ui.drawPin(cv, yx, yy, 2.2f * k, (eased - 1f) * 26f * 2.2f * k, Math.min(1f, drop * 3f));
+            }
+            if (t > 0.86f) tag(cv, "Stand here · Dec 3, 5:41 PM", map.centerX(), map.bottom - 20 * k, k, false);
+            else if (t > 0.36f && t < 0.64f) tag(cv, "Finding it…", map.centerX(), map.bottom - 20 * k, k, false);
+        }
+
+        /**
+         * Where I'll stand: your spot drops onto the map; then the view from it, which a finger turns, and fast forward
+         * runs the days at the same hour, the sun moving along the horizon as the seasons go.
+         */
+        private void drawStand(Canvas cv, RectF b, float k) {
+            if (t < 0.3f) {
+                mapBox(cv, b, k);
+                float yx = b.centerX() - b.width() * 0.08f, yy = b.centerY() + b.height() * 0.1f;
+                float drop = part(0.03f, 0.18f);
+                if (drop > 0) {
+                    float back = drop - 1f;
+                    float eased = 1f + 2.7f * back * back * back + 1.7f * back * back;
+                    Ui.drawPinHalo(cv, yx, yy, 2.2f * k, p.you, drop);
+                    Ui.drawPin(cv, yx, yy, 2.2f * k, (eased - 1f) * 26f * 2.2f * k, Math.min(1f, drop * 3f));
+                }
+                if (t > 0.18f) tag(cv, "Your spot", yx, yy - 52 * k, k, false);
+                return;
+            }
+            RectF pic = new RectF(b.left, b.top, b.right, b.bottom - 40 * k);
+            float turn = ease(part(0.34f, 0.58f));
+            float days = part(0.64f, 0.96f);
+            scenePan = lerp(-b.width() * 0.18f, b.width() * 0.08f, turn);
+            // the same hour on other days: the sun higher in summer, lower in winter (a swing along its path)
+            scene(cv, pic, 0.55f + 0.18f * (float) Math.sin(days * Math.PI * 2), 0, 1, false, k);
+            scenePan = 0;
+            if (t < 0.6f) {
+                float fx = lerp(pic.left + pic.width() * 0.3f, pic.right - pic.width() * 0.3f, turn);
+                finger(cv, fx, pic.centerY(), part(0.32f, 0.36f) * (1 - part(0.58f, 0.62f)), k);
+                tag(cv, "Turn", pic.centerX(), pic.top + 30 * k, k, true);
+            }
+            // the day under the picture, running through the year at the same time of day (6.10: a caption, not the
+            // day row's keys)
+            String[] months = {"Dec 3", "Jan 14", "Feb 25", "Apr 8", "May 20", "Jul 1", "Aug 12", "Sep 23", "Nov 4", "Dec 3"};
+            String day = months[Math.min(months.length - 1, Math.round(days * (months.length - 1)))] + " \u00b7 5:30 PM";
+            caption(cv, day, b.centerX(), pic.bottom + 26 * k, days > 0 && days < 1 ? bodyColor() : p.text, k);
+        }
+
+        /** Words under a picture: one line, centred, no box (6.10: a box read as a key). */
+        private void caption(Canvas cv, String s, float x, float y, int color, float k) {
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(Ui.font(getContext(), 600));
+            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
+            float room = getWidth() - 16 * k;
+            if (paint.measureText(s) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(s));
+            paint.setColor(color);
+            cv.drawText(s, x - paint.measureText(s) / 2, y, paint);
+        }
+
         /** Your shot: the still picture, and its keys lighting one after the other. */
         private void drawShot(Canvas cv, RectF b, float k) {
             RectF pic = new RectF(b.left, b.top, b.right, b.top + b.height() * 0.56f);
@@ -1223,23 +1662,12 @@ final class Tutorial extends FrameLayout {
             float r = Math.min(24 * k, b.width() / n / 2.6f);
             float y = b.centerY() - 8 * k;
             slot = b.width() / n;
-            if (panel) {   // a band round the keys and their names, not the whole picture
-                RectF band = new RectF(b.left, y - r - 18 * k, b.right, y + r + 30 * k);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(p.panel);
-                cv.drawRoundRect(band, 16 * k, 16 * k, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1 * k);
-                paint.setColor(p.line);
-                cv.drawRoundRect(band, 16 * k, 16 * k, paint);
-            }
             for (int i = 0; i < n; i++) {
                 float x = b.left + b.width() * (i + 0.5f) / n;
                 float from = 0.1f + 0.8f * i / n, to = from + 0.8f / n;
                 float lit = t >= from && t < to ? (float) Math.sin(Math.PI * (t - from) / (to - from)) : 0;
                 if (i == n - 1 && t >= 1f) lit = 0;
                 key(cv, x, y, r, pg.keys[i], pg.keyNames[i], lit, k);
-                if (lit > 0.3f) finger(cv, x + 8 * k, y + 10 * k, lit, k);
             }
         }
 
@@ -1277,7 +1705,10 @@ final class Tutorial extends FrameLayout {
             float side = ease(part(0.08f, 0.5f));
             float tiltF = part(0.58f, 0.95f);
             float tilt = (float) Math.sin(Math.PI * tiltF) * b.height() * 0.16f;
-            scene(cv, b, lerp(0.2f, 0.75f, side), tilt, 1, true, k);
+            // 6.5 (owner): sideways turns the camera, the time stays: the scene slides with the finger
+            scenePan = lerp(-b.width() * 0.2f, b.width() * 0.2f, side);
+            scene(cv, b, 0.55f, tilt, 1, true, k);
+            scenePan = 0;
             if (t < 0.55f) {
                 float fx = lerp(b.left + b.width() * 0.3f, b.right - b.width() * 0.3f, side), fy = b.top + b.height() * 0.45f;
                 finger(cv, fx, fy, part(0.02f, 0.08f) * (1 - part(0.5f, 0.55f)), k);
@@ -1333,17 +1764,11 @@ final class Tutorial extends FrameLayout {
             RectF pic = new RectF(b.left, b.top + 40 * k, b.right, b.bottom - 56 * k);
             scene(cv, pic, lerp(0.3f, 0.6f, f), 0, 1, false, k);
             boolean at = f > 0.97f;
-            // the band (Answer band) or the status line (Camera)
-            RectF band = new RectF(b.left, b.top, b.right, b.top + 34 * k);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(camera ? Ui.withAlpha(0xFF0B1220, 220) : at ? bodyColor() : Ui.withAlpha(bodyColor(), 150));
-            cv.drawRoundRect(band, 12 * k, 12 * k, paint);
-            paint.setTypeface(Ui.font(getContext(), 700));
-            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
-            paint.setColor(camera ? 0xFFFFFFFF : 0xFF1A1206);
-            String words = camera ? (at ? "● Lined up · 4:12 PM" : clock(15 * 60 + 20, 16 * 60 + 12, f) + " · lined up at 4:12 PM")
-                    : "Lined up · Today 4:12 PM" + (at ? "" : " · tap");
-            cv.drawText(words, band.left + 14 * k, band.centerY() + paint.getTextSize() * 0.35f, paint);
+            // what the time on screen is, said over the picture (6.10: words, not a filled band that looked like a key)
+            int before = Math.round(lerp(52, 0, f));
+            String words = camera ? (at ? "\u25cf Lined up" : before + " min before lined up")
+                    : (at ? "Lined up \u00b7 " : "") + clock(15 * 60 + 20, 16 * 60 + 12, f) + " \u00b7 Golden hour";
+            caption(cv, words, b.centerX(), b.top + 26 * k, at ? bodyColor() : p.text, k);
             // the scale: ticks, a Lined up pin, the playhead
             float sy = b.bottom - 26 * k;
             float x0 = b.left + 16 * k, x1 = b.right - 16 * k;
@@ -1366,18 +1791,7 @@ final class Tutorial extends FrameLayout {
             paint.setColor(p.text);
             paint.setStrokeWidth(2.5f * k);
             cv.drawLine(b.centerX(), sy - 16 * k, b.centerX(), sy + 14 * k, paint);   // the playhead
-            if (camera) {   // the orange key between the keys, filled at the moment
-                float kx = b.right - 30 * k, ky = pic.bottom - 26 * k;
-                paint.setStyle(at ? Paint.Style.FILL : Paint.Style.STROKE);
-                paint.setStrokeWidth(3 * k);
-                paint.setColor(bodyColor());
-                cv.drawCircle(kx, ky, 15 * k, paint);
-            }
             finger(cv, b.centerX() + 30 * k - shift * 0.1f, sy + 4 * k, part(0.05f, 0.1f) * (1 - part(0.7f, 0.78f)), k);
-            if (at) {   // then a tap on the band
-                float tap = part(0.82f, 0.95f);
-                finger(cv, band.right - 40 * k, band.centerY(), (float) Math.sin(Math.PI * tap), k);
-            }
         }
 
         /** Where it sits: the sun goes to the horizon, behind the middle, just on top, the key lit for each. */
@@ -1424,25 +1838,9 @@ final class Tutorial extends FrameLayout {
             }
             cv.restore();
             corners(cv, pic, k);
-            // the three keys in one track, the chosen one raised
-            String[] names = {"Horizon", "Middle", "On top"};
-            RectF track = new RectF(b.left + 10 * k, b.bottom - 40 * k, b.right - 10 * k, b.bottom - 4 * k);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawRoundRect(track, 12 * k, 12 * k, paint);
-            float w3 = track.width() / 3f;
-            RectF thumb = new RectF(track.left + w3 * stage + 3 * k, track.top + 3 * k, track.left + w3 * (stage + 1) - 3 * k, track.bottom - 3 * k);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
-            for (int i = 0; i < 3; i++) {
-                paint.setTypeface(Ui.font(getContext(), i == stage ? 700 : 500));
-                paint.setColor(i == stage ? p.text : p.muted);
-                float tw2 = paint.measureText(names[i]);
-                cv.drawText(names[i], track.left + w3 * (i + 0.5f) - tw2 / 2, track.centerY() + paint.getTextSize() * 0.35f, paint);
-            }
-            float tap = local < 0.25f ? (float) Math.sin(Math.PI * local / 0.25f) : 0;
-            finger(cv, track.left + w3 * (stage + 0.5f) + 10 * k, track.centerY() + 6 * k, tap, k);
+            // 6.10: where it sits, said under the picture (a drawn three-part switch read as one to press)
+            String[] names = {"On the horizon", "Behind the middle", "Just on top"};
+            caption(cv, names[stage], b.centerX(), b.bottom - 16 * k, p.text, k);
         }
 
         /**
@@ -1534,122 +1932,6 @@ final class Tutorial extends FrameLayout {
             return 1f - u * u * u;
         }
 
-        /**
-         * The sun-or-moon card: the Home switch, the body's icon and a main key. A finger presses Moon and the
-         * moon's colours open in a circle from it, the way the app changes.
-         */
-        private void drawSwitch(Canvas cv) {
-            float w = getWidth(), h = getHeight();
-            float k = Ui.dp(getContext(), 1);
-            float cx = w / 2f, cy = h / 2f;
-            float half = Math.min(w / 2f, Math.min(w, h * 1.1f) / 2f);
-            android.graphics.RectF box = new android.graphics.RectF(cx - half, cy - half * 0.8f, cx + half, cy + half * 0.8f);
-            float trackY = box.top + 18 * k, trackH = 40 * k;
-            android.graphics.RectF track = new android.graphics.RectF(box.left + 18 * k, trackY, box.right - 18 * k, trackY + trackH);
-            // 4.28.4 (audit: the first page rested on Moon while the app opens on Sun): Moon is tapped, then Sun again, so
-            // the picture ends as the app begins
-            float tapX = track.centerX() + track.width() / 4f, tapY = track.centerY();
-            float backX = track.centerX() - track.width() / 4f;
-            float open = ease(part(0.24f, 0.52f)), close = ease(part(0.70f, 0.96f));
-            float far = (float) Math.hypot(Math.max(tapX - box.left, box.right - tapX), box.bottom - tapY);
-            float farBack = (float) Math.hypot(Math.max(backX - box.left, box.right - backX), box.bottom - tapY);
 
-            drawState(cv, box, track, false, k);
-            android.graphics.Path clip = new android.graphics.Path();
-            clip.addRoundRect(box, 16 * k, 16 * k, android.graphics.Path.Direction.CW);
-            if (open > 0f) {
-                cv.save();
-                android.graphics.Path hole = new android.graphics.Path();
-                hole.addCircle(tapX, tapY, far * open, android.graphics.Path.Direction.CW);
-                hole.op(clip, android.graphics.Path.Op.INTERSECT);
-                cv.clipPath(hole);
-                drawState(cv, box, track, true, k);
-                cv.restore();
-            }
-            if (close > 0f) {
-                cv.save();
-                android.graphics.Path hole = new android.graphics.Path();
-                hole.addCircle(backX, tapY, farBack * close, android.graphics.Path.Direction.CW);
-                hole.op(clip, android.graphics.Path.Op.INTERSECT);
-                cv.clipPath(hole);
-                drawState(cv, box, track, false, k);
-                cv.restore();
-            }
-            finger(cv, tapX, tapY, part(0.10f, 0.24f), part(0.28f, 0.40f), k);
-            finger(cv, backX, tapY, part(0.56f, 0.70f), part(0.74f, 0.86f), k);
-        }
-
-        /** A finger: a soft dot that presses and lets go. */
-        private void finger(Canvas cv, float x, float y, float press, float lift, float k) {
-            if (press > 0f && lift < 1f) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.withAlpha(p.text, (int) (60 * (1f - lift))));
-                cv.drawCircle(x, y, (14 + 8 * press) * k, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.5f * k);
-                paint.setColor(Ui.withAlpha(p.text, (int) (120 * (1f - lift))));
-                cv.drawCircle(x, y, (14 + 16 * lift) * k, paint);
-            }
-        }
-
-        /** One state of the card, the sun's or the moon's, in that body's accent. */
-        private void drawState(Canvas cv, android.graphics.RectF box, android.graphics.RectF track, boolean moon, float k) {
-            int accent = Ui.accentColor(Ui.resolveAccent(Ui.accentIndex(getContext()), moon), p.night);
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(box, 16 * k, 16 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1 * k);
-            paint.setColor(p.line);
-            cv.drawRoundRect(box, 16 * k, 16 * k, paint);
-            // the switch: a raised track, the chosen half on a lighter thumb, an icon and a word in each
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(p.raised);
-            cv.drawRoundRect(track, 12 * k, 12 * k, paint);
-            float mid = track.centerX(), in = 3 * k;
-            android.graphics.RectF thumb = moon
-                    ? new android.graphics.RectF(mid, track.top + in, track.right - in, track.bottom - in)
-                    : new android.graphics.RectF(track.left + in, track.top + in, mid, track.bottom - in);
-            paint.setColor(p.panel);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(p.line);
-            cv.drawRoundRect(thumb, 9 * k, 9 * k, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
-            for (int i = 0; i < 2; i++) {
-                boolean on = (i == 1) == moon;
-                String word = i == 0 ? "Sun" : "Moon";
-                paint.setTypeface(Ui.font(getContext(), on ? 700 : 500));
-                float tw = paint.measureText(word), icon = 18 * k, gap = 7 * k;
-                float x0 = (i == 0 ? (track.left + mid) / 2f : (mid + track.right) / 2f) - (icon + gap + tw) / 2f;
-                android.graphics.drawable.Drawable d = Ui.icon(getContext(), i == 0 ? Ui.Icon.SUN : Ui.Icon.MOON,
-                        on ? accent : p.muted);
-                d.setBounds((int) x0, (int) (track.centerY() - icon / 2f), (int) (x0 + icon), (int) (track.centerY() + icon / 2f));
-                d.draw(cv);
-                paint.setColor(on ? p.text : p.muted);
-                cv.drawText(word, x0 + icon + gap, track.centerY() + paint.getTextSize() * 0.35f, paint);
-            }
-            // the body, large, on a soft disc of its colour
-            float gy = (track.bottom + box.bottom - 58 * k) / 2f, r = Math.min(46 * k, (box.bottom - 58 * k - track.bottom) / 2.4f);
-            paint.setColor(Ui.withAlpha(accent, 34));
-            cv.drawCircle(box.centerX(), gy, r * 1.25f, paint);
-            android.graphics.drawable.Drawable big = Ui.icon(getContext(), moon ? Ui.Icon.MOON : Ui.Icon.SUN, accent);
-            big.setBounds((int) (box.centerX() - r * 0.8f), (int) (gy - r * 0.8f), (int) (box.centerX() + r * 0.8f), (int) (gy + r * 0.8f));
-            big.draw(cv);
-            // the main key, in the accent with its ink
-            // 5.1.5 (critique: a drawn "Next" over the real Next read as a second key): the app's own main key, smaller
-            float kw = (box.right - box.left) * 0.30f;
-            android.graphics.RectF key = new android.graphics.RectF(box.centerX() - kw, box.bottom - 54 * k, box.centerX() + kw, box.bottom - 22 * k);
-            paint.setColor(accent);
-            cv.drawRoundRect(key, 12 * k, 12 * k, paint);
-            int ink = p.night ? (moon ? 0xFF1E1147 : 0xFF2A1B02) : 0xFFFFFFFF;
-            if (Ui.accentIndex(getContext()) != Ui.ACCENT_FOLLOW) ink = p.ink;
-            paint.setColor(ink);
-            paint.setTypeface(Ui.font(getContext(), 700));
-            String label = "Stand here";
-            cv.drawText(label, key.centerX() - paint.measureText(label) / 2f, key.centerY() + paint.getTextSize() * 0.35f, paint);
-        }
     }
 }

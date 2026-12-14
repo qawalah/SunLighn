@@ -37,6 +37,12 @@ final class Zones {
         return id == null ? TimeZone.getDefault() : TimeZone.getTimeZone(id);
     }
 
+    /** 6.16: a zone already known for a place (the Trip planner's city) kept for a point in it, so its shots say the same. */
+    static void remember(Context c, double lat, double lon, TimeZone tz) {
+        if (tz == null || known(c, lat, lon)) return;
+        prefs(c).edit().putString(key(lat, lon), tz.getID()).apply();
+    }
+
     /** Asks for the zone if it is not known yet; {@code done} runs on the main thread only when a new answer came. */
     static void fetch(Context c, double lat, double lon, Runnable done) {
         if (known(c, lat, lon)) return;

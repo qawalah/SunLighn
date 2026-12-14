@@ -448,13 +448,8 @@ final class Planner {
             if (h >= a.lo - 1e-6 && h <= a.hi + 1e-6) hs.add(h);
         }
         for (double h : hs) {
-            Spots.Ask one = new Spots.Ask();
-            one.behindYou = a.behindYou;
-            one.sits = a.sits;
-            one.height = a.height;
+            Spots.Ask one = a.copy();                         // 6.12: the sky and beside kept too
             one.lo = one.hi = h;
-            one.dMin = a.dMin;
-            one.dMax = a.dMax;
             for (Spots.Spot o : findFor(i, one, s.rises, day, 1, minLit)) {
                 if (Math.abs(o.timeMs - s.timeMs) < 6 * 3_600_000L) out.add(o);
             }
@@ -716,6 +711,13 @@ final class Planner {
     }
 
     /** "2027-06-04": a moment's date where the city is. */
+    /** 6.16: "Dec 21". */
+    static String shortDay(long ms, TimeZone tz) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MMM d", Locale.US);
+        f.setTimeZone(tz);
+        return f.format(new java.util.Date(ms));
+    }
+
     static String date(long ms, TimeZone tz) {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
         f.setTimeZone(tz);
@@ -1307,7 +1309,7 @@ final class Planner {
             }
         }
         if (p.widenedOne > 0 && p.note.isEmpty()) p.note = p.widenedOne + (p.widenedOne == 1 ? " idea" : " ideas")
-                + " did not work as Claude asked and were widened to fit (any height up to 20°, any distance your camera frames).";
+                + " needed another height or distance than Claude first chose, to work on your days.";
         if (fake == null && !p.shots.isEmpty()) {
             progress.detail("Looking at the forecast for each day");
             String w = preferWeather(p, (s, t) -> {
@@ -1354,9 +1356,10 @@ final class Planner {
                 }
             }
             if (best < 0) continue;
-            String from = date(s.spot().timeMs, tz);
+            String from = date(s.spot().timeMs, tz), fromDay = shortDay(s.spot().timeMs, tz);
             pickDay(s, best, camera);
-            moved.add(s.idea.name + " to " + date(s.spot().timeMs, tz) + " (" + from + " looked " + (was < 0 ? "bad" : "cloudy") + ")");
+            // 6.16 (first-use review: the note read as jargon): "Big Ben to Dec 21 (Dec 20 looks cloudy)"
+            moved.add(s.idea.name + " to " + shortDay(s.spot().timeMs, tz) + " (" + fromDay + " looks " + (was < 0 ? "bad" : "cloudy") + ")");
             plan.trace.add(s.idea.name + ": moved for the weather from " + from + " to " + date(s.spot().timeMs, tz));
         }
         if (moved.isEmpty()) return "";

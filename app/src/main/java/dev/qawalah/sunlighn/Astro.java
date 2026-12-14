@@ -230,10 +230,15 @@ final class Astro {
     static java.util.List<Hit> upcomingPasses(boolean moon, double lat, double lon, double alt, boolean setting,
                                               long startMs, int count) {
         java.util.List<Hit> out = new java.util.ArrayList<>();
-        long from = startMs;
-        for (int i = 0; i < count; i++) {
+        long from = startMs, end = startMs + (count + 1) * 86400000L;
+        while (out.size() < count && from < end) {
             long t = bodyPasses(moon, lat, lon, alt, setting, from);
-            if (t < 0) break;
+            if (t < 0) {
+                // None in the next three days (the midnight sun not yet down to this height): look on, never give up
+                // before the days asked for are over (6.8.1: McMurdo said "never gets there" for a height it reaches).
+                from += 3 * 86400000L;
+                continue;
+            }
             out.add(new Hit(t, alt, moon ? moonLit(t) : 1));
             from = t + 12 * 3600000L;   // the next one is a day away
         }

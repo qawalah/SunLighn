@@ -57,7 +57,7 @@ public class ToolsTest {
         Application app = RuntimeEnvironment.getApplication();
         return app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear()
                 .putBoolean("tutorial_done", true).putBoolean("guide_line", true).putBoolean("guide_build", true)
-                .putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("asked_location", true)
+                .putBoolean("guide_find", true).putBoolean("guide_choose", true).putBoolean("guide_map", true).putBoolean("guide_now", true).putBoolean("guide_shot", true).putBoolean("guide_frame", true).putBoolean("guide_trip", true).putBoolean("guide_one", true).putBoolean("guide_describe", true).putBoolean("guide_stand", true).putBoolean("asked_location", true)
                 .putString("cam_lat", "51.502").putString("cam_lon", "-0.122").putString("cam_zoom", "15");
     }
 
@@ -88,7 +88,7 @@ public class ToolsTest {
             for (View v : new View[]{plan, find, now}) {
                 assertTrue("a size", v.getHeight() > 0);
                 v.getLocationOnScreen(at);
-                assertTrue(names[d] + ": in order, simplest first", at[1] > last);
+                assertTrue(names[d] + ": in order, simplest first", at[1] > last || (v == find && at[1] == last));   // 6.17: the two modes side by side
                 last = at[1];
             }
             shot("40-home-" + names[d]);
@@ -106,7 +106,8 @@ public class ToolsTest {
     @Test public void planOneShotAsksFirst() throws Exception {
         open(prefs());
         click(byDescription("Shot planner"));
-        assertEquals("Step What do you have in mind?", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step Shot planner", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("the sheet asks the question", find("What do you have in mind?"));
         for (String a : new String[]{"A subject", "A street", "Where I'll stand"}) assertNotNull(a, byDescription(a));
         assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
@@ -278,6 +279,8 @@ public class ToolsTest {
         back();
         assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
+        back();                                               // 6.1: A subject's first step goes back to the question
+        assertNotNull("back on the question", byDescription("Where I'll stand"));
         back();
         assertNotNull(byDescription("Shot planner"));
     }
@@ -299,25 +302,23 @@ public class ToolsTest {
      * once; Settings lists each guide.
      */
     @Test public void guidesAreSaidOnce() throws Exception {
-        open(prefs().putBoolean("tutorial_done", false).putBoolean("guide_choose", false).putBoolean("guide_map", false)
+        open(prefs().putBoolean("tutorial_done", false).putBoolean("welcome_done", true).putBoolean("guide_choose", false).putBoolean("guide_map", false)
                 .putBoolean("guide_line", false).putBoolean("guide_find", false).putBoolean("guide_shot", false));
         assertNotNull(find("Sun or moon"));
-        assertNotNull(find("Pick a mode"));
+        assertNotNull(find("Where and when"));
         assertNotNull(find("See it first"));
         shot("51-guide-overview");
         back();
-        // 4.15 (Ali: the modes were explained twice): the overview alone; Which mode? waits on Home
+        // 4.15 (Ali: the modes were explained twice): the overview alone; Which mode? waits in Settings (6.0)
         assertNull(ofType(root(), Tutorial.class));
-        assertNotNull(find("Which mode?"));
         // the first mode: its own cards, then the map's
         startTool(Flow.LINE);
         idle();
-        // 5.0: the first mode says a tip in the bar; How it works opens its cards, the map's with them
+        // 6.10: no tip bar and no guide over the map; the three dots' How … works opens its cards
         assertNull(ofType(root(), Tutorial.class));
-        click(find("How it works"));
-        idle();
+        assertNull("no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.LINE);
         assertNotNull(find("Pick a street"));
-        assertNotNull("the map's card comes with the mode's guide", find("Using the map"));
         back();
         assertTrue(read().getBoolean("guide_map", false));
         back();                                                    // Home
@@ -326,7 +327,7 @@ public class ToolsTest {
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
         assertNull(ofType(root(), Tutorial.class));
-        assertNotNull(walk(root(), "Tip: tap or search your subject", true, false));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         back();
         // Your shot's guide, once
         open(prefs().putBoolean("guide_shot", false).putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
@@ -334,14 +335,174 @@ public class ToolsTest {
         click(describedFrom("Continue"));
         idle();
         idle();
-        assertNotNull("Your shot's tip the first time", walk(root(), "Tip: this is your shot", true, false));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         assertTrue(read().getBoolean("guide_shot", false));
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
         click(byDescription("Settings"));
-        for (String g : new String[]{"Which mode?", "Line up a street", "Find the spot", "Build the shot", "Now", "Using the map",
-                "Your shot", "The viewfinder"}) assertNotNull(g, byDescription("Guide: " + g));
+        for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "Line up a street", "Find the spot",
+                "Build the shot", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
+            assertNotNull(g, byDescription("Guide: " + g));
         back();
+    }
+
+    /**
+     * 6.8 (owner: "revise the tutorial reflecting the new app modes"): the Shot planner's question and its answers have
+     * tips and guides of their own, and the three dots open the right one (they opened Line up a street's).
+     */
+    @Test public void shotPlannerGuides() throws Exception {
+        open(prefs().putBoolean("guide_one", false).putBoolean("guide_stand", false));
+        click(byDescription("Shot planner"));
+        idle();
+        assertNull(ofType(root(), Tutorial.class));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.ONE);
+        assertNotNull(find("Pick the one that fits. The book on each row opens its guide."));
+        shot("48b-shot-planner-guide");
+        back();
+        assertNull(ofType(root(), Tutorial.class));
+        click(byDescription("Where I'll stand"));
+        idle();
+        assertTrue(read().getBoolean("guide_stand", false));
+        assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
+        guide(Tutorial.Kind.STAND);
+        assertNotNull(find("Put your spot on the map. Next opens the view from there."));
+        back();
+    }
+
+    /**
+     * 6.11 (owner: "make the wiki icon for each"; "make each one start the same way, then elaborate with interactive
+     * buttons"): each answer of the Shot planner has its guide's book; the guide opens on the mode's Which mode? card,
+     * and a point pressed says more, pressed again folds.
+     */
+    @Test public void eachWayInHasItsGuide() throws Exception {
+        open(prefs());
+        click(byDescription("Shot planner"));
+        for (String a : new String[]{"Describe it", "A subject", "A street", "Where I'll stand"})
+            assertNotNull(a, byDescription("Guide: " + a));
+        shot("43c-question-guides");
+        // 6.12: each book glows until it is used
+        View book = byDescription("Guide: A subject");
+        assertTrue("the book glows", book.getBackground() instanceof Ui.Glow);
+        click(book);
+        org.junit.Assert.assertFalse("used, it stops glowing", book.getBackground() instanceof Ui.Glow);
+        assertTrue(read().getBoolean("book_used_FIND", false));
+        Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
+        assertNotNull(t);
+        assertEquals(Tutorial.Kind.FIND, t.kind());
+        assertNotNull("the Which mode? card first", find("For a building, a peak, a tree."));
+        assertNotNull("its trade panel", walk(root(), " your subject, and how the sun should sit on it.", true, false));
+        View pointText = walk(root(), "Pick a ready-made picture.", false, false);
+        assertNotNull("the point", pointText);
+        View point = (View) pointText.getParent();
+        assertEquals("Pick a ready-made picture. Tap for more.", String.valueOf(point.getContentDescription()));
+        ViewGroup panel = (ViewGroup) point.getParent();
+        TextView more = (TextView) panel.getChildAt(panel.indexOfChild(point) + 1);
+        assertTrue(more.getText().toString().startsWith("Sun on top, Silhouette"));
+        assertEquals(View.GONE, more.getVisibility());
+        click(point);
+        assertEquals("pressed, it says more", View.VISIBLE, more.getVisibility());
+        click(point);
+        assertEquals("pressed again, it folds", View.GONE, more.getVisibility());
+        back();
+        assertNull(ofType(root(), Tutorial.class));
+        assertNotNull("back on the question", byDescription("A subject"));
+    }
+
+    /**
+     * 6.12 (owner: "after the first tutorial is done don't force the user to take a tour, make it in the home page next
+     * to How it works, and make it glowing"): the overview ends on Got it; Home's Take the tour glows until pressed.
+     */
+    @Test public void homeOffersTheTourGlowing() throws Exception {
+        open(prefs());
+        View take = byDescription("Take the tour of a first shot");
+        assertNotNull("beside How it works", take);
+        assertTrue("it glows", take.getBackground() instanceof Ui.Glow);
+        shot("01d-home-tour");
+        click(take);
+        org.junit.Assert.assertFalse("pressed, it stops glowing", take.getBackground() instanceof Ui.Glow);
+        assertTrue(read().getBoolean("tour_seen", false));
+        assertNotNull("the list of tours", find("Your first shot: a guided tour"));
+        shot("01e-tour-list");
+        back();
+        click(find("How it works"));
+        Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
+        assertNotNull(t);
+        assertNull("the overview never offers the tour", walk(root(), "Not now", false, false));
+    }
+
+    /**
+     * 6.11 (owner: "a step by step tour for the user to make his first shots from start to finish, for at least two
+     * modes"): Where I'll stand's tour, from Home to a saved view; each step moves on when it is done.
+     */
+    @Test public void theTourMakesAFirstShot() throws Exception {
+        open(prefs());
+        act.startTour(Tour.STAND);
+        Tour tour = act.tourForTest();
+        assertNotNull(tour);
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Shot planner"));
+        assertNotNull("it rings Shot planner", tour.find(root(), "Shot planner"));
+        shot("60-tour-home");
+        click(byDescription("Shot planner"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Where I'll stand"));
+        shot("60b-tour-question");
+        click(byDescription("Where I'll stand"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap the map where you will stand"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Next to look from there"));
+        click(find("Next"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Drag sideways"));
+        shot("60c-tour-viewfinder");
+        click(walk(tour, "Next", false, false));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Found a view you like?"));
+        click(byDescription("Save this shot"));
+        android.app.AlertDialog asked = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        if (asked != null && asked.isShowing()) {                 // at night: the sun is below the horizon then
+            asked.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+            idle();
+        }
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Saved."));
+        click(walk(tour, "Done", false, false));
+        assertNull("the tour ends", act.tourForTest());
+        assertTrue(read().getBoolean("tour_done", false));
+    }
+
+    /** 6.11: A subject's tour follows the steps, and a wrong turn back shows the step that fits again. */
+    @Test public void theSubjectTourFollowsBack() throws Exception {
+        open(prefs());
+        click(byDescription("Shot planner"));
+        click(byDescription("Take the tour: your first shot, step by step"));
+        View pick = walk(root(), "A subject · " + Tour.LINES[Tour.SUBJECT], false, true);
+        click(pick);
+        Tour tour = act.tourForTest();
+        assertNotNull(tour);
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap A subject"));
+        click(byDescription("A subject"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Find your subject"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Check What is it?"));
+        shot("61-tour-subject");
+        back();                                                   // a wrong turn: the question again
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap A subject"));
+        click(walk(tour, "End the tour", false, true));
+        assertNull(act.tourForTest());
+    }
+
+    private void tick(Tour t) {
+        idle();
+        t.step();
+        idle();
     }
 
     /** The first time Find the spot starts, its guide; Back closes it; the three dots bring it back. */
@@ -350,11 +511,10 @@ public class ToolsTest {
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
         idle();
-        // 5.0: a tip in the bar, and How it works opens the guide
+        // 6.10: no tip bar; the three dots' How … works opens the guide
         assertNull(ofType(root(), Tutorial.class));
         assertTrue(read().getBoolean("guide_find", false));
-        click(find("How it works"));
-        idle();
+        guide(Tutorial.Kind.FIND);
         assertNotNull(ofType(root(), Tutorial.class));
         shot("48-find-guide");
         back();
@@ -365,7 +525,8 @@ public class ToolsTest {
     /** Now: where you are, the day chart, the camera with no subject; Back closes each, then Home. A restart stays. */
     @Test public void nowShowsTheLightWhereYouAre() throws Exception {
         open(prefs().putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
-                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,2"));
+                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,2")
+                .putString("here_lat", "" + YOU_LAT).putString("here_lon", "" + YOU_LON));   // 6.16: Now's own place
         click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
         assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Look through the camera"));
@@ -425,10 +586,70 @@ public class ToolsTest {
         }
     }
 
+    /**
+     * 6.12 (owner: "a full moon, high, next to a flag pole's tip in Khobar, the moon has to be lit" gave a 23% moon at
+     * 11:35): Describe it hands every condition on to Where to stand; it set How full to Any before.
+     */
+    @Test public void describeItKeepsTheMoonsTerms() throws Exception {
+        OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"subject\","
+                + "\"said\":\"A full moon high beside the flag pole's tip, in a dark sky.\",\"subjects\":["
+                + "{\"name\":\"Flag pole\",\"lat\":26.3,\"lon\":50.21,\"kind\":\"tower\",\"height_m\":50,\"height_sure\":false,\"wiki\":\"\"}],"
+                + "\"body\":\"moon\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"any\",\"moon_full\":\"full\","
+                + "\"sky\":\"dark\",\"beside\":true,\"height_low\":20,\"height_high\":40,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\","
+                + "\"days\":365,\"drone\":false}";
+        try {
+            open(prefs());
+            click(byDescription("Shot planner"));
+            click(byDescription("Describe it"));
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("A full moon high next to a flag pole");
+            click(find("Find it"));
+            for (int i = 0; i < 600 && !"Step 3 of 4 · Where to stand".equals(String.valueOf(
+                    describedFrom("Step ") == null ? "" : describedFrom("Step ").getContentDescription())); i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            assertEquals(3, read().getInt("find_full", 0));
+            assertEquals(2, read().getInt("find_sky", 0));
+            assertTrue("beside the tip", read().getBoolean("find_beside", false));
+            java.lang.reflect.Field f = MainActivity.class.getDeclaredField("findRuns");
+            f.setAccessible(true);
+            for (int i = 0; i < 600 && f.get(act) == null; i++) {
+                Thread.sleep(50);
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+            }
+            @SuppressWarnings("unchecked") java.util.List<Spots.Run> runs = (java.util.List<Spots.Run>) f.get(act);
+            assertNotNull(runs);
+            assertTrue("a full moon high over the pole comes this year", !runs.isEmpty());
+            for (Spots.Run r : runs) for (Spots.Spot sp : r.days) {
+                assertTrue("lit " + sp.lit, sp.lit >= 0.97);
+                assertTrue("dark", Astro.sun(sp.timeMs, 26.3, 50.21)[1] < -6);
+            }
+            assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
+            assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
+            shot("45-describe-full-moon");
+            click(find("Stand here"));
+            View see = findOrNull("Open the viewfinder");
+            if (see != null) {
+                click(see);
+                shot("45b-describe-full-moon-viewfinder");
+            }
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
     // ---- helpers ----
 
     private void back() {
         act.onBackPressed();
+        idle();
+    }
+
+    /** Opens a guide as the three dots' "How … works" does (6.10: no tip bar leads to it). */
+    private void guide(Tutorial.Kind kind) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showTutorial", Tutorial.Kind.class);
+        m.setAccessible(true);
+        m.invoke(act, kind);
         idle();
     }
 

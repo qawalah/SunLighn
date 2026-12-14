@@ -11,6 +11,59 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **When an AI reads a request it cannot meet as said, the app moves it to the nearest one that works and says what it
+  moved, before showing anything.** "Full moon over Tower Bridge" came back as on top at 0° to 6°, where no distance the
+  lens frames could work: a red "no distance works" was all the tester got. (2026-12-14) → DevStore
+- **An answer that sends the person elsewhere starts clean, even inside one path: what a sibling answer set is not kept.**
+  Back to the Shot planner's question and on to A street kept Big Ben as the far end; Describe it kept the last task's
+  sentence and new words were typed into its middle. (2026-12-14) → DevStore
+- **A long list's one main key is also at its top, and a time in another zone names the zone and keeps it when saved.**
+  Ten planned shots took 9 to 26 scrolls to reach Save the trip; a card said 2:35 AM and the saved trip 1:35 AM. (2026-12-14) → DevStore
+- **The reason for a permission comes before Android's question, in the app's own words, every time.** Save the trip
+  asked for notifications with no reason first. (2026-12-14) → DevStore
+
+- **A tour is offered, never pushed: the end of a guide is Got it, and the tour waits as its own key where the person
+  starts (Home), glowing until it is first used.** 6.11 ended the first overview on "Take the tour / Not now"; the owner
+  read it as being forced into a tour. (2026-12-13) → DevStore
+- **A guide's example is one plain, real shot ("Sunset behind Big Ben"), never a clipped clever line.** "Even the sun
+  between two towers." read as nonsense, and a card made only of examples taught nothing. (2026-12-13) → DevStore
+- **What the AI reads from someone's words is carried to the end, field by field; a hand-off never resets a choice to its
+  default.** "A full moon, high, the moon lit" became a 23% moon at 11:35 in daylight: Describe it's schema had no field
+  for how full or how dark, and the hand-off to Find the spot set How full to Any outright. Give the model a field for
+  every condition a user can say, tell it no condition may be dropped, and test the whole path with the user's own words.
+  (2026-12-13) → DevStore
+- **A tour over the real app points and waits; it never acts and never takes a touch outside its own card.** It reads the
+  app's state to move on, so a press, a point set or Back each show the step that fits where the person is; a tour that
+  counts taps or blocks the screen breaks the moment someone does it their own way. (2026-12-13) → DevStore
+- **A mode's guide starts with the same card as the mode picker, then its steps; a point that has more to say is a real
+  key (a bordered row with a chevron) that opens it in place.** The owner found the picker's card (what you give, what you
+  get) clearer than every mode's own guide, and the guides' flat points left nowhere to go for the why. (2026-12-13) → DevStore
+- **A guide's picture is an illustration of the world, never a drawn copy of the app's controls.** The overview drew the
+  Sun / Moon switch and a filled "Stand here" in the same accent as the real Next, and other guides drew key discs, chips,
+  a three-part switch and text fields with a caret; people read them as keys to press now. Show the city, the map or the
+  view; say a control's name in the words. (2026-12-13) → DevStore
+- **A bar that says what happened never squeezes its words into a column beside its keys.** A long tip with two actions
+  was laid out in one row and wrapped to five lines a few words wide; a long message, or one with two keys, takes the
+  bar's width with its keys on a row under it. And a first-time tip that repeats what the sheet already says is noise:
+  the sheet is the instruction. (2026-12-13) → DevStore
+- **A step that asks for a point on the map does not take the first tap at the whole world's zoom.** On a fresh install
+  with no location the map opens on a continent, and one tap put the far end in another country; a tap there zooms in on
+  where it landed, and the next one places the point. (2026-12-13) → DevStore
+- **A search over days never stops at the first empty stretch: it looks to the end of the days asked.** Build the shot's
+  search for the sun at a height gave up after three days without a pass, so under the midnight sun (which reaches a low
+  height only weeks later) it said "never gets there" while the shading, which looks at every day, allowed it. (2026-12-13)
+- **A test helper that waits for a screen names something that screen still has.** The screen tests' way Home waited for a
+  card removed in 6.0, pressed Back once too often and closed the app; five tests then failed far from the cause.
+  (2026-12-13) → DevStore
+- **A release that adds or renames a way in updates its guides in the same change: the overview, the chooser, a guide of
+  its own, its first-time tip, Settings' list and the "How … works" behind the three dots.** 6.1 to 6.7 added the Trip and
+  Shot planners, Describe it and Where I'll stand with no guide; the three dots on those screens opened Line up a street's
+  guide, and the overview still said "Pick a mode". A test now draws every guide and fails on a cut line. (2026-12-13)
+  → DevStore
+- **A Paint kept between frames sets its own alpha before every shader it draws.** A gradient is drawn at the paint's
+  alpha, which was whatever the last `setColor` left: Welcome's night sky came out at 35% (a crater's colour from the frame
+  before), so an animation would flicker on the phone. Seen only because a test drew the frames to a picture.
+  (2026-12-13) → DevStore
 - **A check limited by distance says what it skipped, or checks everything.** The ground check stopped at 3 km and returned
   "unknown", which the screen read as fine: a spot 4 km out at sea showed with no warning and Stand here allowed it.
   (2026-12-08) → DevStore
@@ -411,3 +464,24 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Scrolled content stops at the system bars; padding is not enough on a clear bar** (2026-12-09). A sheet padded for the
   navigation bar still scrolled its words under it, and they read on the bar's keys on a phone with a clear bar. Use a margin
   on the scroll view, top and bottom. → DevStore
+- **A word of a place's own name does not name its town** (2026-12-13). Search put a village in Ireland above London's
+  Tower Bridge, because the village's town is called Tower and "Tower Bridge" contains it; the rule "a city named in the
+  words comes first" (5.11) never asked whose word it was. A city or country counts as named only when its words are not
+  the place's own; and a place near the map comes before far ones. Found by a first-time-user agent. → DevStore
+- **A test driver's tap must do what a finger does to focus** (2026-12-13). `AliDriver` sent touches that never moved the
+  focus, so with several text fields every "type" went into the last one, and the tester reported the Trip planner's city
+  field broken. Check a blocking finding by hand in the driver before fixing the app; the fix was in the driver.
+  → DevStore
+- **A bar placed over a sheet is placed again when the sheet changes size** (2026-12-13). On Now the location bar was
+  placed while the sheet was short; the sheet then grew to hold the day and its answer sat under the bar. → DevStore
+- **Keys at a card's foot keep their places from card to card** (2026-12-14). On a guide's last card Got it spread across
+  Skip's room, so a tap meant for Skip closed the guide and the next tap fell on Home's Sun / Moon switch, which changed
+  the whole app with no word said. Hide a key that is not needed, keep its room; and a switch that changes the whole app
+  says what it did, with Undo. → DevStore
+- **A wait that the app cannot promise to end says its seconds and offers a way out** (2026-12-14). A tester saw
+  "Working it out…" twice and took it for a freeze; the worker caught only RuntimeException, so an Error would have left
+  it waiting for ever. Count the seconds, offer Cancel, and catch Throwable in a worker whose result a screen waits on.
+  → DevStore
+- **Check a driver fix with the exact failing steps before trusting it** (2026-12-14). 6.14 made a tap focus a field, but
+  `type` still chose its field by `getCurrentFocus`, so two later runs again reported fields that "cannot be typed in"
+  and lost two tasks to it. A three-command replay (tap the field, type, look) would have shown it. → DevStore

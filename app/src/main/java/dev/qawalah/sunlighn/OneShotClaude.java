@@ -28,6 +28,9 @@ final class OneShotClaude {
 
     static final String[] MODES = {"subject", "between", "sun_and_moon"};
     static final String[] SITS = {"horizon", "middle", "on_top", "any_height"};
+    /** 6.12: the moon's lit share and the sky, as Spots.FULL_LIT and Spots.SKY_SUN. */
+    static final String[] FULL = {"any", "half_or_more", "nearly_full", "full"};
+    static final String[] SKY = {"any", "blue_hour_or_darker", "dark"};
 
     /** What came back: a shot, or a question to ask first. */
     static final class Answer {
@@ -64,11 +67,26 @@ final class OneShotClaude {
         for (String[] qa : answers) b.append("You asked: ").append(qa[0]).append(" They answered: ").append(qa[1]).append('\n');
         b.append("\nFor each subject: a real thing they can see from outside, its exact coordinates (5 decimals), its kind "
                 + "and its published height in metres (say height_sure false when you estimate). Light: sunset, sunrise or "
-                + "any, as their words say. Heights: the body's height range in degrees, 0 to 40 (low, 0 to 6, when they say "
-                + "nothing). Lens range within their cameras, as their words say or their whole range. Days: from as "
-                + "YYYY-MM-DD and how many (1 to 365): the coming year (empty from, 365) unless they name dates. said: one "
-                + "short plain sentence saying the shot back to them. If the subjects cannot be placed or the words cannot "
-                + "be read as a shot, ask one short question with two to four answers; else question is empty.\n");
+                + "any, as their words say (for the moon, sunset means it is going down, sunrise going up). Heights: the "
+                + "body's height range in degrees, 0 to 40, in the app's words: low 0 to 6 (when they say nothing), medium 6 "
+                + "to 20, high 20 to 40; 'at the height of its top' with on_top or middle sets the distance, so keep the "
+                + "range their words give; when they give no height for on_top or middle, pick one the lens can frame from where "
+                + "the body sits there (the closer you stand, the higher it must be: a 60 m subject with a phone's 1x lens is "
+                + "about 8 to 20 degrees, not low). Where it sits: at the height of the subject's top (a little higher or lower) is "
+                + "on_top, of its middle is middle, on the skyline is horizon; beside is true when they want the body next to "
+                + "or beside the subject rather than right behind it (beside the tip: on_top and beside). Lens range within "
+                + "their cameras, as their words say or their whole range. Days: from as YYYY-MM-DD and how many (1 to 365): "
+                + "the coming year (empty from, 365) unless they name dates.\n"
+                + "Every condition in their words must be kept; none may be dropped. For the moon: moon_full is full for "
+                + "'full moon' (within about a day of it), nearly_full for 'almost full', 'bright' or 'big' round moon, "
+                + "half_or_more for a well lit moon they do not call full, any only for a crescent or when they say any; sky "
+                + "is dark when they want night, a dark sky, or the moon lit up or glowing against the sky, blue_hour_or_darker "
+                + "for dusk or blue hour, or when they say nothing (a moon in daylight is pale), any only for a daytime moon. "
+                + "For the sun, moon_full and sky are any. If the words ask for two things that cannot both happen (a full "
+                + "moon low at noon), keep their main wish and say so in said. said: one short plain sentence saying the shot "
+                + "back to them, naming each condition kept (the moon's fullness, how high, the sky). If the subjects cannot "
+                + "be placed or the words cannot be read as a shot, ask one short question with two to four answers; else "
+                + "question is empty.\n");
         return b.toString();
     }
 
@@ -106,6 +124,9 @@ final class OneShotClaude {
         top.put("light", choice("Which side of the day", Planner.LIGHT_WORDS));
         top.put("height_low", prop("number", "Lowest height of the body, degrees, 0 to 40"));
         top.put("height_high", prop("number", "Highest height of the body, degrees, at least height_low"));
+        top.put("moon_full", choice("How full the moon must be: full within about a day; any for the sun", FULL));
+        top.put("sky", choice("How dark the sky must be for a moon shot; any for the sun", SKY));
+        top.put("beside", prop("boolean", "true when the body is next to or beside the subject, not right behind it"));
         top.put("lens_low_mm", prop("number", "Shortest lens, full-frame mm"));
         top.put("lens_high_mm", prop("number", "Longest lens, full-frame mm"));
         top.put("from", prop("string", "The first day, YYYY-MM-DD; empty for today"));
@@ -176,6 +197,11 @@ final class OneShotClaude {
         w.light = Math.max(0, Arrays.asList(Planner.LIGHT_WORDS).indexOf(o.optString("light", "any")));
         w.lo = clamp(o.optDouble("height_low", 0), 0, 40, 0);
         w.hi = Math.max(w.lo, clamp(o.optDouble("height_high", 6), 0, 40, 6));
+        w.beside = o.optBoolean("beside", false) && w.mode == OneShot.SUBJECT && !w.behindYou;
+        if (w.moon || w.mode == OneShot.TOGETHER)                           // the moon is in the picture
+            w.full = Math.max(0, Arrays.asList(FULL).indexOf(o.optString("moon_full", "any")));
+        if (w.moon && w.mode != OneShot.TOGETHER)                           // with the sun in it, it is day
+            w.sky = Math.max(0, Arrays.asList(SKY).indexOf(o.optString("sky", "any")));
         w.lensLo = clamp(o.optDouble("lens_low_mm", lens[0]), lens[0], lens[1], lens[0]);
         w.lensHi = Math.max(w.lensLo, clamp(o.optDouble("lens_high_mm", lens[1]), lens[0], lens[1], lens[1]));
         w.drone = drone || o.optBoolean("drone", false);

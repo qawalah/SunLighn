@@ -105,6 +105,9 @@ final class Fmt {
     /** "London time" from Europe/London; the phone's own zone needs no name. */
     static String zoneName(TimeZone tz) {
         String id = tz.getID();
+        // 6.14 (Ali: "5:36 PM (UTC time)"): a zone with no city ("UTC", "Etc/GMT-3") is said by its short name alone
+        if (id.indexOf('/') < 0 || id.startsWith("Etc/"))
+            return tz.getDisplayName(tz.inDaylightTime(new java.util.Date()), TimeZone.SHORT, Locale.US);
         int i = id.lastIndexOf('/');
         String city = (i >= 0 ? id.substring(i + 1) : id).replace('_', ' ');
         return city + " time";

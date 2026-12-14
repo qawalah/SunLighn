@@ -74,7 +74,7 @@ final class Ui {
      * Settings the user can change: theme 0 = follow the phone, 1 = light, 2 = dark; accent
      * {@link #ACCENT_FOLLOW} or 0..4. 3.1 moved the accent to a new key so everyone starts on Sun and moon.
      */
-    static int theme(Context c) { return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 0); }
+    static int theme(Context c) { return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 1); }   // 6.17 (owner): light unless chosen
     static int accentIndex(Context c) {
         return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("accent2", ACCENT_FOLLOW);
     }
@@ -926,7 +926,8 @@ final class Ui {
         field.setMinimumHeight(dp(c, 52));
         android.widget.LinearLayout col = new android.widget.LinearLayout(c);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        col.addView(text(c, label, 12, 500, p.muted));
+        // 6.14 (Ali: TalkBack read "null: 3 days"): with no label, no empty label line and no "null"
+        if (label != null) col.addView(text(c, label, 12, 500, p.muted));
         int sel = Math.max(0, Math.min(selected, options.length - 1));
         android.widget.LinearLayout valueRow = new android.widget.LinearLayout(c);
         valueRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -946,7 +947,7 @@ final class Ui {
         android.widget.ImageView chev = new android.widget.ImageView(c);
         chev.setImageDrawable(icon(c, Icon.CHEV_DOWN, p.muted));
         field.addView(chev, new android.widget.LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)));
-        field.setContentDescription(label + ": " + options[sel]);
+        field.setContentDescription(label == null ? options[sel] : label + ": " + options[sel]);
         field.setClickable(true);
         pressable(field);
         field.setOnClickListener(v -> {
@@ -962,7 +963,7 @@ final class Ui {
      */
     static android.widget.LinearLayout oneLine(android.widget.LinearLayout dropdown) {
         android.widget.LinearLayout col = (android.widget.LinearLayout) dropdown.getChildAt(0);
-        android.widget.LinearLayout valueRow = (android.widget.LinearLayout) col.getChildAt(1);
+        android.widget.LinearLayout valueRow = (android.widget.LinearLayout) col.getChildAt(col.getChildCount() - 1);
         TextView t = (TextView) valueRow.getChildAt(valueRow.getChildCount() - 1);
         t.setMaxLines(1);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -998,7 +999,7 @@ final class Ui {
         PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan), TOOL_PLAN(R.drawable.ic_tool_plan),
         CAMERA(R.drawable.ic_camera), PHONE(R.drawable.ic_phone), PERSON_ADD(R.drawable.ic_person_add), PERSON_CHECK(R.drawable.ic_person_check), GRID(R.drawable.ic_grid),
         MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off), BOTH(R.drawable.ic_both),
-        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days);
+        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days), GUIDE(R.drawable.ic_guide);
         final int res;
         Icon(int res) { this.res = res; }
     }
@@ -1038,6 +1039,88 @@ final class Ui {
     }
 
     /** Round button with a CrossPaths line icon. */
+    /**
+     * 6.12 (owner: "make it glowing ... it stops glowing when used"): a soft halo in the accent behind a key the app
+     * wants found (Home's Take the tour, the Shot planner's guide books), breathing slowly; still with animations off.
+     * {@link #unglow} takes it away for good once the key is used.
+     */
+    static final class Glow extends android.graphics.drawable.Drawable {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int color;
+        private final boolean round;
+        private final float corner, inset;
+        private float phase = 0.7f;
+        private android.animation.ValueAnimator anim;
+
+        Glow(Context c, int color, boolean round) {
+            this.color = color;
+            this.round = round;
+            corner = dp(c, 14);
+            inset = dp(c, 2);
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(Math.max(1, dp(c, 1.5f)));
+        }
+
+        @Override public void draw(Canvas cv) {
+            android.graphics.Rect b = getBounds();
+            RectF r = new RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+            fill.setColor(withAlpha(color, Math.round(22 + 48 * phase)));
+            ring.setColor(withAlpha(color, Math.round(70 + 150 * phase)));
+            if (round) {
+                float rad = Math.min(r.width(), r.height()) / 2f;
+                cv.drawCircle(r.centerX(), r.centerY(), rad, fill);
+                cv.drawCircle(r.centerX(), r.centerY(), rad - ring.getStrokeWidth() / 2f, ring);
+            } else {
+                cv.drawRoundRect(r, corner, corner, fill);
+                float h = ring.getStrokeWidth() / 2f;
+                cv.drawRoundRect(new RectF(r.left + h, r.top + h, r.right - h, r.bottom - h), corner, corner, ring);
+            }
+        }
+
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+
+        float phase() { return phase; }
+
+        void start() {
+            if (anim != null) return;
+            anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(1300);
+            anim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+            anim.addUpdateListener(a -> { phase = (float) a.getAnimatedValue(); invalidateSelf(); });
+            anim.start();
+        }
+
+        void stop() {
+            if (anim != null) anim.cancel();
+            anim = null;
+        }
+    }
+
+    /** 6.12: puts the breathing halo behind a key (round for an icon key, a rounded box for words). */
+    static Glow glow(View v, int color, boolean round) {
+        Glow g = new Glow(v.getContext(), color, round);
+        v.setBackground(g);
+        boolean moves = Reveal.motion(v.getContext());
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View x) { if (moves && x.getBackground() == g) g.start(); }
+            @Override public void onViewDetachedFromWindow(View x) { g.stop(); }
+        });
+        if (moves && v.isAttachedToWindow()) g.start();
+        return g;
+    }
+
+    /** 6.12: the key was used: no halo again. */
+    static void unglow(View v) {
+        if (v.getBackground() instanceof Glow) {
+            ((Glow) v.getBackground()).stop();
+            v.setBackground(null);
+        }
+    }
+
     static final class IconButton extends View {
         private Icon icon;
         private int sizeDp = 48;
