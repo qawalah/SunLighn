@@ -302,7 +302,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | A tour (6.11) | press the ringed control (the app's own); Next on its card where nothing is pressed; ✕ ends it; Done at the end | anything the step offers: the tour follows | the ring moves to the next control and the card says the next step ("3 of 8") |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
-| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; Search a subject to look at (6.19, ✕ drops it); in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
+| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; Choose a subject to look at (6.21: tap it on the map or search; a hold asks which the place is; ✕ drops it); in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search (a name, an address or a Google Maps link, 6.18; Your spots first, 6.20), drag the pin, Save this spot (6.20), What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18; Your spots first, 6.20), Save this spot (6.20) | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
@@ -400,6 +400,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.21.0: **Choose a subject to look at** = Where I'll stand's key for its subject (was Search a subject to look at); **Tap it on the map** / **Search for it** = its two ways.
 Added in 6.20.0: **Your spots** = places saved with a name of your own (the search's first list); **Save this spot** = the row under a point step's point that keeps it.
 Added in 6.19.1: **Farther away** = the folded results of a search more than 300 km from the point it looks round.
 Added in 6.19.0: **Search a subject to look at** = Where I'll stand's key for a subject of its own.
@@ -855,6 +856,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.21.0 (2026-12-14)
+Owner: "Let the mode of Where I'll stand have the ability to select a subject". 6.19 offered only a search. Claude's calls
+(not yet confirmed):
+- **Choose a subject to look at** (was "Search a subject to look at") opens two choices: **Tap it on the map** (the next tap
+  on the map is the subject, not your spot; the key reads "Cancel: tap the map for your subject" until then, and Back drops
+  it) or **Search for it** (as 6.19). With a subject, the key reads "Look at: Name" and opens the same choices; the ✕ drops it.
+- **Press and hold the map** on Where I'll stand, once your spot is set, asks **This place is…**: Where I'll stand, or My
+  subject. A subject picked on the map gets its height from the building there, as on Your subject, and can be dragged.
+- The first subject set says "Your subject is set. Next turns the view to it."; a moved one offers Undo (6.19.3).
 
 ## Decisions for 6.20.0 (2026-12-14)
 Owner: "Allow me to save a spot, with a label, like office or something, or observation deck". Claude's calls (not yet confirmed):
