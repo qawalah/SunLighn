@@ -31,8 +31,8 @@ final class Tour extends FrameLayout {
     static final int SUBJECT = 0, STREET = 1, STAND = 2;
 
     static final String[] NAMES = {"A subject", "A street", "Where I'll stand"};
-    static final String[] LINES = {"Where to stand, and when: about 2 minutes", "The sun right down a street",
-            "The view from a spot you know"};
+    static final String[] LINES = {"Where to stand, and when.", "The sun right down a street.",
+            "The view from a spot you know."};
     static final Ui.Icon[] ICONS = {Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE};
 
     /** What the tour reads of the app. */

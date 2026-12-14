@@ -5751,13 +5751,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** Which tour: a short list, each a way in, with what it ends on. */
     private void chooseTour() {
-        String[] names = new String[Tour.NAMES.length];
-        int[] colors = new int[names.length];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = Tour.NAMES[i] + " · " + Tour.LINES[i];
-            colors[i] = p.accent;
-        }
-        PickSheet.open(this, p, "Your first shot: a guided tour", names, null, Tour.ICONS, colors, -1, this::startTour);
+        int[] colors = new int[Tour.NAMES.length];
+        java.util.Arrays.fill(colors, p.accent);
+        PickSheet.open(this, p, "Your first shot: a guided tour", Tour.NAMES, Tour.LINES, null, Tour.ICONS, colors, -1,
+                this::startTour);
     }
 
     /** Starts a tour from Home or the Shot planner's question (anywhere else, Home first). */

@@ -423,6 +423,7 @@ public class ToolsTest {
         org.junit.Assert.assertFalse("pressed, it stops glowing", take.getBackground() instanceof Ui.Glow);
         assertTrue(read().getBoolean("tour_seen", false));
         assertNotNull("the list of tours", find("Your first shot: a guided tour"));
+        shot("01e-tour-list");
         back();
         click(find("How it works"));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
@@ -524,7 +525,8 @@ public class ToolsTest {
     /** Now: where you are, the day chart, the camera with no subject; Back closes each, then Home. A restart stays. */
     @Test public void nowShowsTheLightWhereYouAre() throws Exception {
         open(prefs().putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
-                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,2"));
+                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,2")
+                .putString("here_lat", "" + YOU_LAT).putString("here_lon", "" + YOU_LON));   // 6.16: Now's own place
         click(byDescription("Now, the light where you are"));   // 4.1: the Now tab
         assertEquals("Step Now", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Look through the camera"));

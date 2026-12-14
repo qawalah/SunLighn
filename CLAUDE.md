@@ -851,6 +851,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.16.2 (2026-12-14)
+Owner, with the tours' list ("A subject · Where to stand, and when: about 2 minutes" wrapped over two lines): "not easy to read,
+make it clearly separated". Claude's call (not yet confirmed): a list given lines under its names (`PickSheet.open` with
+`lines`) shows each choice as a card of its own: its icon, the name in bold on one line, its line in grey under it, a chevron,
+10 dp apart. Used by the tours' list; the other dropdowns are unchanged. "About 2 minutes" went. `ToolsTest` (01e-tour-list)
+now gives Now its own place (6.16.0 stopped Now taking a tool's You; that test was failing since).
+
 ## Decisions for 6.16.1 (2026-12-14)
 Owner: "improve slightly them" (the guides). Claude's calls (not yet confirmed): words only, no new cards or pictures. The
 overview's Where and when says both start on Home; Describe it's You give names what to say (what, sun or moon, the light);

@@ -28,6 +28,13 @@ final class PickSheet extends FrameLayout {
     /** 4.28.1 (owner, Now's Sun / Moon / Both list: "put icons"): each choice with its icon, in its own colour. */
     static PickSheet open(Activity a, Ui.Palette p, String title, String[] options, int[] swatches, Ui.Icon[] icons, int[] iconColors,
                           int selected, IntConsumer onPick) {
+        return open(a, p, title, options, null, swatches, icons, iconColors, selected, onPick);
+    }
+
+    /** 6.16.2 (owner, the tours' list: "not easy to read, make it clearly separated"): with lines under the names, each
+     *  choice is a card of its own: its icon, its name in bold on one line, its line in grey under it, a chevron. */
+    static PickSheet open(Activity a, Ui.Palette p, String title, String[] options, String[] lines, int[] swatches,
+                          Ui.Icon[] icons, int[] iconColors, int selected, IntConsumer onPick) {
         PickSheet s = new PickSheet(a);
         s.setTag("pick-sheet");
         s.setBackgroundColor(0x99000000);
@@ -48,6 +55,47 @@ final class PickSheet extends FrameLayout {
         panel.addView(Ui.text(c, title, 17, 700, p.text));
         for (int i = 0; i < options.length; i++) {
             final int idx = i;
+            if (lines != null) {
+                LinearLayout card = new LinearLayout(c);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setMinimumHeight(Ui.dp(c, 72));
+                card.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12));
+                card.setBackground(Ui.shape(c, p.bg, p.line, 16, false));
+                card.setClickable(true);
+                Ui.pressable(card);
+                card.setContentDescription(options[i] + " · " + lines[i]);
+                if (icons != null && icons[i] != null) {
+                    ImageView ic = new ImageView(c);
+                    ic.setImageDrawable(Ui.icon(c, icons[i], iconColors != null ? iconColors[i] : p.text));
+                    LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28));
+                    il.setMarginEnd(Ui.dp(c, 14));
+                    card.addView(ic, il);
+                }
+                LinearLayout words = new LinearLayout(c);
+                words.setOrientation(LinearLayout.VERTICAL);
+                TextView name = Ui.text(c, options[i], 16.5f, 700, p.text);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                words.addView(name);
+                TextView sub = Ui.text(c, lines[i], 14, 400, p.muted);
+                LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+                sl.topMargin = Ui.dp(c, 2);
+                words.addView(sub, sl);
+                card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+                ImageView chev = new ImageView(c);
+                chev.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_RIGHT, p.muted));
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20));
+                cl.setMarginStart(Ui.dp(c, 8));
+                card.addView(chev, cl);
+                card.setOnClickListener(v -> {
+                    s.close();
+                    onPick.accept(idx);
+                });
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
+                kl.topMargin = Ui.dp(c, i == 0 ? 14 : 10);
+                panel.addView(card, kl);
+                continue;
+            }
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(Ui.dp(c, 48));
