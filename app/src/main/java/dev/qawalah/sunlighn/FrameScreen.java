@@ -96,7 +96,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private final Host host;
     private final Line line;
     private final int layout;
-    private final int body;                  // the shot's body: orange sun, violet moon
+    private int body;                        // the body the words are about: orange sun, violet moon (6.22: the one shown)
+    private Ui.IconButton saveKey;            // 6.22: takes the colour of the body shown
+    private boolean seeking;                  // 6.22: a search for the next or the last lined-up moment is under way
     private int showing;                     // 5.14: the bodies shown: 0 the sun, 1 the moon, -1 both
     private final FrameView view;
     private final FrameLayout sceneBox;      // the picture (and the camera behind it in AR)
@@ -235,6 +237,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             ((TextView) ((LinearLayout) save.getParent()).getChildAt(1)).setTextColor(TEXT);
             save.setOnClickListener(v -> host.saveShot(cursorMs));
             save.setTag("save");
+            saveKey = save;
         }
         // 4.10: the other body too (Both), in AR as in the drawn sky; 5.14: a toggle through Sun, Moon and Both, the key
         // showing (icon and name) what shows now; remembered
@@ -254,6 +257,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         bothKey.setOnClickListener(v -> {
             showing = showing == 0 ? 1 : showing == 1 ? -1 : 0;     // Sun, Moon, Both
             view.setShowing(showing);
+            paintBody();                              // 6.22: the words, the band and Save follow the body shown
             if (line.both == null) {
                 int r = showing == -1 ? 2 : (showing == 1) == line.moon ? 0 : 1;
                 getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("vf_show", r).apply();
@@ -296,7 +300,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // 5.1: the phone on its side is the camera on its side; 5.1.2: the window's own shape (split screen, a tablet)
         this.portrait = !Ui.landscape(c);
         applyInsets();
-        update();
+        if (focusMoon() != line.moon) paintBody(); else update();   // 6.22: shown alone, the other body leads the words
         askGround();
     }
 
@@ -327,7 +331,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
             long t = nearestHit();
             if (t > 0) jump(t);
-            else host.say("The " + (line.moon ? "moon" : "sun") + " does not line up here in these days.");
+            else host.say("The " + (focusMoon() ? "moon" : "sun") + " does not line up here in these days.");
         });
         bandTime = Ui.text(c, "", 30, 700, ink);
         Ui.figures(c, bandTime, 500);
@@ -365,7 +369,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         nowRow.setGravity(Gravity.CENTER_VERTICAL);
         nowLine = Ui.text(c, "", 13, 500, TEXT);
         nowLine.setFontFeatureSettings("tnum");
+        nowRow.addView(lineKey(c, false));          // 6.22: the last lined-up moment
         nowRow.addView(nowLine, new LinearLayout.LayoutParams(0, -2, 1f));
+        nowRow.addView(lineKey(c, true));           // 6.22: the next lined-up moment
         TextView now = Ui.text(c, "Now", 13, 600, SOFT);
         now.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8));
         now.setContentDescription("Now: show the sky as it is now");
@@ -463,6 +469,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
         sl.leftMargin = Ui.dp(c, 12);
         head.addView(status, sl);
+        head.addView(lineKey(c, false));             // 6.22: the last and the next lined-up moment
+        head.addView(lineKey(c, true));
         words.addView(head);
         words.addView(dayLine);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
@@ -709,7 +717,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private long nearestHit() {
         long best = -1, bestD = Long.MAX_VALUE;
         List<Long> all = new ArrayList<>(hits);
-        long next = line.moon ? line.moonNext : line.sunNext;
+        long next = focusMoon() ? line.moonNext : line.sunNext;
         if (next > 0) all.add(next);
         for (long t : all) {
             long d = Math.abs(t - cursorMs);
@@ -757,6 +765,64 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         update();
         host.frameTime(ms);
     }
+
+    /** 6.22: the body the words, the band, the lined-up moments and Save are about: the one shown alone, else the shot's. */
+    boolean focusMoon() { return showing == -1 ? line.moon : showing == 1; }
+
+    /** 6.22: the band, Save and the marks take the colour of the body shown, and its lined-up moments. */
+    private void paintBody() {
+        boolean fm = focusMoon();
+        body = fm ? 0xFFAE9FFF : 0xFFF7A33A;
+        if (band != null) {
+            int ink = fm ? INK_MOON : INK_SUN, ink2 = fm ? 0xD9FFFFFF : 0xFF3A2410;
+            band.setBackgroundColor(fm ? BAND_MOON : BAND_SUN);
+            band.setContentDescription(fm ? "Moon lined up" : "Sun lined up");
+            bandTime.setTextColor(ink);
+            bandLabel.setTextColor(ink);
+            bandNums.setTextColor(ink);
+            bandLight.setTextColor(ink2);
+        }
+        if (status != null) status.setTextColor(body);
+        if (saveKey != null) {
+            saveKey.setBackground(Ui.shape(getContext(), fm ? BAND_MOON : BAND_SUN, 0, 99, false));
+            saveKey.tint(fm ? INK_MOON : INK_SUN);
+        }
+        marksCenter = Long.MIN_VALUE;            // the ruler's Lined up pins are the other body's now
+        update();
+    }
+
+    /**
+     * 6.22 (owner: "I need a button to jump to line up moments one after another"): the next (or the last) moment the body
+     * shown is lined up and above the horizon, looked for a month at a time up to a year away, then shown.
+     */
+    private void seekLined(boolean forward) {
+        if (line.free) { host.say("Nothing lines up here: this view has no subject."); return; }
+        if (seeking) return;
+        seeking = true;
+        final boolean fm = focusMoon();
+        final double lat = line.youLat, lon = line.youLon, az = lineAz();
+        final long from = cursorMs;
+        new Thread(() -> {
+            long found = -1;
+            long month = 30 * 86400000L;
+            for (int i = 0; i < 13 && found < 0; i++) {
+                long a = forward ? from + 120000L + i * month : from - 120000L - (i + 1) * month;
+                long b = a + month;
+                List<Astro.Hit> hs = Astro.hitsBetween(fm, lat, lon, az, a, b);
+                if (forward) { for (Astro.Hit h : hs) if (h.timeMs > from + 60000L) { found = h.timeMs; break; } }
+                else for (int k = hs.size() - 1; k >= 0; k--) if (hs.get(k).timeMs < from - 60000L) { found = hs.get(k).timeMs; break; }
+            }
+            final long t = found;
+            post(() -> {
+                seeking = false;
+                if (t > 0) jump(t);
+                else host.say("The " + (fm ? "moon" : "sun") + " does not line up here " + (forward ? "in the coming year." : "in the year before."));
+            });
+        }, "seek-lined").start();
+    }
+
+    /** 6.22: the nearest lined-up moment of the body shown, or -1 (Save offers it instead of a wrong moment). */
+    long nearestLinedUp() { return nearestHit(); }
 
     private void stepLens(int dir) {
         setFocal(FrameMath.stepFocal(focal, dir));
@@ -830,12 +896,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         long now = System.currentTimeMillis(), hit = nearestHit();
         boolean at = hit > 0 && Math.abs(hit - cursorMs) < 60000;
         String light = Light.name(Light.of(s[1]));
-        double[] here = line.moon ? m : s;
+        boolean fm = focusMoon();                 // 6.22: the words are about the body shown (the moon shown alone: the moon)
+        double[] here = fm ? m : s;
         double back = Astro.bearing(line.subLat, line.subLon, line.youLat, line.youLon);
         String stand = "distance " + Fmt.distance(distance()) + " " + Astro.compass(back);   // 3.19.7: "stand 99 m back" was not clear
         if (line.free) {
             // Now (3.24): no line, so no moment to name; the band says the time on screen and the body then
-            String litWords = line.moon ? " · " + Math.round(lit * 100) + "% lit" : "";
+            String litWords = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
             if (layout == Ui.VF_BAND) {
                 bandLabel.setText((line.roam ? "From your spot · " : "Now here · ") + Fmt.day(c, cursorMs, line.tz));
                 bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
@@ -861,7 +928,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // confusing, better show current chosen time and that's it"): the band says the time on screen, its day,
             // light and the body then; the line under the picture says only how far that is from lined up (no clock
             // time). A tap on the band still goes to the lined-up moment.
-            String litNow = line.moon ? " · " + Math.round(lit * 100) + "% lit" : "";
+            String litNow = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
             bandLabel.setText((at ? "Lined up · " : "") + Fmt.day(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             bandLight.setText(light + litNow);
@@ -880,7 +947,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                     + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")")
                     : "Not lined up these days");
             dayLine.setText(Fmt.day(c, cursorMs, line.tz) + " · " + light
-                    + (line.moon ? " · " + Math.round(lit * 100) + "% lit" : ""));
+                    + (fm ? " · " + Math.round(lit * 100) + "% lit" : ""));
             read.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
             linedKey.setAt(at);
             lensScale.invalidate();
@@ -892,6 +959,16 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 : "Plan this shoot: keep it and remind me 30 minutes before");
         hint.setVisibility(live ? VISIBLE : GONE);
         hint.setText("AR is on: turn and tilt the phone to look around. Double tap the sky to aim at the subject again.");
+    }
+
+    /** 6.22: a key that jumps to the last (‹) or the next (›) lined-up moment; hidden in a view with no subject. */
+    private View lineKey(Context c, boolean forward) {
+        Ui.IconButton k = new Ui.IconButton(c, p, forward ? Ui.Icon.CHEV_RIGHT : Ui.Icon.CHEV_LEFT,
+                forward ? "Next lined-up moment" : "Last lined-up moment").bare();
+        k.tint(TEXT);
+        k.setOnClickListener(v -> seekLined(forward));
+        if (line.free) k.setVisibility(GONE);
+        return k;
     }
 
     /** "4:12 PM" with the PM small: the figures are the answer. */
@@ -1071,7 +1148,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         double lat = line.youLat, lon = line.youLon;
         List<TimeRuler.Mark> marks = new ArrayList<>();
         hits.clear();
-        for (Astro.Hit h : line.free ? new ArrayList<Astro.Hit>() : Astro.hitsBetween(line.moon, lat, lon, lineAz(), from, to)) {
+        for (Astro.Hit h : line.free ? new ArrayList<Astro.Hit>() : Astro.hitsBetween(focusMoon(), lat, lon, lineAz(), from, to)) {
             marks.add(new TimeRuler.Mark(h.timeMs, "Lined up", body));
             hits.add(h.timeMs);
         }

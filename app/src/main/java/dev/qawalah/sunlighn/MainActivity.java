@@ -3833,12 +3833,23 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             saveState();
         }
         if (you == null || subject == null) return;
+        // 6.22 (owner, the moon shown lined up and Save saying "the sun is below the horizon"): the viewfinder showing the
+        // other body alone saves a shot of that body
+        if (frame != null && frame.focusMoon() != flow.moon) {
+            boolean m = frame.focusMoon();
+            flow.moon = m;
+            prefs.edit().putBoolean("moon", m).apply();
+            p.setMoon(m);
+            if (flow.tool != Flow.NOW) prefs.edit().putString("flow", flow.encode()).apply();
+        }
         // 4.28.4 (audit: at 18:12 the viewfinder said "Sun is below the horizon" and Replace saved it all the same): a moment
         // with the body down, or off the line (not Build the shot, which frames off it on purpose), is asked about first
         if (ms != shotMs) {
             String wrong = momentProblem(ms);
             if (wrong != null) {
-                long lined = shotMs > 0 && momentProblem(shotMs) == null ? shotMs : 0;
+                long near = frame != null ? frame.nearestLinedUp() : -1;   // 6.22: the body shown's own lined-up moment
+                long lined = near > 0 && momentProblem(near) == null ? near
+                        : shotMs > 0 && momentProblem(shotMs) == null ? shotMs : 0;
                 android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, p.night
                         ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                         .setTitle("Save " + Fmt.time(this, ms, tz) + "?")
