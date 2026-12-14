@@ -447,16 +447,17 @@ public class ScreensTest {
     @Test public void toolCardsAreRowsAndFit() throws Exception {
         goHome();
         assertNotNull(describedFrom("Continue"));
-        for (String tool : new String[]{"Trip planner", "Shot planner"}) {     // 6.0: two ways in
+        int[] a0 = new int[2], a1 = new int[2];
+        for (String tool : new String[]{"Trip planner", "Shot planner"}) {     // 6.17: two picture cards side by side
             android.widget.LinearLayout card = (android.widget.LinearLayout) byDescription(tool);
-            assertEquals(tool, android.widget.LinearLayout.HORIZONTAL, card.getOrientation());
-            ViewGroup words = (ViewGroup) card.getChildAt(0);
-            assertEquals(tool, ((TextView) words.getChildAt(0)).getText().toString());
-            View disc = card.getChildAt(1);
-            assertTrue(tool + ": icon on the right", disc.getLeft() >= words.getRight());
-            View glyph = disc instanceof ViewGroup ? ((ViewGroup) disc).getChildAt(0) : disc;   // Pocket map: the icon alone
-            assertTrue(tool + ": an icon", glyph instanceof android.widget.ImageView);
+            assertEquals(tool, android.widget.LinearLayout.VERTICAL, card.getOrientation());
+            assertTrue(tool + ": a picture on top", card.getChildAt(0).getHeight() > 0);
+            assertEquals(tool, ((TextView) card.getChildAt(1)).getText().toString());
         }
+        byDescription("Trip planner").getLocationInWindow(a0);
+        byDescription("Shot planner").getLocationInWindow(a1);
+        assertEquals("side by side", a0[1], a1[1]);
+        assertTrue("Shot planner on the right", a1[0] > a0[0]);
         int[] at = new int[2];
         View last = byDescription("Shot planner");
         last.getLocationInWindow(at);
@@ -3362,13 +3363,13 @@ public class ScreensTest {
     @Test public void dropdownsReplacePills() throws Exception {
         fresh(null, null, null);
         click(byDescription("Settings"));
-        click(byDescription("Theme: System"));
+        click(byDescription("Theme: Light"));
         assertNotNull(find("Dark"));
         shot("17-dropdown");
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Dark"));
-        assertNotNull(byDescription("Theme: System"));
+        assertNotNull(byDescription("Theme: Light"));
         pick("Theme", "Dark");
         assertEquals(2, act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 0));
     }

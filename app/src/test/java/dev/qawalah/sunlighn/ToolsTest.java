@@ -88,7 +88,7 @@ public class ToolsTest {
             for (View v : new View[]{plan, find, now}) {
                 assertTrue("a size", v.getHeight() > 0);
                 v.getLocationOnScreen(at);
-                assertTrue(names[d] + ": in order, simplest first", at[1] > last);
+                assertTrue(names[d] + ": in order, simplest first", at[1] > last || (v == find && at[1] == last));   // 6.17: the two modes side by side
                 last = at[1];
             }
             shot("40-home-" + names[d]);

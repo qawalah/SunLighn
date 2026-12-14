@@ -330,7 +330,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Shape | Means | Where |
 |---|---|---|
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
-| A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location, 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns) |
+| A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location (6.17: on a point step it asks to place the pin there), 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns; 6.17: again, back to the way it was turned) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
 | A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me |
 | Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
@@ -850,6 +850,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.17.0 (2026-12-14)
+Owner, with Home: "Make the two modes bigger with more graphics, and make the app start in light mode, map in map/soft; when I
+press go to my location it should ask me to place the pin or not; remove the undo when switching between sun and moon; when
+pressing north twice it should return to the previous orientation". Claude's calls (not yet confirmed):
+- **The two modes are picture cards side by side** on a phone (`HomeScreen.addModeCard`, `ModeArt`): each a drawn picture
+  (the Trip planner: a city's blocks, a river, three numbered pins joined by a dashed route, the body; the Shot planner: a
+  skyline at dusk, the body sitting on a tower, a dashed line from where you stand), its name at 20 sp and one line. With
+  Continue showing the pictures are lower, so all still fits above the tabs. A wide Home keeps its rows.
+- **Light by default**: Theme starts on Light (`Ui`, `theme` 1) unless chosen; Map and Soft were already the map's defaults.
+- **Go to my location asks** on a step that asks for a point (Your subject, Where you stand, the far end, Now's place): the map
+  goes there and the bar asks "Put your subject here?" with **Place it** / **No**. This reverses 5.31.1 (Now's pin followed).
+- **No Undo bar after Sun / Moon on Home** (reverses 6.15's "Moon shots now…" bar): the switch itself shows which is on.
+- **North up twice turns back** (`LibreMap.northUp`): the first press keeps the bearing and turns north up; a second press,
+  while still north up, turns back to it.
 
 ## Decisions for 6.16.2 (2026-12-14)
 Owner, with the tours' list ("A subject · Where to stand, and when: about 2 minutes" wrapped over two lines): "not easy to read,

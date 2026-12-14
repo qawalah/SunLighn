@@ -207,12 +207,14 @@ final class HomeScreen extends FrameLayout {
 
     /** 6.0: the two ways in, each under its own firm rule, named as large as the other. */
     private void addModes(boolean tight) {
-        headTool = true;
-        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, tight ? "A city and your days: a plan of shots."     // 6.15: an example
-                : "A city and your days: a plan of shots. Like 3 days in Rome.", tight ? 6 : 16);
-        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, tight ? "One shot: where to stand, and when."
-                : "One shot: where to stand, and when. Like sunset behind Big Ben.", tight ? 6 : 16);
-        headTool = false;
+        // 6.17 (owner: "make the two modes bigger with more graphics"): on a phone, two picture cards side by side
+        Context c = getContext();
+        LinearLayout pair = new LinearLayout(c);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+        pl.topMargin = Ui.dp(c, tight ? 10 : 18);
+        target.addView(pair, pl);
+        addModeCard(pair, Flow.PLAN, "A city and your days: a plan of shots.", false);
+        addModeCard(pair, Flow.ONE, "One shot: where to stand, and when.", true);
     }
 
     /**
@@ -593,6 +595,194 @@ final class HomeScreen extends FrameLayout {
 
     private void addTool(int tool, Ui.Icon icon, String words, int gap) {
         addRuledTool(tool, icon, words, gap);   // 4.13: Classic's cards and Appliance's devices went
+    }
+
+    /**
+     * 6.17: a way in on a phone is a card of its own: a drawn picture of what it gives (the Trip planner: a city map with
+     * its shots numbered along a route; the Shot planner: the sun on a tower's top, seen along a line from a pin), its
+     * name large and its line under it. With Continue showing the picture is a tile beside the words, so all still fits.
+     */
+    private void addModeCard(LinearLayout pair, int tool, String words, boolean second) {
+        Context c = getContext();
+        boolean tight = compact;
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.shape(c, p.panel, p.line, 18, false));
+        int pad = Ui.dp(c, 10);
+        card.setPadding(pad, pad, pad, Ui.dp(c, 12));
+        card.setClickable(true);
+        card.addView(new ModeArt(c, tool == Flow.PLAN), new LinearLayout.LayoutParams(-1, Ui.dp(c, tight ? 84 : 112)));
+        TextView name = Ui.text(c, Flow.toolName(tool), 20, 700, p.text);
+        name.setLetterSpacing(-0.01f);
+        name.setSingleLine(true);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+        nl.topMargin = Ui.dp(c, 10);
+        nl.setMarginStart(Ui.dp(c, 4));
+        card.addView(name, nl);
+        TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
+        body.setMaxLines(3);
+        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+        bl.topMargin = Ui.dp(c, 2);
+        bl.setMarginStart(Ui.dp(c, 4));
+        card.addView(body, bl);
+        card.setOnTouchListener((view, e) -> {      // 5.8: pressed, the card sinks a little
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(100).start();
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                    break;
+            }
+            return false;
+        });
+        card.setContentDescription(Flow.toolName(tool));
+        card.setOnClickListener(v -> host.startTool(tool));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
+        if (second) cl.setMarginStart(Ui.dp(c, 12));
+        pair.addView(card, cl);
+    }
+
+    /** 6.17: the picture on a mode's card, drawn in the page's own colours, the body in the accent. */
+    private final class ModeArt extends View {
+        private final boolean plan;
+        private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+
+        ModeArt(Context c, boolean plan) {
+            super(c);
+            this.plan = plan;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        private float d(float v) { return v * getResources().getDisplayMetrics().density; }
+
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight(), r = d(12);
+            path.reset();
+            path.addRoundRect(0, 0, w, h, r, r, android.graphics.Path.Direction.CW);
+            cv.save();
+            cv.clipPath(path);
+            if (plan) drawPlan(cv, w, h); else drawShot(cv, w, h);
+            cv.restore();
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(Math.max(1, d(1)));
+            pt.setColor(p.line);
+            cv.drawPath(path, pt);
+        }
+
+        private int mix(int a, int b, float t) {
+            int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+            return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+        }
+
+        private void body(android.graphics.Canvas cv, float x, float y, float rad, int ground) {
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setColor((p.accent & 0x00FFFFFF) | 0x33000000);
+            cv.drawCircle(x, y, rad * 1.9f, pt);                       // a soft glow
+            pt.setColor(p.accent);
+            cv.drawCircle(x, y, rad, pt);
+            if (moon) {                                                 // the moon: a crescent
+                pt.setColor(ground);
+                cv.drawCircle(x + rad * 0.55f, y - rad * 0.35f, rad * 0.85f, pt);
+            }
+        }
+
+        /** The Trip planner: a city's streets, a river, three shots numbered along a dashed route, the body over them. */
+        private void drawPlan(android.graphics.Canvas cv, float w, float h) {
+            int ground = mix(p.bg, p.panel, 0.4f);
+            cv.drawColor(ground);
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            int block = mix(ground, p.line, 0.55f);
+            float step = d(22);
+            for (float y = d(6), row = 0; y < h; y += step, row++) {   // blocks between streets
+                for (float x = (row % 2 == 0 ? d(4) : d(-8)); x < w; x += step * 1.4f) {
+                    pt.setColor(block);
+                    cv.drawRoundRect(x, y, x + step * 1.4f - d(6), y + step - d(6), d(2), d(2), pt);
+                }
+            }
+            pt.setColor(mix(ground, 0xFF8EC5E8, 0.75f));                // a river across a corner
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(d(10));
+            pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            path.reset();
+            path.moveTo(w * 0.55f, h + d(6));
+            path.cubicTo(w * 0.62f, h * 0.6f, w * 0.85f, h * 0.75f, w + d(6), h * 0.35f);
+            cv.drawPath(path, pt);
+            float[][] at = {{w * 0.16f, h * 0.68f}, {w * 0.42f, h * 0.34f}, {w * 0.72f, h * 0.58f}};
+            pt.setColor(p.accent);                                     // the route
+            pt.setStrokeWidth(d(2));
+            pt.setPathEffect(new android.graphics.DashPathEffect(new float[]{d(5), d(4)}, 0));
+            cv.drawLine(at[0][0], at[0][1], at[1][0], at[1][1], pt);
+            cv.drawLine(at[1][0], at[1][1], at[2][0], at[2][1], pt);
+            pt.setPathEffect(null);
+            pt.setTextAlign(android.graphics.Paint.Align.CENTER);
+            pt.setTypeface(Ui.font(getContext(), 700));
+            pt.setTextSize(d(11));
+            float pr = d(10);
+            for (int i = 0; i < at.length; i++) {                      // the numbered shots
+                pt.setStyle(android.graphics.Paint.Style.FILL);
+                pt.setColor(p.accent);
+                cv.drawCircle(at[i][0], at[i][1], pr, pt);
+                pt.setStyle(android.graphics.Paint.Style.STROKE);
+                pt.setStrokeWidth(d(2));
+                pt.setColor(p.panel);
+                cv.drawCircle(at[i][0], at[i][1], pr, pt);
+                pt.setStyle(android.graphics.Paint.Style.FILL);
+                pt.setColor(0xFFFFFFFF);
+                cv.drawText(String.valueOf(i + 1), at[i][0], at[i][1] + d(4), pt);
+            }
+            body(cv, w * 0.88f, h * 0.24f, Math.min(h * 0.13f, d(13)), ground);
+        }
+
+        /** The Shot planner: a skyline at dusk, a tower with the body on its top, a dashed line to it from your pin. */
+        private void drawShot(android.graphics.Canvas cv, float w, float h) {
+            int top = mix(p.panel, p.accent, 0.10f), low = mix(p.panel, p.accent, 0.30f);
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.78f, top, low, android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, w, h, pt);
+            pt.setShader(null);
+            float horizon = h * 0.78f;
+            float tx = w * 0.62f, tw = Math.max(d(10), w * 0.045f), ttop = h * 0.30f;
+            float rad = Math.min(h * 0.12f, d(14));
+            body(cv, tx, ttop - rad - d(2), rad, top);                  // the body sits on the tower's top
+            int far = mix(low, p.text, 0.25f), near = mix(low, p.text, 0.55f);
+            pt.setColor(far);                                          // the far skyline
+            float x = 0;
+            int i = 0;
+            float[] hs = {0.18f, 0.30f, 0.22f, 0.36f, 0.16f, 0.26f, 0.20f, 0.32f};
+            while (x < w) {
+                float bw = w * (0.07f + (i % 3) * 0.025f);
+                cv.drawRect(x, horizon - h * hs[i % hs.length], x + bw - d(2), horizon, pt);
+                x += bw;
+                i++;
+            }
+            pt.setColor(near);                                         // the tower
+            cv.drawRect(tx - tw / 2, ttop, tx + tw / 2, horizon, pt);
+            cv.drawRect(tx - tw * 0.9f, horizon - h * 0.12f, tx + tw * 0.9f, horizon, pt);
+            pt.setColor(mix(p.bg, p.text, 0.08f));                     // the ground
+            cv.drawRect(0, horizon, w, h, pt);
+            float px = w * 0.14f, py = h * 0.90f;                       // your pin, and the line to the top
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(d(2));
+            pt.setColor(Ui.routeBlue());
+            pt.setPathEffect(new android.graphics.DashPathEffect(new float[]{d(5), d(4)}, 0));
+            cv.drawLine(px, py - d(10), tx, ttop - rad - d(2), pt);
+            pt.setPathEffect(null);
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            float pr = d(7);
+            path.reset();
+            path.addCircle(px, py - d(12), pr, android.graphics.Path.Direction.CW);
+            path.moveTo(px - pr * 0.75f, py - d(8));
+            path.lineTo(px, py);
+            path.lineTo(px + pr * 0.75f, py - d(8));
+            path.close();
+            cv.drawPath(path, pt);
+            pt.setColor(0xFFFFFFFF);
+            cv.drawCircle(px, py - d(12), pr * 0.38f, pt);
+        }
     }
 
     /**

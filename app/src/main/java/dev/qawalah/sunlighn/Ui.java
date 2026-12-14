@@ -63,7 +63,7 @@ final class Ui {
      * Settings the user can change: theme 0 = follow the phone, 1 = light, 2 = dark; accent
      * {@link #ACCENT_FOLLOW} or 0..4. 3.1 moved the accent to a new key so everyone starts on Sun and moon.
      */
-    static int theme(Context c) { return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 0); }
+    static int theme(Context c) { return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("theme", 1); }   // 6.17 (owner): light unless chosen
     static int accentIndex(Context c) {
         return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("accent2", ACCENT_FOLLOW);
     }

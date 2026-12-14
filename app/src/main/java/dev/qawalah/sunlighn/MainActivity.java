@@ -3323,12 +3323,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         if (pendingSetYou) {          // "Use my location": that is where you stand
             pendingSetYou = false;
+            askPin = false;
             you = g;
             dropPin();
             saveState();
             refresh();
+            return;
+        }
+        if (askPin) {                 // 6.17: Go to my location on a step with a pin asks before moving it
+            askPin = false;
+            int st = flow.current();
+            if (st != Flow.YOU && st != Flow.SUBJECT && st != Flow.HERE) return;
+            String what = st == Flow.HERE ? "Look from here?" : st == Flow.YOU ? "Put where you stand here?"
+                    : flow.tool == Flow.LINE ? "Put the far end here?" : "Put your subject here?";
+            say(what, "Place it", () -> {
+                if (flow.current() != st) return;
+                if (st == Flow.HERE) placeHere(g);
+                else place(st == Flow.YOU ? 1 : 0, g);
+            }, "No", () -> {});
         }
     }
+
+    private boolean askPin;                       // 6.17: Go to my location was pressed: ask about the pin
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
@@ -3369,6 +3385,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         pendingSetYou = false;
+        askPin = false;
         pendingSetHere = false;
         say(flow.current() == Flow.HERE ? "Without location, tap the map where you are." : "Without location, move the map by hand to where you are.");
     }
@@ -3882,8 +3899,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** The map's location key: straight there when allowed; otherwise say what it is for before Android asks. */
     private void askLocation() {
-        // 5.31.1 (owner: "pressing go to my location doesn't drag the pin"): on Now the key moves where it looks from too
-        if (flow.current() == Flow.HERE) pendingSetHere = true;
+        // 6.17 (owner): the key goes to where you are and asks whether the pin goes there too (5.31.1 moved Now's at once)
+        askPin = true;
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             locate(true);
@@ -4065,9 +4082,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (tabs != null) tabs.select(tabs.selected());   // the lit tab takes the new accent
             if (home != null) {
                 home.refresh(moon, continueText());
-                // 6.15 (first-use review: Sun / Moon was switched by accident and stayed): say what changed, with Undo
-                say(moon ? "Moon shots now: every tool plans for the moon." : "Sun shots now: every tool plans for the sun.",
-                        "Undo", () -> setMoon(!moon));
+                // 6.17 (owner): no bar with Undo here; the switch itself says which is on
             } else if (flow.current() == Flow.SHOT) {
                 flow.back();                       // Your shot was the other body's moment: choose again for this one
                 enterStep();
