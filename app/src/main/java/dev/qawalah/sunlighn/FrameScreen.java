@@ -1504,7 +1504,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 if (i.getItemId() == 1) {
                     Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, shareText());
-                    getContext().startActivity(Intent.createChooser(send, "Share this moment"));
+                    getContext().startActivity(Ui.chooser(getContext(), send, "Share this moment"));
                 } else {
                     getContext().startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                             .putExtra(CalendarContract.Events.TITLE, title())

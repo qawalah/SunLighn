@@ -15,6 +15,17 @@ import android.widget.TextView;
 
 /** Colours, shapes and small views in the DevStore design language (see CrossPaths DESIGN.md). */
 final class Ui {
+
+    /**
+     * 6.8: the phone's share menu without SunWhere in it (since it takes shared text for Google Maps links, it would
+     * otherwise offer itself for its own shots).
+     */
+    static android.content.Intent chooser(Context c, android.content.Intent send, CharSequence title) {
+        android.content.Intent ch = android.content.Intent.createChooser(send, title);
+        ch.putExtra(android.content.Intent.EXTRA_EXCLUDE_COMPONENTS,
+                new android.os.Parcelable[]{new android.content.ComponentName(c, MainActivity.class)});
+        return ch;
+    }
     /**
      * A slider moved only by its thumb (3.25, Ali and phase 3 B-13): a press elsewhere on the track does nothing (the
      * stock bar jumped there, so a small touch went from 4° to 16°), and the thumb follows the finger from where it is.

@@ -291,8 +291,8 @@ this table and add its row. A "words only" in the last column is a gap.
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
-| Your subject (Find the spot, Build the shot) | Next | tap, search, drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
-| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
+| Your subject (Find the spot, Build the shot) | Next | tap, search (a name, an address or a Google Maps link, 6.8), drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
+| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.8) | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject, Sun height, Distance (Auto / Fixed), Light, How full, Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
@@ -386,6 +386,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.8.0: **Google Maps link** = a link from Google Maps, pasted into the search or opened from Google Maps' Share.
 Added in 6.7.0: **Compose it yourself** = the tile on How you want it that opens the compose view (A picture went).
 Added in 6.4.0: **Trip planner** = Home's first card and its screen (was AI planner); **Shot planner** = Home's second card
 and its path (was Plan one shot); **Fast forward** = the ▶▶ key of the viewfinder's day row (was Play the days).
@@ -827,6 +828,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.8.0 (2026-12-14)
+Owner: "I want the app to be able to open Google Maps links, and search by Google Maps addresses like '3466 Al Qumraa Street,
+Ar Rahmaniyyah, RGRA6366, 6366, Riyadh 12342' for subject location and standing location". Claude's calls (not yet confirmed):
+- **A Google Maps link in the search** (`Places.mapsLink`, `fromLink`, `GoogleLinksTest`): pasted on any step that asks for a
+  point (Your subject, Where you stand, the far end), it is read without the network: the place's pin (`!3d…!4d…`) first,
+  then coordinates asked for (`q=`, `query=`, `ll=`, `destination=`), the path's, a `geo:` address, the map's middle (`@`);
+  the name from `/place/Name/`. A link with words only is searched for those words. A short link (`maps.app.goo.gl`, as
+  Google Maps' Share gives) is followed to the long one (`Places.follow`, Google's consent page read through).
+- **Opening a place from Google Maps** (the manifest: Share's text, a tapped `maps.google.com`, `google.com/maps`,
+  `maps.app.goo.gl`, `goo.gl/maps` link, a `geo:` address; `MainActivity.openMapsLink`): the bar says it reads the link,
+  then a list asks what it is: **the point this step asks for** (only on such a step), **Photograph it: your subject** (the
+  Shot planner's A subject with it set) or **Stand there and look around** (Where I'll stand with it set). Android may ask
+  which app opens such links; Google Maps' own links still open Google Maps unless SunWhere is picked.
+- **An address the map does not know whole** (`Places.addressTries`): when nothing is found and the words hold commas, simpler
+  forms are tried, one request a second, at most six: without the building number, the Saudi short address (`RGRA6366`),
+  lone numbers and postcodes; the street and the city; the district and the city; each also with the doubled aa, ii, uu, yy
+  made single (`folded`: Google's "Ar Rahmaniyyah" is the map's "Ar Rahmaniyah"). Rows found so are marked "nearest to your
+  address": in the owner's example the map has the district, not the street (checked on Nominatim), so the pin lands at the
+  district's middle and is dragged from there.
+- **SunWhere is left out of its own share menu** (`Ui.chooser`), since it now takes shared text.
+- Not done: the Saudi short address alone (needs Saudi Post's API, which wants a key); the AI planner's lookups.
+- Not tested on the computer: Maven Central still refused this session (429); `GoogleLinksTest` ran with plain JUnit.
 
 ## Decisions for 6.7.0 (2026-12-13)
 Owner, with How you want it: "Building the frame composition can be included here I think, removing the separate mode".

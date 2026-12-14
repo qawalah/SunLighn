@@ -83,6 +83,185 @@ final class Places {
         return merge(nominatim(query, near));
     }
 
+    // ---- 6.8 (owner: "open Google Maps links, and search by Google Maps addresses") ----
+
+    /** What a Google Maps link (or a geo: address) says: its place, or words to search for, or a short link to follow. */
+    static final class MapsLink {
+        Place place;
+        String query, shortUrl;
+    }
+
+    private static final Pattern SHORT = Pattern.compile("(https?://(?:maps\\.app\\.goo\\.gl|goo\\.gl/maps|g\\.co/kgs)/[^\\s]+)");
+    private static final Pattern LONG = Pattern.compile("((?:https?://)?(?:[a-z]+\\.)?google\\.[a-z.]+/maps[^\\s]*|(?:https?://)?maps\\.google\\.[a-z.]+[^\\s]*|geo:[^\\n]+)", Pattern.CASE_INSENSITIVE);
+    private static final String NUM = "(-?\\d{1,3}(?:\\.\\d+)?)";
+    private static final Pattern PIN = Pattern.compile("!3d" + NUM + "!4d" + NUM);
+    private static final Pattern AT = Pattern.compile("@" + NUM + "," + NUM);
+    private static final Pattern PARAM = Pattern.compile("[?&;](?:q|query|ll|sll|center|destination|daddr)=(?:loc:)?" + NUM + "(?:,|%2C)\\s*\\+?" + NUM);
+    private static final Pattern PATH = Pattern.compile("/(?:place|search|dir)/(?:[^/]*/)*?" + NUM + "(?:,|%2C)\\+?" + NUM);
+    private static final Pattern GEO = Pattern.compile("^geo:" + NUM + "," + NUM);
+    private static final Pattern NAME = Pattern.compile("/place/([^/@?]+)");
+    private static final Pattern QTEXT = Pattern.compile("[?&](?:q|query)=([^&]+)");
+
+    /** The Google Maps link (or geo: address) in a text, read without the network; null when there is none. */
+    static MapsLink mapsLink(String text) {
+        if (text == null) return null;
+        MapsLink out = new MapsLink();
+        Matcher sh = SHORT.matcher(text);
+        Matcher lg = LONG.matcher(text);
+        if (!lg.find()) {
+            if (!sh.find()) return null;
+            out.shortUrl = sh.group(1);
+            return out;
+        }
+        String u = lg.group(1);
+        String name = null;
+        Matcher n = NAME.matcher(u);
+        if (n.find()) name = decode(n.group(1));
+        if (name != null && name.matches("-?[\\d.]+,\\s*-?[\\d.]+")) name = null;
+        Matcher q = QTEXT.matcher(u);
+        String qText = q.find() ? decode(q.group(1)) : null;
+        if (u.toLowerCase(Locale.US).startsWith("geo:")) {                // geo:0,0?q=Riyadh or geo:24.7,46.6?q=24.7,46.6(Label)
+            int at = u.indexOf("?q=");
+            if (at >= 0) {
+                String rest = decode(u.substring(at + 3));
+                int open = rest.indexOf('(');
+                if (open > 0 && rest.endsWith(")")) {
+                    name = rest.substring(open + 1, rest.length() - 1);
+                    rest = rest.substring(0, open);
+                }
+                qText = rest.trim();
+            }
+        }
+        // The pin first (!3d!4d: the place itself), then coordinates asked for, then the path's, then the map's middle (@)
+        double[] ll = null;
+        for (Pattern pt : new Pattern[]{PIN, PARAM, PATH, GEO, AT}) {
+            Matcher m = pt.matcher(u);
+            if (pt == GEO && !u.toLowerCase(Locale.US).startsWith("geo:")) continue;
+            if (m.find()) {
+                double a = Double.parseDouble(m.group(1)), b = Double.parseDouble(m.group(2));
+                if (Math.abs(a) <= 85 && Math.abs(b) <= 180 && !(a == 0 && b == 0)) {
+                    ll = new double[]{a, b};
+                    break;
+                }
+            }
+        }
+        if (ll == null && qText != null) {
+            Place c = coordinates(qText);
+            if (c != null) ll = new double[]{c.lat, c.lon};
+        }
+        if (ll != null) {
+            String nm = name != null ? name : qText != null && coordinates(qText) == null ? qText
+                    : String.format(Locale.US, "%.5f, %.5f", ll[0], ll[1]);
+            out.place = new Place(nm, "From a Google Maps link", ll[0], ll[1]);
+            return out;
+        }
+        if (qText != null && !qText.isEmpty()) out.query = qText;
+        else if (name != null) out.query = name;
+        else if (sh.find()) out.shortUrl = sh.group(1);
+        else return null;
+        return out;
+    }
+
+    private static String decode(String s) {
+        try {
+            return java.net.URLDecoder.decode(s.replace("+", "%20"), "UTF-8").trim();
+        } catch (Exception e) {
+            return s;
+        }
+    }
+
+    /** A short link (maps.app.goo.gl) followed to the long one it stands for; null without a network. Never on the main thread. */
+    static String follow(String url) {
+        try {
+            String at = url;
+            for (int i = 0; i < 8; i++) {
+                HttpURLConnection h = (HttpURLConnection) new URL(at).openConnection();
+                h.setInstanceFollowRedirects(false);
+                h.setRequestProperty("User-Agent", USER_AGENT);
+                h.setConnectTimeout(8000);
+                h.setReadTimeout(8000);
+                int code = h.getResponseCode();
+                String to = h.getHeaderField("Location");
+                h.disconnect();
+                if (code < 300 || code >= 400 || to == null) return at;
+                to = new URL(new URL(at), to).toString();
+                // Google's consent page holds the link it was going to
+                Matcher c = Pattern.compile("[?&]continue=([^&]+)").matcher(to);
+                if (to.contains("consent.google") && c.find()) return decode(c.group(1));
+                MapsLink there = mapsLink(to);
+                if (there != null && there.shortUrl == null && there.place != null) return to;
+                at = to;
+            }
+            return at;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A link's place, the short link followed when it must be; null when it names none or could not be followed. */
+    static Place fromLink(String text, double[] near) {
+        MapsLink l = mapsLink(text);
+        if (l == null) return null;
+        if (l.shortUrl != null) {
+            String longUrl = follow(l.shortUrl);
+            MapsLink m = longUrl == null ? null : mapsLink(longUrl);
+            if (m == null || m.shortUrl != null) return null;
+            l = m;
+        }
+        if (l.place != null) return l.place;
+        List<Place> found = searchBoth(l.query, near);
+        return found == null || found.isEmpty() ? null : found.get(0);
+    }
+
+    /**
+     * An address typed as Google Maps writes it ("3466 Al Qumraa Street, Ar Rahmaniyyah, RGRA6366, 6366, Riyadh 12342"):
+     * the map does not know the house numbers, short codes or postcodes, so simpler forms of it to try in turn: the
+     * street, district and city; the street and city; the district and city.
+     */
+    static List<String> addressTries(String q) {
+        List<String> out = new ArrayList<>();
+        if (q == null || q.indexOf(',') < 0) return out;
+        List<String> parts = new ArrayList<>();
+        for (String raw : q.split(",")) {
+            String t = raw.trim();
+            boolean first = parts.isEmpty();
+            if (t.isEmpty()) continue;
+            if (t.matches("\\d+")) continue;                              // a building number or postcode alone
+            if (t.matches("[A-Za-z]{4}\\d{4}")) continue;                  // a Saudi short address (RGRA6366)
+            if (t.matches("(?i)(po box|p\\.?o\\.? box|building|bldg|unit|apt|flat|floor)\\b.*")) continue;
+            t = t.replaceAll("\\s+\\d{4,6}(-\\d{3,4})?$", "");             // "Riyadh 12342"
+            if (!first) t = t.replaceAll("^\\d{4,6}\\s+(?=\\p{L})", "").trim();   // "12342 Riyadh" (the first is the street's number)
+            if (!t.isEmpty()) parts.add(t);
+        }
+        if (parts.isEmpty()) return out;
+        String first = parts.get(0).replaceAll("^\\d+[A-Za-z]?\\s+", "").trim();   // the house number off the street
+        List<String> noNumber = new ArrayList<>(parts);
+        noNumber.set(0, first);
+        addTry(out, q, String.join(", ", parts));
+        addTry(out, q, String.join(", ", noNumber));
+        addTry(out, q, folded(String.join(", ", noNumber)));
+        if (parts.size() >= 3) addTry(out, q, folded(first + ", " + parts.get(parts.size() - 1)));
+        if (parts.size() >= 2) {
+            String rest = String.join(", ", parts.subList(1, parts.size()));
+            addTry(out, q, rest);
+            addTry(out, q, folded(rest));
+        }
+        return out.size() > 6 ? new ArrayList<>(out.subList(0, 6)) : out;   // one request a second: at most six more
+    }
+
+    /**
+     * Arabic names are spelt two ways in English: Google's "Ar Rahmaniyyah", "Al Qumraa" are the map's "Ar Rahmaniyah",
+     * "Al Qumra". The doubled aa, ii, uu and yy made single ("Street" keeps its ee).
+     */
+    static String folded(String s) {
+        return s.replaceAll("(?i)([aiuy])\\1", "$1");
+    }
+
+    private static void addTry(List<String> out, String q, String t) {
+        if (t.isEmpty() || t.equalsIgnoreCase(q.trim()) || out.contains(t)) return;
+        out.add(t);
+    }
+
     /** 5.11: the search screen's: Nominatim and Photon together. */
     static List<Place> searchBoth(String query, double[] near) {
         Place typed = coordinates(query);
@@ -91,6 +270,32 @@ final class Places {
             one.add(typed);
             return one;
         }
+        MapsLink link = mapsLink(query);                    // 6.8: a Google Maps link pasted into the search
+        if (link != null) {
+            Place got = fromLink(query, near);
+            List<Place> one = new ArrayList<>();
+            if (got != null) one.add(got);
+            return link.shortUrl != null && got == null ? null : one;   // a short link not followed: most likely no network
+        }
+        List<Place> found = searchNames(query, near);
+        if (found != null && found.isEmpty()) {             // 6.8: an address: try it simpler, one request a second
+            for (String t : addressTries(query)) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                List<Place> again = merge(nominatim(t, near), photon(t));
+                if (again != null && !again.isEmpty()) {
+                    for (Place pl : again) pl.type = "nearest to your address";
+                    return again;
+                }
+            }
+        }
+        return found;
+    }
+
+    private static List<Place> searchNames(String query, double[] near) {
         // 5.11 (owner: "search is shit … I was unable to find the subject"): two OpenStreetMap searches at once, one
         // request each per press. Nominatim knows the famous names; Photon (komoot) forgives a wrong or loose name
         // ("Riyadh, Kingdom Tower" is "Kingdom Centre" on the map, which Nominatim cannot find from those words).

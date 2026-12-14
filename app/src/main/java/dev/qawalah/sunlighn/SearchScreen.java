@@ -59,7 +59,7 @@ final class SearchScreen extends FrameLayout {
         field = new EditText(c);
         field.setBackground(null);
         field.setSingleLine(true);
-        field.setHint("Search for a place");
+        field.setHint("A place, an address or a Google Maps link");
         field.setHintTextColor(p.muted);
         field.setTextColor(p.text);
         field.setTextSize(16);
@@ -90,7 +90,7 @@ final class SearchScreen extends FrameLayout {
         content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         buildHead();
-        note("Type the name of a place and press search. Coordinates work too, like 51.5007, -0.1246.");
+        note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
         applyPadding();
         field.requestFocus();
         field.post(() -> {
@@ -204,7 +204,7 @@ final class SearchScreen extends FrameLayout {
             return;
         }
         if (places.isEmpty()) {
-            note("Nothing found by that name. Try fewer words, the name in the local language, or coordinates like 51.5007, -0.1246.");
+            note("Nothing found. Try fewer words, the name in the local language, or paste its Google Maps link.");
             return;
         }
         list.removeAllViews();

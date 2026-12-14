@@ -263,10 +263,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** A link to a shot, or a .sunwhere file (3.28), opened the app: say what it holds and offer to save it. */
     private void handleLink(android.content.Intent intent) {
-        if (intent == null || !android.content.Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
+        if (intent == null) return;
+        if (android.content.Intent.ACTION_SEND.equals(intent.getAction())) {     // 6.8: Google Maps' Share
+            String text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT);
+            intent.removeExtra(android.content.Intent.EXTRA_TEXT);
+            intent.setAction(null);
+            if (text != null) openMapsLink(text);
+            return;
+        }
+        if (!android.content.Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
         android.net.Uri u = intent.getData();
         intent.setData(null);                                   // once: a restart does not ask again
         String scheme = u.getScheme();
+        if ("geo".equals(scheme) || Places.mapsLink(u.toString()) != null) {
+            openMapsLink(u.toString());
+            return;
+        }
         if ("content".equals(scheme) || "file".equals(scheme)) {
             openShotFile(u);
             return;
@@ -277,6 +289,72 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         offerShots(java.util.Collections.singletonList(l));
+    }
+
+    /**
+     * 6.8 (owner: "open Google Maps links"): a place from Google Maps (shared, tapped, or a geo: address). The link is
+     * read (a short one followed), then asked what it is: here on a step that asks for a point, your subject, or where
+     * you will stand.
+     */
+    private void openMapsLink(String text) {
+        if (Places.mapsLink(text) == null) {
+            say("That is not a Google Maps link. Share a place from Google Maps to open it here.");
+            return;
+        }
+        say("Reading the Google Maps link…");
+        double[] near = searchNear();
+        new Thread(() -> {
+            Places.Place got = Places.fromLink(text, near);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (got == null) {
+                    say("That link could not be read. Check the connection, or copy the address into the search.");
+                    return;
+                }
+                offerPlace(got);
+            });
+        }).start();
+    }
+
+    private void offerPlace(Places.Place place) {
+        int at = flow.current();
+        boolean asks = frame == null && (at == Flow.SUBJECT || at == Flow.YOU) && flow.tool != Flow.HOME;
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        java.util.List<Runnable> runs = new java.util.ArrayList<>();
+        if (asks) {
+            boolean asYou = at == Flow.YOU;
+            keys.add(asYou ? "Stand here (this step)" : flow.tool == Flow.LINE ? "The far end (this step)" : "Your subject (this step)");
+            runs.add(() -> placePicked(place, asYou));
+        }
+        keys.add("Photograph it: your subject");
+        runs.add(() -> startWith(place, false));
+        keys.add("Stand there and look around");
+        runs.add(() -> startWith(place, true));
+        new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle(place.name)
+                .setItems(keys.toArray(new String[0]), (d, w) -> runs.get(w).run())
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** The Shot planner from a link's place: A subject (Your subject set), or Where I'll stand (the spot set). */
+    private void startWith(Places.Place place, boolean stand) {
+        if (frame != null) closeFrame();
+        closeSearch();
+        if (planner != null) {                     // straight to the path: not back to a trip or a shot
+            prefs.edit().remove("plan_from_shot").remove("plan_replace").apply();
+            closePlanner();
+        }
+        closeSettings();
+        closePeople();
+        closeTrip();
+        setFromPeople(false);
+        hideHome();
+        startTool(Flow.ONE);
+        branchTo(stand ? Flow.STAND : Flow.FIND, stand ? Flow.YOU : Flow.SUBJECT);
+        placePicked(place, stand);
+        updateTabs();
     }
 
     private static final int PICK_FILE = 41;
@@ -452,7 +530,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void shareText(String words) {
         try {
-            startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND)
+            startActivity(Ui.chooser(this, new android.content.Intent(android.content.Intent.ACTION_SEND)
                     .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, words), "Share this shot"));
         } catch (android.content.ActivityNotFoundException e) {
             say("No app on this phone can share text.");
