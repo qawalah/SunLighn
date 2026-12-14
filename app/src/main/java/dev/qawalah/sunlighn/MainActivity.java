@@ -2397,9 +2397,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // other end has times, that is the answer, said first, and its key is the main one
             headline = otherSideMs > 0 ? "It lines up the other way" : "Never lines up here";
             sub = otherSideMs > 0
-                    ? "Never " + (mode == 0 ? where() : "behind you") + ". Turn round: the " + bodyName + " is "
-                    + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject") + " "
-                    + Fmt.when(this, otherSideMs, tz) + "."
+                    // 6.17.1 (first-use run: "behind you Tomorrow 9:27 AM", then Behind you said Mar 3): the other end
+                    // is searched before its hills and buildings are known, so it names no time it cannot keep
+                    ? "Never " + (mode == 0 ? where() : "behind you") + ". Turn round: the " + bodyName + " can be "
+                    + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject")
+                    + ". " + (mode == 0 ? "Show Behind you" : street() ? "Show At the far end" : "Show Behind subject")
+                    + " finds when, with the hills and buildings that way."
                     : "The " + bodyName + " never crosses this line. The closest it comes is in the list below.";
             badge = badge(firstMoon, false, 1, 0);
         }
