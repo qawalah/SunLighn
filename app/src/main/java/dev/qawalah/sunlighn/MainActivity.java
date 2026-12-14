@@ -1526,13 +1526,43 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
-    /** The edits to the 3D map: your buildings and the changed ones stand up, the map's own of those are left out. */
+    private int mineAsk;
+
+    /**
+     * The edits to the 3D map: your buildings and the changed ones stand up. 6.23.1: a tile's feature holds many buildings
+     * under one id, so the map's own layer leaves out each feature holding an edit, and its buildings are stood up here,
+     * each at its own height, the edited one at yours (or left out when hidden).
+     */
     private void pushMine() {
-        List<Long> ids = new ArrayList<>();
-        String json = UserBuildings.geoJson(ids);
-        long[] a = new long[ids.size()];
-        for (int i = 0; i < a.length; i++) a[i] = ids.get(i);
-        map.setMine(json, a);
+        final int ask = ++mineAsk;
+        map.setMine(UserBuildings.geoJson(null), new long[0]);    // yours at once; the map's round the edits next
+        final List<UserBuildings.Edit> edits = UserBuildings.edits();
+        if (edits.isEmpty()) return;
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            List<double[]> places = new ArrayList<>();
+            for (UserBuildings.Edit e : edits) places.add(new double[]{e.lat, e.lon});
+            List<Buildings.Raw> raws = Buildings.tilesRound(app, places);
+            java.util.Set<Long> ids = new java.util.HashSet<>();
+            for (Buildings.Raw r : raws) {
+                if (r.id == 0) continue;
+                for (UserBuildings.Edit e : edits) {
+                    if (UserBuildings.contains(r.lat, r.lon, e.lat, e.lon, 0)) {
+                        ids.add(r.id);
+                        break;
+                    }
+                }
+            }
+            List<Buildings.Raw> mapped = new ArrayList<>();
+            for (Buildings.Raw r : raws) if (ids.contains(r.id)) mapped.add(r);
+            String json = UserBuildings.geoJson(mapped);
+            long[] a = new long[ids.size()];
+            int k = 0;
+            for (long id : ids) a[k++] = id;
+            runOnUiThread(() -> {
+                if (ask == mineAsk && !isFinishing()) map.setMine(json, a);
+            });
+        }, "mine-3d").start();
     }
 
     /** The buildings changed (one added or removed): the times and the words are worked out again. */

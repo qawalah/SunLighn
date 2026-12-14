@@ -361,7 +361,7 @@ final class LibreMap extends GeoMap {
             layers.put(new JSONObject().put("id", "mine-3d").put("type", "fill-extrusion").put("source", "mine")
                     .put("layout", new JSONObject().put("visibility", "none"))
                     .put("paint", new JSONObject()
-                            .put("fill-extrusion-color", new JSONArray("[\"case\",[\"get\",\"mine\"],\"#E9B98A\",\"#CFC4B4\"]"))
+                            .put("fill-extrusion-color", new JSONArray("[\"match\",[\"get\",\"k\"],0,\"#E9B98A\",1,\"#B9C7D6\",\"#D9D3CA\"]"))
                             .put("fill-extrusion-opacity", 0.92)
                             .put("fill-extrusion-height", new JSONArray("[\"get\",\"h\"]"))
                             .put("fill-extrusion-base", 0)));

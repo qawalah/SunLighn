@@ -349,6 +349,29 @@ final class Buildings {
         }
     }
 
+    /**
+     * 6.23.1: the map's buildings round these places (each one's tile and the eight round it), read now: never on the main
+     * thread. The 3D map stands them up itself where they were edited, since a tile's feature holds many buildings.
+     */
+    static List<Raw> tilesRound(Context c, List<double[]> places) {
+        List<Raw> out = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        if (!enabled) return out;
+        for (double[] p : places) {
+            int x0 = tileX(p[1]), y0 = tileY(p[0]);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) {
+                if (!seen.add((long) (x0 + dx) << 32 | (y0 + dy) & 0xffffffffL)) continue;
+                try {
+                    List<Raw> r = tile(c.getApplicationContext(), x0 + dx, y0 + dy);
+                    if (r != null) out.addAll(r);
+                } catch (Exception ignored) {
+                    // that tile is left as the map has it
+                }
+            }
+        }
+        return out;
+    }
+
     /** The building of the list whose outline holds the point, else the nearest within {@code margin} m; or null. */
     static Raw pick(List<Raw> raws, double lat, double lon, double margin) {
         if (raws == null) return null;

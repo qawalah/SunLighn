@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Before keying anything on an id from someone else's data, check on real data that the id names one thing.** OpenFreeMap's
+  tiles pack a block of buildings into one feature under one id (a Khobar tile: hundreds of buildings, four ids), so editing a
+  second building's height undid the first, and the 3D map hid the whole block. Match a building by its outline. (2026-12-14) → DevStore
 - **When an AI reads a request it cannot meet as said, the app moves it to the nearest one that works and says what it
   moved, before showing anything.** "Full moon over Tower Bridge" came back as on top at 0° to 6°, where no distance the
   lens frames could work: a red "no distance works" was all the tester got. (2026-12-14) → DevStore

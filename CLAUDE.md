@@ -861,6 +861,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.23.1 (2026-12-14)
+Owner: "It's allowing to edit one building only. When I try to edit the next one it returns the first to original heights".
+Claude's calls (not yet confirmed):
+- **Why**: an edit was matched to its building by the tile's feature id, but OpenFreeMap packs many buildings of a tile into
+  one feature under one id (a Khobar tile: hundreds of buildings, four ids), so the second building in the same block found
+  the first's edit and replaced it, and the 3D map's filter left out the whole block.
+- **An edit is its building's outline** (`UserBuildings.editOf`, `apply`, `merge`): a building is the edit's when its outline
+  holds the edit's point; ids are not used to match.
+- **The 3D map** (`MainActivity.pushMine`, `Buildings.tilesRound`): each tile feature holding an edit is left out of the map's
+  own layer, and all its buildings are stood up from the app's own reading of the tiles round the edit (its tile and the eight
+  round it), each at its own height, the edited ones at theirs (a blue-grey), hidden ones not at all. Not done: at zoom 13 the
+  map's coarser tiles still show the block as mapped.
+
 ## Decisions for 6.23.0 (2026-12-14)
 Owner: "Next thing is adding 3d buildings by drawing them would be epic, and adjusting existing maps building heights, if this
 can be a map editing feature"; then "Yes, build it as 6.23". Claude's calls (not yet confirmed):

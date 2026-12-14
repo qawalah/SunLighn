@@ -172,12 +172,12 @@ final class UserBuildings {
         save(c);
     }
 
-    /** The edit of a mapped building: by its id, or (no id) the one whose outline holds the point. */
+    /**
+     * The edit of a mapped building whose outline holds this point. 6.23.1: never by the tile's id: OpenFreeMap packs many
+     * buildings of a tile into one feature under one id, so an id stood for a whole block of buildings.
+     */
     static synchronized Edit editOf(long id, double lat, double lon) {
-        for (Edit e : EDITS) {
-            if (id != 0 && e.id == id) return e;
-            if ((id == 0 || e.id == 0) && contains(e.la, e.lo, lat, lon, 0)) return e;
-        }
+        for (Edit e : EDITS) if (contains(e.la, e.lo, lat, lon, 0)) return e;
         return null;
     }
 
@@ -231,7 +231,8 @@ final class UserBuildings {
     /** Hidden or changed: what the edits make of one mapped building (null: hidden). */
     static synchronized Buildings.Raw apply(Buildings.Raw r) {
         if (r == null || EDITS.isEmpty()) return r;
-        Edit e = editOf(r.id, centre(r.lat), centre(r.lon));
+        Edit e = null;
+        for (Edit x : EDITS) if (contains(r.lat, r.lon, x.lat, x.lon, 0)) { e = x; break; }
         if (e == null) return r;
         if (e.hidden) return null;
         return new Buildings.Raw(r.lat, r.lon, e.height, false, r.id);
@@ -274,37 +275,30 @@ final class UserBuildings {
 
     /** The edit that is about this building of an area: by id, else its middle inside the edit's outline. */
     private static Edit editFor(Buildings.Area a, Buildings.B b) {
-        for (Edit e : EDITS) {
-            if (b.id != 0 && e.id != 0) {
-                if (e.id == b.id) return e;
-                continue;
-            }
-            if (Buildings.inside(b, a.east(e.lon), a.north(e.lat))) return e;
-        }
+        for (Edit e : EDITS) if (Buildings.inside(b, a.east(e.lon), a.north(e.lat))) return e;
         return null;
     }
 
     /**
-     * The edits as GeoJSON for the 3D map: every building of your own, and every mapped one given a height, as polygons
-     * with a "h" property. {@code ids} gets the tile ids the map's own layer must leave out (edited or hidden).
+     * The edits as GeoJSON for the 3D map: every building of your own, and (6.23.1) the map's own buildings round each edit
+     * ({@code mapped}: the tiles' buildings whose feature is left out of the map's layer, an edit applied to each), as
+     * polygons with a height "h" and a "k" (0 yours, 1 changed, 2 as mapped).
      */
-    static String geoJson(List<Long> ids) {
+    static String geoJson(List<Buildings.Raw> mapped) {
         StringBuilder s = new StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[");
         boolean first = true;
-        for (Mine m : all()) {
-            first = feature(s, first, m.la, m.lo, m.height, true);
-        }
-        for (Edit e : edits()) {
-            if (e.id != 0) ids.add(e.id);
-            if (!e.hidden) first = feature(s, first, e.la, e.lo, e.height, false);
+        for (Mine m : all()) first = feature(s, first, m.la, m.lo, m.height, 0);
+        if (mapped != null) for (Buildings.Raw r : mapped) {
+            Buildings.Raw e = apply(r);
+            if (e != null) first = feature(s, first, e.lat, e.lon, e.height, e == r ? 2 : 1);
         }
         return s.append("]}").toString();
     }
 
-    private static boolean feature(StringBuilder s, boolean first, double[] la, double[] lo, double h, boolean mine) {
+    private static boolean feature(StringBuilder s, boolean first, double[] la, double[] lo, double h, int kind) {
         if (la.length < 3) return first;
         if (!first) s.append(',');
-        s.append("{\"type\":\"Feature\",\"properties\":{\"h\":").append(h).append(",\"mine\":").append(mine)
+        s.append("{\"type\":\"Feature\",\"properties\":{\"h\":").append(h).append(",\"k\":").append(kind)
                 .append("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[");
         for (int i = 0; i <= la.length; i++) {
             int j = i % la.length;
