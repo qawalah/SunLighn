@@ -154,6 +154,12 @@ abstract class GeoMap {
      */
     void setShadows(String geoJson, double alpha) {}
 
+    /**
+     * The owner's buildings (6.23): a GeoJSON FeatureCollection of polygons with a height "h", stood up while tilted; the
+     * map's own buildings with {@code hiddenIds} are left out.
+     */
+    void setMine(String geoJson, long[] hiddenIds) {}
+
     void onStart() {}
     void onResume() {}
     void onPause() {}

@@ -72,6 +72,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private Ui.IconButton tiltKey;               // the 3D map's key (3.15)
     private Ui.IconButton northKey;              // north up (3.20): its needle points to north as the map turns
     private Ui.IconButton layersKey;
+    private Ui.IconButton editKey;             // 6.23: Edit buildings
     private Sheet sheet;
     private Tutorial tutorial;
     private Tour tour;                  // 6.11: the first-shot tour over the app
@@ -1054,8 +1055,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         style = Math.max(0, Math.min(prefs.getInt("style", 0), styles.length - 1));
         lineOverlay = new LineLayer();
         map = GeoMap.create(this, p, lineOverlay, new GeoMap.Listener() {
-            @Override public void onTap(GeoPoint g) { if (!zoomFirst(g)) tapMap(g); }
-            @Override public void onHold(GeoPoint g) { if (!zoomFirst(g)) onMapHold(g); }
+            @Override public void onTap(GeoPoint g) {
+                if (editing && !covered()) editTap(g);           // 6.23: editing takes the map's taps
+                else if (!zoomFirst(g)) tapMap(g);
+            }
+            @Override public void onHold(GeoPoint g) {
+                if (editing && !covered()) editTap(g);
+                else if (!zoomFirst(g)) onMapHold(g);
+            }
             @Override public void onTilted(boolean tilted) {
                 showCredit();
                 if (tiltKey != null) tiltKey.setContentDescription(tilted ? "Flat map" : "3D map");
@@ -1164,32 +1171,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     private void holdMenu(GeoPoint pt) {
         UserBuildings.Mine mine = UserBuildings.at(pt.getLatitude(), pt.getLongitude(), 3);
-        String[] items = {flow.tool == Flow.LINE ? "Move the far end here" : "Move the subject here", "Move You here", mine == null ? "Add a building here" : "Remove the building added here"};
+        // 6.23: the building edits are the Edit buildings mode's; held here, it opens on this spot
+        String[] items = {flow.tool == Flow.LINE ? "Move the far end here" : "Move the subject here", "Move You here",
+                mine != null ? "Your building here\u2026" : "This building's height\u2026", "Draw a building here"};
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setItems(items, (d, which) -> {
                     held = null;
                     if (which == 0) place(0, pt);
                     else if (which == 1) place(1, pt);
-                    else if (mine != null) {
-                        UserBuildings.remove(this, mine);
-                        buildingsChanged();
-                        say("Building removed.", "Undo", () -> {
-                            UserBuildings.add(this, mine);
-                            buildingsChanged();
-                        });
-                    } else {
-                        BuildingDialog.show(this, lastBuildingHeight, (h, w, dep, turn) -> {
-                            lastBuildingHeight = h;
-                            UserBuildings.Mine m = new UserBuildings.Mine(pt.getLatitude(), pt.getLongitude(), w, dep, turn, h);
-                            UserBuildings.add(this, m);
-                            buildingsChanged();
-                            say("Building added: " + Fmt.height(h) + " tall. It counts in the times, the viewfinder and the shadows.",
-                                    "Undo", () -> {
-                                        UserBuildings.remove(this, m);
-                                        buildingsChanged();
-                                    });
-                        });
-                    }
+                    else if (which == 2) {
+                        startEditing(null);
+                        editTap(pt);
+                    } else startEditing(pt);
                 })
                 .setOnCancelListener(d -> {
                     held = null;
@@ -1200,9 +1193,354 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private double lastBuildingHeight = 12;
 
+    // ---- 6.23: map editing (owner: "adding 3d buildings by drawing them, and adjusting existing map buildings' heights") ----
+
+    private boolean editing;                         // the Edit buildings mode is on
+    private List<GeoPoint> drawing;                  // the corners of the building being drawn, or null
+    private Buildings.Raw editPick;                  // the mapped building just tapped, outlined while its dialog is up
+    private LinearLayout editCard;
+
+    /** The Edit buildings key on the map's side: the mode on, or off. */
+    private void toggleEditing() {
+        if (editing) stopEditing();
+        else startEditing(null);
+    }
+
+    /** The mode on; with a point, drawing starts there (the hold menu's Draw a building here). */
+    private void startEditing(GeoPoint first) {
+        editing = true;
+        drawing = first == null ? null : new ArrayList<>();
+        if (first != null) drawing.add(first);
+        if (map.zoom() < 15 && first == null) map.animateTo(map.center(), 16);
+        paintEditCard();
+        map.redraw();
+    }
+
+    private void stopEditing() {
+        editing = false;
+        drawing = null;
+        editPick = null;
+        if (editCard != null) {
+            root.removeView(editCard);
+            editCard = null;
+        }
+        if (topBar != null) topBar.setVisibility(View.VISIBLE);
+        if (editKey != null) editKey.setLit(false);
+        map.redraw();
+    }
+
+    /** The card over the step bar while editing: what to do, and its keys. */
+    private void paintEditCard() {
+        if (editCard == null) {
+            editCard = new LinearLayout(this);
+            editCard.setOrientation(LinearLayout.VERTICAL);
+            editCard.setClickable(true);                 // a touch on the card is not the map's
+            int pad = Ui.dp(this, 14);
+            editCard.setPadding(pad, Ui.dp(this, 12), pad, pad);
+            editCard.setBackground(Ui.shape(this, p.bg, p.line, p.keyRadius(), false));
+            editCard.setElevation(Ui.dp(this, 4));
+            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+            FrameLayout.LayoutParams bar = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+            tp.setMargins(bar.leftMargin, bar.topMargin, bar.rightMargin, 0);
+            tp.width = topBar.getWidth() > 0 ? topBar.getWidth() : -1;
+            root.addView(editCard, tp);
+            topBar.setVisibility(View.INVISIBLE);
+        }
+        if (editKey != null) editKey.setLit(true);
+        editCard.removeAllViews();
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = Ui.text(this, drawing != null ? "Draw a building" : "Edit buildings", 17, 700, p.text);
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.IconButton close = new Ui.IconButton(this, p, Ui.Icon.CLOSE, drawing != null ? "Cancel drawing" : "Done editing").small();
+        close.setOnClickListener(v -> {
+            if (drawing != null) {
+                drawing = null;
+                paintEditCard();
+                map.redraw();
+            } else stopEditing();
+        });
+        head.addView(close);
+        editCard.addView(head);
+        String words;
+        if (drawing == null) words = "Tap a building to set its true height, or hide it. Yours are amber.";
+        else if (drawing.isEmpty()) words = "Tap the building's corners on the map, one after another.";
+        else words = drawing.size() + (drawing.size() == 1 ? " corner" : " corners")
+                + (drawing.size() < 3 ? ": tap the next corner." : ". Tap more, or Finish.");
+        TextView line = Ui.text(this, words, 14, 400, p.muted);
+        editCard.addView(line, top(4));
+        LinearLayout keys = new LinearLayout(this);
+        if (drawing == null) {
+            TextView draw = Ui.button(this, p, "Draw a building", true);
+            draw.setOnClickListener(v -> {
+                drawing = new ArrayList<>();
+                paintEditCard();
+            });
+            keys.addView(draw, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView done = Ui.button(this, p, "Done", false);
+            done.setOnClickListener(v -> stopEditing());
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+            dl.setMarginStart(Ui.dp(this, 8));
+            keys.addView(done, dl);
+        } else {
+            TextView undo = Ui.button(this, p, "Undo corner", false);
+            undo.setEnabled(!drawing.isEmpty());
+            undo.setAlpha(drawing.isEmpty() ? 0.45f : 1f);
+            undo.setOnClickListener(v -> {
+                if (drawing == null || drawing.isEmpty()) return;
+                drawing.remove(drawing.size() - 1);
+                paintEditCard();
+                map.redraw();
+            });
+            keys.addView(undo, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView finish = Ui.button(this, p, "Finish", true);
+            boolean ready = drawing.size() >= 3;
+            finish.setAlpha(ready ? 1f : 0.45f);
+            finish.setOnClickListener(v -> {
+                if (drawing == null || drawing.size() < 3) {
+                    say("A building needs three corners or more.");
+                    return;
+                }
+                finishDrawing();
+            });
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
+            fl.setMarginStart(Ui.dp(this, 8));
+            keys.addView(finish, fl);
+        }
+        editCard.addView(keys, top(10));
+    }
+
+    /** A tap on the map while editing: a corner when drawing; else the building there. */
+    private void editTap(GeoPoint pt) {
+        if (drawing != null) {
+            drawing.add(pt);
+            paintEditCard();
+            map.redraw();
+            return;
+        }
+        double lat = pt.getLatitude(), lon = pt.getLongitude();
+        UserBuildings.Mine mine = UserBuildings.at(lat, lon, 2);
+        if (mine != null) {
+            mineMenu(mine);
+            return;
+        }
+        UserBuildings.Edit e = UserBuildings.editAt(lat, lon, 1);
+        if (e != null) {
+            Buildings.Raw r = new Buildings.Raw(e.la, e.lo, e.was, e.wasGuessed, e.id);
+            editPick = r;
+            map.redraw();
+            mappedDialog(r, e, pt);
+            return;
+        }
+        if (map.zoom() < 15) {
+            map.animateTo(pt, 16);
+            say("Zoomed in. Now tap the building.");
+            return;
+        }
+        say("Looking for the building there…");
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            Buildings.Raw r = Buildings.mappedAt(app, lat, lon, 3);
+            runOnUiThread(() -> {
+                if (!editing || drawing != null || isFinishing()) return;
+                if (r == null) {
+                    say("No building is mapped there (or no network). Draw it instead?", "Draw it", () -> {
+                        drawing = new ArrayList<>();
+                        drawing.add(pt);
+                        paintEditCard();
+                        map.redraw();
+                    });
+                    return;
+                }
+                hideSnack.run();
+                editPick = r;
+                map.redraw();
+                mappedDialog(r, UserBuildings.editOf(r.id, lat, lon), pt);
+            });
+        }, "edit-building").start();
+    }
+
+    /** A mapped building: its height as you know it (Set), hidden, or back to the map's. */
+    private void mappedDialog(Buildings.Raw r, UserBuildings.Edit was, GeoPoint pt) {
+        boolean hidden = was != null && was.hidden;
+        double now = was != null && !was.hidden ? was.height : r.height;
+        android.widget.EditText h = heightField(now);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int s = Ui.dp(this, 20);
+        box.setPadding(s, Ui.dp(this, 8), s, 0);
+        box.addView(h);
+        String mapSays = r.guessed ? "The map has no height for it: about " + Fmt.height(Buildings.GUESS) + " is guessed."
+                : "The map says " + Fmt.height(r.height) + ".";
+        String msg = hidden ? "You hid this building: it hides nothing and is not drawn. Show it again, or give it a height."
+                : was != null ? mapSays + " You set " + Fmt.height(was.height) + "." : mapSays + " Type its true height. It counts in the times, the warnings, the viewfinder, the shadows and the planners.";
+        android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
+        if (!hidden) {
+            TextView hide = Ui.text(this, "Hide this building", 15, 600, 0xFFFF8A80);
+            hide.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
+            hide.setOnClickListener(v -> {
+                if (dlg[0] != null) dlg[0].dismiss();
+                applyEdit(was, edit(r, pt, 0, true), "Building hidden: it hides nothing now.");
+            });
+            box.addView(hide);
+        }
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(hidden ? "A hidden building" : "This building's height")
+                .setMessage(msg)
+                .setView(box)
+                .setPositiveButton("Set", (d, w) -> {
+                    double v = number(h, -1);
+                    if (v < 1 || v > 1000) {
+                        say("A height from 1 m to 1000 m.");
+                        return;
+                    }
+                    applyEdit(was, edit(r, pt, v, false), "Height set: " + Fmt.height(v) + ".");
+                })
+                .setNegativeButton("Cancel", null);
+        if (was != null) {
+            b.setNeutralButton(hidden ? "Show it" : "Map's height", (d, w) -> applyEdit(was, null,
+                    hidden ? "The building is back." : "Back to the map's height."));
+        }
+        dlg[0] = b.show();
+        dlg[0].setOnDismissListener(d -> {
+            editPick = null;
+            map.redraw();
+        });
+    }
+
+    /** An edit of this mapped building: a point inside it (the tap, or its middle), its outline, the new height or hidden. */
+    private UserBuildings.Edit edit(Buildings.Raw r, GeoPoint pt, double height, boolean hidden) {
+        double lat = pt.getLatitude(), lon = pt.getLongitude();
+        if (!UserBuildings.contains(r.lat, r.lon, lat, lon, 0)) {
+            lat = 0;
+            lon = 0;
+            for (int i = 0; i < r.lat.length; i++) {
+                lat += r.lat[i] / r.lat.length;
+                lon += r.lon[i] / r.lon.length;
+            }
+        }
+        return new UserBuildings.Edit(r.id, lat, lon, r.lat, r.lon, height, hidden, r.height, r.guessed);
+    }
+
+    private void applyEdit(UserBuildings.Edit was, UserBuildings.Edit now, String words) {
+        UserBuildings.setEdit(this, was, now);
+        buildingsChanged();
+        say(words, "Undo", () -> {
+            UserBuildings.setEdit(this, now, was);
+            buildingsChanged();
+        });
+    }
+
+    /** A building of your own: another height, or removed. */
+    private void mineMenu(UserBuildings.Mine m) {
+        PickSheet.open(this, p, "Your building · " + Fmt.height(m.height), new String[]{"Change its height", "Remove it"}, null, -1, which -> {
+            if (which == 0) {
+                android.widget.EditText h = heightField(m.height);
+                LinearLayout box = new LinearLayout(this);
+                int s = Ui.dp(this, 20);
+                box.setPadding(s, Ui.dp(this, 8), s, 0);
+                box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+                new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                        .setTitle("Its height").setView(box)
+                        .setPositiveButton("Set", (d, w) -> {
+                            double v = number(h, -1);
+                            if (v < 1 || v > 1000) {
+                                say("A height from 1 m to 1000 m.");
+                                return;
+                            }
+                            UserBuildings.Mine now = m.withHeight(v);
+                            UserBuildings.replace(this, m, now);
+                            buildingsChanged();
+                            say("Height set: " + Fmt.height(v) + ".", "Undo", () -> {
+                                UserBuildings.replace(this, now, m);
+                                buildingsChanged();
+                            });
+                        })
+                        .setNegativeButton("Cancel", null).show();
+            } else {
+                UserBuildings.remove(this, m);
+                buildingsChanged();
+                say("Building removed.", "Undo", () -> {
+                    UserBuildings.add(this, m);
+                    buildingsChanged();
+                });
+            }
+        });
+    }
+
+    /** The corners drawn become a building: its height asked, then kept. */
+    private void finishDrawing() {
+        List<GeoPoint> pts = new ArrayList<>(drawing);
+        android.widget.EditText h = heightField(lastBuildingHeight);
+        LinearLayout box = new LinearLayout(this);
+        int s = Ui.dp(this, 20);
+        box.setPadding(s, Ui.dp(this, 8), s, 0);
+        box.addView(h, new LinearLayout.LayoutParams(-1, -2));
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("How tall is it?")
+                .setMessage("In metres, to its roof or tip. About 3 m a floor.")
+                .setView(box)
+                .setPositiveButton("Add it", (d, w) -> {
+                    double v = number(h, -1);
+                    if (v < 1 || v > 1000) {
+                        say("A height from 1 m to 1000 m.");
+                        return;
+                    }
+                    lastBuildingHeight = v;
+                    double[] la = new double[pts.size()], lo = new double[pts.size()];
+                    for (int i = 0; i < pts.size(); i++) {
+                        la[i] = pts.get(i).getLatitude();
+                        lo[i] = pts.get(i).getLongitude();
+                    }
+                    UserBuildings.Mine m = new UserBuildings.Mine(la, lo, v);
+                    UserBuildings.add(this, m);
+                    drawing = null;
+                    paintEditCard();
+                    buildingsChanged();
+                    say("Building added: " + Fmt.height(v) + " tall." + (map.tilts() && !map.tilted() ? " Tilt the map to see it stand." : ""),
+                            "Undo", () -> {
+                                UserBuildings.remove(this, m);
+                                buildingsChanged();
+                            });
+                })
+                .setNegativeButton("Keep drawing", null)
+                .show();
+    }
+
+    private android.widget.EditText heightField(double value) {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        e.setSingleLine(true);
+        e.setHint("Height in metres");
+        double r = Math.round(value * 10) / 10.0;
+        e.setText(r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r));
+        e.setSelectAllOnFocus(true);
+        return e;
+    }
+
+    private static double number(android.widget.EditText e, double fallback) {
+        try {
+            return Double.parseDouble(e.getText().toString().trim().replace(',', '.'));
+        } catch (NumberFormatException x) {
+            return fallback;
+        }
+    }
+
+    /** The edits to the 3D map: your buildings and the changed ones stand up, the map's own of those are left out. */
+    private void pushMine() {
+        List<Long> ids = new ArrayList<>();
+        String json = UserBuildings.geoJson(ids);
+        long[] a = new long[ids.size()];
+        for (int i = 0; i < a.length; i++) a[i] = ids.get(i);
+        map.setMine(json, a);
+    }
+
     /** The buildings changed (one added or removed): the times and the words are worked out again. */
     private void buildingsChanged() {
+        pushMine();
         map.redraw();
+        // 6.23: a subject whose height came from the map follows an edit of its building
+        if (subject != null && (H_MAP.equals(heightFrom) || H_OUTLINE.equals(heightFrom))) lookUpHeight(subject);
         if (you != null && subject != null) {
             generation++;
             compute();
@@ -1432,6 +1770,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             nl.topMargin = Ui.dp(this, 8);
             sideKeys.addView(northKey, nl);
         }
+        // 6.23 (owner: "a map editing feature"): set a mapped building's height, hide it, or draw one of your own
+        editKey = new Ui.IconButton(this, p, Ui.Icon.EDIT, "Edit buildings");
+        editKey.setOnClickListener(v -> toggleEditing());
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, -2);
+        el.topMargin = Ui.dp(this, 8);
+        sideKeys.addView(editKey, el);
+        pushMine();
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         sp.setMarginEnd(Ui.dp(this, 12));
         root.addView(sideKeys, sp);
@@ -3634,6 +3979,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void showFrame(long ms) {
         if (frame != null || you == null || subject == null) return;
+        if (editing) stopEditing();
         FrameScreen.Line l = new FrameScreen.Line();
         l.youLat = you.getLatitude();
         l.youLon = you.getLongitude();
@@ -4079,6 +4425,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override
     public void onBackPressed() {
         if (PickSheet.closeTop(this)) return;
+        if (editing && !covered()) {                 // 6.23: Back drops the drawing first, then the editing mode
+            if (drawing != null) {
+                drawing = null;
+                paintEditCard();
+                map.redraw();
+            } else stopEditing();
+            return;
+        }
         if (pickLook) {                              // 6.21: Back first drops picking a subject on the map
             pickLook = false;
             buildSheet();
@@ -4148,6 +4502,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     // ---- Home and the steps of each tool ----
 
     private void showHome() {
+        if (editing) stopEditing();                 // 6.23: Home ends the editing mode
         flow.tool = Flow.HOME;
         removeCompose();
         keptCompose = null;
@@ -8409,26 +8764,92 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
 
         private void drawMineNow(Canvas c, GeoMap pr, float k) {
-            if (UserBuildings.all().isEmpty()) return;
             paint.setShader(null);
             paint.setPathEffect(null);
-            for (UserBuildings.Mine m : UserBuildings.all()) {
-                double[][] o = UserBuildings.outline(m);
-                Path path = new Path();
-                for (int i = 0; i < 4; i++) {
-                    Point q = pr.toPixels(new GeoPoint(o[i][0], o[i][1]));
-                    if (q == null) return;
-                    if (i == 0) path.moveTo(q.x, q.y); else path.lineTo(q.x, q.y);
+            boolean flat = !pr.tilted();             // tilted, the 3D map stands them up itself
+            if (flat || editing) {
+                for (UserBuildings.Mine m : UserBuildings.all()) {
+                    Path path = outlinePath(pr, m.la, m.lo);
+                    if (path == null) continue;
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(Ui.withAlpha(p.amber, 70));
+                    c.drawPath(path, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(2 * k);
+                    paint.setColor(p.amber);
+                    c.drawPath(path, paint);
+                    if (editing) heightTag(c, pr, m.lat, m.lon, Fmt.height(m.height), k);
                 }
-                path.close();
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.withAlpha(p.amber, 70));
-                c.drawPath(path, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2 * k);
-                paint.setColor(p.amber);
-                c.drawPath(path, paint);
             }
+            if (editing) {                           // 6.23: the mapped buildings you changed, and the hidden ones
+                for (UserBuildings.Edit e : UserBuildings.edits()) {
+                    Path path = outlinePath(pr, e.la, e.lo);
+                    if (path == null) continue;
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(2 * k);
+                    paint.setColor(e.hidden ? 0xFFE5484D : p.accent);
+                    if (e.hidden) paint.setPathEffect(new DashPathEffect(new float[]{6 * k, 4 * k}, 0));
+                    c.drawPath(path, paint);
+                    paint.setPathEffect(null);
+                    heightTag(c, pr, e.lat, e.lon, e.hidden ? "Hidden" : Fmt.height(e.height), k);
+                }
+                if (editPick != null) {
+                    Path path = outlinePath(pr, editPick.lat, editPick.lon);
+                    if (path != null) {
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setColor(Ui.withAlpha(p.accent, 60));
+                        c.drawPath(path, paint);
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(2.5f * k);
+                        paint.setColor(p.accent);
+                        c.drawPath(path, paint);
+                    }
+                }
+                if (drawing != null && !drawing.isEmpty()) {
+                    Path path = new Path();
+                    List<Point> qs = new ArrayList<>();
+                    for (GeoPoint g : drawing) {
+                        Point q = pr.toPixels(g);
+                        if (q == null) return;
+                        qs.add(q);
+                        if (qs.size() == 1) path.moveTo(q.x, q.y); else path.lineTo(q.x, q.y);
+                    }
+                    if (qs.size() >= 3) {
+                        path.close();
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setColor(Ui.withAlpha(p.amber, 60));
+                        c.drawPath(path, paint);
+                    }
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(2.5f * k);
+                    paint.setColor(p.amber);
+                    c.drawPath(path, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    for (int i = 0; i < qs.size(); i++) {
+                        Point q = qs.get(i);
+                        paint.setColor(p.amber);
+                        c.drawCircle(q.x, q.y, (i == qs.size() - 1 ? 6 : 4.5f) * k, paint);
+                        paint.setColor(p.bg);
+                        c.drawCircle(q.x, q.y, 2 * k, paint);
+                    }
+                }
+            }
+        }
+
+        private Path outlinePath(GeoMap pr, double[] la, double[] lo) {
+            Path path = new Path();
+            for (int i = 0; i < la.length; i++) {
+                Point q = pr.toPixels(new GeoPoint(la[i], lo[i]));
+                if (q == null) return null;
+                if (i == 0) path.moveTo(q.x, q.y); else path.lineTo(q.x, q.y);
+            }
+            path.close();
+            return path;
+        }
+
+        private void heightTag(Canvas c, GeoMap pr, double lat, double lon, String s, float k) {
+            Point q = pr.toPixels(new GeoPoint(lat, lon));
+            if (q != null) label(c, s, q.x, q.y, k);
         }
 
         /**
