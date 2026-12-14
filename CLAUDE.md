@@ -352,7 +352,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
-| The bar above the sheet (`say`) | What just happened, with Undo | Cleared; You off the map; reminders; hints |
+| The bar above the sheet (`say`) | What just happened, with Undo | Cleared; a pin moved (6.19.3); You off the map; reminders; hints |
 | A ? key right after a setting's name (4.9; after the name since 5.1.1) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings; Sun height, Distance, Lens, Where it sits |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20); one line since 4.14 (a red warning two), what does not fit ends in "…" and a tap opens it whole in a small bubble | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
@@ -853,6 +853,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.19.3 (2026-12-14)
+Owner: "If I moved my pin, I need to be able to undo". Claude's calls (not yet confirmed):
+- **A pin moved says so with Undo** (`MainActivity.PinsBefore`): dragged, tapped or held to a new place (You, the subject or the
+  far end), the bar says "You moved." / "Your subject moved." with **Undo**, which puts both points back as they were (the
+  subject's name, kind and height, the saved shot it was). Placing a point for the first time offers none. Now's pin too
+  ("Your place moved."). The bar's Undo stays 10 s, as every Undo.
 
 ## Decisions for 6.19.2 (2026-12-14)
 Owner, with Where I'll stand looking at a subject (a pin marked You, no subject on the map, the key's icons circled): "Where is

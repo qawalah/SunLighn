@@ -108,6 +108,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String heightFrom = H_KIND;
     private int subjectKind = 3;                // into FrameMath.KINDS
     private GeoPoint backupYou, backupSubject;  // for Undo
+    private PinsBefore dragBefore;
+    private GeoPoint hereBefore;                 // 6.19.3: Now's place before its pin was dragged               // 6.19.3: the points before a pin was dragged, for its Undo
     private int mode;                           // 0 = sun/moon behind the subject, 1 = behind you
     private int lineSits;                       // 3.12: where the body sits on the line: 0 Any, 1 Horizon, 2 Middle, 3 On top, 4 an angle
     private float lineLo, lineHi;               // 3.18: the heights picked on the range slider (lineSits 4), degrees up
@@ -1241,9 +1243,42 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }, "subject-height").start();
     }
 
+    /** 6.19.3 (owner: "if I moved my pin, I need to be able to undo"): the two points as they were before a move. */
+    private final class PinsBefore {
+        final GeoPoint you0 = you, subject0 = subject;
+        final String name0 = subjectName, from0 = heightFrom, line0 = mapLineId, shot0 = savedShotId;
+        final double height0 = subjectHeight;
+        final int kind0 = subjectKind, armed0 = armed;
+        final boolean retime0 = retimeShot;
+        final int tool0 = flow.tool;
+
+        /** Says the point moved, with Undo; only when it was on the map before (a first placing is no move). */
+        void offer(boolean movedYou) {
+            if (movedYou ? you0 == null : subject0 == null) return;
+            String what = movedYou ? (flow.tool == Flow.NOW ? "Your place" : "You") : flow.tool == Flow.LINE ? "The far end" : "Your subject";
+            say(what + " moved.", "Undo", () -> {
+                if (flow.tool != tool0) return;
+                you = you0;
+                subject = subject0;
+                subjectName = name0;
+                heightFrom = from0;
+                subjectHeight = height0;
+                subjectKind = kind0;
+                mapLineId = line0;
+                armed = armed0;
+                retimeShot = retime0;
+                setSavedShot(shot0);
+                if (movedYou && you != null) dropPin();
+                saveState();
+                refresh();
+            });
+        }
+    }
+
     /** Puts the Subject (0) or You (1) at a point. */
     private void place(int which, GeoPoint pt) {
         held = null;
+        PinsBefore before = new PinsBefore();
         if (tooClose(which == 0 ? you : subject, pt)) {
             say("That is on top of the other point. Pick a spot at least 10 m away.");
             return;
@@ -1264,6 +1299,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         retimeShot = flow.current() == Flow.SHOT;   // the old moment is not lined up any more (Ali, 2026-11-15)
         saveState();
         refresh();
+        before.offer(which == 1);
     }
 
     // ---- what sits over the map: the search bar, the map keys, the credit, the sheet ----
@@ -7949,6 +7985,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     }
                     drag = db <= da ? 2 : 1;
                     backupYou = backupSubject = null;
+                    dragBefore = new PinsBefore();
                     mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     mv.redraw();
                     return true;
@@ -7995,6 +8032,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     saveState();
                     refresh();
+                    if (dragBefore != null) dragBefore.offer(wasYou);
+                    dragBefore = null;
                     return true;
                 default:
                     return drag != 0;
@@ -8011,7 +8050,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     float bodyUp = 9 * 2f * Ui.dp(MainActivity.this, 1);
                     double da = a == null ? Double.MAX_VALUE : Math.min(Math.hypot(e.getX() - a.x, e.getY() - a.y),
                             Math.hypot(e.getX() - a.x, e.getY() - (a.y - bodyUp)));
-                    if (da <= reach) drag = 1;
+                    if (da <= reach) { drag = 1; hereBefore = here; }
                     else if (!Float.isNaN(dayX) && Math.hypot(e.getX() - dayX, e.getY() - dayY) <= reach) {
                         drag = 3;
                         dragMs = cursorMs;
@@ -8044,8 +8083,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     boolean moved = drag == 1;
                     drag = 0;
                     mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                    if (moved) placeHere(here);
-                    else mv.redraw();
+                    if (moved) {
+                        placeHere(here);
+                        final GeoPoint back = hereBefore;   // 6.19.3: the pin's move can be undone
+                        if (back != null) say("Your place moved.", "Undo", () -> {
+                            if (flow.current() == Flow.HERE) placeHere(back);
+                        });
+                    } else mv.redraw();
                     return true;
                 default:
                     return drag != 0;
