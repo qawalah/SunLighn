@@ -471,3 +471,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   "Working it out…" twice and took it for a freeze; the worker caught only RuntimeException, so an Error would have left
   it waiting for ever. Count the seconds, offer Cancel, and catch Throwable in a worker whose result a screen waits on.
   → DevStore
+- **Check a driver fix with the exact failing steps before trusting it** (2026-12-14). 6.14 made a tap focus a field, but
+  `type` still chose its field by `getCurrentFocus`, so two later runs again reported fields that "cannot be typed in"
+  and lost two tasks to it. A three-command replay (tap the field, type, look) would have shown it. → DevStore

@@ -851,6 +851,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.15.1 (2026-12-14)
+Two more first-use runs on 6.15.0 (with guides, an account and a tour; a fresh install with no guides). Claude's calls (not yet
+confirmed):
+- **How you want it says when no distance works** in place of "Distance no distance": the summary ends "no distance works"
+  (red) and the reason with what to widen is a note under it at once (it was said only when the dimmed Next was pressed).
+- `AliDriver`: typing goes into the field that holds the focus (6.14's fix focused it, but the typing still went by
+  `getCurrentFocus`, which named another view: the account form and the Trip planner's city were "broken" again); the
+  phone's questions name SunWhere.
+
 ## Decisions for 6.15.0 (2026-12-14)
 Owner, after the 6.14.0 review ("What else can be made to reduce confusing and complexity?", eight proposals): "Do all and
 release 6.15.0". Claude's calls (not yet confirmed):

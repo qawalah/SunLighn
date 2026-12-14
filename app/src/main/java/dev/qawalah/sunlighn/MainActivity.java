@@ -6059,7 +6059,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : findSits == Spots.HORIZON ? "On the horizon behind the subject"
                 : findSits == Spots.MIDDLE ? "Behind the subject's middle" : "Just on top of the subject";
         String up = !a.behindYou && findSits == Spots.HORIZON ? "" : ", " + heightRange(a.lo, a.hi).toLowerCase(Locale.ROOT);
-        return where + up + " · Distance " + findDistances();
+        // 6.15.1 (first-use review: "Distance no distance" in red): said as it is
+        return where + up + (findTooHigh() ? " · no distance works" : " · Distance " + findDistances());
     }
 
     private static String heightRange(double lo, double hi) {
@@ -6440,7 +6441,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         TextView sum = Ui.text(this, findSummary(), 14, 500, p.muted);
         sum.setMaxLines(2);
         sheet.head.addView(sum, top(4));
-        if (findTooHigh()) sum.setTextColor(p.bad);
+        if (findTooHigh()) {
+            sum.setTextColor(p.bad);
+            // 6.15.1 (first-use review: Next dimmed with no reason on screen): the reason and what to change, at once
+            sheet.head.addView(note(Ui.Icon.WARNING, tooHighWords()), top(4));
+        }
         TextView next = Ui.button(this, p, "Next", true);
         next.setContentDescription("Next: every spot and day, on the map");
         if (findTooHigh()) next.setAlpha(0.5f);
