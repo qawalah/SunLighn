@@ -41,6 +41,7 @@ final class SearchScreen extends FrameLayout {
     private boolean asYou;
     private final boolean farEnd;     // Line up a street: the point is the street's far end, not a subject (3.25, B-10)
     private int generation;
+    private List<Places.Place> lastPlaces;   // the results shown, to show again after a spot is renamed
     private int insetTop, insetBottom;
 
     SearchScreen(Context c, Ui.Palette p, Host host, boolean asYou) { this(c, p, host, asYou, false); }
@@ -99,6 +100,7 @@ final class SearchScreen extends FrameLayout {
 
         buildHead();
         note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
+        addSpots("");   // 6.20: your own spots, under the hint, before anything is typed
         applyPadding();
         field.requestFocus();
         field.post(() -> {
@@ -201,6 +203,60 @@ final class SearchScreen extends FrameLayout {
         return row;
     }
 
+    /**
+     * 6.20 (owner: "allow me to save a spot, with a label"): your spots whose name holds the words, under "Your spots";
+     * a tap sets the point, a press and hold renames or removes it.
+     */
+    private void addSpots(String words) {
+        Context c = getContext();
+        List<MySpots.Spot> spots = MySpots.matching(c, words);
+        if (spots.isEmpty()) return;
+        TextView h = Ui.text(c, "Your spots", 13, 700, p.muted);
+        if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
+        hl.topMargin = Ui.dp(c, list.getChildCount() == 0 ? 12 : 22);
+        hl.setMarginStart(Ui.dp(c, 4));
+        list.addView(h, hl);
+        double[] near = host.searchFrom(asYou);
+        if (near == null) near = host.searchNear();
+        for (MySpots.Spot sp : spots) {
+            Places.Place pl = new Places.Place(sp.name, "Your spot", sp.lat, sp.lon);
+            View r = row(c, pl, near);
+            r.setOnLongClickListener(v -> {
+                spotMenu(sp);
+                return true;
+            });
+            list.addView(r, rowParams(c));
+        }
+    }
+
+    private void spotMenu(MySpots.Spot sp) {
+        Context c = getContext();
+        int theme = p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
+        new android.app.AlertDialog.Builder(c, theme)
+                .setTitle(sp.name)
+                .setItems(new String[]{"Rename", "Remove"}, (d, w) -> {
+                    if (w == 0) MySpots.ask(c, p, sp.name, name -> {
+                        MySpots.rename(c, sp, name);
+                        refreshSpots();
+                    });
+                    else {
+                        MySpots.remove(c, sp);
+                        refreshSpots();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void refreshSpots() {
+        if (lastPlaces != null) show(lastPlaces);
+        else {
+            note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
+            addSpots("");
+        }
+    }
+
     /** For tests: the results for these words. */
     void showFor(String words, List<Places.Place> places) {
         field.setText(words);
@@ -210,6 +266,7 @@ final class SearchScreen extends FrameLayout {
     /** For tests and for the host: the results as they came. */
     void show(List<Places.Place> places) {
         Context c = getContext();
+        lastPlaces = places;
         if (places == null) {
             note("No answer from the map search. Check the connection and press search again, "
                     + "or type coordinates like 51.5007, -0.1246.");
@@ -217,11 +274,13 @@ final class SearchScreen extends FrameLayout {
         }
         if (places.isEmpty()) {
             note("Nothing found. Try fewer words, the name in the local language, or paste its Google Maps link.");
+            addSpots(field.getText().toString());
             return;
         }
         list.removeAllViews();
         // 5.11 (owner): grouped by city and country, the city named in the words first
         String q = field.getText().toString();
+        addSpots(q);   // 6.20: your own spots with those words come first
         double[] from = host.searchFrom(asYou);
         boolean local = from != null;
         double[] near = local ? from : host.searchNear();

@@ -6147,6 +6147,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             sheet.head.addView(look, top(12));
         }
+        if (pt != null) sheet.head.addView(spotKey(pt), top(10));   // 6.20: keep this point as a spot of your own
         TextView next = Ui.button(this, p, "Next", true);
         // 3.23 (phase 3, B-07): dimmed but never disabled, so a tap says what is missing (a disabled key hears nothing)
         next.setAlpha(pt != null ? 1f : 0.5f);
@@ -6156,6 +6157,63 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         actions.addView(next, nl);
         sheet.head.addView(actions, top(14));
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
+    }
+
+    /**
+     * 6.20 (owner: "allow me to save a spot, with a label, like office or observation deck"): a quiet row under the
+     * step's point: "Save this spot" (a name, then it is in the search's Your spots), or, once saved, "Saved: Office"
+     * (a tap renames or removes it).
+     */
+    private View spotKey(GeoPoint pt) {
+        MySpots.Spot mine = MySpots.at(this, pt.getLatitude(), pt.getLongitude());
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 48));
+        android.widget.ImageView ic = new android.widget.ImageView(this);
+        ic.setImageDrawable(Ui.icon(this, mine == null ? Ui.Icon.PLUS : Ui.Icon.CHECK, mine == null ? p.accent : p.muted));
+        row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView t = Ui.text(this, mine == null ? "Save this spot" : "Saved as " + mine.name, 15, 600, mine == null ? p.accent : p.text);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.setMarginStart(Ui.dp(this, 10));
+        row.addView(t, tl);
+        if (mine != null) {
+            TextView hint = Ui.text(this, "Find it in the search", 13, 400, p.muted);
+            row.addView(hint);
+        }
+        Ui.pressable(row);
+        row.setContentDescription(mine == null ? "Save this spot with a name" : "Saved as " + mine.name + ". Rename or remove it");
+        row.setOnClickListener(v -> {
+            if (mine == null) {
+                MySpots.ask(this, p, null, name -> {
+                    MySpots.add(this, name, pt.getLatitude(), pt.getLongitude());
+                    say("Saved as " + name + ". It is in the search, under Your spots.");
+                    buildSheet();
+                });
+                return;
+            }
+            new android.app.AlertDialog.Builder(this, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
+                    : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                    .setTitle(mine.name)
+                    .setItems(new String[]{"Rename", "Remove"}, (d, w) -> {
+                        if (w == 0) MySpots.ask(this, p, mine.name, name -> {
+                            MySpots.rename(this, mine, name);
+                            buildSheet();
+                        });
+                        else {
+                            MySpots.remove(this, mine);
+                            say("Removed " + mine.name + ".", "Undo", () -> {
+                                MySpots.add(this, mine.name, mine.lat, mine.lon);
+                                buildSheet();
+                            });
+                            buildSheet();
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+        return row;
     }
 
     // ---- Find the spot (3.24): the subject, where the sun should sit, and every spot and date on the map ----

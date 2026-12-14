@@ -172,6 +172,7 @@ are never in one list. Saved and Settings are on Home.
   the subject's own. Optional: Settings, **Buildings** (Count them / Leave out); When and the viewfinder always say
   what the buildings are doing (getting them, could not be fetched, how many, guessed). `BuildingsLiveTest` fetches
   Al Khobar for real when `BUILDINGS_LIVE` is set.
+- `MySpots.java` (6.20) **Your spots**: places saved with a name, kept on the phone, offered first by the search.
 - `ShotLink.java` (3.18) a shot as a link and back (tested); `ShotFile.java` + `ShotFileProvider.java` (3.28) shots as a
   `.sunwhere` file (plain text: each shot's name and its `sunwhere://shot?d=` link), sent through the share menu and opened
   from a chat, a file manager or Saved, Open a file (tested); `RangeBar.java` the two-thumb slider; `UserBuildings.java` the
@@ -302,8 +303,8 @@ this table and add its row. A "words only" in the last column is a gap.
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; Search a subject to look at (6.19, ✕ drops it); in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
-| Your subject (Find the spot, Build the shot) | Next | tap, search (a name, an address or a Google Maps link, 6.18), drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
-| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18) | the line; "Next shows when the sun lines up." |
+| Your subject (Find the spot, Build the shot) | Next | tap, search (a name, an address or a Google Maps link, 6.18; Your spots first, 6.20), drag the pin, Save this spot (6.20), What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
+| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18; Your spots first, 6.20), Save this spot (6.20) | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject (and Right behind it / Beside it, 6.12), Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
@@ -399,6 +400,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.20.0: **Your spots** = places saved with a name of your own (the search's first list); **Save this spot** = the row under a point step's point that keeps it.
 Added in 6.19.1: **Farther away** = the folded results of a search more than 300 km from the point it looks round.
 Added in 6.19.0: **Search a subject to look at** = Where I'll stand's key for a subject of its own.
 Added in 6.18.0: **Google Maps link** = a link from Google Maps, pasted into the search or opened from Google Maps' Share.
@@ -853,6 +855,18 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.20.0 (2026-12-14)
+Owner: "Allow me to save a spot, with a label, like office or something, or observation deck". Claude's calls (not yet confirmed):
+- **Your spots** (`MySpots.java`, pref `my_spots`): a place of your own with a name, kept on this phone (not in the account
+  yet). On every step that asks for a point (Your subject, Where you stand, the far end, Where I'll stand), once the point is
+  set, a quiet row under it: **Save this spot** asks a name ("Office, Observation deck…") and keeps it; on a saved point the
+  row reads "Saved as Office" and a tap renames or removes it (Undo). A point within 15 m of a spot is that spot; saving there
+  again takes the new name.
+- **The search shows them first**: before anything is typed, "Your spots" under the hint; with words, the spots whose name
+  holds them come before the map's results (and when the map finds nothing). A tap sets the step's point, named by the spot;
+  a press and hold renames or removes it.
+- Not done: Now's place (it has no search), syncing spots with the account.
 
 ## Decisions for 6.19.3 (2026-12-14)
 Owner: "If I moved my pin, I need to be able to undo". Claude's calls (not yet confirmed):
