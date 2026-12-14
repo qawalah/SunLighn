@@ -804,6 +804,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         view.setLens(focal, portrait);
         view.setAim(az, pitch, live);
+        shownAz = Astro.norm360(az);
+        if (walkMap != null) {                 // 6.19: the small map turns with the way you look
+            headUp();
+            walkMap.invalidate();
+            sayWhere();
+        }
         view.setSubject(subjectAz(), distance(), line.height, line.kind, lineAz(), line.mode == 1, rise());
         view.setFree(line.free);
         if (line.extras != null) {
@@ -1714,7 +1720,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (!host.moveYou(lat, lon)) {          // refused: the viewfinder and the map keep the same You
             return;
         }
-        if (line.roam) {                        // 6.1: walking keeps the way you look
+        if (line.roam && line.free) {           // 6.1: walking keeps the way you look (a subject of your own stays put)
             double[] far = Astro.destination(lat, lon, subjectAz() + line.panDeg, 1000);
             line.subLat = far[0];
             line.subLon = far[1];
@@ -1736,14 +1742,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private TextView walkWords;
     private org.osmdroid.views.MapView walkMap;   // where you are as you walk: you, the subject and the line (3.4.2)
 
-    /** Where the small map shows you (for tests). */
+    private double shownAz;                         // where the picture looks now (the phone's way in AR)
+
     /**
-     * The small map turns so the subject is straight up, as the stick's up walks towards it (owner, 3.10: "orientation
-     * when moving should point to the subject").
+     * The small map turns so the way you look is straight up, as the stick's up walks that way (3.10 turned it to the
+     * subject; 6.19, owner: "when in move mode it rotates in the map, and shows my field of view").
      */
     private void headUp() {
-        if (walkMap != null) walkMap.setMapOrientation((float) -subjectAz());
+        if (walkMap != null) walkMap.setMapOrientation((float) -shownAz);
     }
+
+    /** Where the small map shows you (for tests). */
 
     double[] walkMapYou() { return new double[]{line.youLat, line.youLon}; }
 
@@ -1859,18 +1868,28 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void sayWhere() {
         if (walkWords == null) return;
+        if (line.free) {                        // 6.19: no subject to measure from
+            walkWords.setText("Looking " + Astro.compass(shownAz) + " · " + Math.round(shownAz) % 360 + "°");
+            return;
+        }
         double back = Astro.bearing(line.subLat, line.subLon, line.youLat, line.youLon);
         walkWords.setText("Distance " + Fmt.distance(distance()) + " " + Astro.compass(back) + " of the subject");
     }
 
     /** One step of walking: forward (towards the subject) and to the right, in metres. The scene follows at once. */
     private void walk(double forward, double right) {
-        double az = subjectAz();
+        double az = shownAz;                    // 6.19: up on the stick is up on the small map: the way you look
         double[] a = Astro.destination(line.youLat, line.youLon, az, forward);
         double[] b = Astro.destination(a[0], a[1], az + 90, right);
-        if (Astro.distance(b[0], b[1], line.subLat, line.subLon) < 15) return;   // never onto the subject
+        if (!line.free && Astro.distance(b[0], b[1], line.subLat, line.subLon) < 15) return;   // never onto the subject
         line.youLat = b[0];
         line.youLon = b[1];
+        if (line.free) {                        // no subject: the point it looks at walks with you
+            double[] far = Astro.destination(b[0], b[1], az, 1000);
+            line.subLat = far[0];
+            line.subLon = far[1];
+            line.panDeg = 0;
+        }
         pathCenter = marksCenter = Long.MIN_VALUE;
         ruler.setPlace(line.youLat, line.youLon, line.tz);
         update();
@@ -1891,14 +1910,39 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             float k = getResources().getDisplayMetrics().density;
             android.graphics.Point a = m.getProjection().toPixels(new org.osmdroid.util.GeoPoint(line.youLat, line.youLon), null);
             android.graphics.Point b = m.getProjection().toPixels(new org.osmdroid.util.GeoPoint(line.subLat, line.subLon), null);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3 * k);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(Ui.routeGreen());
-            c.drawLine(a.x, a.y, b.x, b.y, paint);
+            // 6.19 (owner: "show my field of view"): the lens's width as a wedge from you, out past the map's edge
+            double half = FrameMath.fovH(focal, portrait) / 2;
+            float reach = (float) Math.hypot(m.getWidth(), m.getHeight());
+            android.graphics.Path wedge = new android.graphics.Path();
+            wedge.moveTo(a.x, a.y);
+            float[] ends = new float[4];
+            for (int i = 0; i < 2; i++) {
+                double[] g = Astro.destination(line.youLat, line.youLon, shownAz + (i == 0 ? -half : half), 200);
+                android.graphics.Point q = m.getProjection().toPixels(new org.osmdroid.util.GeoPoint(g[0], g[1]), null);
+                double dx = q.x - a.x, dy = q.y - a.y, len = Math.max(1, Math.hypot(dx, dy));
+                ends[i * 2] = (float) (a.x + dx / len * reach);
+                ends[i * 2 + 1] = (float) (a.y + dy / len * reach);
+                wedge.lineTo(ends[i * 2], ends[i * 2 + 1]);
+            }
+            wedge.close();
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Ui.routeBlue());
-            c.drawCircle(b.x, b.y, 5 * k, paint);
+            paint.setColor((p.accent & 0x00FFFFFF) | 0x38000000);
+            c.drawPath(wedge, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.5f * k);
+            paint.setColor((p.accent & 0x00FFFFFF) | 0xCC000000);
+            c.drawLine(a.x, a.y, ends[0], ends[1], paint);
+            c.drawLine(a.x, a.y, ends[2], ends[3], paint);
+            if (!line.free) {                       // the subject and the line to it; a view with none has only the wedge
+                paint.setStrokeWidth(3 * k);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(Ui.routeGreen());
+                c.drawLine(a.x, a.y, b.x, b.y, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.routeBlue());
+                c.drawCircle(b.x, b.y, 5 * k, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFFFFFFFF);
             c.drawCircle(a.x, a.y, 7 * k, paint);
             paint.setColor(p.accent);
@@ -1916,7 +1960,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /**
-     * A joystick: push it to walk, up is towards the subject, sideways is sideways. The further it is pushed, the
+     * A joystick: push it to walk, up is the way you look (6.19; the subject's way until then), sideways is sideways. The further it is pushed, the
      * faster you go (up to a fifth of the distance a second, at least 10 m/s), so near and far both move well.
      */
     private final class Joystick extends View {

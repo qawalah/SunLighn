@@ -145,7 +145,7 @@ are never in one list. Saved and Settings are on Home.
   double tap aims again. Keys, each with its name under it: AR (was Compass until 3.26: follows the phone's compass and tilt, with the camera behind when allowed), Turn
   (portrait/landscape), Height, Move (a joystick to walk where you stand: up towards the subject, sideways
   sideways; the scene follows live, the answers are worked out again on letting go and the time stays, 5.23; 3.4; beside it a small map
-  following you, with the subject and the line, zoomed with two fingers (5.23); while walking the map and the stick take the lower part of the
+  following you, with the subject and the line, zoomed with two fingers (5.23); since 6.19 it turns with the way you look and shows the lens's field of view as a wedge, and the stick's up walks that way; while walking the map and the stick take the lower part of the
   screen, in the sheet's place, and the picture sits above, 3.4.3), Share (text or
   calendar), Save. The bell sets the moment's reminder. It shows only the shot's body: nothing about the other
   (3.4). Maths in `FrameMath.java`, tested.
@@ -301,7 +301,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | A tour (6.11) | press the ringed control (the app's own); Next on its card where nothing is pressed; ✕ ends it; Done at the end | anything the step offers: the tour follows | the ring moves to the next control and the card says the next step ("3 of 8") |
 | Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
-| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
+| Where I'll stand (6.1) | Next (the viewfinder from the spot) | tap, search, drag the pin, my location; Search a subject to look at (6.19, ✕ drops it); in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | tap, search (a name, an address or a Google Maps link, 6.18), drag the pin, What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18) | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
@@ -399,6 +399,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.19.0: **Search a subject to look at** = Where I'll stand's key for a subject of its own.
 Added in 6.18.0: **Google Maps link** = a link from Google Maps, pasted into the search or opened from Google Maps' Share.
 Added in 6.13.0: **Take the tour** = also Home's key beside How it works (the overview no longer offers it).
 Added in 6.12.0: **Sky** = how dark the sky must be for a moon shot (Any, Blue hour or darker, Dark); **Full** = How full's
@@ -851,6 +852,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.19.0 (2026-12-14)
+Owner, with the viewfinder's Move from Where I'll stand: "When in move mode, it rotate in the map, and show my field of view, and
+add in where I stand a possibility to search for subject". Claude's calls (not yet confirmed):
+- **The small map in Move turns with the way you look** (`FrameScreen.shownAz`, `headUp`): up on it is up in the picture (the
+  phone's way in AR), so turning the picture turns the map; 3.10 turned it to the subject. **Up on the stick walks that way**
+  too (it walked towards the subject; the same while the picture is not turned).
+- **Your field of view on it**: a wedge in the accent from you, as wide as the lens (`FrameMath.fovH`), out past the map's
+  edge. A view with no subject (Where I'll stand, Now) draws only the wedge (the 1 km point it looked at went); its words say
+  where you look ("Looking SW · 231°").
+- **Where I'll stand can look at a subject** (`MainActivity.standTarget`, pref `stand_target`): **Search a subject to look
+  at** under its spot (the search, as a subject: a name, an address or a Google Maps link); then "Look at: Name" with a ✕ to
+  drop it. The map draws the line to it; Next opens the viewfinder from your spot turned to it, with its shape, the Lined up
+  moment, Height and Move as a shot's (the day row and play keys as before); Save keeps it as the subject. Without one, as 6.1.
+- Not tested on the computer: Maven Central still refused the screen tests here; the app compiles.
 
 ## Decisions for 6.18.0 (2026-12-14)
 Owner: "I want the app to be able to open Google Maps links, and search by Google Maps addresses like '3466 Al Qumraa Street,

@@ -2099,6 +2099,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             subject = null;
             subjectName = null;
         }
+        if (tool == Flow.STAND) {                  // 6.19: no subject until one is searched for
+            subject = null;
+            subjectName = null;
+            setStandTarget(false);
+        }
         if ((tool == Flow.LINE || tool == Flow.STAND) && you != null) {   // they ask where you stand: start clean
             if (asideYou == null) asideYou = you;
             you = null;
@@ -3474,10 +3479,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // ---- the screens over the map ----
 
-    private void showSearch() {
+    private void showSearch() { showSearch(false); }
+
+    /** @param forSubject 6.19: Where I'll stand's subject to look at, on its spot's step */
+    private void showSearch(boolean forSubject) {
         if (search != null) return;
         // The search sets the point that is still missing; with a line drawn, the subject.
-        boolean asYou = flow.current() == Flow.YOU;
+        boolean asYou = flow.current() == Flow.YOU && !forSubject;
         search = new SearchScreen(this, p, this, asYou, !asYou && flow.tool == Flow.LINE);
         search.setInsets(insetTop, insetBottom);
         root.addView(search, new FrameLayout.LayoutParams(-1, -1));
@@ -3545,6 +3553,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             subject = g;
             subjectName = place.name;
             armed = 1;
+            if (flow.tool == Flow.STAND) setStandTarget(true);   // 6.19: the view from your spot turns to it
             // 3.25 (Ali, phase 3 B-05): what the map says it is, and how tall, instead of the last subject's kind
             if (flow.tool != Flow.LINE && (place.kind >= 0 || place.height > 0)) {
                 subjectKind = place.kind >= 0 ? place.kind : subjectKind;
@@ -3754,7 +3763,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void saveShot(long ms) {
-        if (flow.tool == Flow.STAND && frame != null && you != null) {
+        if (flow.tool == Flow.STAND && frame != null && you != null && !(standTarget() && subject != null)) {
             // 6.1: Where I'll stand has no subject: the view is kept as a line to a point 500 m along it
             double[] at = frame.aimPoint(500);
             subject = new GeoPoint(at[0], at[1]);
@@ -5898,8 +5907,34 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     };
 
     /** 6.1, Where I'll stand: the viewfinder from your spot, no subject; drag turns, the day row goes through the year. */
+    /** 6.19: Where I'll stand has a subject of its own, searched for (owner: "a possibility to search for subject"). */
+    private boolean standTarget() { return prefs.getBoolean("stand_target", false); }
+
+    private void setStandTarget(boolean on) { prefs.edit().putBoolean("stand_target", on).apply(); }
+
     private void showStandFrame() {
         if (frame != null || you == null) return;
+        if (standTarget() && subject != null) {     // 6.19: the view turns to the subject searched for, and can line up
+            FrameScreen.Line l = new FrameScreen.Line();
+            l.youLat = you.getLatitude();
+            l.youLon = you.getLongitude();
+            l.subLat = subject.getLatitude();
+            l.subLon = subject.getLongitude();
+            l.height = heightNow();
+            l.kind = subjectKind;
+            l.name = subjectName != null ? subjectName : "Your subject";
+            l.roam = true;
+            l.tz = tz;
+            l.moon = flow.moon;
+            long t = cursorMs > 0 ? cursorMs : System.currentTimeMillis();
+            frame = new FrameScreen(this, this, l, t, focal, portrait);
+            frame.setInsets(insetTop, insetBottom);
+            root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+            setupWindow();
+            hideSnack.run();
+            guideOnce(Tutorial.Kind.FRAME);
+            return;
+        }
         double[] pos = flow.moon ? Astro.moon(cursorMs > 0 ? cursorMs : System.currentTimeMillis(), you.getLatitude(), you.getLongitude())
                 : Astro.sun(cursorMs > 0 ? cursorMs : System.currentTimeMillis(), you.getLatitude(), you.getLongitude());
         double aimAz = pos[1] > -6 ? pos[0] : (flow.moon ? 180 : 270);
@@ -5987,6 +6022,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : line ? "Tap the street's far end, or search. It is the end you want the sun or the moon in line with."
                 : "Tap it on the map, or search. A building, a peak, a tree: that is your subject.";
         if (flow.tool == Flow.STAND) how = "Tap where you will stand, or search, or use your location.";   // 6.1
+        if (flow.tool == Flow.STAND && !(standTarget() && subject != null)) subject = null;   // a view saved earlier is no subject
         if (pt != null) how = (flow.tool == Flow.STAND ? "Next: look around from here, any day of the year."
                 : youStep ? "Next shows when the " + b + " lines up."
                 : line ? "Next: where you stand." : flow.tool == Flow.BUILD
@@ -6040,6 +6076,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 locate(true);
             });
             actions.addView(here, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        if (flow.tool == Flow.STAND) {
+            // 6.19 (owner: "add in where I stand a possibility to search for subject"): something to look at, optional
+            LinearLayout look = new LinearLayout(this);
+            look.setGravity(Gravity.CENTER_VERTICAL);
+            boolean has = subject != null;
+            TextView pick = Ui.button(this, p, has ? "Look at: " + (subjectName != null ? subjectName : "your subject")
+                    : "Search a subject to look at", false);
+            pick.setSingleLine(true);
+            pick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pick.setOnClickListener(v -> showSearch(true));
+            look.addView(pick, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (has) {
+                Ui.IconButton clear = new Ui.IconButton(this, p, Ui.Icon.CLOSE, "Look at nothing").small();
+                clear.setOnClickListener(v -> {
+                    subject = null;
+                    subjectName = null;
+                    setStandTarget(false);
+                    mapLineId = MAP_LINE;
+                    saveState();
+                    refresh();
+                });
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
+                cl.setMarginStart(Ui.dp(this, 4));
+                look.addView(clear, cl);
+            }
+            sheet.head.addView(look, top(12));
         }
         TextView next = Ui.button(this, p, "Next", true);
         // 3.23 (phase 3, B-07): dimmed but never disabled, so a tap says what is missing (a disabled key hears nothing)
