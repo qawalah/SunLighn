@@ -11,6 +11,17 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **When an AI reads a request it cannot meet as said, the app moves it to the nearest one that works and says what it
+  moved, before showing anything.** "Full moon over Tower Bridge" came back as on top at 0° to 6°, where no distance the
+  lens frames could work: a red "no distance works" was all the tester got. (2026-12-14) → DevStore
+- **An answer that sends the person elsewhere starts clean, even inside one path: what a sibling answer set is not kept.**
+  Back to the Shot planner's question and on to A street kept Big Ben as the far end; Describe it kept the last task's
+  sentence and new words were typed into its middle. (2026-12-14) → DevStore
+- **A long list's one main key is also at its top, and a time in another zone names the zone and keeps it when saved.**
+  Ten planned shots took 9 to 26 scrolls to reach Save the trip; a card said 2:35 AM and the saved trip 1:35 AM. (2026-12-14) → DevStore
+- **The reason for a permission comes before Android's question, in the app's own words, every time.** Save the trip
+  asked for notifications with no reason first. (2026-12-14) → DevStore
+
 - **A tour is offered, never pushed: the end of a guide is Got it, and the tour waits as its own key where the person
   starts (Home), glowing until it is first used.** 6.11 ended the first overview on "Take the tour / Not now"; the owner
   read it as being forced into a tour. (2026-12-13) → DevStore

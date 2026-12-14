@@ -851,6 +851,25 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.16.0 (2026-12-14)
+Owner: "Do fix" (the four findings still open after the 6.15 first-use runs). Claude's calls (not yet confirmed):
+- **Describe it never hands on a shot no distance can give** (`Spots.Ask.fitHeights`, `SpotsTest`): on top or middle, when
+  the heights read leave no distance the lens frames, they move to the nearest heights that do, as wide as asked, and the
+  bar says so ("Lower than 9° you would stand too far to frame Tower Bridge: the moon is looked for at 9° to 15°."). Claude
+  is told that on top or middle with no height named needs a height the lens can frame (a 60 m subject with 1x: 8° to 20°).
+- **An answer of the Shot planner's question starts clean** unless it is the one taken last (`askBranch`): A street no
+  longer opens on the subject a sibling answer set, and Describe it's words are cleared too.
+- **"It lines up the other way"** replaces "Never lines up here" when the other end has times: "Never at the far end. Turn
+  round: the sun is behind you Tomorrow …", with **Show Behind you** (or At the far end) the main key and Line it up under it.
+- **The Trip planner's plan**: Save the trip also right under the summary; "Times are Paris time, 1 h ahead of this phone."
+  when the city's time is not the phone's; the city's zone is kept for each shot's landmark on Save (`Zones.remember`), so
+  the trip says the same times; the notes in plain words ("2 ideas needed another height or distance than Claude first
+  chose…", "Moved for a better sky: Big Ben to Dec 21 (Dec 20 looks cloudy).").
+- **Now opens only on its own place** (where Now last looked from, or your location); never on a tool's You or the trip's
+  city. With neither it asks, as 3.25's B-06.
+- **The reason before the notification question**: after Save the trip the bar says why with **Allow** (then Android asks)
+  and No reminders; the bell asks in a small dialog first (Go on / Not now).
+
 ## Decisions for 6.15.1 (2026-12-14)
 Two more first-use runs on 6.15.0 (with guides, an account and a tour; a fresh install with no guides). Claude's calls (not yet
 confirmed):

@@ -102,6 +102,25 @@ final class Spots {
             double near = distanceFor(sits, height, hi), far = distanceFor(sits, height, lo);
             return new double[]{Math.max(dMin, near), Math.min(dMax, far)};
         }
+
+        /**
+         * 6.16 (first-use review: "full moon over Tower Bridge" read as on top at 0° to 6°, which no distance the lens
+         * frames can give): the heights nearest those asked, as wide as asked (at least 1°), at which some distance in
+         * {@code dMin..dMax} works; {lo, hi}, or null when they already work or none can.
+         */
+        double[] fitHeights() {
+            if (!heightSetsDistance()) return null;
+            double[] w = works();
+            if (w[0] <= w[1] + 1e-6) return null;
+            double top = Math.min(40, FrameMath.targetAlt(sits, height, dMin, -FrameMath.EYE));
+            double bottom = Math.max(0, FrameMath.targetAlt(sits, height, dMax, -FrameMath.EYE));
+            if (bottom > top) return null;
+            double width = Math.max(1, hi - lo);
+            if (hi < bottom) return new double[]{round(bottom), round(Math.min(top, bottom + width))};
+            return new double[]{round(Math.max(bottom, top - width)), round(top)};
+        }
+
+        private static double round(double d) { return Math.round(d * 10) / 10.0; }
     }
 
     /**

@@ -1988,7 +1988,23 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * up a street, Build the shot and Where I'll stand (6.1: the answers to Plan one shot's question) are taken
      * on the way, with the subject kept. Back from the branch's first step returns to the step it left.
      */
+    /** 6.16: the answer of the Shot planner's question taken last (-1: none since the path started). */
+    private int askBranch = -1;
+
     private void branchTo(int tool, int stepId) {
+        // 6.16 (first-use review: A street opened with the last task's far end, Big Ben): an answer of the Shot planner's
+        // question starts clean, unless it is the one taken last (Back to the question and in again keeps its point)
+        if (flow.current() == Flow.ASK) {
+            if (askBranch != tool) {
+                subject = null;
+                subjectName = null;
+                if (tool == Flow.AI) {             // and Describe it's words (Ali typed into the last task's sentence)
+                    aiWords = "";
+                    prefs.edit().remove("ai_words").apply();
+                }
+            }
+            askBranch = tool;
+        }
         if (tool == Flow.LINE) {                   // a street's far end is a point, not a building (as startTool)
             branchHeight = subjectHeight;
             subjectHeight = 0;
@@ -2377,9 +2393,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     + " Move along the street, or away from what hides it.";
             badge = badge(firstMoon, false, 1, 0);
         } else {
-            headline = "Never lines up here";
+            // 6.16 (first-use review: "Never lines up here … It is behind you" read as a dead end to two testers): when the
+            // other end has times, that is the answer, said first, and its key is the main one
+            headline = otherSideMs > 0 ? "It lines up the other way" : "Never lines up here";
             sub = otherSideMs > 0
-                    ? "The " + bodyName + " is never " + (mode == 0 ? where() : "behind you") + " from here. It is "
+                    ? "Never " + (mode == 0 ? where() : "behind you") + ". Turn round: the " + bodyName + " is "
                     + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject") + " "
                     + Fmt.when(this, otherSideMs, tz) + "."
                     : "The " + bodyName + " never crosses this line. The closest it comes is in the list below.";
@@ -2438,20 +2456,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // answer (its key is under the slider). Line it up would move you off the street for the same buildings.
         } else if (first == null && found != null && near != null) {
             // "Never" comes with the way on as the main key, not a greyed "Use the soonest" (audit 3.2.2)
-            TextView fix = Ui.button(this, p, "Line it up", true);
-            fix.setContentDescription("Line it up: move You so the " + bodyName + " is on the line at its closest");
-            fix.setOnClickListener(v -> lineUp(near, bodyName));
-            sheet.head.addView(fix, top(12));
-            sheet.head.addView(note(Ui.Icon.MOVE, "Moves you round " + endWord() + ", the same distance away, so the " + bodyName
-                    + " lines up with it."), top(6));
-            if (otherSideMs > 0 && !found.hidden) {   // 3.22 (Ali): the other side has times: say so with a key, not only in the tabs below
+            boolean other = otherSideMs > 0 && !found.hidden;
+            if (other) {   // 3.22 (Ali): the other side has times; 6.16: it is the main key
                 final int otherMode = 1 - mode;
                 String otherName = otherMode == 1 ? "Behind you" : street() ? "At the far end" : "Behind subject";
-                TextView swap = Ui.button(this, p, "Show " + otherName, false);
+                TextView swap = Ui.button(this, p, "Show " + otherName, true);
                 swap.setContentDescription("Show the times with the " + bodyName + " " + otherName.toLowerCase(Locale.ROOT));
                 swap.setOnClickListener(v -> setMode(otherMode));
-                sheet.head.addView(swap, top(10));
+                sheet.head.addView(swap, top(12));
             }
+            TextView fix = Ui.button(this, p, "Line it up", !other);
+            fix.setContentDescription("Line it up: move You so the " + bodyName + " is on the line at its closest");
+            fix.setOnClickListener(v -> lineUp(near, bodyName));
+            sheet.head.addView(fix, top(other ? 10 : 12));
+            sheet.head.addView(note(Ui.Icon.MOVE, "Line it up moves you round " + endWord() + ", the same distance away, so the "
+                    + bodyName + " lines up with it."), top(6));
         } else if (compactCard) {
             // 3.19.4: the card has its own small "See it" key beside the label (the big key made the card too tall)
         } else if (first != null) {   // no moment: no greyed key with no reason (3.23, B-05)
@@ -4007,6 +4026,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             findFit = true;
             saveFind();
         }
+        askBranch = -1;                            // 6.16: the question's answers start clean
         if (tool == Flow.ONE) {                    // 6.14 (Ali: last time's words sat in Describe it): it starts empty too
             aiWords = "";
             prefs.edit().remove("ai_words").apply();
@@ -4160,19 +4180,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         // 5.0: the reminders were set with the trip; the bar says so, and Android asks for notifications once
-        say(saved + " Reminders 30 min before.", "No reminders", () -> {
+        Runnable off = () -> {
             for (Trip.Line l : Trip.loadLines(this)) {
                 String key = Reminders.key(l.id, l.moon, l.timeMs);
                 if (l.timeMs > 0 && Reminders.has(this, key)) Reminders.remove(this, key);
             }
             if (trip != null) trip.refresh();
             say("Reminders taken off.");
-        });
+        };
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !prefs.getBoolean("asked_notify_trip", false)) {
-            prefs.edit().putBoolean("asked_notify_trip", true).apply();
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            // 6.16 (first-use review: Android asked for notifications with no reason first): the reason, then Allow asks
+            say(saved + " A reminder comes 30 min before each shot: allow notifications for it.", "Allow", () -> {
+                prefs.edit().putBoolean("asked_notify_trip", true).apply();
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            }, "No reminders", off);
+            return;
         }
+        say(saved + " Reminders 30 min before.", "No reminders", off);
     }
 
     @Override public void openShot(String code) {
@@ -5517,6 +5542,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : "dates:" + w.from + ":" + w.days);
         drone = w.drone;
         prefs.edit().putBoolean("drone", drone).apply();
+        // 6.16 (first-use review: "full moon over Tower Bridge" came as on top at 0° to 6°, and no distance worked): the
+        // heights nearest those read at which the lens can frame it, said in the bar
+        String moved = "";
+        double[] fit = findAsk().fitHeights();
+        if (fit != null) {
+            boolean up = fit[0] > findLo;
+            String it = subjectName == null || subjectName.isEmpty() ? "the subject" : subjectName;
+            moved = (up ? "Lower than " + Math.round(fit[0]) + "° you would stand too far to frame " + it
+                    : "Higher than " + Math.round(fit[1]) + "° you would stand too close to " + it)
+                    + ": the " + bodyWord() + " is looked for at " + Math.round(fit[0]) + "° to " + Math.round(fit[1]) + "°.";
+            findLo = (float) fit[0];
+            findHi = (float) fit[1];
+        }
         saveFind();
         findRuns = null;
         findKey = "";
@@ -5526,7 +5564,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         mapLineId = MAP_LINE;
         saveState();
         enterStep();
-        if (!w.said.isEmpty()) say(w.said);
+        String words = (w.said + " " + moved).trim();
+        if (!words.isEmpty()) say(words);
     }
 
     private void showFound(java.util.List<OneShot.Found> found) {
@@ -7053,7 +7092,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         flow.start(Flow.NOW);
         cursorMs = System.currentTimeMillis();
         // 3.25 (Ali, phase 3 B-06): where you were, else You; never the map's middle (on a first start, the Sahara)
-        if (here == null) here = prefs.contains("here_lat") ? load("here") : you != null ? you : asideYou;
+        // 6.16 (two first-use runs: Now opened on the last shot's place, or the trip's city): only Now's own place, else
+        // it asks (your location, or a tap); a tool's You is not where you are
+        if (here == null) here = prefs.contains("here_lat") ? load("here") : null;
         if (here != null && !prefs.contains("here_lat")) {
             SharedPreferences.Editor e = prefs.edit();      // kept, so a restart looks from the same place (B-16)
             put(e, "here", here);
@@ -7458,7 +7499,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             pendingReminder = item;
             pendingChanged = changed;
             pendingLine = line;
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            // 6.16 (first-use review): why first, as the camera (3.25, B-18); then Android asks
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Remind you of this shot?")
+                    .setMessage("SunWhere sends a notification 30 minutes before the moment. Android asks next whether it may.")
+                    .setPositiveButton("Go on", (d, w) -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY))
+                    .setNegativeButton("Not now", (d, w) -> pendingReminder = null)
+                    .show();
             return;
         }
         setReminder(item, line, changed);

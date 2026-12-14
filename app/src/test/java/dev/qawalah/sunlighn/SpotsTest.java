@@ -196,4 +196,19 @@ public class SpotsTest {
             }
         }
     }
+
+    @Test public void heightsNoDistanceCanGiveAreMovedToOnesThatCan() {
+        Spots.Ask a = ask(Spots.ON_TOP, false, 0, 6, 20, 300);      // Tower Bridge's 65 m from at most 300 m: 0° to 6° cannot
+        a.height = 65;
+        assertTrue(a.works()[0] > a.works()[1]);
+        double[] h = a.fitHeights();
+        a.lo = h[0];
+        a.hi = h[1];
+        double[] w = a.works();
+        assertTrue("works now", w[0] <= w[1] + 1e-6);
+        assertEquals(6, h[1] - h[0], 0.2);                           // as wide as asked
+        assertTrue(h[0] > 6);
+        a.lo = 10; a.hi = 14;
+        assertEquals(null, a.fitHeights());                         // already works
+    }
 }
