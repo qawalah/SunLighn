@@ -1266,7 +1266,7 @@ final class Ui {
         key.addView(row, new android.widget.LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** The marks of the map, small: You (a blue dot), the subject (an ink pin), the line, the sun or moon. */
+    /** The marks of the map, small: You (the pin on a blue halo), the subject (an ink dot), the line, the sun or moon. */
     static final class SwatchView extends View {
         private final Palette p;
         private final Swatch kind;
@@ -1281,24 +1281,18 @@ final class Ui {
             float k = dp(getContext(), 1), cx = getWidth() / 2f, cy = getHeight() / 2f;
             paint.setStyle(Paint.Style.FILL);
             switch (kind) {
-                case YOU:
-                    paint.setColor(p.you);
-                    cv.drawCircle(cx, cy, 7 * k, paint);
-                    paint.setColor(p.panel);
-                    cv.drawCircle(cx, cy, 5 * k, paint);
-                    paint.setColor(p.you);
-                    cv.drawCircle(cx, cy, 3.6f * k, paint);
+                case YOU:                      // 6.19.2: as the map draws it: the pin on a blue halo
+                    float u = 0.78f * k, tip = cy + 7 * k;
+                    drawPinHalo(cv, cx, tip, u, p.you, 0.8f);
+                    drawPin(cv, cx, tip, u, 0, 1f);
                     break;
-                case SUBJECT:
+                case SUBJECT:                  // 6.19.2: as the map draws it: an ink dot in a white ring
+                    paint.setColor(withAlpha(p.text, 55));
+                    cv.drawCircle(cx, cy, 7.5f * k, paint);
+                    paint.setColor(0xFFFFFFFF);
+                    cv.drawCircle(cx, cy, 5 * k, paint);
                     paint.setColor(p.text);
-                    Path pin = new Path();
-                    pin.moveTo(cx, cy + 7 * k);
-                    pin.cubicTo(cx - 2 * k, cy + 3 * k, cx - 5.5f * k, cy + 0.5f * k, cx - 5.5f * k, cy - 2.5f * k);
-                    pin.arcTo(new RectF(cx - 5.5f * k, cy - 8 * k, cx + 5.5f * k, cy + 3 * k), 180, 180, false);
-                    pin.cubicTo(cx + 5.5f * k, cy + 0.5f * k, cx + 2 * k, cy + 3 * k, cx, cy + 7 * k);
-                    cv.drawPath(pin, paint);
-                    paint.setColor(p.panel);
-                    cv.drawCircle(cx, cy - 2.5f * k, 2 * k, paint);
+                    cv.drawCircle(cx, cy, 3.6f * k, paint);
                     break;
                 case LINE:
                     paint.setColor(p.accent);

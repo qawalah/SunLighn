@@ -854,6 +854,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.19.2 (2026-12-14)
+Owner, with Where I'll stand looking at a subject (a pin marked You, no subject on the map, the key's icons circled): "Where is
+the subject, and where is you". Claude's calls (not yet confirmed):
+- **The map key draws what the map draws** (`Ui.SwatchView`): You is the pin on a blue halo, the subject an ink dot in a white
+  ring. Since the pin became You's mark, the key still showed You as a blue dot and the subject as a pin: the two read swapped.
+- **Where I'll stand draws the subject it looks at** and the line to it (it drew only your spot and the day's arcs, so the
+  subject 1.3 km away was nowhere); the sun's and moon's arcs stay round your spot.
+
 ## Decisions for 6.19.1 (2026-12-14)
 Owner, with a search for "Damac" from Where I'll stand (Dubai first) and Move's small map: "The results should be filtered
 closest to the location I set where I stand in, and the mini map does not rotate around where I stand as an axis of rotation".

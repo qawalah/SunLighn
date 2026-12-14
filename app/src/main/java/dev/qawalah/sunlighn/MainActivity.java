@@ -8085,7 +8085,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.tool == Flow.STAND && you != null) {   // 6.2 (owner): your spot with the sun's and moon's arcs round it
                 Point a = pr.toPixels(you);
                 if (a == null) return;
+                Point b = subject != null && standTarget() ? pr.toPixels(subject) : null;
+                if (b != null) {                            // 6.19.2: the subject looked at, and the line to it
+                    paint.setShader(null);
+                    paint.setPathEffect(null);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeCap(Paint.Cap.ROUND);
+                    paint.setStrokeWidth(8 * k);
+                    paint.setColor(Ui.withAlpha(p.night ? 0xFF000000 : 0xFFFFFFFF, 140));
+                    c.drawLine(a.x, a.y, b.x, b.y, paint);
+                    paint.setStrokeWidth(4 * k);
+                    paint.setColor(p.accent);
+                    c.drawLine(a.x, a.y, b.x, b.y, paint);
+                }
                 drawStandDay(c, a, k);
+                if (b != null) {
+                    dot(c, b, subjectColor(), k, drag == 2);
+                    label(c, subjectName == null ? "Subject" : subjectName, b.x, b.y - 20 * k, k);
+                }
                 drawYou(c, a, k, false);
                 return;
             }
