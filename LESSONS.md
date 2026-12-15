@@ -495,3 +495,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A column of keys over a map must fit the room the map leaves, or wrap; and a key over a picture needs an edge of its own.**
   (2026-12-15, SunWhere 6.23.4) The map's side keys grew to five; on a short map the fifth ran under the bottom sheet, and
   their fill matched the 3D map's grey buildings, so they vanished. → DevStore
+
+- **Text that changes while something plays must keep its size: fixed widths for numbers, one line, fixed heights.**
+  (2026-12-15, SunWhere 6.24.0) In the viewfinder, the time's width (9:05 against 10:05), lines that shrank to fit and a line
+  that wrapped to two changed the band's size at every step of fast forward, so the picture under it shook. → DevStore
+- **A hint about something off screen goes at a fixed place on the edge, never over the middle of the picture.**
+  (2026-12-15, SunWhere 6.24.0) "Moon is 124° to the right" sat a fifth of the way down the viewfinder, over the subject. → DevStore

@@ -405,12 +405,14 @@ final class FrameView extends View {
     /** Only the shot's body: nothing about the other (owner, 3.4: "I do not care where the moon is"). */
     void setOnly(boolean moon) {
         only = moon ? 1 : 0;
+        snapFades();
         invalidate();
     }
 
     /** 4.10 (owner: "AR should have an option to show both sun and moon"): both bodies, their paths and discs. */
     void setBoth(boolean on, boolean moon) {
         only = on ? -1 : moon ? 1 : 0;
+        snapFades();
         invalidate();
     }
 
@@ -419,8 +421,48 @@ final class FrameView extends View {
     /** 5.14: which bodies show: 0 the sun, 1 the moon, -1 both. */
     void setShowing(int which) {
         only = which;
-        invalidate();
+        fadeBodies();
     }
+
+    // 6.24 (owner: "when switching between moon and sun the app flicks, I want smooth animation"): each body fades in or
+    // out (its path, disc, ring and words together) instead of appearing at once.
+    private float sunFade = 1f, moonFade = 1f;
+    private android.animation.ValueAnimator fader;
+
+    private void snapFades() {
+        if (fader != null) fader.cancel();
+        sunFade = only != 1 ? 1f : 0f;
+        moonFade = only != 0 ? 1f : 0f;
+    }
+
+    private void fadeBodies() {
+        if (fader != null) fader.cancel();
+        final float s0 = sunFade, m0 = moonFade, s1 = only != 1 ? 1f : 0f, m1 = only != 0 ? 1f : 0f;
+        if (!Reveal.motion(getContext()) || getWidth() == 0 || !isShown()) { sunFade = s1; moonFade = m1; invalidate(); return; }
+        fader = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fader.setDuration(320);
+        fader.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+        fader.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            sunFade = s0 + (s1 - s0) * t;
+            moonFade = m0 + (m1 - m0) * t;
+            invalidate();
+        });
+        fader.start();
+    }
+
+    /** Draws what follows at this alpha (a layer only while a body fades). */
+    private int faded(Canvas c, float a) {
+        if (a >= 0.999f) return -1;
+        return c.saveLayerAlpha(null, Math.round(a * 255));
+    }
+
+    private static void unfade(Canvas c, int saved) { if (saved >= 0) c.restoreToCount(saved); }
+
+    /** What is being drawn now (while a body fades out it is still drawn). */
+    private boolean drawsSun() { return sunFade > 0.001f; }
+
+    private boolean drawsMoon() { return moonFade > 0.001f; }
 
     /** AR: the live camera shows behind, so the scene draws only what the camera cannot (the frame fills the view). */
     void setAr(boolean on) {
@@ -602,16 +644,16 @@ final class FrameView extends View {
         float yH = hz == null ? (pitch > 0 ? h + 1000 : -1000) : hz[1];
         if (!ar) drawStars(c);
         if (compose) drawImpossible(c, w, h);
-        if (showsMoon()) drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun());
-        if (showsSun()) drawPath(c, pSunAz, pSunAlt, SUN_INK, true);
+        if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun()); unfade(c, fl); }
+        if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true); unfade(c, fl); }
         if (!compose && !still && !free) drawLine(c, yH);
 
         float[] sun = at(sunAz, sunAlt), moon = at(moonAz, moonAlt);
         float least = (compose ? 7 : 5) * k;     // a speck at a wide lens: big enough to see and to grab
         float sunR = Math.max(least, (float) (Math.tan(Math.toRadians(0.265)) * pxPerUnit));
         float moonR = Math.max(least, (float) (Math.tan(Math.toRadians(0.26)) * pxPerUnit));
-        if (showsMoon() && moon != null && moonAlt > -2) drawMoon(c, moon[0], moon[1], moonR);
-        if (showsSun() && sun != null && sunAlt > -2) drawSun(c, sun[0], sun[1], sunR);
+        if (drawsMoon() && moon != null && moonAlt > -2) { int fl = faded(c, moonFade); drawMoon(c, moon[0], moon[1], moonR); unfade(c, fl); }
+        if (drawsSun() && sun != null && sunAlt > -2) { int fl = faded(c, sunFade); drawSun(c, sun[0], sun[1], sunR); unfade(c, fl); }
 
         if (!ar) {
             drawGround(c, w, h, yH, sun);
@@ -624,8 +666,8 @@ final class FrameView extends View {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
         }
 
-        if (showsSun() && sun != null && onLine(sunAz, sunAlt)) ring(c, sun[0], sun[1], sunR, SUN_INK);
-        if (showsMoon() && moon != null && onLine(moonAz, moonAlt)) ring(c, moon[0], moon[1], moonR, MOON_INK);
+        if (drawsSun() && sun != null && onLine(sunAz, sunAlt)) { int fl = faded(c, sunFade); ring(c, sun[0], sun[1], sunR, SUN_INK); unfade(c, fl); }
+        if (drawsMoon() && moon != null && onLine(moonAz, moonAlt)) { int fl = faded(c, moonFade); ring(c, moon[0], moon[1], moonR, MOON_INK); unfade(c, fl); }
         if (still) {
             // nothing to grab, nothing to read: the picture only
         } else if (compose) {
@@ -642,8 +684,10 @@ final class FrameView extends View {
                 if (!dragged) label(c, composeMoon ? "Drag the moon" : "Drag the sun", q[0], q[1] - r - 10 * k, 0xFFFFFFFF, 12);
             }
         } else {
-            if (showsSun()) tag(c, "Sun", sunAz, sunAlt, sun, sunR, SUN_INK, 0.19f);
-            if (showsMoon()) tag(c, "Moon", moonAz, moonAlt, moon, moonR, 0xFFD9DEF2, 0.31f);
+            // 6.24 (owner: the "moon is behind" pills covered the subject): fixed slots on the picture's side, under the
+            // compass, the sun's first and the moon's under it
+            if (drawsSun()) { int fl = faded(c, sunFade); tag(c, "Sun", sunAz, sunAlt, sun, sunR, SUN_INK, 0); unfade(c, fl); }
+            if (drawsMoon()) { int fl = faded(c, moonFade); tag(c, "Moon", moonAz, moonAlt, moon, moonR, 0xFFD9DEF2, drawsSun() ? 1 : 0); unfade(c, fl); }
         }
 
         if (!ar) drawOutside(c, w, h);
@@ -1168,18 +1212,15 @@ final class FrameView extends View {
         pill(c, "Lined up", x, ty, color, 0xFF1A1203);
     }
 
-    /** The name beside a body when it is small, or which way to turn when it is out of sight. */
-    private void tag(Canvas c, String name, double az, double alt, float[] q, float r, int color, float edgeY) {
-        // 4.16 (Ali: Both lit and nothing changed): a body out of the picture always says where it is
-        if (alt < -1) {
-            text.setTextSize(12 * sp);
-            String s = name + " is below the horizon";
-            float half = (text.measureText(s) + 20 * k) / 2;
-            pill(c, s, frame.right - 46 * k - half, frame.top + frame.height() * edgeY, 0xB30B1220, color);
-            return;
-        }
+    /**
+     * The name beside a body when it is small, or which way to turn when it is out of sight. 6.24 (owner: the pills "are
+     * in front and annoying covering the subject, they need to be on the side or in a fixed position"): a body out of the
+     * picture is a small chip hugging the picture's side, at a fixed slot just under the compass (slot 0 the sun, 1 the
+     * moon): an arrow and a few words, left when it is to the left, else right.
+     */
+    private void tag(Canvas c, String name, double az, double alt, float[] q, float r, int color, int slot) {
         boolean seen = q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight();
-        if (seen) {
+        if (alt >= -1 && seen) {
             if (onLine(az, alt)) return;                       // the ring already names it
             if (r < 12 * k) {
                 text.setTextSize(12 * sp);
@@ -1193,14 +1234,27 @@ final class FrameView extends View {
         }
         double off = FrameMath.diff(az, azCenter);
         double halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
-        String s = Math.abs(off) > 150 ? name + " is behind you"
-                : Math.abs(off) <= halfW && q != null ? name + (q[1] < frame.top ? " is higher up: tilt up" : " is lower: tilt down")
-                : name + " is " + Math.round(Math.abs(off)) + "° to the " + (off < 0 ? "left" : "right");
-        text.setTextSize(12 * sp);
-        float half = (text.measureText(s) + 20 * k) / 2;
-        // 4.25 (audit: "Moon is 124° to the right" covered the 6° label): clear of the heights along the right edge
-        pill(c, s, off < 0 ? frame.left + 10 * k + half : frame.right - 46 * k - half,
-                frame.top + frame.height() * edgeY, 0xB30B1220, color);
+        boolean left = false;
+        String s;
+        if (alt < -1) s = name + " down";
+        else if (Math.abs(off) > 150) s = name + " behind you";
+        else if (Math.abs(off) <= halfW && q != null) s = (q[1] < frame.top ? "\u2191 " : "\u2193 ") + name;
+        else {
+            left = off < 0;
+            s = left ? "\u2190 " + name + " " + Math.round(Math.abs(off)) + "\u00b0"
+                    : name + " " + Math.round(Math.abs(off)) + "\u00b0 \u2192";
+        }
+        text.setTextSize(11 * sp);
+        text.setTextAlign(Paint.Align.CENTER);
+        float w = text.measureText(s) + 16 * k, h = 20 * k;
+        float y = frame.top + 40 * k + slot * (h + 6 * k) + h / 2;
+        float x = left ? frame.left + 8 * k + w / 2 : frame.right - 46 * k - w / 2;   // clear of the heights on the right
+        tmp.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x990B1220);
+        c.drawRoundRect(tmp, h / 2, h / 2, paint);
+        text.setColor(color);
+        c.drawText(s, x, y + text.getTextSize() * 0.35f, text);
     }
 
     /** What is outside the picture is dimmed; bright corners mark the frame. */

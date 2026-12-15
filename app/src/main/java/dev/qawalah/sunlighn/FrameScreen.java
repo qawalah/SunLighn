@@ -338,6 +338,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         bandTime.setLetterSpacing(-0.02f);
         bandTime.setFontFeatureSettings("tnum");
         bandTime.setIncludeFontPadding(false);
+        bandTime.setMinWidth(timeWidth(c, bandTime));   // 6.24: the words beside it never move as the time runs
         band.addView(bandTime, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout right = new LinearLayout(c);
         right.setOrientation(LinearLayout.VERTICAL);
@@ -352,7 +353,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 t.setAutoSizeTextTypeUniformWithConfiguration(10, (int) t.getTextSize() / Math.max(1, (int) c.getResources()
                         .getDisplayMetrics().scaledDensity), 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             }
-            right.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            // 6.24 (owner: "when playing fast forward the viewfinder shakes"): each line keeps one height, so the band, and
+            // the picture under it, never change size as the words do
+            right.addView(t, new LinearLayout.LayoutParams(-1, t.getLineHeight() + Ui.dp(c, 1)));
         }
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
         rl.setMarginStart(Ui.dp(c, 14));
@@ -369,6 +372,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         nowRow.setGravity(Gravity.CENTER_VERTICAL);
         nowLine = Ui.text(c, "", 13, 500, TEXT);
         nowLine.setFontFeatureSettings("tnum");
+        steady(nowLine);
+        nowLine.setGravity(Gravity.CENTER);
         nowRow.addView(lineKey(c, false));          // 6.22: the last lined-up moment
         nowRow.addView(nowLine, new LinearLayout.LayoutParams(0, -2, 1f));
         nowRow.addView(lineKey(c, true));           // 6.22: the next lined-up moment
@@ -450,6 +455,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         headline.setLetterSpacing(-0.02f);
         headline.setFontFeatureSettings("tnum");
         headline.setIncludeFontPadding(false);
+        headline.setMinWidth(timeWidth(c, headline));   // 6.24: the words beside it never move as the time runs
         headline.setShadowLayer(Ui.dp(c, 6), 0, Ui.dp(c, 1), 0x66000000);
         status = Ui.text(c, "", 13, 600, body);
         status.setClickable(true);                     // the jump to the moment the body is on the line (was the shutter's)
@@ -460,6 +466,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         read = Ui.text(c, "", 12, 400, 0xFFD3D7DE);
         read.setFontFeatureSettings("tnum");
         for (TextView t : new TextView[]{headline, status, dayLine, read}) t.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), 0x80000000);
+        for (TextView t : new TextView[]{status, dayLine, read}) steady(t);
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(Ui.dp(c, 20), 0, Ui.dp(c, 20), Ui.dp(c, 8));
@@ -773,22 +780,50 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void paintBody() {
         boolean fm = focusMoon();
         body = fm ? 0xFFAE9FFF : 0xFFF7A33A;
-        if (band != null) {
-            int ink = fm ? INK_MOON : INK_SUN, ink2 = fm ? 0xD9FFFFFF : 0xFF3A2410;
-            band.setBackgroundColor(fm ? BAND_MOON : BAND_SUN);
-            band.setContentDescription(fm ? "Moon lined up" : "Sun lined up");
-            bandTime.setTextColor(ink);
-            bandLabel.setTextColor(ink);
-            bandNums.setTextColor(ink);
-            bandLight.setTextColor(ink2);
+        final int[] to = {fm ? BAND_MOON : BAND_SUN, fm ? INK_MOON : INK_SUN, fm ? 0xD9FFFFFF : 0xFF3A2410, body};
+        if (bodyFade != null) bodyFade.cancel();
+        // 6.24 (owner: switching sun and moon "flicks like it is redrawing, I want smooth animation"): the band's and
+        // Save's colours turn from the one body's to the other's
+        if (painted == null || !Reveal.motion(getContext()) || !isShown()) {
+            paintColours(to);
+        } else {
+            final int[] from = painted.clone();
+            final android.animation.ArgbEvaluator ev = new android.animation.ArgbEvaluator();
+            bodyFade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            bodyFade.setDuration(320);
+            bodyFade.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            bodyFade.addUpdateListener(an -> {
+                float t = (float) an.getAnimatedValue();
+                int[] now = new int[to.length];
+                for (int i = 0; i < to.length; i++) now[i] = (int) ev.evaluate(t, from[i], to[i]);
+                paintColours(now);
+            });
+            bodyFade.start();
         }
-        if (status != null) status.setTextColor(body);
-        if (saveKey != null) {
-            saveKey.setBackground(Ui.shape(getContext(), fm ? BAND_MOON : BAND_SUN, 0, 99, false));
-            saveKey.tint(fm ? INK_MOON : INK_SUN);
-        }
+        if (band != null) band.setContentDescription(fm ? "Moon lined up" : "Sun lined up");
         marksCenter = Long.MIN_VALUE;            // the ruler's Lined up pins are the other body's now
         update();
+    }
+
+    private android.animation.ValueAnimator bodyFade;
+    private int[] painted;                       // the band, its ink, its second ink and the body's colour, as shown
+
+    private void paintColours(int[] col) {
+        painted = col.clone();
+        if (band != null) {
+            band.setBackgroundColor(col[0]);
+            bandTime.setTextColor(col[1]);
+            bandLabel.setTextColor(col[1]);
+            bandNums.setTextColor(col[1]);
+            bandLight.setTextColor(col[2]);
+        }
+        if (status != null) status.setTextColor(col[3]);
+        if (saveKey != null) {
+            android.graphics.drawable.Drawable bg = saveKey.getBackground();
+            if (bg instanceof android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.GradientDrawable) bg).setColor(col[0]);
+            else saveKey.setBackground(Ui.shape(getContext(), col[0], 0, 99, false));
+            saveKey.tint(col[1]);
+        }
     }
 
     /**
@@ -935,8 +970,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
             nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
-                    + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")")
-                    + " · tap the time to go there");
+                    + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")"));
             lensLabel.setText(Math.round(focal) + " mm");
             lensKind.setText((focal < 30 ? "wide" : focal < 70 ? "normal" : "long") + " · " + Spots.phoneZoom(focal) + " phone");
             lensLabel.setContentDescription(Math.round(focal) + " millimetre lens, " + (portrait ? "portrait" : "landscape"));
@@ -961,14 +995,51 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         hint.setText("AR is on: turn and tilt the phone to look around. Double tap the sky to aim at the subject again.");
     }
 
-    /** 6.22: a key that jumps to the last (‹) or the next (›) lined-up moment; hidden in a view with no subject. */
+    /**
+     * 6.22: a key that jumps to the last or the next lined-up moment; hidden in a view with no subject. 6.24 (owner: "the
+     * buttons for next alignment time need to be clearer for their purpose"): a bordered key that says it, "‹ Last" or
+     * "Next ›" over "lined up", not a bare chevron.
+     */
     private View lineKey(Context c, boolean forward) {
-        Ui.IconButton k = new Ui.IconButton(c, p, forward ? Ui.Icon.CHEV_RIGHT : Ui.Icon.CHEV_LEFT,
-                forward ? "Next lined-up moment" : "Last lined-up moment").bare();
-        k.tint(TEXT);
+        LinearLayout k = new LinearLayout(c);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setGravity(Gravity.CENTER);
+        k.setMinimumHeight(Ui.dp(c, 44));
+        k.setPadding(Ui.dp(c, 10), Ui.dp(c, 3), Ui.dp(c, 10), Ui.dp(c, 3));
+        android.graphics.drawable.GradientDrawable g = Ui.shape(c, 0x1FFFFFFF, 0, 10, false);
+        g.setStroke(Math.max(1, Ui.dp(c, 1)), 0x59FFFFFF);
+        k.setBackground(g);
+        TextView top = Ui.text(c, forward ? "Next \u203a" : "\u2039 Last", 13, 700, TEXT);
+        TextView under = Ui.text(c, "lined up", 10.5f, 500, SOFT);
+        top.setGravity(Gravity.CENTER);
+        under.setGravity(Gravity.CENTER);
+        k.addView(top);
+        k.addView(under);
+        k.setClickable(true);
+        k.setFocusable(true);
+        k.setContentDescription(forward ? "Go to the next lined-up moment" : "Go to the last lined-up moment");
         k.setOnClickListener(v -> seekLined(forward));
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+        kl.setMarginStart(Ui.dp(c, forward ? 8 : 0));
+        kl.setMarginEnd(Ui.dp(c, forward ? 0 : 8));
+        k.setLayoutParams(kl);
         if (line.free) k.setVisibility(GONE);
         return k;
+    }
+
+    /** 6.24: one line, cut with "…" when long, so a line's height never changes while the time runs. */
+    private static void steady(TextView t) {
+        t.setMaxLines(1);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    }
+
+    /** 6.24: as wide as the widest time this phone writes ("12:58 PM" or "23:58"), so what is beside it stays put. */
+    private int timeWidth(Context c, TextView t) {
+        java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
+        cal.set(2026, 0, 1, 23, 58);
+        CharSequence wide = small(Fmt.time(c, cal.getTimeInMillis(), line.tz).replaceAll("\\d", "0"));
+        return (int) Math.ceil(android.text.Layout.getDesiredWidth(wide, t.getPaint())) + Ui.dp(c, 2);
     }
 
     /** "4:12 PM" with the PM small: the figures are the answer. */
@@ -1669,8 +1740,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         String cover = a == null || line.free ? "" : Buildings.coverWords(Buildings.cover(a, line.youLat, line.youLon, line.subLat, line.subLon,
                 line.height > 0 ? line.height : FrameMath.KIND_HEIGHTS[line.kind]));
-        houseRead.setText(cover.isEmpty() ? words : cover + "\n" + words);
-        houseRead.setVisibility(VISIBLE);
+        // 6.24 (owner: "reduce the amount of information in one screen"): only what needs you is said here (a building
+        // hiding the subject, or no buildings to count); the count of buildings is When's to say
+        String say = !cover.isEmpty() ? cover : state == Buildings.FAILED_ ? words : "";
+        if (!say.contentEquals(houseRead.getText())) houseRead.setText(say);
+        houseRead.setVisibility(say.isEmpty() ? GONE : VISIBLE);
     }
 
     private TextView dayText;
