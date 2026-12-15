@@ -332,7 +332,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Shape | Means | Where |
 |---|---|---|
 | Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
-| A round key on the map's side | Changes the map, not the answer | Map look (layers), Go to my location (6.17: on a point step it asks to place the pin there), 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns; 6.17: again, back to the way it was turned), Edit buildings (6.23: a pencil; the mode in which a tap sets a building's height or draws one) |
+| A round key on the map's side (outlined, 6.23.4; a second column when the map is short) | Changes the map, not the answer | Map look (layers), Go to my location (6.17: on a point step it asks to place the pin there), 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns; 6.17: again, back to the way it was turned), Edit buildings (6.23: a pencil; the mode in which a tap sets a building's height or draws one) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
 | A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me |
 | Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
@@ -860,6 +860,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.23.4 (2026-12-15)
+Owner, with the Shot planner's question over the 3D map (the Edit buildings key half under the sheet, the keys grey on grey
+buildings): "Some of the map buttons are covered by the map: change their location and give them an outline". Claude's calls
+(not yet confirmed):
+- **The map's side keys never go under the sheet** (`MapKeys`): they stand down the map's right edge as before; when the map
+  above the sheet is too short for all five, the rest start a second column to their left, from the top. Hidden only when not
+  one fits (was: all hidden under 150 dp of room, and with more room the last ones ran under the sheet).
+- **An outline and a shadow** (`Ui.IconButton.onMap`): each map key has a 1.5 dp ring in the ink (60%) and a small shadow, so
+  it stands off a map of its own colour.
 
 ## Decisions for 6.23.3 (2026-12-15)
 Owner, with a subject put between two towers whose heights were set (the viewfinder drawing one tower): "sometimes the

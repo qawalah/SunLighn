@@ -1144,6 +1144,18 @@ final class Ui {
             pressable(this);
         }
 
+        /**
+         * 6.23.4 (owner: map keys the colour of the map were lost on it): a key over the map has a firm outline in
+         * the ink and a small shadow, so it stands off a map of its own colour (the 3D map's grey buildings).
+         */
+        IconButton onMap() {
+            GradientDrawable g = shape(getContext(), p.panel, 0, p.pocketLike() ? 14 : 24, false);
+            g.setStroke(Math.max(2, dp(getContext(), 1.5f)), withAlpha(p.text, 150));
+            setBackground(g);
+            setElevation(dp(getContext(), 3));
+            return this;
+        }
+
         /** A smaller, borderless button for rows in a list (the icon stays 24dp). */
         IconButton small() {
             sizeDp = 48;                      // 5.1.6 (critique: 40 dp is under a finger's 48); no disc, so it looks the same

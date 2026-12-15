@@ -491,3 +491,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Check a driver fix with the exact failing steps before trusting it** (2026-12-14). 6.14 made a tap focus a field, but
   `type` still chose its field by `getCurrentFocus`, so two later runs again reported fields that "cannot be typed in"
   and lost two tasks to it. A three-command replay (tap the field, type, look) would have shown it. → DevStore
+
+- **A column of keys over a map must fit the room the map leaves, or wrap; and a key over a picture needs an edge of its own.**
+  (2026-12-15, SunWhere 6.23.4) The map's side keys grew to five; on a short map the fifth ran under the bottom sheet, and
+  their fill matched the 3D map's grey buildings, so they vanished. → DevStore

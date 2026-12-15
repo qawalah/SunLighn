@@ -68,7 +68,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private float dropT = 1f;                   // 0 = pin high above the point, 1 = on it
     private TextView credit;
     private int style;                          // index into styles
-    private LinearLayout topBar, sideKeys;
+    private LinearLayout topBar;
+    private MapKeys sideKeys;             // 6.23.4: wraps into a second column when the map is short
     private Ui.IconButton tiltKey;               // the 3D map's key (3.15)
     private Ui.IconButton northKey;              // north up (3.20): its needle points to north as the map turns
     private Ui.IconButton layersKey;
@@ -594,6 +595,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (sk.topMargin != keysTop) {
             sk.topMargin = keysTop;
             sideKeys.setLayoutParams(sk);
+            fitKeys(keysWant);
         }
         // 3.9: the credit and the scale sit at the foot of the map, above the sheet (they crowded the top, "messy").
         map.setScaleOffset(Ui.dp(this, 16), Ui.dp(this, 52));
@@ -1774,38 +1776,29 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         root.addView(topBar, tp);
 
         // Map keys down the right edge: the map look, and where I am.
-        sideKeys = new LinearLayout(this);
-        sideKeys.setOrientation(LinearLayout.VERTICAL);
-        layersKey = new Ui.IconButton(this, p, Ui.Icon.STACK, "Map look");
+        sideKeys = new MapKeys(this);
+        layersKey = new Ui.IconButton(this, p, Ui.Icon.STACK, "Map look").onMap();
         layersKey.setOnClickListener(v -> showMapLook());   // 3.8: style and colours, seen on the map as they change
         sideKeys.addView(layersKey);
-        Ui.IconButton locate = new Ui.IconButton(this, p, Ui.Icon.LOCATE, "Go to my location");
+        Ui.IconButton locate = new Ui.IconButton(this, p, Ui.Icon.LOCATE, "Go to my location").onMap();
         locate.setOnClickListener(v -> askLocation());   // 3.23 (phase 3): the reason first, then Android asks
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
-        ll.topMargin = Ui.dp(this, 8);
-        sideKeys.addView(locate, ll);
+        sideKeys.addView(locate);
         if (map.tilts()) {
             // 3.15 (owner: "tilt to see the map in 3D, as an option"): the key tilts the map and stands the buildings
             // up; again, it lies flat with north up. Two fingers do the same.
-            tiltKey = new Ui.IconButton(this, p, Ui.Icon.CUBE, "3D map");
+            tiltKey = new Ui.IconButton(this, p, Ui.Icon.CUBE, "3D map").onMap();
             tiltKey.setOnClickListener(v -> map.setTilted(!map.tilted()));
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-            tl.topMargin = Ui.dp(this, 8);
-            sideKeys.addView(tiltKey, tl);
+            sideKeys.addView(tiltKey);
             // 3.20 (owner: "add north button"): the needle shows where north is; a tap turns the map north up,
             // the tilt kept. Only where the map turns (the flat map is always north up).
-            northKey = new Ui.IconButton(this, p, Ui.Icon.NORTH, "North up");
+            northKey = new Ui.IconButton(this, p, Ui.Icon.NORTH, "North up").onMap();
             northKey.setOnClickListener(v -> map.northUp());
-            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
-            nl.topMargin = Ui.dp(this, 8);
-            sideKeys.addView(northKey, nl);
+            sideKeys.addView(northKey);
         }
         // 6.23 (owner: "a map editing feature"): set a mapped building's height, hide it, or draw one of your own
-        editKey = new Ui.IconButton(this, p, Ui.Icon.EDIT, "Edit buildings");
+        editKey = new Ui.IconButton(this, p, Ui.Icon.EDIT, "Edit buildings").onMap();
         editKey.setOnClickListener(v -> toggleEditing());
-        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, -2);
-        el.topMargin = Ui.dp(this, 8);
-        sideKeys.addView(editKey, el);
+        sideKeys.addView(editKey);
         pushMine();
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         sp.setMarginEnd(Ui.dp(this, 12));
@@ -2370,7 +2363,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     credit.setLayoutParams(cr);
                 }
             }
-            if (sideKeys != null) sideKeys.setVisibility(View.VISIBLE);
+            fitKeys(0);
             return;
         }
         int h = sheet.getLayoutParams() != null && sheet.getLayoutParams().height > 0 ? sheet.getLayoutParams().height : sheet.getHeight();
@@ -2385,6 +2378,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 credit.setLayoutParams(cr);
             }
         }
+        fitKeys(want);
         if (l.bottomMargin == want) return;
         l.bottomMargin = want;
         map.view().setLayoutParams(l);
@@ -2394,10 +2388,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             cr.bottomMargin = want + Ui.dp(this, 28);
             credit.setLayoutParams(cr);
         }
-        if (sideKeys != null) {
-            int room = root.getHeight() - want - ((FrameLayout.LayoutParams) sideKeys.getLayoutParams()).topMargin;
-            sideKeys.setVisibility(room > Ui.dp(this, 150) || root.getHeight() == 0 ? View.VISIBLE : View.INVISIBLE);
-        }
+    }
+
+    /**
+     * 6.23.4 (owner: keys under the sheet): the map's side keys take the map's room above the sheet (want: the
+     * sheet's share at the foot); what does not fit goes into a column on their left. Hidden only when not one fits.
+     */
+    private int keysWant;
+
+    private void fitKeys(int want) {
+        if (sideKeys == null) return;
+        keysWant = want;
+        int foot = want > 0 ? want : insetBottom;
+        int room = root.getHeight() - foot - Ui.dp(this, 12) - ((FrameLayout.LayoutParams) sideKeys.getLayoutParams()).topMargin;
+        if (root.getHeight() == 0) room = Integer.MAX_VALUE;
+        sideKeys.setRoom(room);
+        sideKeys.setVisibility(room >= Ui.dp(this, 52) ? View.VISIBLE : View.INVISIBLE);
     }
 
     /** With the sheet at rest, the line is fitted again into the map's room (the steps after the points). */
