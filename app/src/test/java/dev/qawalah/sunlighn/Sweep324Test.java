@@ -163,17 +163,17 @@ public class Sweep324Test {
         assertStep("Step 2 of 4");
         doubleTap(find("Next"));
         assertStep("Step 3 of 4");
-        waitFor("Stand here");
+        waitFor("Next");
         recreate();
         assertStep("Step 3 of 4");
         processDeath();
         assertStep("Step 3 of 4");
-        waitFor("Stand here");
+        waitFor("Next");
         doubleTap(byDescription("Change how you want the sun"));
         assertStep("Step 2 of 4");
         click(find("Next"));
-        waitFor("Stand here");
-        doubleTap(find("Stand here"));
+        waitFor("Next");
+        doubleTap(find("Next"));
         assertStep("Step 4 of 4");
         assertNull("one tap opens Your shot, not also the viewfinder", ofType(root(), FrameScreen.class));
         recreate();
@@ -196,11 +196,11 @@ public class Sweep324Test {
             idle();
             shot("find-" + where.replaceAll("[^A-Za-z0-9]", "_") + (moon == 1 ? "-moon" : "-sun"));
             String what = where + (moon == 1 ? " (moon)" : " (sun)");
-            boolean stand = findOrNull("Stand here") != null || findOrNull("Fly here") != null;
+            boolean stand = findOrNull("Next") != null;
             boolean never = findOrNull("Not in the coming year") != null;
             assertTrue(what + ": Where to stand offers no answer and no reason", stand || never);
             if (never) assertNotNull(what + ": never comes with what works", walk(root(), "on the horizon", true, false));
-            View key = findOrNull(drone ? "Fly here" : "Stand here");
+            View key = findOrNull("Next");
             if (key != null) {
                 click(key);
                 View warn = walk(root(), "That spot is ", true, false);
@@ -222,7 +222,7 @@ public class Sweep324Test {
 
     @Test public void findAcrossTheDateLine() throws Exception { findIn("Taveuni", new Double[]{-16.8010, -179.9990}, true); }
 
-    /** At sea, on foot: every spot is water. Stand here is dimmed, says why when tapped, and opens nothing. */
+    /** At sea, on foot: every spot is water. Next is dimmed, says why when tapped, and opens nothing. */
     @Test public void findAtSea() throws Exception {
         Ground.enabled = true;                   // this test gives the map's water itself
         Double[] sea = {54.5000, 3.0000};
@@ -232,7 +232,7 @@ public class Sweep324Test {
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 40000);
         waitUntil(() -> walk(root(), "on water", true, false) != null, 20000);
         shot("find-at-sea");
-        View stand = find("Stand here");
+        View stand = find("Next");
         assertNotNull("the head says the spot is on water", walk(root(), "on water", true, false));
         click(stand);
         assertStep("Step 3 of 4");

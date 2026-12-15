@@ -7126,6 +7126,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 + " · " + light + " · " + String.format(Locale.US, "%.1f°\u00A0up", s.alt);
     }
 
+    /** Take the picked spot (Your shot), then do what was pressed there; nothing when the spot was refused. */
+    private void spotThen(Runnable then) {
+        standAtSpot(false);
+        if (flow.tool == Flow.FIND && flow.step == Flow.SHOT) then.run();
+    }
+
     /** Stand at the picked spot: Your shot at its next day's moment (and the viewfinder at once, from the picture). */
     private void standAtSpot(boolean openFrame) {
         Spots.Run r = pickedRun();
@@ -7391,8 +7397,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(days, top(4));
             boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING || findCover != null);
             LinearLayout keys = new LinearLayout(this);
-            TextView stand = Ui.button(this, p, drone ? "Fly here" : "Stand here", true);
-            stand.setContentDescription((drone ? "Fly here" : "Stand here") + ": Your shot at " + Fmt.when(this, s.timeMs, tz));
+            // 6.23.2 (owner: "it says Stand here when I already defined where I stand"): the spot is picked, so the key
+            // goes on to Your shot, as every other step's Next
+            TextView stand = Ui.button(this, p, "Next", true);
+            stand.setContentDescription("Next: Your shot at " + Fmt.when(this, s.timeMs, tz) + ", from this spot");
             stand.setAlpha(bad ? 0.5f : 1f);              // dimmed, never disabled: the tap says why (3.23, B-07)
             stand.setOnClickListener(v -> standAtSpot(false));
             keys.addView(stand, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -7403,6 +7411,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             bl.setMarginStart(Ui.dp(this, 8));
             keys.addView(build, bl);
             sheet.head.addView(keys, top(12));
+            // 6.23.2 (owner: "Where to stand doesn't have closure actions"): Save, Remind me and Close here too, as on
+            // Your shot; Save and Remind me take this spot and keep it (Your shot then shows it saved)
+            LinearLayout ends = new LinearLayout(this);
+            LinearLayout save = Ui.namedKey(this, p, Ui.Icon.SAVED, "Save", false);
+            save.setContentDescription("Save this spot's shot");
+            save.setOnClickListener(v -> spotThen(() -> { if (savedShot() == null) saveShot(true); }));
+            boolean future = s.timeMs > System.currentTimeMillis();
+            LinearLayout remind = Ui.namedKey(this, p, Ui.Icon.BELL, "Remind me", false);
+            remind.setContentDescription("Remind me 30 minutes before, and save the shot");
+            remind.setAlpha(future ? 1f : 0.45f);
+            remind.setOnClickListener(v -> spotThen(() -> remind(shotMs, this::buildSheet)));
+            LinearLayout close = Ui.namedKey(this, p, Ui.Icon.CLOSE, "Close", false);
+            close.setContentDescription("Close: back to Home, nothing saved");
+            close.setOnClickListener(v -> closeTool());
+            for (View k : new View[]{save, remind, close}) ends.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
+            sheet.head.addView(ends, top(10));
             if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
             {
                 sheet.head.addView(note(Ui.Icon.WARNING, Buildings.coverWords(findCover) + " Pick other days or change the distance.")

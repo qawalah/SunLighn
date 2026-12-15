@@ -382,7 +382,7 @@ final class Tutorial extends FrameLayout {
                                 "Next 2 or 6 weeks, the coming year, one of your trips, or Pick the days…",
                                 "Drag the sun anywhere in the frame instead. The app works out where to stand for it."),
                 new Page("Where to stand", null, A_SPOTS,
-                        "A dot for every day you can get it. Pick one, then Stand here.",
+                        "A dot for every day you can get it. Pick one, then Next.",
                         Ui.Icon.LIST, "The days come by month.",
                         Ui.Icon.LAYERS, "Tap anywhere in the shaded area.",
                         Ui.Icon.WARNING, "Water and buildings are checked.")
