@@ -17,7 +17,11 @@
     hits: null, near: null, pick: -1, t: Date.now(), tz: null, tzName: '',
     view: 'plan', guide: null, place: null, searching: null, showAll: false,
     guides: [], showGuides: true, look: 'map', here: null,
+    all: null, height: 'low', dayActive: false, open: {},
   };
+  // how high the body may be when it lines up (the app's words: low up to 6°, medium to 20°, high above)
+  const HEIGHTS = { low: [-1, 6, 'Low'], mid: [6, 20, 'Medium'], high: [20, 91, 'High'], any: [-1, 91, 'Any'] };
+  const inBand = (h, k) => h.alt > HEIGHTS[k][0] && h.alt <= HEIGHTS[k][1];
   let job = null;
 
   // ---------- the map ----------
@@ -172,6 +176,28 @@
     barTimer = setTimeout(hideBar, ms || (keys && keys.length ? 10000 : 4500));
   }
   function hideBar() { $('#bar').hidden = true; }
+  // what a screen reader is told once the answer is worked out
+  let lastSaid = '';
+  function announce(text) { if (text === lastSaid) return; lastSaid = text; $('#announce').textContent = text; }
+
+  // a radio group moved by the arrow keys, one tab stop for the group
+  function radios(group) {
+    if (!group) return;
+    const parts = Array.from(group.querySelectorAll('[role="radio"]'));
+    parts.forEach(b => { b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1; });
+    if (!parts.some(b => b.tabIndex === 0) && parts[0]) parts[0].tabIndex = 0;
+    group.onkeydown = e => {
+      const i = parts.indexOf(document.activeElement); if (i < 0) return;
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const label = group.getAttribute('aria-label');
+      parts[(i + step + parts.length) % parts.length].click();     // may draw the sheet again
+      if (group.isConnected) radios(group);
+      const now = document.querySelector(`[role="radiogroup"][aria-label="${label}"] [aria-checked="true"]`);
+      if (now) now.focus();
+    };
+  }
 
   // ---------- points ----------
   function before() { return { sub: S.sub && S.sub.slice(), you: S.you && S.you.slice(), subName: S.subName }; }
@@ -240,7 +266,7 @@
   function lineBearing() { const b = A.bearing(S.you[0], S.you[1], S.sub[0], S.sub[1]); return S.mode === 0 ? b : A.norm360(b + 180); }
   function changed(fit) {
     if (job) job.cancel();
-    S.hits = null; S.near = null; S.showAll = false;
+    S.hits = null; S.all = null; S.near = null; S.showAll = false; S.open = {}; S.dayActive = false;
     drawPins(); drawLine(); saveHash();
     if (S.sub && S.you && A.distance(S.you[0], S.you[1], S.sub[0], S.sub[1]) > 3) {
       const brg = lineBearing(), moon = S.moon, start = Date.now() - 60000;
@@ -248,14 +274,29 @@
       const mine = job;
       job.promise.then(list => {
         if (!list || mine !== job) return;
-        S.hits = list;
+        S.all = list;
         if (!list.length) S.near = A.nearest(moon, S.you[0], S.you[1], brg, start, 370);
-        if (S.pick < 0 && list.length) { S.pick = 0; S.t = list[0].t; }
-        render(); drawLine(true); drawSky();
+        applyHeight();
+        render(); drawLine(true); drawSky(); tellAnswer();
       });
     }
     render(); drawSky();
     if (fit) refit(true);
+  }
+  // the times at the height chosen; the soonest of them is the answer
+  function applyHeight() {
+    if (!S.all) return;
+    S.hits = S.all.filter(h => inBand(h, S.height));
+    S.pick = S.hits.length ? 0 : -1; S.open = {}; S.showAll = false;
+    if (S.hits.length) S.t = S.hits[0].t;
+  }
+  function tellAnswer() {
+    if (!S.all) return;
+    const b = bodyName();
+    if (!S.all.length) { announce(`The ${b} never lines up here in the coming year.`); return; }
+    if (!S.hits.length) { announce(`The ${b} lines up here, but never ${HEIGHTS[S.height][2].toLowerCase()} in the coming year.`); return; }
+    const h = S.hits[0];
+    announce(`Soonest: ${dayWords(h.t)} at ${clock(h.t)}. ${side(h, S.moon)}, ${deg(h.alt)}. ${S.hits.length} times in the coming year.`);
   }
   function paintWorking() { const w = document.querySelector('.working i'); if (w) w.style.setProperty('--p', Math.round((S.progress || 0) * 100) + '%'); }
 
@@ -295,7 +336,7 @@
   function drawSky() {
     skyLayer.clearLayers();
     const at = S.you || S.here;
-    if (!at || S.view === 'guide') return;
+    if (!at || S.view === 'guide' || !S.dayActive) return;
     const size = map.getSize(), foot = wide() ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--map-foot')) || 0;
     const Rpx = Math.max(70, Math.min(size.x, size.y - foot) * 0.36);
     const mpp = 156543.03392 * Math.cos(at[0] * Math.PI / 180) / Math.pow(2, map.getZoom());
@@ -319,6 +360,7 @@
         icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="hour">${esc(clock(t))}</div>` }) }).addTo(skyLayer);
     }
     const p = A.pos(S.moon, S.t, at[0], at[1]);
+    if (S.hits && S.pick >= 0 && Math.abs(S.hits[S.pick].t - S.t) < 90000) return;   // the badge at the line's end is the body then
     const r = p[1] >= 0 ? R * (1 - p[1] / 90) : R;
     const ll = A.destination(at[0], at[1], p[0], r);
     L.polyline([at, ll], { color, weight: 1.5, opacity: .55, interactive: false }).addTo(skyLayer);
@@ -358,23 +400,23 @@
     }
     const d = A.distance(S.you[0], S.you[1], S.sub[0], S.sub[1]);
     const brg = lineBearing();
-    if (!S.hits) {
+    if (!S.all) {
       head.innerHTML = `<div class="answer"><div class="when">${S.moon ? 'Moon' : 'Sun'} · ${esc(A.compass(brg))} ${Math.round(brg)}°</div>
         <h1 class="title">Working out when the ${bodyName()} lines up…</h1>
         <div class="working"><i></i><span>Looking through the coming year</span></div></div>`;
       paintWorking();
-      body.innerHTML = keysRow() + dayPart();
+      body.innerHTML = choices() + keysRow() + dayPart();
       bindKeys(); bindDay();
       return;
     }
-    if (!S.hits.length) {
+    if (!S.all.length) {
       const n = S.near;
       const miss = n ? `The closest it comes is ${Math.abs(n.off).toFixed(1)}° ${n.off > 0 ? 'to the right' : 'to the left'} of your line, ${dayWords(n.t)} at ${clock(n.t)}.` : `It is not up while it faces that way.`;
       head.innerHTML = `<div class="answer never"><div class="when">${S.moon ? 'Moon' : 'Sun'} · ${esc(A.compass(brg))} ${Math.round(brg)}°</div>
         <h1 class="title">The ${bodyName()} never lines up here in the coming year.</h1>
         <p class="sub" style="padding-right:0">${esc(miss)}</p>
         ${n ? `<button type="button" class="primary" id="line-up">${icon('line')}Line it up</button>` : ''}</div>`;
-      body.innerHTML = `<p class="note">${icon('info')}<span>Line it up moves where you stand round the subject, the same ${dist(d)} away, to where the ${bodyName()} does line up.</span></p>` + keysRow() + dayPart();
+      body.innerHTML = `<p class="note">${icon('info')}<span>Line it up moves where you stand round the subject, the same ${dist(d)} away, to where the ${bodyName()} does line up.</span></p>` + choices(true) + keysRow() + dayPart();
       if (n) $('#line-up').onclick = () => {
         const b = before(), lb = A.norm360(n.az + Math.sign(n.off) * 0.5);
         const p = A.destination(S.sub[0], S.sub[1], S.mode === 0 ? A.norm360(lb + 180) : lb, d);
@@ -385,39 +427,78 @@
       bindKeys(); bindDay();
       return;
     }
+    if (!S.hits.length) {
+      // it lines up, only never at the height asked: say how low it does get, and offer the rest
+      const lowest = S.all.reduce((a, b) => b.alt < a.alt ? b : a), soonest = S.all[0];
+      const band = HEIGHTS[S.height][2].toLowerCase();
+      head.innerHTML = `<div class="answer never"><div class="when">${S.moon ? 'Moon' : 'Sun'} · ${esc(A.compass(brg))} ${Math.round(brg)}°</div>
+        <h1 class="title">It lines up here, but never ${esc(band)} in the coming year.</h1>
+        <p class="sub" style="padding-right:0">The lowest is ${deg(lowest.alt)}, ${esc(dayWords(lowest.t))} at ${esc(clock(lowest.t))}. The soonest is ${esc(dayWords(soonest.t).toLowerCase())} at ${esc(clock(soonest.t))}, ${deg(soonest.alt)}.</p>
+        <button type="button" class="primary" id="any-height">${icon('line')}Show every height</button></div>`;
+      body.innerHTML = choices() + keysRow() + dayPart();
+      $('#any-height').onclick = () => setHeight('any');
+      bindKeys(); bindDay();
+      return;
+    }
     const h = S.hits[Math.max(0, S.pick)];
     const soon = S.pick === 0 ? 'Soonest' : 'Lined up';
     const lit = S.moon ? ` · ${Math.round(h.lit * 100)}% lit` : '';
-    head.innerHTML = `<div class="answer"><div class="when">${soon} · ${esc(dayWords(h.t))}</div>
+    head.innerHTML = `<div class="answer"><div class="when">${soon} · ${esc(dayWords(h.t))}${countdown(h.t)}</div>
       <div class="timeline"><span class="time">${clockHtml(h.t)}</span><span class="side"><b>${esc(side(h, S.moon))}</b>${deg(h.alt)} · ${esc(A.compass(h.az))}${lit}</span></div></div>
-      <a class="primary" id="open-app" href="#">${icon('viewfinder')}Open in SunWhere</a>`;
-    body.innerHTML = `<p class="note">${icon('pin')}<span>Distance ${dist(d)} from your subject${S.subName ? ', ' + esc(S.subName) : ''}, facing ${esc(A.compass(A.bearing(S.you[0], S.you[1], S.sub[0], S.sub[1])))}.${S.tzName ? ` Times are ${esc(S.tzName)} time.` : ''}</span></p>`
+      <a class="primary" id="go-dir" href="${dirUrl()}" target="_blank" rel="noopener">${icon('directions')}Directions to the spot</a>`;
+    body.innerHTML = choices() + `<p class="note">${icon('pin')}<span>Distance ${dist(d)} from your subject${S.subName ? ', ' + esc(S.subName) : ''}, facing ${esc(A.compass(A.bearing(S.you[0], S.you[1], S.sub[0], S.sub[1])))}.${S.tzName ? ` Times are ${esc(S.tzName)} time.` : ''}</span></p>`
       + keysRow() + dayPart() + timesPart()
       + `<p class="note">${icon('hill')}<span>Worked out on level ground. The app counts the hills and the buildings in the way.</span></p>`;
-    $('#open-app').onclick = e => { e.preventDefault(); openInApp(h); };
     bindKeys(); bindDay(); bindTimes();
+  }
+
+  // "in 23 min" while the moment is under a day away
+  function countdown(t) {
+    const m = Math.round((t - Date.now()) / 60000);
+    if (m < 0 || m >= 1440) return '';
+    return m < 60 ? ` · in ${m} min` : ` · in ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+  }
+  const dirUrl = () => `https://www.google.com/maps/dir/?api=1&destination=${S.you[0].toFixed(6)},${S.you[1].toFixed(6)}&travelmode=walking`;
+
+  // the two choices that change the answer, together under it: which end of the line, and how high
+  function choices(noHeight) {
+    return `<div class="choices">
+      <div class="seg" role="radiogroup" aria-label="Which end of the line">
+        <button type="button" role="radio" data-m="0" aria-checked="${S.mode === 0}">Behind the subject</button>
+        <button type="button" role="radio" data-m="1" aria-checked="${S.mode === 1}">Behind you</button></div>
+      ${noHeight ? '' : `<div class="choice-name" id="h-name">${S.moon ? 'Moon' : 'Sun'} height<small>${esc(heightWords())}</small></div>
+      <div class="seg four" role="radiogroup" aria-label="${S.moon ? 'Moon' : 'Sun'} height">
+        ${Object.keys(HEIGHTS).map(k => `<button type="button" role="radio" data-h="${k}" aria-checked="${S.height === k}">${HEIGHTS[k][2]}</button>`).join('')}</div>`}</div>`;
+  }
+  function heightWords() {
+    return { low: 'up to 6° · sunset light', mid: '6° to 20°', high: 'above 20°', any: 'every time it lines up' }[S.height]
+      .replace('sunset', S.moon ? 'moonset' : 'sunset');
+  }
+  function setHeight(k) {
+    if (S.height === k) return;
+    S.height = k; saveHash(); applyHeight();
+    render(); drawLine(); drawSky(); tellAnswer();
   }
 
   function keysRow() {
     return `<div class="keys">
       <button type="button" class="namedkey" id="k-share"><span class="ring">${icon('share')}</span>Share</button>
-      <button type="button" class="namedkey" id="k-dir"><span class="ring">${icon('directions')}</span>Directions</button>
+      <button type="button" class="namedkey" id="k-app"><span class="ring">${icon('viewfinder')}</span>In the app</button>
       <button type="button" class="namedkey" id="k-swap"><span class="ring">${icon('swap')}</span>Swap</button>
-      <button type="button" class="namedkey" id="k-clear"><span class="ring">${icon('clear')}</span>Clear</button></div>
-      <div class="seg" role="radiogroup" aria-label="Which end of the line">
-        <button type="button" role="radio" data-m="0" aria-checked="${S.mode === 0}">Behind the subject</button>
-        <button type="button" role="radio" data-m="1" aria-checked="${S.mode === 1}">Behind you</button></div>`;
+      <button type="button" class="namedkey" id="k-clear"><span class="ring">${icon('clear')}</span>Clear</button></div>`;
   }
   function bindSeg() {
     body.querySelectorAll('.seg [data-m]').forEach(b => b.onclick = () => {
       if (S.mode === +b.dataset.m) return;
       S.mode = +b.dataset.m; S.pick = -1; changed(false);
     });
+    body.querySelectorAll('.seg [data-h]').forEach(b => b.onclick = () => setHeight(b.dataset.h));
+    body.querySelectorAll('[role="radiogroup"]').forEach(radios);
   }
   function bindKeys() {
     bindSeg();
     $('#k-share').onclick = share;
-    $('#k-dir').onclick = () => window.open(`https://www.google.com/maps/dir/?api=1&destination=${S.you[0].toFixed(6)},${S.you[1].toFixed(6)}&travelmode=walking`, '_blank', 'noopener');
+    $('#k-app').onclick = () => openInApp(S.hits && S.pick >= 0 ? S.hits[S.pick] : null);
     $('#k-swap').onclick = () => { const b = before(); const s = S.sub; S.sub = S.you; S.you = s; S.subName = ''; S.pick = -1; nameSub(); changed(false); say('You and the subject swapped places.', [['Undo', () => restore(b)]]); };
     $('#k-clear').onclick = () => { const b = before(); S.sub = null; S.you = null; S.subName = ''; S.pick = -1; changed(false); say('Cleared.', [['Undo', () => { restore(b); refit(true); }]]); };
   }
@@ -427,16 +508,17 @@
     const at = S.you;
     const p = A.pos(S.moon, S.t, at[0], at[1]), sunAlt = A.sun(S.t, at[0], at[1])[1];
     const off = S.sub ? A.angDiff(p[0], lineBearing()) : 0;
-    const lined = p[1] >= -1 && Math.abs(off) < 0.35 ? `Lined up` : p[1] < 0 ? `The ${bodyName()} is below the horizon` :
+    // as the search: down to 1° under the horizon is still sunset or sunrise
+    const lined = p[1] >= -1 && Math.abs(off) < 0.35 ? `Lined up` : p[1] < -1 ? `The ${bodyName()} is below the horizon` :
       `${Math.abs(off) < 10 ? Math.abs(off).toFixed(1) : Math.round(Math.abs(off))}° ${off > 0 ? 'right' : 'left'} of your line`;
     return `<div class="section"><h2>The day<small>${esc(A.light(sunAlt))}</small></h2>
       <div class="dayrow"><button type="button" class="icon-btn" id="d-prev" aria-label="The day before">${icon('left')}</button>
-        <span class="day">${esc(dayWords(S.t))}<input type="date" id="d-pick" aria-label="Pick a day" value="${isoDay(S.t)}"></span>
+        <span class="day"><button type="button" id="d-day" aria-label="${esc(dayWords(S.t))}: pick another day">${esc(dayWords(S.t))}</button><input type="date" id="d-pick" tabindex="-1" aria-hidden="true" value="${isoDay(S.t)}"></span>
         <button type="button" class="icon-btn" id="d-next" aria-label="The day after">${icon('right')}</button></div>
       <div class="strip" id="strip" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="${Math.round((S.t - dayStart(S.t)) / 60000)}" aria-valuetext="${esc(clock(S.t))}">
         <canvas id="strip-c" width="560" height="44"></canvas><div class="hours" id="strip-h"></div></div>
       <div class="readout"><span class="clock">${clockHtml(S.t)}</span>
-        <span class="what">${p[1] >= 0 ? deg(p[1]) : 'below the horizon'} · ${esc(A.compass(p[0]))} ${Math.round(p[0])}°${S.moon ? ` · ${Math.round(A.moonLit(S.t) * 100)}% lit` : ''}</span>
+        <span class="what">${p[1] >= -1 ? (p[1] < 0.5 ? 'on the horizon' : deg(p[1])) : 'below the horizon'} · ${esc(A.compass(p[0]))} ${Math.round(p[0])}°${S.moon ? ` · ${Math.round(A.moonLit(S.t) * 100)}% lit` : ''}</span>
         <button type="button" class="now-key" id="d-now">Now</button>
         <span class="lined">${esc(lined)}</span></div></div>`;
   }
@@ -445,6 +527,7 @@
     $('#d-prev').onclick = () => setTime(S.t - DAY);
     $('#d-next').onclick = () => setTime(S.t + DAY);
     $('#d-now').onclick = () => setTime(Date.now());
+    $('#d-day').onclick = () => { const i = $('#d-pick'); try { i.showPicker(); } catch (e) { i.focus(); } };
     $('#d-pick').onchange = e => {
       const v = e.target.value; if (!v) return;
       const [y, m, dd] = v.split('-').map(Number), into = S.t - dayStart(S.t);
@@ -490,7 +573,7 @@
     const hd = document.createElement('span'); hd.className = 'head'; hd.style.left = ((S.t - t0) / DAY * 100) + '%'; strip.appendChild(hd);
   }
   function setTime(t, live) {
-    S.t = t;
+    S.t = t; S.dayActive = true;
     if (S.hits) { const i = S.hits.findIndex(h => Math.abs(h.t - t) < 90000); S.pick = i; }
     drawSky(); drawLine();
     if (live) {
@@ -504,27 +587,66 @@
     const y = body.scrollTop; render(); body.scrollTop = y;
   }
 
+  // the year's times: days in a row on the same side of the day are one run, opened to its days; split by month,
+  // and by side (Sunset, then Sunrise) when both come
+  function runsOf(list) {
+    const runs = [];
+    list.forEach((h, i) => {
+      const r = runs[runs.length - 1], prev = r && list[r.to];
+      if (r && h.setting === prev.setting && h.t - prev.t < 1.6 * DAY && fmt(h.t, { month: 'numeric' }) === fmt(prev.t, { month: 'numeric' })) r.to = i;
+      else runs.push({ from: i, to: i, setting: h.setting });
+    });
+    return runs;
+  }
   function timesPart() {
-    const list = S.hits, max = S.showAll ? list.length : Math.min(list.length, 10);
-    let out = `<div class="section"><h2>Every lined-up time<small>${list.length} in the coming year</small></h2>`, month = '';
-    for (let i = 0; i < max; i++) {
-      const h = list[i], m = fmt(h.t, { month: 'long', year: 'numeric' });
-      if (m !== month) { out += `<div class="month">${esc(m)}</div>`; month = m; }
-      const tag = i === 0 ? '<span class="tag">Soonest</span>' : h.alt <= 8 && (!S.moon || h.lit >= 0.6) ? `<span class="tag">Low ${bodyName()}</span>` : '';
-      out += `<button type="button" class="hit" data-i="${i}" aria-current="${i === S.pick}">
-        <span class="d"><b>${esc(fmt(h.t, { day: 'numeric' }))}</b>${esc(fmt(h.t, { weekday: 'short' }))}</span>
-        <span class="t">${clockHtml(h.t)}</span>
-        <span class="w"><b>${esc(side(h, S.moon))}</b> · ${deg(h.alt)}${S.moon ? ` · ${Math.round(h.lit * 100)}%` : ''}<br>${tag}</span></button>`;
-    }
-    if (list.length > max) out += `<button type="button" class="more" id="t-more">Show all ${list.length} times</button>`;
+    const list = S.hits, runs = runsOf(list);
+    const sides = [...new Set(runs.map(r => r.setting))].sort((x, y) => (y ? 1 : 0) - (x ? 1 : 0));   // setting first
+    const max = S.showAll ? runs.length : Math.min(runs.length, 8);
+    let shown = 0;
+    let out = `<div class="section"><h2>Every lined-up time<small>${list.length} ${list.length === 1 ? 'day' : 'days'} in the coming year</small></h2>`;
+    sides.forEach(st => {
+      const mine = runs.filter(r => r.setting === st);
+      if (sides.length > 1 && shown < max) out += `<div class="sidehead">${esc(st ? (S.moon ? 'Moonset side' : 'Sunset side') : (S.moon ? 'Moonrise side' : 'Sunrise side'))}</div>`;
+      let month = '';
+      mine.forEach(r => {
+        if (shown >= max) return; shown++;
+        const h0 = list[r.from], h1 = list[r.to], n = r.to - r.from + 1;
+        const m = fmt(h0.t, { month: 'long', year: 'numeric' });
+        if (m !== month) { out += `<div class="month">${esc(m)}</div>`; month = m; }
+        if (n === 1) { out += dayRow(r.from); return; }
+        const open = !!S.open[r.from], picked = S.pick >= r.from && S.pick <= r.to;
+        const lo = Math.min(...list.slice(r.from, r.to + 1).map(h => h.alt)), hi = Math.max(...list.slice(r.from, r.to + 1).map(h => h.alt));
+        const t0 = clock(h0.t), t1 = clock(h1.t);
+        out += `<button type="button" class="hit run" data-run="${r.from}" aria-expanded="${open}" aria-current="${picked}">
+          <span class="d"><b>${esc(fmt(h0.t, { day: 'numeric' }))}–${esc(fmt(h1.t, { day: 'numeric' }))}</b>${n} days</span>
+          <span class="t">${clockHtml(h0.t)}</span>
+          <span class="w"><b>${esc(side(h0, S.moon))}</b>${t0 === t1 ? '' : ` · to ${esc(t1)}`}<br>${lo.toFixed(1) === hi.toFixed(1) ? deg(lo) : `${lo.toFixed(1)}° to ${deg(hi)}`}${S.moon ? ` · ${Math.round(h0.lit * 100)}% to ${Math.round(h1.lit * 100)}%` : ''}</span>
+          ${icon('right', 'chev')}</button>`;
+        if (open) { out += '<div class="rundays">'; for (let i = r.from; i <= r.to; i++) out += dayRow(i); out += '</div>'; }
+      });
+    });
+    if (runs.length > max) out += `<button type="button" class="more" id="t-more">Show all ${list.length} days</button>`;
     return out + '</div>';
   }
+  function dayRow(i) {
+    const h = S.hits[i];
+    return `<button type="button" class="hit" data-i="${i}" aria-current="${i === S.pick}">
+        <span class="d"><b>${esc(fmt(h.t, { day: 'numeric' }))}</b>${esc(fmt(h.t, { weekday: 'short' }))}</span>
+        <span class="t">${clockHtml(h.t)}</span>
+        <span class="w"><b>${esc(side(h, S.moon))}</b> · ${deg(h.alt)}${S.moon ? ` · ${Math.round(h.lit * 100)}% lit` : ''}</span></button>`;
+  }
   function bindTimes() {
-    body.querySelectorAll('.hit').forEach(b => b.onclick = () => {
-      const i = +b.dataset.i; S.pick = i; S.t = S.hits[i].t;
+    body.querySelectorAll('.hit[data-i]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; S.pick = i; S.t = S.hits[i].t; S.dayActive = false;
       render(); drawLine(); drawSky();
       body.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       if (!wide() && snap === 'full') setSnap('half');
+      announce(`${dayWords(S.t)} at ${clock(S.t)}.`);
+    });
+    body.querySelectorAll('.run').forEach(b => b.onclick = () => {
+      const k = +b.dataset.run; S.open[k] = !S.open[k];
+      const y = body.scrollTop; render(); body.scrollTop = y;
+      const again = body.querySelector(`.run[data-run="${k}"]`); if (again) again.focus();
     });
     const m = $('#t-more'); if (m) m.onclick = () => { S.showAll = true; const y = body.scrollTop; render(); body.scrollTop = y; };
   }
@@ -552,10 +674,11 @@
   async function openInApp(h) { location.href = '/s/#' + await code(h); }
   async function share() {
     const h = S.hits && S.pick >= 0 ? S.hits[S.pick] : null;
-    const url = location.origin + '/s/#' + await code(h);
+    saveHash();
+    const url = location.href;     // the map with both points: it works with or without the app
     const words = h ? `${side(h, S.moon)} ${dayWords(h.t).toLowerCase()} at ${clock(h.t)}${S.subName ? ', ' + S.subName : ''}` : 'A shot to plan';
     if (navigator.share) { try { await navigator.share({ title: 'SunWhere', text: words, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); say('Link copied. It opens the shot in SunWhere.'); }
+    try { await navigator.clipboard.writeText(url); say('Link copied. It opens this shot on the map.'); }
     catch (e) { say('Could not copy the link.'); }
   }
 
@@ -574,7 +697,7 @@
     if (!S.showGuides) return;
     S.guides.forEach(g => g.shots.forEach((s, i) => {
       const cls = `gpin ${s.moon ? 'moon' : 'sun'}${S.guide === g ? ' on' : S.guide ? ' dim' : ''}`;
-      const m = L.marker(s.sub, { title: `${g.title}: ${s.name}`, keyboard: true, riseOnHover: true,
+      const m = L.marker(s.sub, { title: `${g.title}: ${s.name}`, keyboard: false, riseOnHover: true,
         icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="${cls}"><i>${icon(s.moon ? 'moon' : 'sun')}</i></div>` }) });
       m.on('click', e => { L.DomEvent.stopPropagation(e); openGuide(g, i); });
       m.addTo(guideLayer);
@@ -655,11 +778,15 @@
       S.sub = s.sub.slice(); S.you = s.you.slice(); S.subName = s.subject || ''; S.pick = -1;
       if (s.t) S.t = s.t;
       zone(); changed(true);
+      if (!wide()) setSnap('half');
       if (s.t) {
         const wait = setInterval(() => {
-          if (!S.hits) return; clearInterval(wait);
-          const i = S.hits.findIndex(h => Math.abs(h.t - s.t) < 3 * 3600000);
-          if (i >= 0) { S.pick = i; S.t = S.hits[i].t; render(); drawLine(); drawSky(); }
+          if (!S.all) return; clearInterval(wait);
+          const hit = S.all.find(h => Math.abs(h.t - s.t) < 3 * 3600000);
+          if (!hit) return;
+          if (!inBand(hit, S.height)) { S.height = Object.keys(HEIGHTS).find(k => k !== 'any' && inBand(hit, k)) || 'any'; applyHeight(); saveHash(); }
+          const i = S.hits.indexOf(hit);
+          if (i >= 0) { S.pick = i; S.t = hit.t; render(); drawLine(); drawSky(); }
         }, 200);
       }
     });
@@ -752,6 +879,7 @@
   function setBodyUi() {
     document.body.dataset.body = bodyName();
     document.querySelectorAll('#bodyswitch [data-b]').forEach(b => b.setAttribute('aria-checked', String((b.dataset.b === 'moon') === S.moon)));
+    radios($('#bodyswitch'));
   }
   document.querySelectorAll('#bodyswitch [data-b]').forEach(b => b.onclick = () => {
     const moon = b.dataset.b === 'moon';
@@ -859,6 +987,7 @@
     if (S.you) p.push('y=' + S.you.map(v => v.toFixed(6)).join(','));
     if (S.moon) p.push('b=moon');
     if (S.mode) p.push('m=1');
+    if (S.height !== 'low') p.push('h=' + S.height);
     if (S.subName) p.push('n=' + encodeURIComponent(S.subName));
     history.replaceState(history.state, '', p.length ? '#' + p.join('&') : location.pathname);
   }
@@ -867,7 +996,15 @@
     const ll = v => { const a = (v || '').split(',').map(Number); return a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180 ? a : null; };
     S.sub = ll(h.get('s')); S.you = S.sub ? ll(h.get('y')) : null;
     S.moon = h.get('b') === 'moon'; S.mode = h.get('m') === '1' ? 1 : 0; S.subName = h.get('n') || '';
+    S.height = HEIGHTS[h.get('h')] ? h.get('h') : 'low';
   }
+
+  // the skip link lands on the answer, the sheet raised to show it
+  document.querySelector('.skip').addEventListener('click', e => {
+    e.preventDefault();
+    if (!wide() && snap === 'peek') setSnap('half');
+    sheet.focus();
+  });
 
   // ---------- start ----------
   readHash(); setBodyUi();

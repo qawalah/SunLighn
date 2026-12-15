@@ -2,40 +2,104 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ECEBE7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121722" media="(prefers-color-scheme: dark)">
 <title>A shot shared from SunWhere</title>
 <style>
-  :root { --bg:#eceae7; --ink:#1b1b1b; --muted:#5b5b5b; --accent:#d9650c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --ink:#f3f5fa; --muted:#a3adc2; --accent:#f59e0b; } }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
-  main { max-width:30rem; margin:0 auto; padding:3rem 16px; }
-  h1 { font-size:1.5rem; margin:0 0 .5rem; }
-  p { color:var(--muted); }
-  a.go { display:block; text-align:center; background:var(--accent); color:#111; font-weight:700;
-         padding:.9rem 1rem; border-radius:12px; text-decoration:none; margin:1.5rem 0 1rem; }
-  code { word-break:break-all; font-size:.8rem; }
+  @font-face { font-family: "Plex"; src: url("/map/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Plex"; src: url("/map/fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  :root { --paper: #ECEBE7; --panel: #F8F7F4; --rule: #D3D0C9; --ink: #1C1B19; --mute: #5E5B55;
+          --sun: #D9640A; --sun-text: #A84B05; --moon: #5747CC; --moon-text: #5747CC; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #121722; --panel: #1A2030; --rule: #2D3549; --ink: #ECEAE4; --mute: #9AA1AF;
+            --sun: #F5A524; --sun-text: #F5A524; --moon: #AE9FFF; --moon-text: #AE9FFF; }
+  }
+  body { --body: var(--sun); --body-text: var(--sun-text); --on-body: #1B1A18; }
+  body.moon { --body: var(--moon); --body-text: var(--moon-text); --on-body: #fff; }
+  @media (prefers-color-scheme: dark) { body.moon { --on-body: #14121F; } }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; min-height: 100vh; color: var(--ink); font: 400 16px/1.5 "Plex", system-ui, sans-serif; position: relative; overflow-x: hidden; }
+  .disc { position: absolute; top: 0; right: 0; width: 132px; height: 132px; overflow: hidden; pointer-events: none; }
+  .disc i { position: absolute; top: -132px; right: -132px; width: 264px; height: 264px; border-radius: 50%; background: var(--body); }
+  main { max-width: 30rem; margin: 0 auto; padding: calc(5.5rem + env(safe-area-inset-top, 0px)) 20px 3rem; position: relative; }
+  .kicker { font-size: 13.5px; font-weight: 600; color: var(--body-text); margin: 0; }
+  h1 { font-size: 28px; line-height: 1.2; font-weight: 600; margin: 6px 0 8px; padding-right: 72px; text-wrap: balance; }
+  p { color: var(--mute); margin: 0 0 12px; }
+  .keys { display: grid; gap: 10px; margin: 24px 0 20px; }
+  .keys a { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 16px;
+            border-radius: 12px; font-weight: 600; text-decoration: none; }
+  .keys a.primary { background: var(--body); color: var(--on-body); }
+  .keys a.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); }
+  .keys svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .rule { border: 0; border-top: 1px solid var(--rule); margin: 8px 0 16px; }
+  a { color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--body); outline-offset: 2px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
+<div class="disc" aria-hidden="true"><i></i></div>
 <main>
-  <h1>A shot shared from SunWhere</h1>
-  <p id="msg">Opening it in the app…</p>
-  <a class="go" id="open" href="#">Open in SunWhere</a>
-  <p>No app yet? SunWhere installs through <a href="https://github.com/qawalah/SunLighn/releases">its releases page</a>
-     (or Obtainium). Open this link again afterwards.</p>
+  <p class="kicker" id="kicker">A shot shared from SunWhere</p>
+  <h1 id="title">A shot shared from SunWhere</h1>
+  <p id="msg">Where to stand, and when the sun lines up.</p>
+  <div class="keys" id="keys">
+    <a class="primary" id="map" href="/map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>See it on the map</a>
+    <a class="secondary" id="open" href="#"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Open in SunWhere</a>
+  </div>
+  <hr class="rule">
+  <p>The map works in any browser. No app yet? SunWhere for Android is on
+     <a href="https://github.com/qawalah/SunLighn/releases">its releases page</a>; open this link again afterwards.</p>
 </main>
 <script>
+(function () {
   // The shot is in the part after the #, so it never goes to any server.
   var code = location.hash.replace(/^#(d=)?/, "");
   var link = "sunwhere://shot?d=" + code;
-  var a = document.getElementById("open");
+  var android = /Android/i.test(navigator.userAgent);
+  var mapKey = document.getElementById("map"), appKey = document.getElementById("open");
   if (!code) {
-    document.getElementById("msg").textContent = "This link holds no shot.";
-    a.style.display = "none";
-  } else {
-    a.href = link;
+    document.getElementById("title").textContent = "This link holds no shot.";
+    document.getElementById("msg").textContent = "Plan one on the map instead.";
+    appKey.hidden = true;
+    return;
+  }
+  appKey.href = link;
+  // on Android the app is the likely way in: first, and tried at once
+  if (android) {
+    mapKey.className = "secondary"; appKey.className = "primary";
+    mapKey.parentNode.insertBefore(appKey, mapKey);
     setTimeout(function () { location.href = link; }, 300);
   }
+  // read the shot (the app's code: deflated, base64url) to name it and to open it on the map
+  if (!window.DecompressionStream) return;
+  try {
+    var b64 = code.replace(/-/g, "+").replace(/_/g, "/");
+    var bin = atob(b64 + "===".slice((b64.length + 3) % 4));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text().then(function (text) {
+      var f = text.split("|");
+      if (f.length < 14 || f[0] !== "1") return;
+      var dec = function (s) { try { return decodeURIComponent((s || "").replace(/\+/g, " ")); } catch (e) { return ""; } };
+      var n = function (s) { var v = parseFloat(s); return isFinite(v) ? v : null; };
+      var you = [n(f[2]), n(f[3])], sub = [n(f[4]), n(f[5])];
+      if (you.concat(sub).some(function (v) { return v === null; })) return;
+      var moon = f[10] === "1", name = dec(f[1]), subject = dec(f[11]) || name;
+      if (moon) document.body.className = "moon";
+      document.getElementById("kicker").textContent = (moon ? "Moon" : "Sun") + " · shared from SunWhere";
+      if (subject) { document.getElementById("title").textContent = subject; document.title = subject + " · SunWhere"; }
+      document.getElementById("msg").textContent = "Where to stand, and when the " + (moon ? "moon" : "sun") + " lines up with it.";
+      var p = ["s=" + sub.join(","), "y=" + you.join(",")];
+      if (moon) p.push("b=moon");
+      if (f[6] === "1") p.push("m=1");
+      if (subject) p.push("n=" + encodeURIComponent(subject));
+      mapKey.href = "/map#" + p.join("&");
+    }).catch(function () { /* the plain page stays */ });
+  } catch (e) { /* the plain page stays */ }
+})();
 </script>
 </body>
 </html>

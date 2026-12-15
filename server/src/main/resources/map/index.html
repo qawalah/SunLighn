@@ -44,8 +44,10 @@
   </defs>
 </svg>
 
+<a class="skip" href="#sheet">Skip to the answer</a>
+<div class="sr-only" id="announce" aria-live="polite"></div>
 <div class="app" id="app">
-  <div class="map" id="map" role="application" aria-label="Map. Tap to place your subject, then where you will stand."></div>
+  <div class="map" id="map" role="application" aria-label="Map. Tap to place your subject, then where you will stand, or search for a place above."></div>
 
   <!-- the search, over the map in portrait, at the top of the panel when the screen is wide -->
   <form class="search" id="search" role="search" autocomplete="off">
@@ -70,7 +72,7 @@
 
   <div class="looks" id="looks" hidden role="dialog" aria-label="Map look"></div>
 
-  <section class="sheet" id="sheet" aria-label="Your shot">
+  <section class="sheet" id="sheet" aria-label="Your shot" tabindex="-1">
     <div class="grab" id="grab" role="button" tabindex="0" aria-label="Pull the sheet up or down"><span></span></div>
     <div class="disc" aria-hidden="true"><i class="d-sun"></i><i class="d-moon"></i></div>
     <div class="sheet-head" id="head"></div>

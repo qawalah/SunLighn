@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A page for people without the app never makes the app its only main action.** The web map's one filled key was
+  Open in SunWhere, which led every browser visitor to an install page; Directions (and a share link that opens the map)
+  serve them, the app is one key among the rest. (2026-12-15) → DevStore
+- **A "lined up" answer names the height it asked for.** Any line the sun crosses lines up every day at some height, so the
+  web map answered "1:44 PM, 31° up" and listed 370 such days; it now asks Low / Medium / High / Any (Low first) and folds
+  days in a row into one run. (2026-12-15)
 - **On a web page, an icon rule is scoped to the icons, never to every `svg`.** The web map's `svg { width: 24px }` also sized
   the map library's drawing layer, so the line, the day's path and every overlay vanished while the pins still showed.
   (2026-12-15) → DevStore

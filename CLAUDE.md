@@ -206,10 +206,16 @@ are never in one list. Saved and Settings are on Home.
 - `server/src/main/resources/map/` (2026-12-15, server 0.8) the **web map** at `/map`: a maps-app page for the browser in the
   Pocket-map look (the map is the page; a sheet rises from the foot when the phone is upright, a panel stands on the left on
   its side or on a computer). Tap your subject, then where you stand (or search, or paste coordinates); the answer (the soonest
-  lined-up time, every time in the year by month, the day's light with the time on it, the day's path round you on the map),
-  Sun / Moon, Behind the subject / Behind you, Line it up, Share, Directions, Swap, Clear, and **Open in SunWhere** (the shot as
-  the app's link). The shared guides are pins (`/api/map/guides`); a guide opens in the sheet with Plan it here and In the app.
-  `astro.js` is `Astro.java` ported (checked to give the same times). Level ground only (it says so). `MapTest`.
+  lined-up time at the **Sun height** chosen: Low (up to 6°, the default), Medium, High or Any, with "in 23 min" under a day
+  away; every such time by month, days in a row folded into one run that opens to its days, by side when both come; the day's
+  light with the time on it; the day's path round you drawn only while the day's controls are used), **Directions to the spot**
+  (the main key), Behind the subject / Behind you and Sun height under the answer, Line it up or Show every height, Share (the
+  map's own link), In the app, Swap, Clear. The shared guides are pins (`/api/map/guides`, out of the Tab order: the sheet lists
+  them); a guide opens in the sheet with Plan it here and In the app. A skip link, the answer read out (`#announce`), arrow keys
+  in the switches. `/s/` (`open.html`, the app's share links too) reads the shot and offers **See it on the map** (Open in
+  SunWhere first on Android). `astro.js` is `Astro.java` ported (checked to give the same times). Level ground only (it says
+  so). `MapTest`. Critique of 2026-12-15 (24/40) in `.impeccable/critique/`; its P2s (pills and off-token colours, one sun on
+  the map, Wikipedia in the search) are still open.
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
 - `Photos.java` + `ShareCard.java` (3.35) result photos (up to three a shot, cleaned of EXIF, scaled to 1600 px, kept in

@@ -258,6 +258,7 @@ a.secondary, a.primary { color: inherit; } a.primary { color: var(--on-body); } 
 .dayrow { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 .dayrow .day { font-weight: 600; font-size: 15px; border: 0; background: none; min-height: 48px; padding: 0 8px; border-radius: 10px; position: relative; }
 .dayrow .day input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.dayrow .day > button { border: 0; background: none; font: inherit; color: inherit; padding: 0; min-height: 48px; }
 .dayrow .icon-btn { color: var(--ink); }
 .strip { position: relative; height: 56px; margin-top: 4px; touch-action: none; cursor: ew-resize; }
 .strip canvas { position: absolute; left: 0; right: 0; top: 18px; width: 100%; height: 22px; border-radius: 6px; }
@@ -359,3 +360,26 @@ a.secondary, a.primary { color: inherit; } a.primary { color: var(--on-body); } 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* the two choices that change the answer, under it */
+.choices { margin-top: 4px; }
+.choices .seg:first-child { margin-top: 12px; }
+.choice-name { font-size: 13.5px; font-weight: 600; margin-top: 14px; display: flex; gap: 8px; align-items: baseline; }
+.choice-name small { font-size: 13px; font-weight: 400; color: var(--mute); }
+.choice-name + .seg { margin-top: 6px; }
+.seg.four button { font-size: 13.5px; padding: 0 4px; }
+
+/* runs of days: one row that opens to its days */
+.sidehead { font-size: 14px; font-weight: 600; color: var(--ink); padding: 18px 0 0; }
+.hit.run { position: relative; padding-right: 28px; }
+.hit.run .chev { position: absolute; right: 2px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--mute); transition: transform .2s var(--ease); }
+.hit.run[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.rundays { padding-left: 16px; border-left: 1px solid var(--rule); margin-left: 6px; }
+@media (hover: none) { .hit:hover { background: none; } }
+
+/* for the keyboard and screen readers */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: fixed; left: 12px; top: calc(10px + var(--safe-t)); z-index: 3000; background: var(--panel); color: var(--ink); font-weight: 600;
+  padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--rule); transform: translateY(-200%); text-decoration: none; }
+.skip:focus { transform: none; }
+.sheet:focus { outline: none; }
