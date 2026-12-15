@@ -106,3 +106,11 @@ guide's photos are served to its friends when the app sends its token.
 
 0.7 (app 5.26): a shot in `shots` may carry `"about"` (up to 400 characters: the AI planner's words for the picture),
 kept and given back with the guide.
+
+0.8 (2026-12-15): **the web map**. `GET /map` is a maps-app page for the browser (`src/main/resources/map/`: `index.html`,
+`map.css`, `map.js`, `astro.js` = the app's `Astro.java` in JavaScript, Leaflet 1.9.4 (BSD-2) and the IBM Plex fonts (OFL),
+all served from the image, nothing from a CDN). Tap a subject and where you stand (or search): it says every time the sun or
+the moon lines up in the coming year, the day's path round you, and opens the shot in the app (`/s/#code`, written as the
+app's `ShotLink`). `GET /api/map/guides` gives the public guides with each shot's place read from its code (`ShotCode`), at
+most 500, for the map's pins. The map's tiles (OpenStreetMap, OpenTopoMap, HOT), the search (Nominatim, Photon) and the time
+zone (Open-Meteo) are asked by the browser, never through the server. Redeploy for it.

@@ -61,6 +61,7 @@ final class Pages {
     String home(List<String[]> cities) {
         StringBuilder b = new StringBuilder();
         b.append("<h1>Where the sun will be, city by city</h1><p class=\"mute\">Guides shared by photographers: where to stand and when, for a skyline, a mosque, a bridge.</p>");
+        b.append("<p><a class=\"btn\" href=\"/map\">Open the map</a></p><p class=\"mute\">Plan a shot in your browser, and see every guide where it was taken.</p>");
         if (cities.isEmpty()) b.append("<p class=\"mute\">No guides yet. Share the first one from the app.</p>");
         else {
             b.append("<h2>Cities</h2>");

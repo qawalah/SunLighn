@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **On a web page, an icon rule is scoped to the icons, never to every `svg`.** The web map's `svg { width: 24px }` also sized
+  the map library's drawing layer, so the line, the day's path and every overlay vanished while the pins still showed.
+  (2026-12-15) → DevStore
 - **Before keying anything on an id from someone else's data, check on real data that the id names one thing.** OpenFreeMap's
   tiles pack a block of buildings into one feature under one id (a Khobar tile: hundreds of buildings, four ids), so editing a
   second building's height undid the first, and the 3D map hid the whole block. Match a building by its outline. (2026-12-14) → DevStore

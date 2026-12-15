@@ -111,6 +111,12 @@ public final class App {
         // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
         web.get("/s/", this::openPage);
         web.get("/s", this::openPage);
+        // The web map (server 0.8): plan a shot in the browser, with the published guides pinned on it.
+        web.get("/map", ctx -> mapFile(ctx, "index.html"));
+        web.get("/map/", ctx -> ctx.redirect("/map"));
+        web.get("/map/{file}", ctx -> mapFile(ctx, ctx.pathParam("file")));
+        web.get("/map/fonts/{file}", ctx -> mapFile(ctx, "fonts/" + ctx.pathParam("file")));
+        web.get("/api/map/guides", this::mapGuides);
         web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
         web.get("/c/{slug}", ctx -> {
             String slug = ctx.pathParam("slug");
@@ -555,6 +561,75 @@ public final class App {
             if (in == null) throw ApiError.notFound();
             ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
         }
+    }
+
+    private static final java.util.regex.Pattern MAP_FILE = java.util.regex.Pattern.compile("(fonts/)?[A-Za-z0-9-]+\\.(html|js|css|woff2|svg|png|txt)");
+
+    private void mapFile(Context ctx, String file) throws IOException {
+        if (!MAP_FILE.matcher(file).matches()) throw ApiError.notFound();
+        try (java.io.InputStream in = App.class.getResourceAsStream("/map/" + file)) {
+            if (in == null) throw ApiError.notFound();
+            String ext = file.substring(file.lastIndexOf('.') + 1);
+            String type = switch (ext) {
+                case "html" -> "text/html; charset=utf-8";
+                case "js" -> "text/javascript; charset=utf-8";
+                case "css" -> "text/css; charset=utf-8";
+                case "woff2" -> "font/woff2";
+                case "svg" -> "image/svg+xml";
+                case "png" -> "image/png";
+                default -> "text/plain; charset=utf-8";
+            };
+            boolean page = ext.equals("html");
+            ctx.contentType(type).header("Cache-Control", page ? "public, max-age=300" : ext.equals("woff2") ? "public, max-age=2592000" : "public, max-age=3600")
+                    .result(in.readAllBytes());
+        }
+    }
+
+    /** Every public guide's shots with a place, for the web map's pins: the shot's code read here (ShotCode). */
+    private void mapGuides(Context ctx) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Store.Guide g : store.listed(null, holdBefore(), 500)) {
+            List<Map<String, Object>> shots = new ArrayList<>();
+            try {
+                for (JsonNode s : json.readTree(g.shotsJson)) {
+                    ShotCode.Shot c = ShotCode.read(s.path("code").asText(""));
+                    if (c == null) continue;
+                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("name", s.path("name").asText("Shot"));
+                    m.put("code", s.path("code").asText());
+                    m.put("you", new double[]{c.youLat(), c.youLon()});
+                    m.put("sub", new double[]{c.subLat(), c.subLon()});
+                    m.put("t", c.timeMs());
+                    m.put("moon", c.moon());
+                    m.put("behindYou", c.mode() == 1);
+                    m.put("subject", c.subject());
+                    m.put("height", c.height());
+                    if (s.has("about")) m.put("about", s.path("about").asText());
+                    if (s.has("photo")) m.put("photo", s.path("photo").asInt());
+                    shots.add(m);
+                }
+            } catch (IOException e) {
+                continue;
+            }
+            if (shots.isEmpty()) continue;
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", g.id);
+            m.put("title", g.title);
+            m.put("city", g.city);
+            m.put("country", g.country);
+            m.put("month", g.month);
+            m.put("year", g.year);
+            m.put("summary", g.summary);
+            m.put("author", g.ownerName);
+            m.put("authorHandle", g.ownerHandle);
+            m.put("likes", store.likeCounts(g.id)[0]);
+            m.put("hasCard", Files.isRegularFile(media(g.id, "card.png")));
+            m.put("photos", photoCount(g.id));
+            m.put("url", cfg.publicUrl + "/g/" + g.id);
+            m.put("shots", shots);
+            out.add(m);
+        }
+        ctx.header("Cache-Control", "public, max-age=120").json(out);
     }
 
     private static void html(Context ctx, String page) {

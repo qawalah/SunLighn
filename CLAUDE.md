@@ -203,6 +203,13 @@ are never in one list. Saved and Settings are on Home.
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`); since 5.18
   the saved shots and trips ride along (`SavedSync.java`). Since 5.17
   Claude is asked through the server too when no key of your own is kept (`Covers.key`, `Covers.client`).
+- `server/src/main/resources/map/` (2026-12-15, server 0.8) the **web map** at `/map`: a maps-app page for the browser in the
+  Pocket-map look (the map is the page; a sheet rises from the foot when the phone is upright, a panel stands on the left on
+  its side or on a computer). Tap your subject, then where you stand (or search, or paste coordinates); the answer (the soonest
+  lined-up time, every time in the year by month, the day's light with the time on it, the day's path round you on the map),
+  Sun / Moon, Behind the subject / Behind you, Line it up, Share, Directions, Swap, Clear, and **Open in SunWhere** (the shot as
+  the app's link). The shared guides are pins (`/api/map/guides`); a guide opens in the sheet with Plan it here and In the app.
+  `astro.js` is `Astro.java` ported (checked to give the same times). Level ground only (it says so). `MapTest`.
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
 - `Photos.java` + `ShareCard.java` (3.35) result photos (up to three a shot, cleaned of EXIF, scaled to 1600 px, kept in
