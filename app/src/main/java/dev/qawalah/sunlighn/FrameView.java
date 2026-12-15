@@ -146,6 +146,7 @@ final class FrameView extends View {
     private double[][] hAz, hTop, hFoot;      // per building, per corner: bearing from you, top and foot heights (degrees)
     private double[] hNear;                   // per building: its nearest corner, metres
     private double[][] hE, hN;                // per building, per corner: metres east and north of you (shadows, 3.17)
+    private int[] hOwn;                       // 6.23.3: per building, its place among the subject's own (-1: none)
     private double[] hH;                      // per building: its height, metres
     private double[][] ownE, ownN;            // the subject's own building(s): corners, metres east and north of you
     private double[] ownH;                    // their mapped heights, metres
@@ -165,6 +166,7 @@ final class FrameView extends View {
         hNear = null;
         hE = hN = null;
         hH = null;
+        hOwn = null;
         ownE = ownN = null;
         ownH = null;
         ownGuess = null;
@@ -175,12 +177,15 @@ final class FrameView extends View {
             java.util.List<Double> near = new java.util.ArrayList<>();
             java.util.List<double[]> ee = new java.util.ArrayList<>(), nn = new java.util.ArrayList<>();
             java.util.List<Double> hh = new java.util.ArrayList<>();
+            java.util.List<Integer> ho = new java.util.ArrayList<>();
             java.util.List<double[]> oe = new java.util.ArrayList<>(), on = new java.util.ArrayList<>();
             java.util.List<Double> oh = new java.util.ArrayList<>();
             java.util.List<Boolean> og = new java.util.ArrayList<>();
             for (Buildings.B b : a.list) {
                 if (Buildings.inside(b, pe, pn)) continue;
-                if (Buildings.inside(b, se, sn) || Buildings.distanceTo(b, se, sn) < Buildings.SUBJECT_WITHIN) {
+                boolean holds = Buildings.inside(b, se, sn);
+                int ownAt = -1;
+                if (holds || Buildings.distanceTo(b, se, sn) < Buildings.SUBJECT_WITHIN) {
                     // the subject's own: drawn as the subject, in its real shape (owner, 2026-12-08: "show the subject
                     // itself", the Sphinx drawn as a block)
                     double[] ce = new double[b.e.length], cn = new double[b.e.length];
@@ -189,7 +194,11 @@ final class FrameView extends View {
                     on.add(cn);
                     oh.add(b.height);
                     og.add(b.guessed);
-                    continue;
+                    // 6.23.3 (owner: "the viewfinder doesn't show both towers"): a building only beside the pin (the
+                    // subject between two towers) is also kept as a building, drawn as one whenever it is not drawn as
+                    // the subject (its height not the subject's): it vanished before
+                    if (holds) continue;
+                    ownAt = oe.size() - 1;
                 }
                 int corners = b.e.length;
                 double[] z = new double[corners], t = new double[corners], f = new double[corners];
@@ -212,6 +221,7 @@ final class FrameView extends View {
                 ee.add(ce);
                 nn.add(cn);
                 hh.add(b.height);
+                ho.add(ownAt);
                 keep.add(keep.size());
             }
             if (!oe.isEmpty()) {
@@ -231,7 +241,9 @@ final class FrameView extends View {
             hE = new double[n][];
             hN = new double[n][];
             hH = new double[n];
+            hOwn = new int[n];
             for (int i = 0; i < n; i++) {
+                hOwn[i] = ho.get(order[i]);
                 hE[i] = ee.get(order[i]);
                 hN[i] = nn.get(order[i]);
                 hH[i] = hh.get(order[i]);
@@ -249,8 +261,10 @@ final class FrameView extends View {
         if (hAz == null || ar || compose) return;
         double half = Math.toDegrees(Math.atan(getWidth() / 2f / pxPerUnit)) + 4;
         int sky = horizonColor();
+        boolean[] own = ownShown();
         for (int b = 0; b < hAz.length; b++) {
             if (far != (hNear[b] > subjectDist)) continue;
+            if (drawnAsSubject(own, b)) continue;
             double[] az = hAz[b], top = hTop[b], foot = hFoot[b];
             int corners = az.length;
             boolean left = true, right = true;
@@ -315,7 +329,9 @@ final class FrameView extends View {
         sPath.reset();
         sPath.setFillType(Path.FillType.WINDING);
         if (hE != null) {
+            boolean[] shown = ownShown();
             for (int b = 0; b < hE.length; b++) {
+                if (drawnAsSubject(shown, b)) continue;
                 double[] v = Shadows.vector(az, alt, hH[b]);
                 if (v == null) continue;
                 double[][] hull = Shadows.hull(hE[b], hN[b], v[0], v[1]);
@@ -915,6 +931,16 @@ final class FrameView extends View {
             use[b] = any = true;
         }
         return any ? use : null;
+    }
+
+    /** The own buildings the subject is drawn by now (as drawSubject decides), or null. */
+    private boolean[] ownShown() {
+        return drawingExtra || hideSubject ? null : ownToDraw();
+    }
+
+    /** 6.23.3: building {@code b} of the drawn list stands beside the pin and is drawn as the subject: not again. */
+    private boolean drawnAsSubject(boolean[] own, int b) {
+        return own != null && hOwn != null && hOwn[b] >= 0 && hOwn[b] < own.length && own[hOwn[b]];
     }
 
     /** The subject's own building(s) as one silhouette in {@code path}, at the subject's height, on its ground. */

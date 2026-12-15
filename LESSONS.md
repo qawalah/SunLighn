@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A thing set aside from one list for another must be drawn by the other, or put back.** The viewfinder took every building
+  within 15 m of the subject's pin out of the buildings to draw it as the subject, then drew it as the subject only when its
+  height matched: a tower beside the pin, its height set by the owner, was drawn by neither and vanished. (2026-12-15) → DevStore
 - **Before keying anything on an id from someone else's data, check on real data that the id names one thing.** OpenFreeMap's
   tiles pack a block of buildings into one feature under one id (a Khobar tile: hundreds of buildings, four ids), so editing a
   second building's height undid the first, and the 3D map hid the whole block. Match a building by its outline. (2026-12-14) → DevStore

@@ -861,6 +861,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.23.3 (2026-12-15)
+Owner, with a subject put between two towers whose heights were set (the viewfinder drawing one tower): "sometimes the
+viewfinder doesn't show both towers". Claude's calls (not yet confirmed):
+- **Why**: a building within 15 m of the subject's pin was taken out of the buildings to draw it as the subject in its own
+  shape (5.23), which happens only when its height is near the subject's; a tower beside the pin, much taller, was drawn by
+  neither. "Sometimes": only when the pin landed within 15 m of one of the two.
+- **A building beside the pin stays a building** (`FrameView.hOwn`, `drawnAsSubject`): it is drawn (and casts its shadow) as a
+  building unless it is drawn as the subject. A building holding the pin is the subject's, as before.
+
 ## Decisions for 6.23.2 (2026-12-15)
 Owner, with Where to stand (a moon spot picked, "Stand here" and Build the shot under it): "Where I stand doesn't have closure
 actions, and the bottom says Stand here when I already defined where I stand". Claude's calls (not yet confirmed):
