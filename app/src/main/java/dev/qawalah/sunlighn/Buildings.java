@@ -60,11 +60,14 @@ final class Buildings {
         final double[] e, n;
         final double height;
         final boolean guessed;
-        B(double[] e, double[] n, double height, boolean guessed) {
+        final long id;           // 6.23: the tile's id (0: none, or one of your own)
+        B(double[] e, double[] n, double height, boolean guessed) { this(e, n, height, guessed, 0); }
+        B(double[] e, double[] n, double height, boolean guessed, long id) {
             this.e = e;
             this.n = n;
             this.height = height;
             this.guessed = guessed;
+            this.id = id;
         }
     }
 
@@ -138,7 +141,7 @@ final class Buildings {
     static final class Cover {
         final double dist, height, hides;     // metres: to the building, its height, the subject's height hidden from its foot up
         final boolean guessed, whole;         // its height is a guess; the whole subject is hidden
-        double share = Double.NaN;            // 6.18: the part of the subject hidden, 0 to 1 (NaN: its height not known)
+        double share = Double.NaN;            // 6.25: the part of the subject hidden, 0 to 1 (NaN: its height not known)
         Cover(double dist, double height, double hides, boolean guessed, boolean whole) {
             this.dist = dist;
             this.height = height;
@@ -277,7 +280,7 @@ final class Buildings {
     static String coverWords(Cover c) {
         if (c == null) return "";
         String tall = (c.guessed ? "about " : "") + Fmt.height(c.height);
-        // 6.18 (review C2: "116 m tall hides the lower 118 m" read as a mistake): a near building hides more of a far
+        // 6.25 (review C2: "116 m tall hides the lower 118 m" read as a mistake): a near building hides more of a far
         // subject than its own height, so the part hidden is said as a share of the subject, from here
         String part = c.whole ? "the subject from here"
                 : !Double.isNaN(c.share) ? "the lower " + share(c.share) + " of the subject from here"
@@ -347,7 +350,46 @@ final class Buildings {
         } catch (Exception e) {
             return null;
         }
-        return pick(raws, lat, lon, margin);
+        // 6.23: the owner's edits: a hidden building is not there, a changed one has its new height
+        List<Raw> seen = new ArrayList<>();
+        if (raws != null) for (Raw r : raws) {
+            Raw e = UserBuildings.apply(r);
+            if (e != null) seen.add(e);
+        }
+        return pick(seen, lat, lon, margin);
+    }
+
+    /** 6.23: the mapped building at a point as the map has it, without the owner's edits (to edit it). */
+    static Raw mappedAt(Context c, double lat, double lon, double margin) {
+        if (!enabled) return null;
+        try {
+            return pick(tile(c.getApplicationContext(), tileX(lon), tileY(lat)), lat, lon, margin);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 6.23.1: the map's buildings round these places (each one's tile and the eight round it), read now: never on the main
+     * thread. The 3D map stands them up itself where they were edited, since a tile's feature holds many buildings.
+     */
+    static List<Raw> tilesRound(Context c, List<double[]> places) {
+        List<Raw> out = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        if (!enabled) return out;
+        for (double[] p : places) {
+            int x0 = tileX(p[1]), y0 = tileY(p[0]);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) {
+                if (!seen.add((long) (x0 + dx) << 32 | (y0 + dy) & 0xffffffffL)) continue;
+                try {
+                    List<Raw> r = tile(c.getApplicationContext(), x0 + dx, y0 + dy);
+                    if (r != null) out.addAll(r);
+                } catch (Exception ignored) {
+                    // that tile is left as the map has it
+                }
+            }
+        }
+        return out;
     }
 
     /** The building of the list whose outline holds the point, else the nearest within {@code margin} m; or null. */
@@ -363,7 +405,7 @@ final class Buildings {
                 e[i] = (r.lon[i] - lon) * mLon;
                 n[i] = (r.lat[i] - lat) * mLat;
             }
-            B b = new B(e, n, r.height, r.guessed);
+            B b = new B(e, n, r.height, r.guessed, r.id);
             double d = inside(b, 0, 0) ? 0 : distanceTo(b, 0, 0);
             if (d < bestD || (d == 0 && best != null && bestD == 0 && r.height > best.height)) {
                 best = r;
@@ -405,11 +447,14 @@ final class Buildings {
         final double[] lat, lon;
         final double height;
         final boolean guessed;
-        Raw(double[] lat, double[] lon, double height, boolean guessed) {
+        final long id;           // 6.23: the feature's id in the tile (0 when it has none)
+        Raw(double[] lat, double[] lon, double height, boolean guessed) { this(lat, lon, height, guessed, 0); }
+        Raw(double[] lat, double[] lon, double height, boolean guessed, long id) {
             this.lat = lat;
             this.lon = lon;
             this.height = height;
             this.guessed = guessed;
+            this.id = id;
         }
     }
 
@@ -465,10 +510,12 @@ final class Buildings {
             Pb f = new Pb(layer.b, fr[0], fr[1]);
             double rh = Double.NaN, rm = Double.NaN;
             int type = 0;
+            long id = 0;
             List<int[]> rings = null;
             while (f.more()) {
                 int key = f.tag(), field = key >>> 3, wire = key & 7;
-                if (field == 2 && wire == 2) {
+                if (field == 1 && wire == 0) id = f.varint();
+                else if (field == 2 && wire == 2) {
                     Pb tags = f.sub();
                     while (tags.more()) {
                         int k = (int) tags.varint(), v = (int) tags.varint();
@@ -491,7 +538,7 @@ final class Buildings {
                     lo[i] = px * 360 - 180;
                     la[i] = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * py))));
                 }
-                out.add(new Raw(la, lo, h[0], h[1] != 0));
+                out.add(new Raw(la, lo, h[0], h[1] != 0, id));
             }
         }
     }
@@ -648,7 +695,7 @@ final class Buildings {
             double along = ce * de + cn * dn, side = Math.abs(ce * dn - cn * de);
             boolean round = least <= AROUND + 100;
             boolean corridor = along > 0 && side <= WIDTH * 1.5 && (along <= NEAR || (along <= FAR && r.height >= 40));
-            if (round || corridor) list.add(new B(e, n, r.height, r.guessed));
+            if (round || corridor) list.add(new B(e, n, r.height, r.guessed, r.id));
         }
         return a;
     }

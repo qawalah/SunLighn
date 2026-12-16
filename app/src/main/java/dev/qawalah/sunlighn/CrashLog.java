@@ -102,7 +102,7 @@ final class CrashLog {
                 .setMessage(shown)
                 .setPositiveButton("Share", (d, w) -> {
                     try {
-                        c.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        c.startActivity(Ui.chooser(c, new Intent(Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, text), "Share the crash"));
                     } catch (Exception ignored) {
                     }

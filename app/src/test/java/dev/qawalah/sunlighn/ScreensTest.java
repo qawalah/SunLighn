@@ -3204,7 +3204,7 @@ public class ScreensTest {
 
     /**
      * 6.9 (owner: "a proper fresh install startup process"): a fresh install opens on Welcome (animated, Make an account,
-     * I have an account, Skip for now), Back from a step comes to Welcome, Skip (6.18) saves the phone as the gear and lands
+     * I have an account, Skip for now), Back from a step comes to Welcome, Skip (6.25) saves the phone as the gear and lands
      * on Home with How it works once. Nothing of it shows again.
      */
     @Test public void firstStartWelcomesThenGearThenGuide() throws Exception {
@@ -3229,7 +3229,7 @@ public class ScreensTest {
         assertNotNull(find("Forgot password"));
         act.onBackPressed();
         idle();
-        // 6.18 (review W6: "skip didn't skip"): Skip for now goes straight Home, the phone kept as the gear
+        // 6.25 (review W6: "skip didn't skip"): Skip for now goes straight Home, the phone kept as the gear
         click(find("Skip for now"));
         idle();
         assertNull(act.welcomeForTest());

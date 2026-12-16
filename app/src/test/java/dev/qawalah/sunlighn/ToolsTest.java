@@ -245,7 +245,7 @@ public class ToolsTest {
         idle();
         click(find("Next"));
         assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
-        waitFor("Stand here");
+        waitFor("Next");
         shot("44-find-spots");
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
@@ -268,8 +268,8 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
         idle();
         click(find("Next"));
-        waitFor("Fly here");
-        click(find("Fly here"));
+        waitFor("Next");
+        click(find("Next"));
         assertEquals("Step 5 of 5 · Your shot", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Open the viewfinder"));
         assertNotNull("the other tool", byDescription("Compose it yourself: another tool, with this subject"));
@@ -293,7 +293,7 @@ public class ToolsTest {
         waitFor("Not in the coming year");
         shot("47-find-never");
         click(find("Put the sun on the horizon"));
-        waitFor("Stand here");
+        waitFor("Next");
     }
 
     /**
@@ -522,7 +522,7 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_find", false));
     }
 
-    /** 6.18 (review B4): Now with no place asks in its sheet, above the tabs, and no bar says it again over it. */
+    /** 6.25 (review B4): Now with no place asks in its sheet, above the tabs, and no bar says it again over it. */
     @Test public void nowAsksWhereAboveTheTabs() throws Exception {
         open(prefs());
         click(byDescription("Now, the light where you are"));
@@ -641,7 +641,7 @@ public class ToolsTest {
             assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
             assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
             shot("45-describe-full-moon");
-            click(find("Stand here"));
+            click(find("Next"));
             View see = findOrNull("Open the viewfinder");
             if (see != null) {
                 click(see);

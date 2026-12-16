@@ -320,7 +320,7 @@ final class ShareCard {
                 .putExtra(Intent.EXTRA_TEXT, words).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.setClipData(ClipData.newRawUri(f.getName(), u));
         try {
-            a.startActivity(Intent.createChooser(send, "Share this card"));
+            a.startActivity(Ui.chooser(a, send, "Share this card"));
             return true;
         } catch (android.content.ActivityNotFoundException e) {
             return false;

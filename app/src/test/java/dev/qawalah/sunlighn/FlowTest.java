@@ -102,7 +102,7 @@ public class FlowTest {
         assertEquals("2 of 3 · Build it", f.bar());
     }
 
-    /** 6.18 (review W1): a branch counts on from the Shot planner's question, through every branch. */
+    /** 6.25 (review W1): a branch counts on from the Shot planner's question, through every branch. */
     @Test public void branchesCountOnFromTheQuestion() {
         Flow f = new Flow();
         f.start(Flow.ONE);

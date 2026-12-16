@@ -1215,7 +1215,7 @@ final class PlannerScreen extends FrameLayout {
                     }
                     TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
                     r.tz = tz == null ? TimeZone.getDefault() : tz;
-                    // 6.18 (review B13: "Its time zone: Etc/UTC"): the zone said by its place, and a failed look-up said
+                    // 6.25 (review B13: "Its time zone: Etc/UTC"): the zone said by its place, and a failed look-up said
                     String zw = tz == null ? "Its time zone could not be looked up: this phone's time is used."
                             : "Times are " + r.city + " time.";
                     main.post(() -> { if (gen == generation) detail(zw); });

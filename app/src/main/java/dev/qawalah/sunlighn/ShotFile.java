@@ -94,7 +94,7 @@ final class ShotFile {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.setClipData(ClipData.newRawUri(f.getName(), u));
         try {
-            a.startActivity(Intent.createChooser(send, shots.size() == 1 ? "Send this shot as a file" : "Send the shots as a file"));
+            a.startActivity(Ui.chooser(a, send, shots.size() == 1 ? "Send this shot as a file" : "Send the shots as a file"));
             return true;
         } catch (android.content.ActivityNotFoundException e) {
             return false;

@@ -33,7 +33,7 @@ final class Flow {
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
             "Shot planner", "Describe it", "The days"};   // 6.10: the question is the sheet's own heading; the bar names the path
-    // 6.18 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
+    // 6.25 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
     // Continue and in the guides): each path is called by the answer that opens it on the Shot planner's question
     private static final String[] TOOLS = {"Home", "A street", "", "Compose it yourself", "A subject", "Now", "Trip planner",
             "Shot planner", "Where I'll stand", "Describe it"};
@@ -125,7 +125,7 @@ final class Flow {
     }
 
     /**
-     * 6.18 (review W1: "1 of 3 · Describe it", then "3 of 4 · Where to stand"): a branch counts on from the steps taken
+     * 6.25 (review W1: "1 of 3 · Describe it", then "3 of 4 · Where to stand"): a branch counts on from the steps taken
      * before it, so the Shot planner's question is step 1 and the count runs on through every branch.
      */
     private int before() {

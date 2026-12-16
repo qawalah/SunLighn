@@ -117,9 +117,9 @@ final class Tour extends FrameLayout {
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SUBJECT, () -> h.step() == Flow.SUN, "Next"));
                 s.add(new Step("Tap the picture you want: the " + b + " on top, a silhouette… Then tap Next.",
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SUN, () -> h.step() == Flow.SPOTS, "Next"));
-                s.add(new Step("The shaded area is everywhere you could stand. Pick a day in the list or a dot, then tap Stand here.",
+                s.add(new Step("The shaded area is everywhere you could stand. Pick a day in the list or a dot, then tap Next.",
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SPOTS, () -> h.step() == Flow.SHOT,
-                        "Stand here", "Fly here"));
+                        "Next"));
                 s.add(new Step("This is your shot: when, and where to stand. Tap Save to keep it.",
                         () -> h.step() == Flow.SHOT && !h.frameOpen() && h.saves() == base, () -> h.saves() > base, "Save"));
                 s.add(new Step("Now see the photo it makes: tap Open the viewfinder.",

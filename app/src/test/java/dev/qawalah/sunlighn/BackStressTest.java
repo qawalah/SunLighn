@@ -470,11 +470,11 @@ public class BackStressTest {
         assertBackLeaves("find change your mind");
     }
 
-    /** Stand here → Your shot → Back: Where to stand with its pick; Stand here again; Close: Home; Continue works. */
+    /** Next → Your shot → Back: Where to stand with its pick; Next again; Close: Home; Continue works. */
     @Test public void findStandHereBackAndForth() throws Exception {
         launch(null, null, null);
         findToSpots();
-        clickWhenReady("Stand here");
+        clickWhenReady("Next");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         closeDialogs();
@@ -482,7 +482,7 @@ public class BackStressTest {
         assertTrue("Your shot: " + stepBar(), onYourShot());
         back();
         assertTrue("Back: Where to stand, " + stepBar(), stepBar().startsWith("Step 4"));
-        clickWhenReady("Stand here");
+        clickWhenReady("Next");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         if (ofType(root(), FrameScreen.class) != null) back();
@@ -606,7 +606,7 @@ public class BackStressTest {
         click(byDescription("Plan Big Ben by hand"));
         click(find("Next"));
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
-        clickWhenReady("Stand here");
+        clickWhenReady("Next");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         closeDialogs();

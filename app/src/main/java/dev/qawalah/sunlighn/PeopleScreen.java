@@ -692,7 +692,7 @@ final class PeopleScreen extends FrameLayout {
             LinearLayout edit = iconKey(Ui.Icon.EDIT, "Edit profile", "Edit your profile", false, () -> editProfile(me));
             LinearLayout share = iconKey(Ui.Icon.SHARE, "", "Share your profile", false, () -> {
                 try {
-                    c.startActivity(android.content.Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    c.startActivity(Ui.chooser(c, new Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, me.optString("name") + " on SunWhere: " + Social.base(c) + "/u/" + handle),
                             "Share your profile").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (android.content.ActivityNotFoundException e) {

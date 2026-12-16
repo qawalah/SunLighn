@@ -15,6 +15,17 @@ import android.widget.TextView;
 
 /** Colours, shapes and small views in the DevStore design language (see CrossPaths DESIGN.md). */
 final class Ui {
+
+    /**
+     * 6.8: the phone's share menu without SunWhere in it (since it takes shared text for Google Maps links, it would
+     * otherwise offer itself for its own shots).
+     */
+    static android.content.Intent chooser(Context c, android.content.Intent send, CharSequence title) {
+        android.content.Intent ch = android.content.Intent.createChooser(send, title);
+        ch.putExtra(android.content.Intent.EXTRA_EXCLUDE_COMPONENTS,
+                new android.os.Parcelable[]{new android.content.ComponentName(c, MainActivity.class)});
+        return ch;
+    }
     /**
      * A slider moved only by its thumb (3.25, Ali and phase 3 B-13): a press elsewhere on the track does nothing (the
      * stock bar jumped there, so a small touch went from 4° to 16°), and the thumb follows the finger from where it is.
@@ -1133,6 +1144,18 @@ final class Ui {
             pressable(this);
         }
 
+        /**
+         * 6.23.4 (owner: map keys the colour of the map were lost on it): a key over the map has a firm outline in
+         * the ink and a small shadow, so it stands off a map of its own colour (the 3D map's grey buildings).
+         */
+        IconButton onMap() {
+            GradientDrawable g = shape(getContext(), p.panel, 0, p.pocketLike() ? 14 : 24, false);
+            g.setStroke(Math.max(2, dp(getContext(), 1.5f)), withAlpha(p.text, 150));
+            setBackground(g);
+            setElevation(dp(getContext(), 3));
+            return this;
+        }
+
         /** A smaller, borderless button for rows in a list (the icon stays 24dp). */
         IconButton small() {
             sizeDp = 48;                      // 5.1.6 (critique: 40 dp is under a finger's 48); no disc, so it looks the same
@@ -1255,7 +1278,7 @@ final class Ui {
         key.addView(row, new android.widget.LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** The marks of the map, small: You (a blue dot), the subject (an ink pin), the line, the sun or moon. */
+    /** The marks of the map, small: You (the pin on a blue halo), the subject (an ink dot), the line, the sun or moon. */
     static final class SwatchView extends View {
         private final Palette p;
         private final Swatch kind;
@@ -1270,24 +1293,18 @@ final class Ui {
             float k = dp(getContext(), 1), cx = getWidth() / 2f, cy = getHeight() / 2f;
             paint.setStyle(Paint.Style.FILL);
             switch (kind) {
-                case YOU:
-                    paint.setColor(p.you);
-                    cv.drawCircle(cx, cy, 7 * k, paint);
-                    paint.setColor(p.panel);
-                    cv.drawCircle(cx, cy, 5 * k, paint);
-                    paint.setColor(p.you);
-                    cv.drawCircle(cx, cy, 3.6f * k, paint);
+                case YOU:                      // 6.19.2: as the map draws it: the pin on a blue halo
+                    float u = 0.78f * k, tip = cy + 7 * k;
+                    drawPinHalo(cv, cx, tip, u, p.you, 0.8f);
+                    drawPin(cv, cx, tip, u, 0, 1f);
                     break;
-                case SUBJECT:
+                case SUBJECT:                  // 6.19.2: as the map draws it: an ink dot in a white ring
+                    paint.setColor(withAlpha(p.text, 55));
+                    cv.drawCircle(cx, cy, 7.5f * k, paint);
+                    paint.setColor(0xFFFFFFFF);
+                    cv.drawCircle(cx, cy, 5 * k, paint);
                     paint.setColor(p.text);
-                    Path pin = new Path();
-                    pin.moveTo(cx, cy + 7 * k);
-                    pin.cubicTo(cx - 2 * k, cy + 3 * k, cx - 5.5f * k, cy + 0.5f * k, cx - 5.5f * k, cy - 2.5f * k);
-                    pin.arcTo(new RectF(cx - 5.5f * k, cy - 8 * k, cx + 5.5f * k, cy + 3 * k), 180, 180, false);
-                    pin.cubicTo(cx + 5.5f * k, cy + 0.5f * k, cx + 2 * k, cy + 3 * k, cx, cy + 7 * k);
-                    cv.drawPath(pin, paint);
-                    paint.setColor(p.panel);
-                    cv.drawCircle(cx, cy - 2.5f * k, 2 * k, paint);
+                    cv.drawCircle(cx, cy, 3.6f * k, paint);
                     break;
                 case LINE:
                     paint.setColor(p.accent);

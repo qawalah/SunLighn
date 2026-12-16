@@ -868,7 +868,7 @@ final class Trip extends FrameLayout {
                 if (!anyTrip) dayHeading("In your trips");
                 anyTrip = true;
                 body.addView(tripRow(t, n), rowParams());
-                // 6.18 (review W2: a tester looked for a trip's shot here and found only its row): the trip's shots are
+                // 6.25 (review W2: a tester looked for a trip's shot here and found only its row): the trip's shots are
                 // listed under it too, soonest first; the row still opens the book
                 List<Line> own = new ArrayList<>();
                 for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) own.add(l);

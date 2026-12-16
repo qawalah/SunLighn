@@ -195,7 +195,7 @@ final class Welcome extends FrameLayout {
             return;
         }
         TextView first = Ui.button(c, p, "Skip for now", true);       // 6.15: the way in first; an account is optional
-        // 6.18 (review W6: "skip didn't skip"): straight Home; the planner asks for the gear when it needs it
+        // 6.25 (review W6: "skip didn't skip"): straight Home; the planner asks for the gear when it needs it
         first.setOnClickListener(v -> finish());
         add(first, 24);
         TextView why = Ui.text(c, "An account is optional: it keeps your shots and gear on every phone, and lets you share guides.", 13, 400, p.muted);
@@ -214,7 +214,7 @@ final class Welcome extends FrameLayout {
         add(have, 4);
     }
 
-    /** Skip for now: straight Home (6.18; it was the gear); an account can be made later in Settings, nothing lost. */
+    /** Skip for now: straight Home (6.25; it was the gear); an account can be made later in Settings, nothing lost. */
     private TextView skip() {
         Context c = getContext();
         TextView k = Ui.text(c, "Skip for now", 15, 600, p.text);

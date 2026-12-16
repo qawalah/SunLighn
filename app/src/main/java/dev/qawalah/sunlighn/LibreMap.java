@@ -192,6 +192,35 @@ final class LibreMap extends GeoMap {
         }
         org.maplibre.android.style.sources.GeoJsonSource src = s.getSourceAs("shadows");
         if (src != null) src.setGeoJson(shadowJson);
+        org.maplibre.android.style.layers.Layer m = s.getLayer("mine-3d");
+        if (m != null) m.setProperties(PropertyFactory.visibility(tilted ? Property.VISIBLE : Property.NONE));
+        org.maplibre.android.style.sources.GeoJsonSource ms = s.getSourceAs("mine");
+        if (ms != null) ms.setGeoJson(mineJson);
+        if (b instanceof org.maplibre.android.style.layers.FillExtrusionLayer) {
+            ((org.maplibre.android.style.layers.FillExtrusionLayer) b).setFilter(mineFilter);
+        }
+    }
+
+    private String mineJson = EMPTY;
+    private org.maplibre.android.style.expressions.Expression mineFilter =
+            org.maplibre.android.style.expressions.Expression.literal(true);
+
+    /** 6.23: the owner's buildings stood up; the map's own buildings with these ids are left out (edited or hidden). */
+    @Override void setMine(String geoJson, long[] hiddenIds) {
+        mineJson = geoJson == null ? EMPTY : geoJson;
+        if (hiddenIds == null || hiddenIds.length == 0) {
+            mineFilter = org.maplibre.android.style.expressions.Expression.literal(true);
+        } else {
+            StringBuilder ids = new StringBuilder();
+            for (long id : hiddenIds) ids.append(ids.length() == 0 ? "" : ",").append(id);
+            mineFilter = org.maplibre.android.style.expressions.Expression.raw(
+                    "[\"!\",[\"in\",[\"id\"],[\"literal\",[" + ids + "]]]]");
+        }
+        try {
+            showBuildings();
+        } catch (RuntimeException e) {
+            CrashLog.caught(a, "setMine", e);
+        }
     }
 
     @Override void setShadows(String geoJson, double alpha) {
@@ -328,10 +357,20 @@ final class LibreMap extends GeoMap {
                                     .put("fill-extrusion-height", new JSONArray("[\"case\",[\"==\",[\"get\",\"render_height\"],5],"
                                             + Buildings.GUESS + ",[\"get\",\"render_height\"]]"))
                                     .put("fill-extrusion-base", new JSONArray("[\"get\",\"render_min_height\"]"))));
+            // 6.23: the owner's buildings (drawn, or mapped ones given their true height), stood up the same way
+            layers.put(new JSONObject().put("id", "mine-3d").put("type", "fill-extrusion").put("source", "mine")
+                    .put("layout", new JSONObject().put("visibility", "none"))
+                    .put("paint", new JSONObject()
+                            .put("fill-extrusion-color", new JSONArray("[\"match\",[\"get\",\"k\"],0,\"#E9B98A\",1,\"#B9C7D6\",\"#D9D3CA\"]"))
+                            .put("fill-extrusion-opacity", 0.92)
+                            .put("fill-extrusion-height", new JSONArray("[\"get\",\"h\"]"))
+                            .put("fill-extrusion-base", 0)));
             JSONObject shadows = new JSONObject().put("type", "geojson")
                     .put("data", new JSONObject().put("type", "FeatureCollection").put("features", new JSONArray()));
+            JSONObject mine = new JSONObject().put("type", "geojson")
+                    .put("data", new JSONObject().put("type", "FeatureCollection").put("features", new JSONArray()));
             return new JSONObject().put("version", 8)
-                    .put("sources", new JSONObject().put("base", base).put("ofm", ofm).put("shadows", shadows))
+                    .put("sources", new JSONObject().put("base", base).put("ofm", ofm).put("shadows", shadows).put("mine", mine))
                     .put("layers", layers).toString();
         } catch (org.json.JSONException e) {
             throw new IllegalStateException(e);

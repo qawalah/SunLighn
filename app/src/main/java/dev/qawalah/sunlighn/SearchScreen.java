@@ -24,7 +24,15 @@ final class SearchScreen extends FrameLayout {
         void placePicked(Places.Place place, boolean asYou);
         /** The middle of the map: results near it come first and say how far they are. Null if unknown. */
         double[] searchNear();
+        /**
+         * 6.19.1 (owner: "the results should be filtered closest to where I stand"): the point already placed that this
+         * search is about (where you stand, when it looks for the subject; the subject, when it looks for where you
+         * stand), or null. With one, results are looked for round it and put in order of distance from it.
+         */
+        default double[] searchFrom(boolean asYou) { return null; }
     }
+
+    private static final double FAR_M = 300_000;   // 6.19.1: beyond this from a placed point, folded under Farther away
 
     private final Ui.Palette p;
     private final Host host;
@@ -33,6 +41,7 @@ final class SearchScreen extends FrameLayout {
     private boolean asYou;
     private final boolean farEnd;     // Line up a street: the point is the street's far end, not a subject (3.25, B-10)
     private int generation;
+    private List<Places.Place> lastPlaces;   // the results shown, to show again after a spot is renamed
     private int insetTop, insetBottom;
 
     SearchScreen(Context c, Ui.Palette p, Host host, boolean asYou) { this(c, p, host, asYou, false); }
@@ -59,7 +68,7 @@ final class SearchScreen extends FrameLayout {
         field = new EditText(c);
         field.setBackground(null);
         field.setSingleLine(true);
-        field.setHint("Search for a place");
+        field.setHint("A place, an address or a Google Maps link");
         field.setHintTextColor(p.muted);
         field.setTextColor(p.text);
         field.setTextSize(16);
@@ -90,7 +99,8 @@ final class SearchScreen extends FrameLayout {
         content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         buildHead();
-        note("Type the name of a place and press search. Coordinates work too, like 51.5007, -0.1246.");
+        note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
+        addSpots("");   // 6.20: your own spots, under the hint, before anything is typed
         applyPadding();
         field.requestFocus();
         field.post(() -> {
@@ -140,7 +150,8 @@ final class SearchScreen extends FrameLayout {
         hideKeyboard();
         final int g = ++generation;
         note("Searching…");
-        Places.search(q, host.searchNear(), places -> {
+        double[] from = host.searchFrom(asYou);
+        Places.search(q, from != null ? from : host.searchNear(), from != null, places -> {
             if (g != generation || getParent() == null) return;
             show(places);
         });
@@ -192,6 +203,60 @@ final class SearchScreen extends FrameLayout {
         return row;
     }
 
+    /**
+     * 6.20 (owner: "allow me to save a spot, with a label"): your spots whose name holds the words, under "Your spots";
+     * a tap sets the point, a press and hold renames or removes it.
+     */
+    private void addSpots(String words) {
+        Context c = getContext();
+        List<MySpots.Spot> spots = MySpots.matching(c, words);
+        if (spots.isEmpty()) return;
+        TextView h = Ui.text(c, "Your spots", 13, 700, p.muted);
+        if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
+        hl.topMargin = Ui.dp(c, list.getChildCount() == 0 ? 12 : 22);
+        hl.setMarginStart(Ui.dp(c, 4));
+        list.addView(h, hl);
+        double[] near = host.searchFrom(asYou);
+        if (near == null) near = host.searchNear();
+        for (MySpots.Spot sp : spots) {
+            Places.Place pl = new Places.Place(sp.name, "Your spot", sp.lat, sp.lon);
+            View r = row(c, pl, near);
+            r.setOnLongClickListener(v -> {
+                spotMenu(sp);
+                return true;
+            });
+            list.addView(r, rowParams(c));
+        }
+    }
+
+    private void spotMenu(MySpots.Spot sp) {
+        Context c = getContext();
+        int theme = p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
+        new android.app.AlertDialog.Builder(c, theme)
+                .setTitle(sp.name)
+                .setItems(new String[]{"Rename", "Remove"}, (d, w) -> {
+                    if (w == 0) MySpots.ask(c, p, sp.name, name -> {
+                        MySpots.rename(c, sp, name);
+                        refreshSpots();
+                    });
+                    else {
+                        MySpots.remove(c, sp);
+                        refreshSpots();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void refreshSpots() {
+        if (lastPlaces != null) show(lastPlaces);
+        else {
+            note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
+            addSpots("");
+        }
+    }
+
     /** For tests: the results for these words. */
     void showFor(String words, List<Places.Place> places) {
         field.setText(words);
@@ -201,27 +266,69 @@ final class SearchScreen extends FrameLayout {
     /** For tests and for the host: the results as they came. */
     void show(List<Places.Place> places) {
         Context c = getContext();
+        lastPlaces = places;
         if (places == null) {
             note("No answer from the map search. Check the connection and press search again, "
                     + "or type coordinates like 51.5007, -0.1246.");
             return;
         }
         if (places.isEmpty()) {
-            note("Nothing found by that name. Try fewer words, the name in the local language, or coordinates like 51.5007, -0.1246.");
+            note("Nothing found. Try fewer words, the name in the local language, or paste its Google Maps link.");
+            addSpots(field.getText().toString());
             return;
         }
         list.removeAllViews();
         // 5.11 (owner): grouped by city and country, the city named in the words first
         String q = field.getText().toString();
-        double[] near = host.searchNear();
-        for (java.util.Map.Entry<String, List<Places.Place>> g : Places.grouped(places, q, near).entrySet()) {
+        addSpots(q);   // 6.20: your own spots with those words come first
+        double[] from = host.searchFrom(asYou);
+        boolean local = from != null;
+        double[] near = local ? from : host.searchNear();
+        java.util.Map<String, List<Places.Place>> groups = Places.grouped(places, q, near, local);
+        // 6.19.1: round a placed point, the places within 300 km of it; the rest folded under one key
+        List<View> farther = new java.util.ArrayList<>();
+        boolean anyNear = false;
+        if (local) for (List<Places.Place> l : groups.values())
+            if (Astro.distance(near[0], near[1], l.get(0).lat, l.get(0).lon) < FAR_M) anyNear = true;
+        if (local) {
+            TextView t = Ui.text(c, anyNear ? (asYou ? "Nearest to your subject first." : "Nearest to where you stand first.")
+                    : (asYou ? "Nothing with that name near your subject: the nearest places found."
+                    : "Nothing with that name near where you stand: the nearest places found."), 13, 500, p.muted);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+            tl.topMargin = Ui.dp(c, 8);
+            tl.setMarginStart(Ui.dp(c, 4));
+            list.addView(t, tl);
+        }
+        for (java.util.Map.Entry<String, List<Places.Place>> g : groups.entrySet()) {
+            Places.Place first = g.getValue().get(0);
+            boolean fold = local && anyNear && Astro.distance(near[0], near[1], first.lat, first.lon) >= FAR_M;
             TextView h = Ui.text(c, g.getKey(), 13, 700, p.muted);
             if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
             hl.topMargin = Ui.dp(c, list.getChildCount() == 0 ? 12 : 22);
             hl.setMarginStart(Ui.dp(c, 4));
-            list.addView(h, hl);
-            for (Places.Place pl : g.getValue()) list.addView(row(c, pl, near), rowParams(c));
+            h.setLayoutParams(hl);
+            if (fold) farther.add(h); else list.addView(h);
+            for (Places.Place pl : g.getValue()) {
+                View r = row(c, pl, near);
+                r.setLayoutParams(rowParams(c));
+                if (fold) farther.add(r); else list.addView(r);
+            }
+        }
+        if (!farther.isEmpty()) {
+            int n = 0;
+            for (View v : farther) if (!(v instanceof TextView)) n++;
+            TextView more = Ui.text(c, "Farther away · " + n + (n == 1 ? " place" : " places") + "  ▾", 14, 600, p.accent);
+            more.setPadding(Ui.dp(c, 4), Ui.dp(c, 14), Ui.dp(c, 4), Ui.dp(c, 14));
+            more.setMinHeight(Ui.dp(c, 48));
+            more.setOnClickListener(v -> {
+                int at = list.indexOfChild(more);
+                list.removeView(more);
+                for (View f : farther) list.addView(f, at++);
+            });
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
+            ml.topMargin = Ui.dp(c, 16);
+            list.addView(more, ml);
         }
         TextView credit = Ui.text(c, "Search by OpenStreetMap (Nominatim, Photon by komoot)", 11.5f, 400, p.muted);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);

@@ -28,6 +28,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   back ("Working it out… 40 s"). A monkey test caught it as a hang. (2026-12-16) → DevStore
 - **"Skip" skips.** Skip for now led to a setup step (Your gear); two runs in a row read it as not skipping. (2026-12-15) → DevStore
 
+- **A thing set aside from one list for another must be drawn by the other, or put back.** The viewfinder took every building
+  within 15 m of the subject's pin out of the buildings to draw it as the subject, then drew it as the subject only when its
+  height matched: a tower beside the pin, its height set by the owner, was drawn by neither and vanished. (2026-12-15) → DevStore
+- **Before keying anything on an id from someone else's data, check on real data that the id names one thing.** OpenFreeMap's
+  tiles pack a block of buildings into one feature under one id (a Khobar tile: hundreds of buildings, four ids), so editing a
+  second building's height undid the first, and the 3D map hid the whole block. Match a building by its outline. (2026-12-14) → DevStore
 - **When an AI reads a request it cannot meet as said, the app moves it to the nearest one that works and says what it
   moved, before showing anything.** "Full moon over Tower Bridge" came back as on top at 0° to 6°, where no distance the
   lens frames could work: a red "no distance works" was all the tester got. (2026-12-14) → DevStore
@@ -502,3 +508,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Check a driver fix with the exact failing steps before trusting it** (2026-12-14). 6.14 made a tap focus a field, but
   `type` still chose its field by `getCurrentFocus`, so two later runs again reported fields that "cannot be typed in"
   and lost two tasks to it. A three-command replay (tap the field, type, look) would have shown it. → DevStore
+
+- **A column of keys over a map must fit the room the map leaves, or wrap; and a key over a picture needs an edge of its own.**
+  (2026-12-15, SunWhere 6.23.4) The map's side keys grew to five; on a short map the fifth ran under the bottom sheet, and
+  their fill matched the 3D map's grey buildings, so they vanished. → DevStore
+
+- **Text that changes while something plays must keep its size: fixed widths for numbers, one line, fixed heights.**
+  (2026-12-15, SunWhere 6.24.0) In the viewfinder, the time's width (9:05 against 10:05), lines that shrank to fit and a line
+  that wrapped to two changed the band's size at every step of fast forward, so the picture under it shook. → DevStore
+- **A hint about something off screen goes at a fixed place on the edge, never over the middle of the picture.**
+  (2026-12-15, SunWhere 6.24.0) "Moon is 124° to the right" sat a fifth of the way down the viewfinder, over the subject. → DevStore
