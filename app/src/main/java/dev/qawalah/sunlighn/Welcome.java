@@ -195,7 +195,8 @@ final class Welcome extends FrameLayout {
             return;
         }
         TextView first = Ui.button(c, p, "Skip for now", true);       // 6.15: the way in first; an account is optional
-        first.setOnClickListener(v -> go(GEAR));
+        // 6.18 (review W6: "skip didn't skip"): straight Home; the planner asks for the gear when it needs it
+        first.setOnClickListener(v -> finish());
         add(first, 24);
         TextView why = Ui.text(c, "An account is optional: it keeps your shots and gear on every phone, and lets you share guides.", 13, 400, p.muted);
         why.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -213,7 +214,7 @@ final class Welcome extends FrameLayout {
         add(have, 4);
     }
 
-    /** Skip for now: straight to the gear; an account can be made later in Settings, nothing lost. */
+    /** Skip for now: straight Home (6.18; it was the gear); an account can be made later in Settings, nothing lost. */
     private TextView skip() {
         Context c = getContext();
         TextView k = Ui.text(c, "Skip for now", 15, 600, p.text);
@@ -222,7 +223,7 @@ final class Welcome extends FrameLayout {
         k.setClickable(true);
         k.setContentDescription("Skip for now");
         Ui.pressable(k);
-        k.setOnClickListener(v -> go(GEAR));
+        k.setOnClickListener(v -> finish());
         return k;
     }
 
@@ -389,7 +390,7 @@ final class Welcome extends FrameLayout {
             edit.setContentDescription("Edit " + cam.name);
             edit.setOnClickListener(v -> CameraDialog.show(c, p, guess ? -1 : idx, this::say, this::render));
             row.addView(edit);
-            row.setContentDescription(cam.name + (on ? ", taken. Press to leave it out" : ", left out. Press to take it"));
+            row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
             row.setOnClickListener(v -> {
                 if (guess) return;                          // the one camera: it stays taken
                 List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));

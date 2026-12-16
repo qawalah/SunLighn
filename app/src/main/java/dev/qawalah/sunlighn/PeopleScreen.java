@@ -130,7 +130,7 @@ final class PeopleScreen extends FrameLayout {
             k.setClickable(true);
             k.setSelected(on);
             Ui.pressable(k);
-            k.setContentDescription(PARTS[i] + (on ? ", open" : ""));
+            k.setContentDescription(PARTS[i] + (on ? ", shown" : ""));
             k.setOnClickListener(v -> {
                 if (2 - tab == part && guideOpen == null && personOpen == null) {
                     scroll.smoothScrollTo(0, 0);          // the part shown again: back to its top

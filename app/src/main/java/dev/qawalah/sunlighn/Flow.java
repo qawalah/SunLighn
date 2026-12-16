@@ -33,7 +33,9 @@ final class Flow {
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
             "Shot planner", "Describe it", "The days"};   // 6.10: the question is the sheet's own heading; the bar names the path
-    private static final String[] TOOLS = {"Home", "Line up a street", "", "Build the shot", "Find the spot", "Now", "Trip planner",
+    // 6.18 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
+    // Continue and in the guides): each path is called by the answer that opens it on the Shot planner's question
+    private static final String[] TOOLS = {"Home", "A street", "", "Compose it yourself", "A subject", "Now", "Trip planner",
             "Shot planner", "Where I'll stand", "Describe it"};
 
     int tool = HOME;
@@ -118,9 +120,23 @@ final class Flow {
 
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {
-        if (count() == 1) return stepTitle();
-        return (step + 1) + " of " + count() + " · " + stepTitle();
+        if (count() == 1 && from.isEmpty()) return stepTitle();
+        return position() + " of " + total() + " · " + stepTitle();
     }
+
+    /**
+     * 6.18 (review W1: "1 of 3 · Describe it", then "3 of 4 · Where to stand"): a branch counts on from the steps taken
+     * before it, so the Shot planner's question is step 1 and the count runs on through every branch.
+     */
+    private int before() {
+        int n = 0;
+        for (int[] f : from) n += f[1] + 1 - f[2];
+        return n;
+    }
+
+    int position() { return before() + step + 1; }
+
+    int total() { return before() + count(); }
 
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */
     String encode() {

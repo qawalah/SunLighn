@@ -11,6 +11,23 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **One screen's own setting never changes another screen's answer.** Closing the viewfinder on an upright phone saved
+  "portrait", and Find the spot read it for its distances: "590 m to 730 m" became "no distance works" after a look in the
+  viewfinder. (2026-12-15) → DevStore
+- **A request that takes more than a few seconds counts its seconds and can be stopped; leaving or starting over drops it.**
+  Describe it waited minutes with no way out, and an answer asked for before Back landed in the next, empty Describe it.
+  (2026-12-15) → DevStore
+- **When the app passes over the best answer for a reason, it says so where the answer is shown, not only in a passing bar.**
+  The soonest spot was on the river, so another day was picked; the list still marked the river spot "Soonest" and the
+  head and the list disagreed. (2026-12-15) → DevStore
+- **After the first screen, a path keeps the name the person chose it by.** They picked "A subject" or "A street", then met
+  "Find the spot" and "Line up a street" on Continue and in the guides, and the step count restarted in each branch.
+  (2026-12-15) → DevStore
+- **A timer that redraws a screen never restarts the work the screen is waiting for.** Where to stand redrew itself every
+  second to count its seconds, and each redraw started the same search again: a search longer than a second never came
+  back ("Working it out… 40 s"). A monkey test caught it as a hang. (2026-12-16) → DevStore
+- **"Skip" skips.** Skip for now led to a setup step (Your gear); two runs in a row read it as not skipping. (2026-12-15) → DevStore
+
 - **When an AI reads a request it cannot meet as said, the app moves it to the nearest one that works and says what it
   moved, before showing anything.** "Full moon over Tower Bridge" came back as on top at 0° to 6°, where no distance the
   lens frames could work: a red "no distance works" was all the tester got. (2026-12-14) → DevStore

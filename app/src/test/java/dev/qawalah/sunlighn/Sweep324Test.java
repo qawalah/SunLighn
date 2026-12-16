@@ -149,40 +149,40 @@ public class Sweep324Test {
         launch(null, null, null);
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
-        assertStep("Step 1 of 4");
+        assertStep("Step 2 of 5");
         recreate();
-        assertStep("Step 1 of 4");
+        assertStep("Step 2 of 5");
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         closeWhatIsIt();
         doubleTap(find("Next"));
-        assertStep("Step 2 of 4");
+        assertStep("Step 3 of 5");
         recreate();
-        assertStep("Step 2 of 4");
+        assertStep("Step 3 of 5");
         processDeath();
-        assertStep("Step 2 of 4");
+        assertStep("Step 3 of 5");
         doubleTap(find("Next"));
-        assertStep("Step 3 of 4");
+        assertStep("Step 4 of 5");
         waitFor("Stand here");
         recreate();
-        assertStep("Step 3 of 4");
+        assertStep("Step 4 of 5");
         processDeath();
-        assertStep("Step 3 of 4");
+        assertStep("Step 4 of 5");
         waitFor("Stand here");
         doubleTap(byDescription("Change how you want the sun"));
-        assertStep("Step 2 of 4");
+        assertStep("Step 3 of 5");
         click(find("Next"));
         waitFor("Stand here");
         doubleTap(find("Stand here"));
-        assertStep("Step 4 of 4");
+        assertStep("Step 5 of 5");
         assertNull("one tap opens Your shot, not also the viewfinder", ofType(root(), FrameScreen.class));
         recreate();
-        assertStep("Step 4 of 4");
+        assertStep("Step 5 of 5");
         processDeath();
-        assertStep("Step 4 of 4");
+        assertStep("Step 5 of 5");
         act.onBackPressed();
         idle();
-        assertStep("Step 3 of 4");
+        assertStep("Step 4 of 5");
         assertBackLeaves("Find the spot");
     }
 
@@ -493,7 +493,7 @@ public class Sweep324Test {
         click(find("Fly here"));
         assertStep("Step 4 of 4");
         click(byDescription("Save this shot"));
-        View other = byDescription("Build the shot: another tool, with this subject");
+        View other = byDescription("Compose it yourself: another tool, with this subject");
         click(other);
         assertNotNull("Build the shot opened with the subject", ofType(root(), ComposeScreen.class));
         act.onBackPressed();
@@ -511,8 +511,8 @@ public class Sweep324Test {
             act.onBackPressed();
             idle();
             click(byDescription("Save this shot"));
-            View b = walk(root(), "Build the shot: another tool, with this subject", false, true);
-            if (b == null) b = describedFrom(root(), "Build the shot");
+            View b = walk(root(), "Compose it yourself: another tool, with this subject", false, true);
+            if (b == null) b = describedFrom(root(), "Compose it yourself");
             assertNotNull("Line up a street's Your shot offers Build the shot", b);
         }
         goHome();

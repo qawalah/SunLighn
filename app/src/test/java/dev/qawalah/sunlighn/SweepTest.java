@@ -314,14 +314,14 @@ public class SweepTest {
         // Home: Settings and its dropdown, the guides, How it works
         click(byDescription("Settings"));
         shot("settings-from-home");
-        assertNotNull(byDescription("Theme: System"));
-        click(byDescription("Theme: System"));
+        assertNotNull(byDescription("Theme: Light"));
+        click(byDescription("Theme: Light"));
         assertNotNull(find("Dark"));
         act.onBackPressed();
         idle();
         assertNull("Back closed the list", findOrNull("Dark"));
-        assertNotNull("Settings still open", byDescription("Theme: System"));
-        for (String g : new String[]{"Guide: Line up a street", "Guide: Build the shot", "Guide: The viewfinder"}) {
+        assertNotNull("Settings still open", byDescription("Theme: Light"));
+        for (String g : new String[]{"Guide: A street", "Guide: Compose it yourself", "Guide: The viewfinder"}) {
             View row = walk(root(), g, false, true);
             assertNotNull("no row " + g, row);
             click(row);
@@ -330,7 +330,7 @@ public class SweepTest {
             idle();
             assertNull(g + ": Back closes it", findOrNull("Skip"));
             // (Settings closes when a guide opens: guideFromSettingsBackReturnsToSettings)
-            if (walk(root(), "Theme: System", false, true) == null) click(byDescription("Settings"));
+            if (walk(root(), "Theme: Light", false, true) == null) click(byDescription("Settings"));
         }
         act.onBackPressed();
         idle();
@@ -398,7 +398,7 @@ public class SweepTest {
         launch(YOU, SUB, "1,0,2");
         click(byDescription("Settings"));
         recreate();
-        assertNotNull("Settings reopen after a restart", walk(root(), "Theme: System", false, true));
+        assertNotNull("Settings reopen after a restart", walk(root(), "Theme: Light", false, true));
         act.onBackPressed();
         idle();
         click(byDescription("Saved"));
@@ -853,11 +853,11 @@ public class SweepTest {
     @Test public void guideFromSettingsBackReturnsToSettings() throws Exception {
         launch(null, null, null);
         click(byDescription("Settings"));
-        click(byDescription("Guide: Build the shot"));
+        click(byDescription("Guide: Compose it yourself"));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();
         idle();
-        assertNotNull("Back from a guide opened in Settings returns to Settings (it went to Home)", walk(root(), "Theme: System", false, true));
+        assertNotNull("Back from a guide opened in Settings returns to Settings (it went to Home)", walk(root(), "Theme: Light", false, true));
     }
 
     // ---------------------------------------------------------------- Build the shot's every setting
@@ -1152,7 +1152,7 @@ public class SweepTest {
         click(tab("Trip"));
         openTrip();
         waitForPrefix(" behind subject", " behind Big Ben");
-        View planned = walk(root(), "Planned. Press to take it off your shoots", false, true);
+        View planned = walk(root(), "Reminder set. Press to take it off", false, true);
         assertNotNull("the reminder set on the shot shows lit on its moment in Trip", planned);
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf first
         idle();
@@ -1237,7 +1237,7 @@ public class SweepTest {
             act.onBackPressed();
             idle();
             waitFor("Open the viewfinder");
-            View other = walk(root(), "Build the shot", false, false);
+            View other = walk(root(), "Compose it yourself", false, false);
             if (other != null) {
                 while (other != null && !other.isClickable()) other = (View) other.getParent();
                 click(other);
@@ -1316,7 +1316,7 @@ public class SweepTest {
             act.onBackPressed();      // closes the joystick
             idle();
             View bell = describedFrom(root(), "Remind me");
-            if (bell == null) bell = describedFrom(root(), "Plan this shoot");
+            if (bell == null) bell = describedFrom(root(), "Remind me 30 minutes before");
             if (bell != null) doubleTap(bell);
             View save = walk(root(), "Save this shot", false, true);
             if (save != null) doubleTap(save);
@@ -1541,7 +1541,7 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertNotNull(ofType(root(), ComposeScreen.class));
-        click(byDescription("Help: how Build the shot works"));
+        click(byDescription("Help: how Compose it yourself works"));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -1699,7 +1699,7 @@ public class SweepTest {
 
     private View tab(String name) {
         View v = walk(root(), name, false, true);
-        if (v == null) v = walk(root(), name + ", open", false, true);
+        if (v == null) v = walk(root(), name + ", shown", false, true);
         if (v == null) v = findOrNull(name);
         assertNotNull("no tab: " + name, v);
         return v;

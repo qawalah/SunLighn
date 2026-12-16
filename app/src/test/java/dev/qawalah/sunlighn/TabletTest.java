@@ -217,7 +217,7 @@ public class TabletTest {
     // ---- helpers ----
 
     private void backHome() {
-        for (int i = 0; i < 8 && walk(root(), "Build the shot", true) == null; i++) {
+        for (int i = 0; i < 8 && walk(root(), "Trip planner", true) == null; i++) {
             act.onBackPressed();
             idle();
         }

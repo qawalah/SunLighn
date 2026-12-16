@@ -102,6 +102,26 @@ public class FlowTest {
         assertEquals("2 of 3 · Build it", f.bar());
     }
 
+    /** 6.18 (review W1): a branch counts on from the Shot planner's question, through every branch. */
+    @Test public void branchesCountOnFromTheQuestion() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        assertEquals("Shot planner", f.bar());
+        f.branch(Flow.FIND, Flow.SUBJECT);
+        assertEquals("2 of 5 · Your subject", f.bar());
+        f.next();
+        f.next();
+        assertEquals("4 of 5 · Where to stand", f.bar());
+        Flow d = new Flow();
+        d.start(Flow.ONE);
+        d.branch(Flow.AI, Flow.DESCRIBE);
+        assertEquals("2 of 4 · Describe it", d.bar());
+        d.branch(Flow.FIND, Flow.SPOTS);
+        assertEquals("3 of 4 · Where to stand", d.bar());
+        d.next();
+        assertEquals("4 of 4 · Your shot", d.bar());
+    }
+
     /** 6.0: Compose it myself leaves How you want it for Build the shot; Back from its first step comes back. */
     @Test public void composeBranchBacksToHowYouWantIt() {
         Flow f = new Flow();
@@ -192,7 +212,7 @@ public class FlowTest {
         Flow f = new Flow();
         f.start(Flow.ONE);
         f.branch(Flow.STAND, Flow.YOU);
-        assertEquals("Where you stand", f.bar());
+        assertEquals("2 of 2 · Where you stand", f.bar());
         assertEquals(Flow.STAND, Flow.decode(f.encode()).tool);
         f.back();
         assertEquals(Flow.ASK, f.current());

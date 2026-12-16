@@ -747,7 +747,7 @@ final class Ui {
                 tab.setBackground(under);
             }
             tab.setClickable(true);
-            tab.setContentDescription(labels[i] + (on ? ", open" : ""));
+            tab.setContentDescription(labels[i] + (on ? ", shown" : ""));
             tab.setOnClickListener(v -> { if (idx != selected) pick.accept(idx); });
             android.widget.LinearLayout.LayoutParams l = new android.widget.LinearLayout.LayoutParams(-2, -2);
             if (i > 0) l.setMarginStart(dp(c, 20));
@@ -786,7 +786,7 @@ final class Ui {
             tab.addView(bar, bl);
             tab.setClickable(true);
             tab.setMinimumHeight(dp(c, 48));
-            tab.setContentDescription(labels[i] + (on ? ", open" : ""));
+            tab.setContentDescription(labels[i] + (on ? ", shown" : ""));
             tab.setOnClickListener(v -> { if (idx != selected) pick.accept(idx); });
             row.addView(tab, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
         }

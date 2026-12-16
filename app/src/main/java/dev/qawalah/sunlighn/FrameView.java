@@ -380,7 +380,7 @@ final class FrameView extends View {
         impossibleWhy = why;
         boolean any = false;
         if (byDegree != null) for (boolean b : byDegree) any |= !b;
-        setContentDescription(any && why != null ? "Impossible: " + why : "Build the shot. Drag the "
+        setContentDescription(any && why != null ? "Impossible: " + why : "Compose it yourself. Drag the "
                 + (composeMoon ? "moon" : "sun") + " to where you want it. Pinch to make the subject bigger or smaller.");
         invalidate();
     }
@@ -446,7 +446,7 @@ final class FrameView extends View {
         compose = true;
         composeMoon = moon;
         composeSolved = solved;
-        if (impossible == null && !still) setContentDescription("Build the shot. Drag the " + (moon ? "moon" : "sun")
+        if (impossible == null && !still) setContentDescription("Compose it yourself. Drag the " + (moon ? "moon" : "sun")
                 + " to where you want it. Pinch to make the subject bigger or smaller.");
         invalidate();
     }

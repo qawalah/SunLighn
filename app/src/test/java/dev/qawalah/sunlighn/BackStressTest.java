@@ -444,10 +444,10 @@ public class BackStressTest {
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
-        assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 2"));
+        assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 3"));
         click(find("Next"));
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
-        assertTrue("Where to stand: " + stepBar(), stepBar().startsWith("Step 3"));
+        assertTrue("Where to stand: " + stepBar(), stepBar().startsWith("Step 4"));
     }
 
     /** Back to How you want it, change a choice, forward: new spots; back to the subject: it is still there. */
@@ -455,15 +455,15 @@ public class BackStressTest {
         launch(null, null, null);
         findToSpots();
         back();
-        assertTrue("Back: How you want it, " + stepBar(), stepBar().startsWith("Step 2"));
+        assertTrue("Back: How you want it, " + stepBar(), stepBar().startsWith("Step 3"));
         click(describedFrom("Sunset behind"));
         click(find("Next"));
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
-        assertTrue(stepBar(), stepBar().startsWith("Step 3"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 4"));
         back();
         assertNotNull("the choice was kept", describedFrom(root(), "Sunset behind, chosen"));
         back();
-        assertTrue("Back: Your subject, " + stepBar(), stepBar().startsWith("Step 1"));
+        assertTrue("Back: Your subject, " + stepBar(), stepBar().startsWith("Step 2"));
         assertNotNull("the subject stays", act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("subject_lat", null));
         click(find("Next"));
         assertNotNull("forward again keeps the choice", describedFrom(root(), "Sunset behind, chosen"));
@@ -481,7 +481,7 @@ public class BackStressTest {
         if (ofType(root(), FrameScreen.class) != null) back();   // Stand here may open the viewfinder over Your shot
         assertTrue("Your shot: " + stepBar(), onYourShot());
         back();
-        assertTrue("Back: Where to stand, " + stepBar(), stepBar().startsWith("Step 3"));
+        assertTrue("Back: Where to stand, " + stepBar(), stepBar().startsWith("Step 4"));
         clickWhenReady("Stand here");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
@@ -740,17 +740,17 @@ public class BackStressTest {
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
-        assertTrue(stepBar(), stepBar().startsWith("Step 2"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3"));
         ctl.pause().stop();
         idle();
         ctl.restart().start().resume();
         idle();
-        assertTrue("back from another app: the same step, " + stepBar(), stepBar().startsWith("Step 2"));
+        assertTrue("back from another app: the same step, " + stepBar(), stepBar().startsWith("Step 3"));
         back();
-        assertTrue("Back still steps back: " + stepBar(), stepBar().startsWith("Step 1"));
+        assertTrue("Back still steps back: " + stepBar(), stepBar().startsWith("Step 2"));
         click(find("Next"));
         processDeath();
-        assertTrue("after the process was killed: the same step, " + stepBar(), stepBar().startsWith("Step 2"));
+        assertTrue("after the process was killed: the same step, " + stepBar(), stepBar().startsWith("Step 3"));
         assertBackLeaves("leave and come back");
     }
 
@@ -910,7 +910,7 @@ public class BackStressTest {
 
     private View tab(String name) {
         View v = walk(root(), name, false, true);
-        if (v == null) v = walk(root(), name + ", open", false, true);
+        if (v == null) v = walk(root(), name + ", shown", false, true);
         if (v == null) v = describedFrom(name + ",");
         if (v == null) v = findOrNull(name);
         assertNotNull("no tab: " + name, v);

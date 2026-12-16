@@ -108,8 +108,11 @@ public class MonkeyTest {
                 if (!done && System.currentTimeMillis() - lastProgress > 60000) {
                     StringBuilder sb = new StringBuilder("MONKEY HANG after:\n");
                     synchronized (log) { for (String l : log) sb.append("  ").append(l).append('\n'); }
-                    sb.append("main thread:\n");
-                    for (StackTraceElement e : main.getStackTrace()) sb.append("  at ").append(e).append('\n');
+                    for (int k = 0; k < 6; k++) {
+                        sb.append("main thread ").append(k).append(" clock ").append(android.os.SystemClock.uptimeMillis()).append(":\n");
+                        for (StackTraceElement e : main.getStackTrace()) { String t = e.toString(); if (t.contains("sunlighn") || t.contains("Animat") || t.contains("Handler.handleCallback")) sb.append("  at ").append(t).append('\n'); }
+                        try { Thread.sleep(1500); } catch (InterruptedException ie) { }
+                    }
                     try { Files.write(new File("build/monkey-hang.txt").toPath(), sb.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) {}
                     System.err.println(sb);
                     Runtime.getRuntime().halt(3);
@@ -233,7 +236,7 @@ public class MonkeyTest {
         }
         int p = r.nextInt(100);
         if (p < 14) {                          // the step's main key, so the monkey gets through to Your shot and the viewfinder
-            for (String k : new String[]{"Next", "Stand here", "Fly here", "See it", "See it in the viewfinder", "Open the viewfinder",
+            for (String k : new String[]{"Next", "Stand here", "Fly here", "Viewfinder", "See it in the viewfinder", "Open the viewfinder",
                     "Look through the camera", "Line it up", "Use my location"}) {
                 View v = walkText(root(), k);
                 if (v != null && v.isEnabled()) {

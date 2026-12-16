@@ -724,7 +724,7 @@ public class ScreensTest {
     @Test public void restartOffersContinue() throws Exception {
         fresh(null, SUB, "2,0,2");
         assertNotNull(describedFrom("Continue"));
-        waitForPrefix("Build the shot");
+        waitForPrefix("Compose it yourself");
         click(describedFrom("Continue"));
         assertNotNull(ofType(root(), ComposeScreen.class));
         assertEquals("3,0,1", prefs().getString("flow", null));
@@ -900,7 +900,7 @@ public class ScreensTest {
     @Test public void buildTheShotFromALine() throws Exception {
         waitForPrefix(" at the far end");
         useSoonest();                                      // 3.8: the other tool is on the last page, Your shot
-        click(describedFrom("Build the shot: another tool"));
+        click(describedFrom("Compose it yourself: another tool"));
         assertNotNull(ofType(root(), ComposeScreen.class));
         act.onBackPressed();
         idle();
@@ -1355,12 +1355,12 @@ public class ScreensTest {
         idle();
         click(byDescription("Trip planner"));
         waitFor("Make the plan");
-        click(byDescription("A7C, left out. Press to take it"));
+        click(byDescription("A7C, not ticked. Press to tick it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
         assertNotNull(findOrNull("Together: 14 to 200 mm full frame. Each shot says which camera to take."));
         shot("41c-planner-cameras");
-        click(byDescription("My phone, taken. Press to leave it out"));
-        click(byDescription("A7C, taken. Press to leave it out"));
+        click(byDescription("My phone, ticked. Press to leave it out"));
+        click(byDescription("A7C, ticked. Press to leave it out"));
         waitForPrefix("Take at least one camera");
         assertEquals(java.util.Arrays.asList(1), Cameras.chosenSet(act, 2));
     }
@@ -2314,7 +2314,7 @@ public class ScreensTest {
         shot("13-saved-trip");
 
         // A bell sets a reminder and an alarm.
-        click(byDescription("Plan this shoot: remind me 30 minutes before"));
+        click(byDescription("Remind me 30 minutes before"));
         assertEquals(1, Reminders.all(act).size());
         AlarmManager am = (AlarmManager) act.getSystemService(Context.ALARM_SERVICE);
         assertNotNull(shadowOf(am).getNextScheduledAlarm());
@@ -2709,7 +2709,7 @@ public class ScreensTest {
         assertNotNull("the answer is back", find("Fly here"));
         assertNull("no red line under a good answer", walk(root(), "Shaded red", true, false));
         // Help: the tool's guide (3.20), with the how-to; Back closes it and Build the shot is still there.
-        click(byDescription("Help: how Build the shot works"));
+        click(byDescription("Help: how Compose it yourself works"));
         idle();
         assertNotNull(find("Place the sun"));
         assertNotNull(walk(root(), "Drag elsewhere to frame it.", true, false));
@@ -3204,8 +3204,8 @@ public class ScreensTest {
 
     /**
      * 6.9 (owner: "a proper fresh install startup process"): a fresh install opens on Welcome (animated, Make an account,
-     * I have an account, Skip for now), Back from a step comes to Welcome, Skip goes to Your gear, Done saves the phone as
-     * the gear and lands on Home with How it works once. Nothing of it shows again.
+     * I have an account, Skip for now), Back from a step comes to Welcome, Skip (6.18) saves the phone as the gear and lands
+     * on Home with How it works once. Nothing of it shows again.
      */
     @Test public void firstStartWelcomesThenGearThenGuide() throws Exception {
         RuntimeEnvironment.getApplication().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().clear().commit();
@@ -3229,22 +3229,8 @@ public class ScreensTest {
         assertNotNull(find("Forgot password"));
         act.onBackPressed();
         idle();
+        // 6.18 (review W6: "skip didn't skip"): Skip for now goes straight Home, the phone kept as the gear
         click(find("Skip for now"));
-        idle();
-        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
-        assertNotNull(find("My phone"));
-        shot("60c-welcome-gear");
-        // a restart of the screen keeps the step
-        ctl = Robolectric.buildActivity(MainActivity.class).setup();
-        act = ctl.get();
-        idle();
-        assertEquals(Welcome.GEAR, act.welcomeForTest().step());
-        act.onBackPressed();
-        idle();
-        assertEquals(Welcome.START, act.welcomeForTest().step());
-        click(find("Skip for now"));
-        idle();
-        click(find("Done"));
         idle();
         assertNull(act.welcomeForTest());
         assertEquals("the phone is the gear now", 1, Cameras.load(act).size());
@@ -3289,6 +3275,7 @@ public class ScreensTest {
             assertEquals(Welcome.GEAR, act.welcomeForTest().step());
             assertTrue(Social.signedIn(act));
             assertNotNull(find("Kept in your account too."));
+            shot("60c-welcome-gear");
         } finally {
             stub.stop();
         }
@@ -3473,7 +3460,7 @@ public class ScreensTest {
 
     private View tab(String name) {
         View v = walk(root(), name, false, true);
-        if (v == null) v = walk(root(), name + ", open", false, true);
+        if (v == null) v = walk(root(), name + ", shown", false, true);
         if (v == null) v = findOrNull(name);
         assertNotNull("no tab: " + name, v);
         return v;

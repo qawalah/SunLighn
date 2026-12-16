@@ -882,8 +882,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         boolean on = host.planned(cursorMs);
         bell.setIcon(on ? Ui.Icon.BELL_ON : Ui.Icon.BELL);
-        bell.setContentDescription(on ? "Planned. Press to take it off your shoots"
-                : "Plan this shoot: keep it and remind me 30 minutes before");
+        bell.setContentDescription(on ? "Reminder set. Press to take it off"
+                : "Remind me 30 minutes before (keeps the shot)");
         hint.setVisibility(live ? VISIBLE : GONE);
         hint.setText("AR is on: turn and tilt the phone to look around. Double tap the sky to aim at the subject again.");
     }

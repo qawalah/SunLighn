@@ -292,7 +292,7 @@ this table and add its row. A "words only" in the last column is a gap.
 
 | Step | What next | What I can change | What I see |
 |---|---|---|---|
-| Welcome (first start, 6.9) | Skip for now (first since 6.15), Make an account, I have an account (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
+| Welcome (first start, 6.9) | Skip for now (first since 6.15; Home since 6.18), Make an account, I have an account (each opens the next step on the same page) | nothing: one tap each | the animated picture; the next step |
 | Make an account / I have an account (6.9) | Make it / Sign in (then Your gear), Forgot password, Skip for now | name, password, email (optional) | what went wrong in red under the fields; Your gear once made |
 | Your gear (first start, 6.9) | Done (Home, then How it works once) | tick a camera, Edit, Add a camera | the rows ticked; where it is kept (here, or the account too) |
 | Home (the Plan tab) | (6.0) the Trip planner or the Shot planner (6.4 names; two cards, each its own section), Continue, How it works, Take the tour (6.13, glowing until first pressed); the tabs at the foot: Saved, Now, Plan, People, Settings (4.1; Plan in the middle since 4.8); on a tablet, Today (its answer in a line, then the day; opens Now, 5.1.3, 5.1.5) | Sun / Moon | the colours change (Reveal) |
@@ -306,14 +306,14 @@ this table and add its row. A "words only" in the last column is a gap.
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject (and Right behind it / Beside it, 6.12), Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
-| Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Build the shot, Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; the picture from the spot; the runs by month |
+| Where to stand (Find the spot) | Stand here (or tap the picture: the viewfinder), Compose it yourself (was Build the shot), Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; why the soonest was passed over (6.18); the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera; Now (in the day's row, 5.26) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band: the main key, the middle of the foot row since 6.2; Height in the top bar), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time (the scale, the day row), the framing (drag sideways turns, up and down tilts, 6.5), height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
-| Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
+| Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30; its shots listed under it since 6.18), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
 | People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit (its accent line); a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
 
@@ -347,7 +347,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A press and hold on a landmark's photo (5.25) | Find another photo of it | A plan card, a trip's shot card, a guide's shot card |
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
-| Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, How this tool works |
+| Three dots | What is done to the line as a whole | Save, Swap You and the subject, Clear, Guide: (the path), Home (6.18) |
 | A row card: name and words on the left, icon on the right | Starts a mode | Home (6.0: AI planner and Plan one shot, each under its own rule, the same size) |
 | A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
@@ -385,6 +385,7 @@ other end.
 | Describe it's days, Where to stand opened from Describe it (6.3) | Describe it, the words kept; Your shot: the days |
 | Where I'll stand's viewfinder (6.1) | Its spot (Where you stand) |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
+| The three dots' Home (6.18) | Home from any step that has them; Continue comes back; Describe it's request is dropped |
 | Home | Leaves the app (the system default for the first screen) |
 | Welcome (6.9) | Leaves the app; from the account's form or Your gear, Welcome (what was set up kept) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
@@ -399,6 +400,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.18.0: **A street**, **A subject**, **Compose it yourself** = the paths' names everywhere on screen (were Line up a
+street, Find the spot, Build the shot on Continue, the guides and the step bar); **Viewfinder** = When's small key (was See it);
+**Home** = the three dots' last item.
 Added in 6.13.0: **Take the tour** = also Home's key beside How it works (the overview no longer offers it).
 Added in 6.12.0: **Sky** = how dark the sky must be for a moon shot (Any, Blue hour or darker, Dark); **Full** = How full's
 last choice (within about a day of the full moon); **Right behind it / Beside it** = whether the body is on the line or just
@@ -850,6 +854,41 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.18.0 (2026-12-15)
+Owner, after the full review of 6.17.1 (`docs/full-review-2026-12-15.md`: a blind run, an expert bug hunt, the suite, the
+code): "Proceed" (fixes 1 to 9 of its list). Claude's calls (not yet confirmed):
+- **Find the spot's distances no longer read the viewfinder's way round** (`MainActivity.FIND_PORTRAIT`, always the picture
+  on its side, as the Trip planner and Describe it): closing the viewfinder on an upright phone saved "portrait", and How you
+  want it then said "no distance works" for what had worked (590 m to 730 m). The viewfinder keeps its own way round.
+- **Describe it counts its seconds and has Cancel** while Claude works (as Where to stand since 6.15); Back, Cancel, the three
+  dots' Home and a new start drop the request (`stopDescribe`: an answer asked for before Back landed in the next Describe it).
+- **Where to stand says why it passed over the soonest**: when the soonest spot is on water, inside or behind a building and
+  another run was picked (5.16), its row says "Soonest, but on water" in red and the head "The soonest, Dec 23 · 5:31 AM, is on
+  water. This is the soonest you can stand at."; the side of the picked run's group comes first in the list.
+- **Saved, Shots lists a trip's shots under its row** (soonest first, set in a little; the row still opens the book). This
+  replaces 4.30's "a trip's shots live in its book" for the Shots tab.
+- **Home in the three dots** (every step that has them; Close stays on Your shot): Home, with Continue to come back.
+- **The paths go by the names they are chosen by**: Line up a street is **A street**, Find the spot **A subject**, Build the
+  shot **Compose it yourself** (`Flow.toolName`: Continue, the guides' titles, the three dots' "Guide: A subject", Settings,
+  Guides, the other-tool row, Where to stand's key). In code the tools keep their names (`Flow.LINE`, `FIND`, `BUILD`).
+- **The step count runs on from the Shot planner's question through every branch** (`Flow.position`, `total`): "2 of 5 · Your
+  subject", "2 of 4 · Describe it" then "3 of 4 · Where to stand" (it was "1 of 3" then "3 of 4").
+- **Now's "Where are you?" sheet leaves the tabs their room**, and the bar with Use my location shows only when Now already has
+  a place (the sheet asks otherwise).
+- **On The far end, Go to my location only moves the map** (6.17's "Put the far end here?" went: you rarely stand there).
+- **Skip for now goes straight Home** (the phone kept as the gear); Your gear stays the step after making an account or
+  signing in. This reverses 6.9's Skip to Your gear.
+- **Words**: the bells say "Reminder set. Press to take it off" / "Remind me 30 minutes before" ("your shoots" went), the bar
+  "Reminder taken off."; gear rows "ticked" (was "taken"); a trip's spoken label says its name without the planner's dates;
+  When's small key is **Viewfinder** (was See it); a tab's spoken label says "shown" (was "open"); the Trip planner says "Times
+  are Lisbon time." or that the phone's time is used (was "Its time zone: Etc/UTC"); a building in the way is said as a share
+  of the subject ("hides the lower third of the subject from here"; "116 m tall hides the lower 118 m" read as a mistake).
+- **Where to stand's search is left to finish** (found by the monkey test while testing this release): the tick that counts
+  its seconds (6.15) rebuilt the sheet every second and each rebuild started the same search again, so one longer than a
+  second never came back. The same days already being worked out are no longer started again (`findWorking`).
+- Not done (the review's 10 and 11): Your shot's head keeping its distance, the sun badge on the scale, plan cards' poster,
+  Now's readout line, Describe it's height from the map, the order-dependent landscape test, the driver's pop-ups.
 
 ## Decisions for 6.17.1 (2026-12-14)
 Owner: "Now run a blind test with and without guides to compare before and after". Two first-use runs on 6.17.0 against

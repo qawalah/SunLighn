@@ -209,7 +209,7 @@ final class ComposeScreen extends FrameLayout {
         key(Ui.Icon.HEIGHT, "Height", "Subject height").setOnClickListener(v -> askHeight());
         Ui.IconButton c0 = key(Ui.Icon.LOCATE, "Centre", "Centre: put the subject back in the middle");
         // 3.20: Help opens the tool's guide (the how-to of 3.4, with pictures, one point per line)
-        key(Ui.Icon.HELP, "Help", "Help: how Build the shot works").setOnClickListener(v -> host.showToolGuide());
+        key(Ui.Icon.HELP, "Help", "Help: how Compose it yourself works").setOnClickListener(v -> host.showToolGuide());
         centre = (View) c0.getParent();
         c0.setOnClickListener(v -> {
             panDeg = 0;

@@ -405,7 +405,7 @@ final class PlannerScreen extends FrameLayout {
             edit.setContentDescription("Edit " + cam.name);
             edit.setOnClickListener(v -> editCamera(guess ? -1 : idx));
             row.addView(edit);
-            row.setContentDescription(cam.name + (on ? ", taken. Press to leave it out" : ", left out. Press to take it"));
+            row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
             row.setOnClickListener(v -> {
                 if (guess) {
                     editCamera(-1);
@@ -1215,7 +1215,10 @@ final class PlannerScreen extends FrameLayout {
                     }
                     TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
                     r.tz = tz == null ? TimeZone.getDefault() : tz;
-                    main.post(() -> { if (gen == generation) detail("Its time zone: " + r.tz.getID().replace('_', ' ')); });
+                    // 6.18 (review B13: "Its time zone: Etc/UTC"): the zone said by its place, and a failed look-up said
+                    String zw = tz == null ? "Its time zone could not be looked up: this phone's time is used."
+                            : "Times are " + r.city + " time.";
+                    main.post(() -> { if (gen == generation) detail(zw); });
                 }
                 // the first day as the phone's calendar shows it, from midnight where the city is
                 Calendar phone = Calendar.getInstance();

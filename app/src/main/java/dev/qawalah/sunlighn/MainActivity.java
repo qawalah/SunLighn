@@ -1806,11 +1806,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (you != null && subject != null && flow.current() != Flow.SHOT)
                 m.getMenu().add(0, 3, 1, flow.tool == Flow.LINE ? "Swap the two ends" : "Swap You and the subject");
             m.getMenu().add(0, 2, 2, "Clear");
-            m.getMenu().add(0, 4, 3, "How " + Flow.toolName(flow.tool) + " works");   // 3.20: its guide again
+            m.getMenu().add(0, 4, 3, "Guide: " + Flow.toolName(flow.tool));   // 3.20: its guide again
+            m.getMenu().add(0, 5, 4, "Home");      // 6.18 (review W3: three or four Backs to get Home)
             m.setOnMenuItemClickListener(i -> {
                 if (i.getItemId() == 1) { if (flow.current() == Flow.SHOT) saveShot(true); else saveLine(); }
                 else if (i.getItemId() == 3) swapPoints();
                 else if (i.getItemId() == 4) showToolGuide();
+                else if (i.getItemId() == 5) goHome();
                 else clearLine();
                 return true;
             });
@@ -2439,7 +2441,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
             tl.setMarginStart(Ui.dp(this, 8));
             line.addView(t, tl);
-            TextView see = Ui.smallButton(this, p, "See it");
+            TextView see = Ui.smallButton(this, p, "Viewfinder");
             see.setContentDescription("See the soonest in the viewfinder");
             final long at = first.timeMs;
             see.setOnClickListener(v -> openMoment(at));
@@ -2547,7 +2549,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout.LayoutParams ltl = new LinearLayout.LayoutParams(0, -2, 1f);
         ltl.setMarginStart(Ui.dp(this, 8));
         label.addView(lt, ltl);
-        TextView see = Ui.smallButton(this, p, "See it");
+        TextView see = Ui.smallButton(this, p, "Viewfinder");
         see.setContentDescription("See the soonest in the viewfinder");
         final long at = first.timeMs;
         see.setOnClickListener(v -> openMoment(at));
@@ -3338,8 +3340,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             askPin = false;
             int st = flow.current();
             if (st != Flow.YOU && st != Flow.SUBJECT && st != Flow.HERE) return;
+            // 6.18 (review W5): you almost never stand at the far end of the street you photograph; there the map only
+            // goes to you
+            if (st == Flow.SUBJECT && flow.tool == Flow.LINE) return;
             String what = st == Flow.HERE ? "Look from here?" : st == Flow.YOU ? "Put where you stand here?"
-                    : flow.tool == Flow.LINE ? "Put the far end here?" : "Put your subject here?";
+                    : "Put your subject here?";
             say(what, "Place it", () -> {
                 if (flow.current() != st) return;
                 if (st == Flow.HERE) placeHere(g);
@@ -3969,6 +3974,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             leaveShotForSaved();
         }
         else {
+            if (flow.current() == Flow.DESCRIBE && aiBusy) stopDescribe();   // 6.18: Back stops what it was working out
             flow.back();
             enterStep();
         }
@@ -4049,6 +4055,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         askBranch = -1;                            // 6.16: the question's answers start clean
         if (tool == Flow.ONE) {                    // 6.14 (Ali: last time's words sat in Describe it): it starts empty too
+            stopDescribe();                        // 6.18: and nothing asked before comes back into it
+            aiQuestion = "";
             aiWords = "";
             prefs.edit().remove("ai_words").apply();
         }
@@ -4904,6 +4912,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * The last page offers the other tool (owner, 3.8: "indicate it's the other mode, use the icon, put it on the last
      * page"): from Line up a street, Build the shot keeps the subject and finds where to stand for another light.
      */
+    /**
+     * 6.18 (review W3): the three dots' Home, from any step of a path: Home, with Continue to come back. Nothing is lost:
+     * the points and choices stay, as Close leaves them.
+     */
+    private void goHome() {
+        if (aiBusy) stopDescribe();
+        setFromPeople(false);
+        setFromTodo(null);
+        fromSaved = false;
+        flow.tool = Flow.HOME;
+        enterStep();
+    }
+
     /** Close on Your shot: the tool is done; Home, with Continue to come back (3.9). */
     private void closeTool() {
         if (fromPeople) {                          // 5.12: a guide's shot closes back onto the guide
@@ -5367,7 +5388,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         bar.addView(mic);
         sheet.head.addView(bar, top(12));
         if (aiBusy) {
-            sheet.head.addView(note(Ui.Icon.CLOCK, aiStatus.isEmpty() ? "Working it out…" : aiStatus), top(10));
+            // 6.18 (review W4: minutes of "Working it out…" with no way out): the seconds count, and Cancel stops it
+            int secs = (int) ((System.currentTimeMillis() - aiStarted) / 1000);
+            String doing = aiStatus.isEmpty() ? "Working it out" : aiStatus;
+            sheet.head.addView(note(Ui.Icon.CLOCK, doing + "… " + (secs >= 2 ? secs + " s" : "")), top(10));
+            TextView cancel = Ui.button(this, p, "Cancel", false);
+            cancel.setContentDescription("Cancel: stop working it out");
+            cancel.setOnClickListener(v -> {
+                stopDescribe();
+                buildSheet();
+                say("Stopped. Change the words, or Find it again.");
+            });
+            sheet.head.addView(cancel, top(14));
+            root.removeCallbacks(aiTick);
+            root.postDelayed(aiTick, 1000);
+            return;
         } else if (!asking) {
             sheet.head.addView(note(Ui.Icon.INFO, "Name the subject or two, sun or moon, the light, a lens or the days."), top(10));
         }
@@ -5398,6 +5433,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.addView(go, top(14));
     }
 
+    /** 6.18: when Describe it started working, for its seconds. */
+    private long aiStarted;
+
+    private final Runnable aiTick = () -> {
+        if (aiBusy && flow.current() == Flow.DESCRIBE && frame == null && !isFinishing()) buildSheet();
+    };
+
+    /** 6.18 (review B2: an answer asked for before Back landed in a new Describe it): a request left behind is dropped. */
+    private void stopDescribe() {
+        aiGen++;
+        aiBusy = false;
+        aiStatus = "";
+        root.removeCallbacks(aiTick);
+    }
+
     private void answerAi(String answer) {
         aiAnswers.add(new String[]{aiQuestion, answer});
         aiQuestion = "";
@@ -5417,6 +5467,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void runDescribe() {
         final int gen = ++aiGen;
         aiBusy = true;
+        aiStarted = System.currentTimeMillis();
         aiLeftOut = 0;
         aiStatus = "Claude is reading your words";
         buildSheet();
@@ -5996,11 +6047,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private int findSky;                         // 6.12, the moon: Any, Blue hour or darker, Dark (Spots.SKY)
     private boolean findBeside;                  // 6.12: the body beside the subject, not right behind it
     private float findLensLo = 14, findLensHi = 400;
+    /**
+     * 6.18 (review B1: a visit to the viewfinder on an upright phone saved "portrait", and How you want it then said "no
+     * distance works" for what had worked): Find the spot's distances, lens and picture are worked out for the picture on
+     * its side, always; the viewfinder's own way round never changes them.
+     */
+    private static final boolean FIND_PORTRAIT = false;
+    /** 6.18: the soonest run passed over for its spot (on water, inside or behind a building), and why. */
+    private Spots.Run findSkipped;
+    private String findSkippedWhy = "";
     private int findPick = -1;                   // the run picked (-1: the soonest)
     private boolean findPickAuto;                // 5.15: the soonest was picked for you, not by a tap
     private java.util.List<Spots.Run> findRuns;  // null while worked out
     private String findKey = "";                 // what the runs were worked out for
     private int findGen, findGround = Ground.UNKNOWN;
+    /** 6.18: the findGen of the search under way, or -1. */
+    private int findWorking = -1;
     /** 4.9: a building between the picked spot and the subject that hides the part the shot is about, or null */
     private Buildings.Cover findCover;
     private boolean findFit;                     // the map is to fit the spots when they come
@@ -6051,8 +6113,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             a.dMin = findDMin;
             a.dMax = findDMax;
         } else {
-            a.dMin = Spots.distanceForLens(heightNow(), findLensLo, portrait);
-            a.dMax = Spots.distanceForLens(heightNow(), findLensHi, portrait);
+            a.dMin = Spots.distanceForLens(heightNow(), findLensLo, FIND_PORTRAIT);
+            a.dMax = Spots.distanceForLens(heightNow(), findLensHi, FIND_PORTRAIT);
         }
         return a;
     }
@@ -6191,9 +6253,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 + Math.round(ask.hi * 100) + "|" + Math.round(ask.dMin) + "|" + Math.round(ask.dMax) + "|" + moon + "|" + light + "|" + minLit + "|" + ask.sunBelow + "|" + ask.beside + "|" + Math.round(ask.width * 10)
                 + "|" + Fmt.midnight(System.currentTimeMillis(), tz) + "|" + tz.getID() + "|" + fromTodo
                 + "|" + Window.get(this, Window.FIND);
-        if (key.equals(findKey) && findRuns != null) return;
+        // 6.18: the same days already being worked out are left to finish (the tick that counts the seconds rebuilds the sheet
+        // every second, and each rebuild started them again: a search longer than a second never came back)
+        if (key.equals(findKey) && (findRuns != null || findWorking == findGen)) return;
         findKey = key;
         final int g = ++findGen;
+        findWorking = g;
         findStarted = System.currentTimeMillis();
         findRuns = null;
         findHandRun = null;
@@ -6216,7 +6281,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             runOnUiThread(() -> {
                 if (g != findGen || isFinishing()) return;
+                findWorking = -1;
                 findRuns = out;
+                findSkipped = null;
                 findPick = soonestRun();
                 findPickAuto = true;
                 checkFindGround();
@@ -6315,6 +6382,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     String why = k == Ground.WATER ? "on water" : k == Ground.BUILDING ? "inside a building" : "behind a building";
                     findPick = other;
                     findPickAuto = false;
+                    findSkipped = r;                 // 6.18 (review B3): said on its row and under the head, not only in the bar
+                    findSkippedWhy = why;
                     Spots.Run o = findRuns.get(other);
                     say("The soonest spot is " + why + ". The soonest you can stand at: "
                             + Fmt.dayShort(this, nextDay(o).timeMs, tz) + ".");
@@ -6472,7 +6541,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         armed = 0;
         tab = 0;
         // the lens in the range that makes the subject a third of the picture (3.4.3's lens range, back here)
-        frameLens(Spots.lens(findLensLo, findLensHi, heightNow(), s.dist, portrait), portrait);
+        frameLens(Spots.lens(findLensLo, findLensHi, heightNow(), s.dist, FIND_PORTRAIT), portrait);
         saveState();
         if (openFrame) openMoment(s.timeMs);
         else goShot(s.timeMs);
@@ -6707,6 +6776,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             days.setSingleLine(true);
             days.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sheet.head.addView(days, top(4));
+            if (findSkipped != null && findSkipped != r && findRuns.contains(findSkipped))
+                sheet.head.addView(note(Ui.Icon.INFO, "The soonest, " + Fmt.whenShort(this, nextDay(findSkipped).timeMs, tz)
+                        + ", is " + findSkippedWhy + ". This is the soonest you can stand at."), top(4));
             boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING || findCover != null);
             LinearLayout keys = new LinearLayout(this);
             TextView stand = Ui.button(this, p, drone ? "Fly here" : "Stand here", true);
@@ -6714,8 +6786,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             stand.setAlpha(bad ? 0.5f : 1f);              // dimmed, never disabled: the tap says why (3.23, B-07)
             stand.setOnClickListener(v -> standAtSpot(false));
             keys.addView(stand, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView build = Ui.button(this, p, "Build the shot", false);
-            build.setContentDescription("Build the shot: frame it exactly, with this subject");
+            TextView build = Ui.button(this, p, "Compose it yourself", false);
+            build.setContentDescription("Compose it yourself: frame it exactly, with this subject");
             build.setOnClickListener(v -> buildFromLine());
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
             bl.setMarginStart(Ui.dp(this, 8));
@@ -6753,14 +6825,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             FrameView v = stillPicture("The picture from this spot");
             v.setClickable(true);
             v.setOnClickListener(x -> standAtSpot(true));
-            double f = Spots.lens(findLensLo, findLensHi, heightNow(), s.dist, portrait);
+            double f = Spots.lens(findLensLo, findLensHi, heightNow(), s.dist, FIND_PORTRAIT);
             double[] sun = Astro.sun(s.timeMs, s.lat, s.lon), moon = Astro.moon(s.timeMs, s.lat, s.lon);
             double az = Astro.bearing(s.lat, s.lon, subject.getLatitude(), subject.getLongitude());
-            v.setLens(f, portrait);
+            v.setLens(f, FIND_PORTRAIT);
             v.setSubject(az, s.dist, heightNow(), subjectKind, findBehind == 1 ? Astro.norm360(az + 180) : az, findBehind == 1, -FrameMath.EYE);
             v.setBodies(sun[0], sun[1], moon[0], moon[1], Astro.moonLit(s.timeMs), Astro.moonWaxing(s.timeMs));
             double body = findBehind == 1 ? -1 : flow.moon ? moon[1] : sun[1];
-            v.setAim(az, FrameMath.aimPitch(FrameMath.fovV(f, portrait), Math.max(body, FrameMath.topAngle(heightNow(), s.dist))), false);
+            v.setAim(az, FrameMath.aimPitch(FrameMath.fovV(f, FIND_PORTRAIT), Math.max(body, FrameMath.topAngle(heightNow(), s.dist))), false);
             sb.addView(v, pictureParams(4));
             sb.addView(note(Ui.Icon.VIEWFINDER, lensWords(f, s.dist)), top(8));
         }
@@ -6774,7 +6846,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** "85 mm makes the subject a third of the picture." (or how much it fills, and what to do). */
     private String lensWords(double f, double dist) {
-        double fill = Spots.fill(f, heightNow(), dist, portrait);
+        double fill = Spots.fill(f, heightNow(), dist, FIND_PORTRAIT);
         String lens = findLensLo <= 14 && findLensHi >= 400 ? "" : "With " + lensRange(findLensLo, findLensHi) + ": ";
         String says = fill >= 0.28 && fill <= 0.4 ? Math.round(f) + " mm (" + Spots.phoneZoom(f) + ") makes the subject a third of the picture."
                 : fill > 0.4 ? "at " + Math.round(f) + " mm the subject fills " + Math.min(100, Math.round(fill * 100)) + "%: a lower sun puts you farther back."
@@ -6950,8 +7022,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         java.text.SimpleDateFormat monthName = new java.text.SimpleDateFormat("LLLL yyyy", Locale.getDefault());
         monthName.setTimeZone(tz);
         Calendar cal = Calendar.getInstance(tz);
-        // the side the soonest is on comes first, under the head that names it (B-11)
-        int first = soon >= 0 && soon < findRuns.size() && findRuns.get(soon).rises ? 1 : 0;
+        // the side the head's run is on comes first, under the head that names it (B-11; 6.18: the run picked, which is
+        // not the soonest when that one was on water)
+        Spots.Run lead = picked != null ? picked : soon >= 0 && soon < findRuns.size() ? findRuns.get(soon) : null;
+        int first = lead != null && lead.rises ? 1 : 0;
         for (int side = 0; side < 2; side++) {
             boolean rises = (side == 0 ? first : 1 - first) == 1;
             if (rises ? findLight == Spots.SETS : findLight == Spots.RISES) continue;
@@ -6998,7 +7072,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String light = flow.moon ? Math.round(a.lit * 100) + "% lit" : Light.name(Light.of(Astro.sun(a.timeMs, a.lat, a.lon)[1]));
         col.addView(Ui.text(this, times + " · " + Fmt.distance(a.dist) + " " + Astro.compass(a.bearing) + " · " + light
                 + (r.days.size() > 1 ? " · " + r.days.size() + " days" : ""), 13, 400, p.muted), top(2));
-        if (soonest) col.addView(Ui.tag(this, "Soonest", p.accent), wrapTop(5));
+        if (r == findSkipped) col.addView(Ui.tag(this, "Soonest, but " + findSkippedWhy, p.bad), wrapTop(5));
+        else if (soonest) col.addView(Ui.tag(this, "Soonest", p.accent), wrapTop(5));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         row.setClickable(true);
         Ui.pressable(row);
@@ -7125,8 +7200,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (allowed) {
             pendingSetHere = true;
             locate(false);
-        } else {
-            // the app says why before Android asks (3.22)
+        } else if (here != null) {
+            // the app says why before Android asks (3.22); 6.18 (review B4): not while the sheet itself asks
             say("Now shows the light where you are. Use your location, or tap the map.", "Use my location", () -> {
                 pendingSetHere = true;
                 locate(true);
@@ -7175,7 +7250,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         root.removeCallbacks(nowTick);
         if (here == null) {                   // 3.25 (B-06): asked, not answered for a place nobody chose
             sheet.setPullable(false);
-            sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+            // 6.18 (review B4: its key sat under the tabs): a sheet with nothing to pull leaves the tabs their room
+            // (Now's own tabs, whether or not they are up yet: a guide over it hides them for a moment)
+            sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16),
+                    insetBottom + (wide ? 0 : Ui.dp(this, TabBar.HEIGHT_DP)) + Ui.dp(this, 12));
             sheet.head.addView(Ui.text(this, "Where are you?", 22, 700, p.text));
             TextView use = Ui.button(this, p, "Use my location", true);
             use.setOnClickListener(v -> {
@@ -7511,7 +7589,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (Reminders.has(this, item.key)) {
             Reminders.remove(this, item.key);
             changed.run();
-            say("Taken off your shoots.", "Undo", () -> {
+            say("Reminder taken off.", "Undo", () -> {
                 if (item.timeMs > System.currentTimeMillis()) Reminders.add(this, item);
                 if (trip != null) trip.refresh();
                 else if (frame == null) buildSheet();

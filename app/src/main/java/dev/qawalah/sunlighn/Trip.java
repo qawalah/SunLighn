@@ -868,6 +868,17 @@ final class Trip extends FrameLayout {
                 if (!anyTrip) dayHeading("In your trips");
                 anyTrip = true;
                 body.addView(tripRow(t, n), rowParams());
+                // 6.18 (review W2: a tester looked for a trip's shot here and found only its row): the trip's shots are
+                // listed under it too, soonest first; the row still opens the book
+                List<Line> own = new ArrayList<>();
+                for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) own.add(l);
+                own.sort((x, y) -> Long.compare(x.timeMs <= 0 ? Long.MAX_VALUE : x.timeMs, y.timeMs <= 0 ? Long.MAX_VALUE : y.timeMs));
+                for (Line l : own) {
+                    View sr = shotRow(l);
+                    LinearLayout.LayoutParams sp = rowParams();
+                    sp.setMarginStart(sp.getMarginStart() + Ui.dp(getContext(), 16));
+                    body.addView(sr, sp);
+                }
             }
             List<Line> real = new ArrayList<>();
             for (Line l : lines) if (!l.todo && l.trip == null) real.add(l);   // 4.27: to plan lives in its trip; 4.30: so do its shots
@@ -1279,7 +1290,7 @@ final class Trip extends FrameLayout {
         box.addView(words, wl);
         box.setClickable(true);
         Ui.pressable(box);
-        box.setContentDescription("Open the trip " + t.name + ", " + dateRange(t.start, t.days) + ", "
+        box.setContentDescription("Open the trip " + shownName(t.name) + ", " + dateRange(t.start, t.days) + ", "
                 + shotCount(sun, moon));
         // 5.2.1: press and hold: Rename or delete, and Redraw the cover (Covers.canRedraw)
         final Line coverOf = where;
@@ -1620,7 +1631,7 @@ final class Trip extends FrameLayout {
         boolean on = Reminders.has(c, key);
         String said = (m.moon ? "Moon " : "Sun ") + m.line.where();
         Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
-                on ? "Planned. Press to take it off your shoots" : "Plan this shoot: remind me 30 minutes before").small();
+                on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 said + " at " + time(m), detail(m)), m.line, this::render));
         // 4.21 (owner: "edit each shot, for example being unrealistic, and save in the same trip"): Edit beside the bell
@@ -1813,7 +1824,7 @@ final class Trip extends FrameLayout {
         row.addView(go, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
         row.setClickable(true);
         Ui.pressable(row);
-        row.setContentDescription("Open the trip " + t.name + ", " + shots + (shots == 1 ? " shot" : " shots"));
+        row.setContentDescription("Open the trip " + shownName(t.name) + ", " + dateRange(t.start, t.days) + ", " + shots + (shots == 1 ? " shot" : " shots"));
         row.setOnClickListener(v -> {
             tab = 1;
             prefs.edit().putInt("saved_tab3", 1).apply();
@@ -1932,7 +1943,7 @@ final class Trip extends FrameLayout {
         String key = Reminders.key(m.line.id, m.moon, m.hit.timeMs);
         boolean on = Reminders.has(c, key);
         Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
-                on ? "Planned. Press to take it off your shoots" : "Plan this shoot: remind me 30 minutes before").small();
+                on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 what.substring(0, 1).toUpperCase(Locale.US) + what.substring(1) + " at " + time(m),
                 detail(m)), m.line, this::render));

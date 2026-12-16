@@ -138,6 +138,7 @@ final class Buildings {
     static final class Cover {
         final double dist, height, hides;     // metres: to the building, its height, the subject's height hidden from its foot up
         final boolean guessed, whole;         // its height is a guess; the whole subject is hidden
+        double share = Double.NaN;            // 6.18: the part of the subject hidden, 0 to 1 (NaN: its height not known)
         Cover(double dist, double height, double hides, boolean guessed, boolean whole) {
             this.dist = dist;
             this.height = height;
@@ -167,7 +168,10 @@ final class Buildings {
             if (Double.isNaN(d) || d >= dist - SUBJECT_WITHIN) continue;
             // the line from your eye over the building's top, at the subject: what lies under it is hidden
             double hides = FrameMath.EYE + (b.height - FrameMath.EYE) * dist / d;
-            if (best == null || hides > best.hides) best = new Cover(d, b.height, hides, b.guessed, subjectHeight > 0 && hides >= subjectHeight);
+            if (best == null || hides > best.hides) {
+                best = new Cover(d, b.height, hides, b.guessed, subjectHeight > 0 && hides >= subjectHeight);
+                if (subjectHeight > 0) best.share = Math.min(1, hides / subjectHeight);
+            }
         }
         return best;
     }
@@ -273,8 +277,24 @@ final class Buildings {
     static String coverWords(Cover c) {
         if (c == null) return "";
         String tall = (c.guessed ? "about " : "") + Fmt.height(c.height);
-        return "A building " + Fmt.distance(c.dist) + " from you (" + tall + " tall) hides "
-                + (c.whole ? "the subject from here" : "the subject's lower " + Fmt.height(c.hides)) + (c.guessed ? " (its height is a guess)." : ".");
+        // 6.18 (review C2: "116 m tall hides the lower 118 m" read as a mistake): a near building hides more of a far
+        // subject than its own height, so the part hidden is said as a share of the subject, from here
+        String part = c.whole ? "the subject from here"
+                : !Double.isNaN(c.share) ? "the lower " + share(c.share) + " of the subject from here"
+                : "the subject's lower " + Fmt.height(c.hides) + " from here";
+        return "A building " + Fmt.distance(c.dist) + " from you (" + tall + " tall) hides " + part
+                + (c.guessed ? " (its height is a guess)." : ".");
+    }
+
+    /** "a quarter", "a third", "half", "two thirds", "three quarters", else "90%". */
+    static String share(double f) {
+        if (f < 0.2) return Math.max(1, Math.round(f * 100)) + "%";
+        if (f < 0.29) return "quarter";
+        if (f < 0.4) return "third";
+        if (f < 0.6) return "half";
+        if (f < 0.71) return "two thirds";
+        if (f < 0.85) return "three quarters";
+        return Math.round(f * 100) + "%";
     }
 
     /** How high a top height metres tall stands from your eye at d metres, degrees (the earth's curve taken off). */

@@ -112,11 +112,11 @@ public class ToolsTest {
         assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
         click(byDescription("A street"));
-        assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 5 · The far end", describedFrom("Step ").getContentDescription().toString());
         back();
         assertNotNull("back on the question", byDescription("A street"));
         click(byDescription("Where I'll stand"));
-        assertEquals("Step Where you stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 2 · Where you stand", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
@@ -193,12 +193,12 @@ public class ToolsTest {
         open(prefs());
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
-        assertEquals("Step 1 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 5 · Your subject", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         assertNotNull(findOrNull("What is it?"));
         click(find("Next"));
-        assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("How do you want the sun?"));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
@@ -244,7 +244,7 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
         idle();
         click(find("Next"));
-        assertEquals("Step 3 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
         waitFor("Stand here");
         shot("44-find-spots");
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
@@ -260,7 +260,7 @@ public class ToolsTest {
         assertNotNull(descriptionEndsWith(", picked"));
         // Change goes back to how you want the sun
         click(byDescription("Change how you want the sun"));
-        assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
         // the Thames: on foot the spot can be on water (said, and refused); a drone can stand anywhere
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
@@ -270,14 +270,14 @@ public class ToolsTest {
         click(find("Next"));
         waitFor("Fly here");
         click(find("Fly here"));
-        assertEquals("Step 4 of 4 · Your shot", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 5 of 5 · Your shot", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Open the viewfinder"));
-        assertNotNull("the other tool", byDescription("Build the shot: another tool, with this subject"));
+        assertNotNull("the other tool", byDescription("Compose it yourself: another tool, with this subject"));
         shot("46-find-your-shot");
         back();
-        assertEquals("Step 3 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
         back();
-        assertEquals("Step 2 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
         back();                                               // 6.1: A subject's first step goes back to the question
         assertNotNull("back on the question", byDescription("Where I'll stand"));
@@ -340,8 +340,8 @@ public class ToolsTest {
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
         click(byDescription("Settings"));
-        for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "Line up a street", "Find the spot",
-                "Build the shot", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
+        for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "A street", "A subject",
+                "Compose it yourself", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
             assertNotNull(g, byDescription("Guide: " + g));
         back();
     }
@@ -522,6 +522,20 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_find", false));
     }
 
+    /** 6.18 (review B4): Now with no place asks in its sheet, above the tabs, and no bar says it again over it. */
+    @Test public void nowAsksWhereAboveTheTabs() throws Exception {
+        open(prefs());
+        click(byDescription("Now, the light where you are"));
+        View use = find("Use my location");
+        View tabs = ofType(root(), TabBar.class);
+        int[] u = new int[2], t = new int[2];
+        use.getLocationOnScreen(u);
+        tabs.getLocationOnScreen(t);
+        assertTrue("Use my location clears the tabs: " + (u[1] + use.getHeight()) + " > " + t[1], u[1] + use.getHeight() <= t[1]);
+        assertNull("no bar over the sheet saying it again", walk(root(), "Now shows the light where you are", true, false));
+        shot("49b-now-where-are-you");
+    }
+
     /** Now: where you are, the day chart, the camera with no subject; Back closes each, then Home. A restart stays. */
     @Test public void nowShowsTheLightWhereYouAre() throws Exception {
         open(prefs().putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
@@ -568,16 +582,16 @@ public class ToolsTest {
             open(prefs());
             click(byDescription("Shot planner"));
             click(byDescription("Describe it"));
-            assertEquals("Step 1 of 3 · Describe it", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 2 of 4 · Describe it", describedFrom("Step ").getContentDescription().toString());
             ((android.widget.EditText) byDescription("The shot in your words")).setText("The sun setting between the two towers");
             click(find("Find it"));
             waitForPrefix("Sunset · ");
-            assertEquals("Step 2 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 3 of 4 · The days", describedFrom("Step ").getContentDescription().toString());
             shot("44-describe-found");
             click((View) walk(root(), "Sunset · ", true, false).getParent());
-            assertEquals("Step 3 of 3 · Your shot", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 4 of 4 · Your shot", describedFrom("Step ").getContentDescription().toString());
             back();
-            assertEquals("Step 2 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 3 of 4 · The days", describedFrom("Step ").getContentDescription().toString());
             back();
             back();
             assertNotNull("back on the question", byDescription("Where I'll stand"));
