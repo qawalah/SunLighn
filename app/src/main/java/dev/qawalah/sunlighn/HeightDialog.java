@@ -44,15 +44,26 @@ final class HeightDialog {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
+        // 6.26 (owner): "no subject, only a line of sight" is a clear choice at the top, not a small key at the foot
+        final android.widget.CheckBox sight = new android.widget.CheckBox(c);
+        sight.setText("Line of sight only (no subject height)");
+        sight.setTextColor(0xFFFFFFFF);
+        sight.setContentDescription("Line of sight only: the subject has no height");
+        sight.setChecked(!required && !(height > 0));
+        Runnable sync = () -> { hs.setEnabled(!sight.isChecked()); metres.setEnabled(!sight.isChecked()); hs.setAlpha(sight.isChecked() ? 0.4f : 1f); metres.setAlpha(sight.isChecked() ? 0.4f : 1f); };
+        sight.setOnCheckedChangeListener((b, on) -> sync.run());
+        if (!required) box.addView(sight);
         box.addView(hs);
+        sync.run();
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
         ml.topMargin = Ui.dp(c, 12);
         box.addView(metres, ml);
         AlertDialog.Builder b = new AlertDialog.Builder(c, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Subject height")
-                .setMessage("What it is and how tall, so it is drawn to scale. Pick what it is for a usual height, or type the real one.")
+                .setMessage("What it is and how tall, so it is drawn to scale. Pick what it is for a usual height, or type the real one. Or tick Line of sight only if you are aiming at a spot, not a thing.")
                 .setView(box)
                 .setPositiveButton("Set", (d, w) -> {
+                    if (!required && sight.isChecked()) { done.set(0, kind[0]); return; }
                     double h = 0;
                     try {
                         h = Double.parseDouble(metres.getText().toString().trim());
@@ -64,7 +75,6 @@ final class HeightDialog {
                     done.set(Math.min(9000, h), kind[0]);
                 })
                 .setNegativeButton("Cancel", null);
-        if (height > 0 && !required) b.setNeutralButton("No height", (d, w) -> done.set(0, kind[0]));
         AlertDialog dialog = b.show();
         // Enter on the number pad sets the height (it moved to "No height")
         metres.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);

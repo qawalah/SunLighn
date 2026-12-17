@@ -106,7 +106,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String subjectName;                 // from the search, until the subject is moved
     private double subjectHeight;               // metres; 0 = not known
     // 5.11 (owner: "tell me the guessed height based on the info available"): where the subject's height came from
-    static final String H_KIND = "kind", H_MAP = "map", H_OUTLINE = "outline", H_YOU = "you", H_LOOKING = "looking";
+    static final String H_KIND = "kind", H_MAP = "map", H_OUTLINE = "outline", H_YOU = "you", H_LOOKING = "looking", H_NONE = "none";
     private String heightFrom = H_KIND;
     private int subjectKind = 3;                // into FrameMath.KINDS
     private GeoPoint backupYou, backupSubject;  // for Undo
@@ -504,7 +504,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Trip.Line have = savedShot();
         Trip.Line d = new Trip.Line("share", have != null ? have.name : subjectName == null ? "" : subjectName,
                 onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
-        d.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();
+        d.height = heightToSave();
         d.kind = subjectKind;
         d.timeMs = shotMs;
         d.moon = flow.moon;
@@ -1588,6 +1588,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case H_MAP: return Fmt.height(h) + ", on the map";
             case H_OUTLINE: return "about " + Fmt.height(h) + ", a guess (no height mapped)";
             case H_YOU: return Fmt.height(h) + ", as you set it";
+            case H_NONE: return "none: a line of sight only";
             default: return "about " + Fmt.height(h);
         }
     }
@@ -2332,6 +2333,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 3.24: Line up a street's far end is a point: no kind, no usual height (one typed in the viewfinder counts)
         if (flow.tool == Flow.LINE) return subjectHeight;
         return subjectHeight > 0 ? subjectHeight : FrameMath.KIND_HEIGHTS[subjectKind];
+    }
+
+    /** 6.26 (owner): the height a saved shot keeps: none when the subject is only a line of sight. */
+    private double heightToSave() {
+        if (flow.tool == Flow.LINE || H_NONE.equals(heightFrom)) return subjectHeight;
+        return heightNow();
     }
 
     /** What the point the line ends at is called: the far end (Line up a street, 3.24) or the subject. */
@@ -4091,7 +4098,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override public void subjectHeight(double metres, int kind) {
         subjectHeight = metres;
         subjectKind = kind;
-        heightFrom = H_YOU;
+        heightFrom = metres > 0 ? H_YOU : H_NONE;     // 6.26: no height = a line of sight, kept with the shot
         saveState();
         if (trip == null && you != null && subject != null) buildSheet();
     }
@@ -5620,7 +5627,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         Trip.Line onMap = mapLine();
         Trip.Line draft = new Trip.Line(onMap.id, subjectName, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
-        draft.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();   // 3.24: a Find the spot subject keeps its height
+        draft.height = heightToSave();   // 3.24: a Find the spot subject keeps its height; 6.26: and a line of sight keeps none
         draft.kind = subjectKind;
         draft.timeMs = shotMs;
         draft.moon = flow.moon;
@@ -5669,7 +5676,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         savesMade++;
         Trip.Line onMap = mapLine();
         Trip.Line m = new Trip.Line(o.id, o.name, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, mode);
-        m.height = flow.tool == Flow.LINE ? subjectHeight : heightNow();
+        m.height = heightToSave();
         m.kind = subjectKind;
         m.timeMs = shotMs;
         m.moon = flow.moon;
@@ -6566,13 +6573,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // the app uses and where it came from (the map's, a guess for a building, as you set it); the others, a
             // kind's usual; the last row sets a height of your own.
             int n = FrameMath.KINDS.length;
-            String[] names = new String[n + 1];
+            String[] names = new String[n + 2];
             for (int i = 0; i < n; i++) names[i] = FrameMath.KINDS[i] + " · about " + Fmt.height(FrameMath.KIND_HEIGHTS[i]);
+            boolean sightOnly = H_NONE.equals(heightFrom);
             names[subjectKind] = FrameMath.KINDS[subjectKind] + " · " + kindHeightWords();
             names[n] = "Set the height\u2026";
-            sheet.head.addView(Ui.dropdown(this, p, "What is it?", names, subjectKind, i -> {
+            names[n + 1] = "Line of sight only (no height)";      // 6.26 (owner): a clear choice
+            sheet.head.addView(Ui.dropdown(this, p, "What is it?", names, sightOnly ? n + 1 : subjectKind, i -> {
+                if (i == n + 1) {
+                    subjectHeight(0, subjectKind);
+                    saveFind();
+                    buildSheet();
+                    return;
+                }
                 if (i == n) {
-                    HeightDialog.show(this, p, heightNow(), subjectKind, false, (h, k) -> {
+                    HeightDialog.show(this, p, sightOnly ? 0 : heightNow(), subjectKind, false, (h, k) -> {
                         subjectHeight(h, k);
                         saveFind();
                         buildSheet();
@@ -8284,6 +8299,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         subjectName = l.subjectName;              // as it was when saved (Ali, 3.3)
         subjectHeight = l.height;
         subjectKind = l.kind;
+        heightFrom = l.height > 0 ? H_YOU : H_NONE;   // 6.26: a shot saved with no height reopens as a line of sight
         setExtras(l.extras, l.hide, l.both);      // 6.3
         backupYou = backupSubject = null;
         tab = 0;

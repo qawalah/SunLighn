@@ -865,6 +865,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.26.0 (2026-12-17)
+Owner, with the viewfinder of a moon shot: a line of sight with no subject should be a clear option, Height at the foot and Turn at
+the top, always start in landscape, buildings easier to see at night, and a no-height subject kept when a saved shot is edited.
+Claude's calls (not yet confirmed):
+- **Line of sight only** (`HeightDialog`, `MainActivity.H_NONE`): a tick box at the top of the Height dialog ("Line of sight only (no
+  subject height)", ticked when there is no height; the small "No height" key went) and a last row in What is it?. It is kept as a
+  height of 0 (`heightToSave`): the shot is saved, replaced and shared with none, and a shot saved so reopens as a line of sight.
+  Before, Find the spot and Build the shot saved the kind's usual height instead, so the choice was lost on editing a saved shot.
+- **Keys**: Turn is in the top bar (Back, Help, Turn, Remind me, Share); Height is in the foot row (AR, Save, Both, Height, Move).
+- **The viewfinder opens in landscape** (`FrameScreen`): the picture is a landscape frame whichever way the phone is held; Turn
+  changes it, and turning the phone itself still does (`winPortrait`).
+- **Buildings at night**: against a dark sky they are lifted towards blue-grey and get a stronger lit edge (`FrameView.drawBuildings`).
+
 ## Decisions for 6.25.0 (2026-12-16)
 Owner, after the full review of 6.17.1 (`docs/full-review-2026-12-15.md`: a blind run, an expert bug hunt, the suite, the
 code): "Proceed" (fixes 1 to 9 of its list; made beside other sessions' 6.18 to 6.24 and released after them). Claude's calls (not yet confirmed):

@@ -296,12 +296,17 @@ final class FrameView extends View {
             // far ones take some of the sky's haze; near ones are nearly the land's darkest
             float haze = (float) Math.min(0.55, hNear[b] / 3000.0);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(mix(mix(groundFar(), 0xFF000000, 0.35), sky, haze));
+            // 6.26 (owner: "make the buildings slightly more visible, at night they are hard to see against a dark
+            // background"): against a dark sky they are lifted a little towards a blue-grey and given a clearer lit edge
+            int sl = (((sky >> 16) & 255) * 3 + ((sky >> 8) & 255) * 6 + (sky & 255)) / 10;
+            float dark = Math.max(0f, Math.min(1f, (110 - sl) / 80f));
+            int body = mix(mix(groundFar(), 0xFF000000, 0.35), sky, haze);
+            paint.setColor(mix(body, 0xFF8FA2C8, 0.16f * dark));
             c.drawPath(hPath, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1, 0.8f * k));
+            paint.setStrokeWidth(Math.max(1, (0.8f + 0.7f * dark) * k));
             paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setColor(Ui.withAlpha(mix(sky, 0xFFFFFFFF, 0.4), 70));
+            paint.setColor(Ui.withAlpha(mix(sky, 0xFFFFFFFF, 0.4 + 0.25 * dark), 70 + (int) (110 * dark)));
             c.drawPath(hRim, paint);
         }
     }

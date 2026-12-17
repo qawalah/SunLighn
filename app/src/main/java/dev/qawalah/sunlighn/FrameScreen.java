@@ -120,6 +120,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private long cursorMs;
     private double focal;
     private boolean portrait;
+    private boolean winPortrait;               // 6.26: the window's own way round, to tell a real turn of the phone
     private double manualPitch = Double.NaN;
     /** 6.4: the body's height the picture was aimed at; kept while the time moves (owner: no tilting after it) */
     private double aimBody = Double.NaN;
@@ -195,8 +196,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         close.setOnClickListener(v -> host.closeFrame());
         // 3.20 (owner: a guide to the viewfinder): Help beside Back opens it again
         key(topBar, Ui.Icon.HELP, "Help", "Help: how the viewfinder works").setOnClickListener(v -> host.showFrameGuide());
-        // 6.2 (owner: "Save should be the main button, at the bottom in the middle"): Height steps up here
-        Ui.IconButton tallTop = layout == Ui.VF_CAMERA ? null : key(topBar, Ui.Icon.HEIGHT, "Height", "Subject height");
+        // 6.26 (owner): Turn (landscape / portrait) lives up here; Height moved down to the foot row
+        Ui.IconButton turn = key(topBar, Ui.Icon.ROTATE, "Turn", "Turn the camera: landscape or portrait");
         topBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         bell = key(topBar, Ui.Icon.BELL, "Remind me", "Remind me: keep this shot and remind me 30 minutes before");
         bell.setOnClickListener(v -> host.planShoot(cursorMs, this::update));
@@ -221,7 +222,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         keys.setTag("weighted");
         liveKey = key(keys, Ui.Icon.LIVE, "AR", "AR: follow the way the phone points");   // was Compass (owner, 3.26)
         liveKey.setOnClickListener(v -> setLive(!live));
-        Ui.IconButton turn = key(keys, Ui.Icon.ROTATE, "Turn", "Turn the camera: landscape or portrait");
         turn.setOnClickListener(v -> {
             this.portrait = !this.portrait;
             manualPitch = Double.NaN;
@@ -265,7 +265,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
-        Ui.IconButton tall = tallTop != null ? tallTop : key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
+        Ui.IconButton tall = key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
         tall.setOnClickListener(v -> askHeight());
         Ui.IconButton move = key(keys, Ui.Icon.MOVE, "Move", "Move: walk where you stand");
         move.setOnClickListener(v -> { if (walkPanel == null) openWalk(); else closeWalk(); });
@@ -298,7 +298,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         sideBox.addView(side, new LinearLayout.LayoutParams(-1, 0, 1f));
         if (Ui.sideways(c) || Ui.windowDp(c)[1] < SHORT_DP) arrange();
         // 5.1: the phone on its side is the camera on its side; 5.1.2: the window's own shape (split screen, a tablet)
-        this.portrait = !Ui.landscape(c);
+        // 6.26 (owner: "always start the viewfinder in landscape"): the picture opens as a landscape frame, whichever way the
+        // phone is held; Turn changes it, and turning the phone itself still turns it (relayout)
+        this.winPortrait = !Ui.landscape(c);
+        this.portrait = false;
+        host.frameLens(focal, false);
         applyInsets();
         if (focusMoon() != line.moon) paintBody(); else update();   // 6.22: shown alone, the other body leads the words
         askGround();
@@ -675,11 +679,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         boolean nowWide = Ui.sideways(getContext()), nowPortrait = !Ui.landscape(getContext());
         boolean nowShort = !nowWide && Ui.windowDp(getContext())[1] < SHORT_DP;
         boolean nowFollow = nowWide && Ui.windowDp(getContext())[1] >= TALL_SIDE_DP;
-        if (nowWide == wide && nowPortrait == portrait && nowShort == shortWin && nowFollow == keysFollowing) return;   // 5.1.2: resized within its shape
+        if (nowWide == wide && nowPortrait == winPortrait && nowShort == shortWin && nowFollow == keysFollowing) return;   // 5.1.2: resized within its shape
         closeWalk();
         closeCalibrate();
         if (nowWide != wide || nowShort != shortWin || nowFollow != keysFollowing) arrange();
-        portrait = nowPortrait;
+        if (nowPortrait != winPortrait) portrait = nowPortrait;
+        winPortrait = nowPortrait;
         manualPitch = Double.NaN;
         applyInsets();
         update();
