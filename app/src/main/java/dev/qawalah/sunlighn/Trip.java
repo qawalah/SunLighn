@@ -636,6 +636,17 @@ final class Trip extends FrameLayout {
         saveLines(c, all);
     }
 
+    /** 6.26.1: a saved shot's subject height and kind (0: a line of sight). */
+    static void setHeight(Context c, String id, double height, int kind) {
+        List<Line> all = loadLines(c);
+        for (Line l : all) {
+            if (!l.id.equals(id)) continue;
+            l.height = height;
+            l.kind = kind;
+        }
+        saveLines(c, all);
+    }
+
     static void setCity(Context c, String id, String city) {
         List<Line> all = loadLines(c);
         for (Line l : all) if (l.id.equals(id)) l.city = city;

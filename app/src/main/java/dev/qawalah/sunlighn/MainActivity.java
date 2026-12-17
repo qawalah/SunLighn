@@ -2174,7 +2174,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Buildings.Area a = Double.isNaN(alt) || !Buildings.on(this) ? null : Buildings.get(this, you.getLatitude(), you.getLongitude(), lineBearing());
         double alpha = Double.isNaN(alt) || !Shadows.on(this) ? 0 : 0.45 * Shadows.strength(alt, flow.moon);
         String key = alpha <= 0 ? "" : when + "|" + Math.round(az * 10) + "|" + System.identityHashCode(a) + "|" + subject.getLatitude()
-                + "|" + subject.getLongitude() + "|" + you.getLatitude() + "|" + you.getLongitude() + "|" + heightNow()
+                + "|" + subject.getLongitude() + "|" + you.getLatitude() + "|" + you.getLongitude() + "|" + shotHeight()
                 + "|" + subjectKind + "|" + mode + "|" + Math.round(alpha * 100);
         if (key.equals(shadowKey)) return;
         shadowKey = key;
@@ -2194,9 +2194,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 n = shadowPolygon(sb, n, a.lat, a.lon, hull);
             }
         }
-        double[] v = Shadows.vector(az, alt, heightNow());
+        double[] v = Shadows.vector(az, alt, shotHeight());
         if (v != null) {
-            double w = heightNow() * FrameMath.KIND_WIDTHS[subjectKind];
+            double w = shotHeight() * FrameMath.KIND_WIDTHS[subjectKind];
             double viewAz = Astro.bearing(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
             double[][] q = Shadows.flat(0, 0, viewAz, w, v[0], v[1]);
             n = shadowPolygon(sb, n, subject.getLatitude(), subject.getLongitude(), q);
@@ -2335,10 +2335,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return subjectHeight > 0 ? subjectHeight : FrameMath.KIND_HEIGHTS[subjectKind];
     }
 
+    /** 6.26.1: the subject's height as drawn and saved: none for a line of sight (heightNow keeps a kind's for the sums). */
+    private double shotHeight() {
+        if (flow.tool != Flow.LINE && H_NONE.equals(heightFrom)) return 0;
+        return heightNow();
+    }
+
     /** 6.26 (owner): the height a saved shot keeps: none when the subject is only a line of sight. */
     private double heightToSave() {
-        if (flow.tool == Flow.LINE || H_NONE.equals(heightFrom)) return subjectHeight;
-        return heightNow();
+        return shotHeight();
     }
 
     /** What the point the line ends at is called: the far end (Line up a street, 3.24) or the subject. */
@@ -2730,6 +2735,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (you == null || subject == null || !Buildings.on(this) || street()) return "";   // 3.24: no subject to hide
         if (drone && (flow.tool == Flow.BUILD || flow.tool == Flow.FIND)) return "";   // 3.25 (B-04): a drone flies over them
         if (coverIgnored(subject.getLatitude(), subject.getLongitude())) return "";   // 5.13: the owner said it does not
+        if (shotHeight() <= 0 && flow.tool != Flow.LINE) return "";   // 6.26.1: a line of sight has no subject to hide
         Buildings.Area a = Buildings.get(this, you.getLatitude(), you.getLongitude(), lineBearing());
         return Buildings.coverWords(Buildings.cover(a, you.getLatitude(), you.getLongitude(),
                 subject.getLatitude(), subject.getLongitude(), heightNow()));
@@ -4034,7 +4040,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         l.subLat = subject.getLatitude();
         l.subLon = subject.getLongitude();
         l.mode = mode;
-        l.height = subjectHeight;
+        l.height = flow.tool == Flow.LINE ? subjectHeight : shotHeight();   // 6.26.1: the height drawn is the one saved
         l.kind = subjectKind;
         l.name = subjectName != null ? subjectName : lineName();
         l.tz = tz;
@@ -4100,7 +4106,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         subjectKind = kind;
         heightFrom = metres > 0 ? H_YOU : H_NONE;     // 6.26: no height = a line of sight, kept with the shot
         saveState();
+        keepHeightOnSaved();
         if (trip == null && you != null && subject != null) buildSheet();
+    }
+
+    /** 6.26.1 (owner: "I saved only line of sight and it didn't save"): a shot already saved takes the new height (or none)
+     *  at once, whatever key is pressed after (Your shot's Saved key did nothing on a saved shot). */
+    private void keepHeightOnSaved() {
+        Trip.Line have = savedShot();
+        if (have != null) {
+            double h = heightToSave();
+            if (Math.abs(have.height - h) > 1e-6 || have.kind != subjectKind) {
+                Trip.setHeight(this, have.id, h, subjectKind);
+                say(h > 0 ? "Saved: the subject is " + Fmt.height(h) + " tall." : "Saved as a line of sight (no subject height).");
+            }
+        }
     }
 
     // ---- Plan a frame: make the picture first, be told where to stand ----
@@ -5003,7 +5023,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double yLat = you.getLatitude(), yLon = you.getLongitude(), sLat = subject.getLatitude(), sLon = subject.getLongitude();
         double[] s = Astro.sun(ms, yLat, yLon), m = Astro.moon(ms, yLat, yLon);
         double az = Astro.bearing(yLat, yLon, sLat, sLon), dist = Astro.distance(yLat, yLon, sLat, sLon);
-        double rise = Heights.rise(this, yLat, yLon, sLat, sLon), height = heightNow();
+        double rise = Heights.rise(this, yLat, yLon, sLat, sLon), height = shotHeight();   // 6.26.1: a line of sight draws none
         v.setLens(focal, portrait);
         v.setSubject(az, dist, height, subjectKind, lineBearing(), mode == 1, rise);
         v.setBodies(s[0], s[1], m[0], m[1], Astro.moonLit(ms), Astro.moonWaxing(ms));
@@ -5585,6 +5605,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (!same) {                          // the same shot, framed again: keep the framing on screen (review)
                 Trip.setFraming(this, have.id, shotPan, shotPitch);
                 have = savedShot();
+            }
+            // 6.26.1 (owner: "I saved only line of sight and it didn't save"): a new height or kind (a line of sight
+            // included) is written to the shot already saved; before, an unchanged shot kept its old height
+            double h = heightToSave();
+            if (have != null && (Math.abs(have.height - h) > 1e-6 || have.kind != subjectKind)) {
+                Trip.setHeight(this, have.id, h, subjectKind);
+                have = savedShot();
+                if (tell && have != null) say(h > 0 ? "Saved: the subject is " + Fmt.height(h) + " tall." : "Saved as a line of sight (no subject height).");
+                buildSheet();
             }
             return have;
         }
@@ -6445,7 +6474,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             l.youLon = you.getLongitude();
             l.subLat = subject.getLatitude();
             l.subLon = subject.getLongitude();
-            l.height = heightNow();
+            l.height = shotHeight();
             l.kind = subjectKind;
             l.name = subjectName != null ? subjectName : "Your subject";
             l.roam = true;
@@ -6599,6 +6628,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 heightFrom = H_KIND;
                 saveFind();
                 saveState();
+                keepHeightOnSaved();
                 buildSheet();
             }), top(12));
         }

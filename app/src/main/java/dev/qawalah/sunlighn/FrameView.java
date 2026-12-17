@@ -257,6 +257,8 @@ final class FrameView extends View {
     }
 
     /** The buildings, far ({@code far}: beyond the subject) or near: one flat silhouette each with a faint lit top. */
+    private final Path hOutline = new Path();
+
     private void drawBuildings(Canvas c, boolean far) {
         if (hAz == null || ar || compose) return;
         double half = Math.toDegrees(Math.atan(getWidth() / 2f / pxPerUnit)) + 4;
@@ -304,8 +306,19 @@ final class FrameView extends View {
             paint.setColor(mix(body, 0xFF8FA2C8, 0.16f * dark));
             c.drawPath(hPath, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1, (0.8f + 0.7f * dark) * k));
             paint.setStrokeJoin(Paint.Join.ROUND);
+            // 6.26.1 (owner: "give the buildings an outline to make them more visible"): the silhouette's own edge, the walls
+            // joined into one shape so the hidden walls behind draw no lines
+            try {
+                hOutline.reset();
+                if (!hOutline.op(hPath, hPath, Path.Op.UNION)) hOutline.set(hPath);
+            } catch (RuntimeException e) {
+                hOutline.set(hPath);
+            }
+            paint.setStrokeWidth(Math.max(1, 1.1f * k));
+            paint.setColor(Ui.withAlpha(mix(sky, 0xFFFFFFFF, 0.5 + 0.2 * dark), 120 + (int) (90 * dark)));
+            c.drawPath(hOutline, paint);
+            paint.setStrokeWidth(Math.max(1, (0.8f + 0.7f * dark) * k));
             paint.setColor(Ui.withAlpha(mix(sky, 0xFFFFFFFF, 0.4 + 0.25 * dark), 70 + (int) (110 * dark)));
             c.drawPath(hRim, paint);
         }
@@ -1211,10 +1224,17 @@ final class FrameView extends View {
         paint.setStrokeWidth(2 * k);
         paint.setColor(color);
         c.drawCircle(x, y, r + 7 * k, paint);
-        // 4.16 (Ali: the tag covered a compass number): under the body when above it would meet the compass along the top
-        float ty = y - r - 24 * k;
-        if (ty < frame.top + 40 * k) ty = y + r + 24 * k;
-        pill(c, "Lined up", x, ty, color, 0xFF1A1203);
+        // 6.26.1 (owner: "move the lined up pill, keep it on the side, it is covering the view"): a small chip at a fixed
+        // place, the picture's top left just under the compass, never over the subject or the body
+        text.setTextSize(12 * sp);
+        String s = "\u25cf Lined up";
+        float w = text.measureText(s) + 20 * k;
+        pill(c, s, frame.left + 8 * k + w / 2, frame.top + 40 * k + 10 * k, color, 0xFF1A1203);
+    }
+
+    /** 6.26.1: the Lined up chip holds the top left slot, so a chip pointing left starts below it. */
+    private boolean linedChipShown() {
+        return (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt)) || (drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
     }
 
     /**
@@ -1252,6 +1272,7 @@ final class FrameView extends View {
         text.setTextSize(11 * sp);
         text.setTextAlign(Paint.Align.CENTER);
         float w = text.measureText(s) + 16 * k, h = 20 * k;
+        if (left && linedChipShown()) slot += 1;                       // 6.26.1: below the Lined up chip
         float y = frame.top + 40 * k + slot * (h + 6 * k) + h / 2;
         float x = left ? frame.left + 8 * k + w / 2 : frame.right - 46 * k - w / 2;   // clear of the heights on the right
         tmp.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);

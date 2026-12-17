@@ -228,6 +228,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             host.frameLens(this.focal, this.portrait);
             update();
         });
+        // 6.26.1 (owner: Save must stay in the middle): Height sits left of Save, Both and Move right of it
+        Ui.IconButton tallBand = layout == Ui.VF_CAMERA ? null : key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
         // 6.2 (owner): Save is the main key, in the middle of the row at the foot, filled in the body's colour.
         // The Camera layout keeps its shutter ("Take the shot", 3.19.6) for it.
         if (layout != Ui.VF_CAMERA) {
@@ -265,7 +267,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
-        Ui.IconButton tall = key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
+        Ui.IconButton tall = tallBand != null ? tallBand : key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
         tall.setOnClickListener(v -> askHeight());
         Ui.IconButton move = key(keys, Ui.Icon.MOVE, "Move", "Move: walk where you stand");
         move.setOnClickListener(v -> { if (walkPanel == null) openWalk(); else closeWalk(); });

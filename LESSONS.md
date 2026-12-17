@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A saved item's "unchanged" check covers every field the person can edit.** A shot counted as the same while its points
+  and moment were, so a line of sight (no height) chosen on a saved shot was never written, and the Saved key did nothing.
+  (2026-12-17) → DevStore
 - **One screen's own setting never changes another screen's answer.** Closing the viewfinder on an upright phone saved
   "portrait", and Find the spot read it for its distances: "590 m to 730 m" became "no distance works" after a look in the
   viewfinder. (2026-12-15) → DevStore

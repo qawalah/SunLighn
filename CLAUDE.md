@@ -865,6 +865,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.26.1 (2026-12-17)
+Owner, with Your shot of a shot saved as a line of sight (a tower still drawn): "I saved only line of sight and it didn't save, the
+save button was moved from the center, move the Lined up pill to the side, it covers the view, give the buildings an outline".
+Claude's calls (not yet confirmed):
+- **Why it did not save**: a saved shot counts as unchanged while its points, moment and body are the same, so a new height was never
+  written, and Your shot's Saved key does nothing on a saved shot. Now a height chosen for a shot already saved (a height, a kind, or
+  a line of sight) is written to it at once, with "Saved as a line of sight (no subject height)." in the bar (`keepHeightOnSaved`,
+  `Trip.setHeight`); Save in the viewfinder writes it too. A line of sight is drawn with no subject on Your shot's picture and in the
+  viewfinder (`shotHeight`): Find the spot and Build the shot no longer fall back to the kind's usual height there. Their sums still
+  use it. `ScreensTest.aSavedShotKeepsALineOfSight`.
+- **Save is the middle key again** (Answer band: AR, Height, Save, Both, Move); the Camera layout's row is as before.
+- **Lined up is a fixed chip** in the picture's top left corner, under the compass ("● Lined up"), never beside the body; the chips
+  that point to an unseen body on the left start one slot lower.
+- **Buildings have an outline**: their joined outline is drawn in a light line (stronger against a dark sky).
+
 ## Decisions for 6.26.0 (2026-12-17)
 Owner, with the viewfinder of a moon shot: a line of sight with no subject should be a clear option, Height at the foot and Turn at
 the top, always start in landscape, buildings easier to see at night, and a no-height subject kept when a saved shot is edited.
@@ -873,7 +888,7 @@ Claude's calls (not yet confirmed):
   subject height)", ticked when there is no height; the small "No height" key went) and a last row in What is it?. It is kept as a
   height of 0 (`heightToSave`): the shot is saved, replaced and shared with none, and a shot saved so reopens as a line of sight.
   Before, Find the spot and Build the shot saved the kind's usual height instead, so the choice was lost on editing a saved shot.
-- **Keys**: Turn is in the top bar (Back, Help, Turn, Remind me, Share); Height is in the foot row (AR, Save, Both, Height, Move).
+- **Keys**: Turn is in the top bar (Back, Help, Turn, Remind me, Share); Height is in the foot row (AR, Height, Save, Both, Move since 6.26.1).
 - **The viewfinder opens in landscape** (`FrameScreen`): the picture is a landscape frame whichever way the phone is held; Turn
   changes it, and turning the phone itself still does (`winPortrait`).
 - **Buildings at night**: against a dark sky they are lifted towards blue-grey and get a stronger lit edge (`FrameView.drawBuildings`).
