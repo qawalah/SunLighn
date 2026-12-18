@@ -865,7 +865,7 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
-## Decisions for 6.26.0 (2026-12-18)
+## Decisions for 6.27.0 (2026-12-18)
 Owner: "use most of impeccable skills to audit / critique / enhance / clarify the whole app; focus on one theme, Pocket map".
 Done as an impeccable critique (a design review of the screen tests' pictures, 25/40) and a native audit of the code (13/20),
 then clarify and polish fixes; reports in `docs/impeccable-review-2026-12-18.md`. Claude's calls (not yet confirmed):
@@ -878,8 +878,8 @@ then clarify and polish fixes; reports in `docs/impeccable-review-2026-12-18.md`
   a double tap on a two-thumb slider changes which end moves. Icon keys are buttons and say "On" when lit. The bar that says
   what happened is read out, keeps the phone's accessibility timeout, and a bar with a key stays while TalkBack is on.
 - **One look**: the covers' and share cards' orange is the app's sun (`#EE5A1E` went); the trip map's and the walk map's line
-  is the body's colour, as the main map's (was route green). The viewfinder's "Lined up" pill over the subject went: the ring
-  marks it, the band and the ruler say it.
+  is the body's colour, as the main map's (was route green). (The review also proposed dropping the viewfinder's Lined up
+  pill; 6.26.1, made meanwhile in another session, moved it to a corner chip on the owner's word, which is kept.)
 - **When's Viewfinder key is filled** in the accent (`Ui.smallMain`): it is the step's main action (Controls table).
 - **Words** (clarify): "in 19 h" never breaks before its unit (no-break spaces in `Fmt.until`); Where it sits is Horizon /
   Middle / On top everywhere (the guides and Build the shot's spoken label said On the horizon / Behind the middle / Just on
@@ -891,8 +891,35 @@ then clarify and polish fixes; reports in `docs/impeccable-review-2026-12-18.md`
 - **Saved's photos**: each row's landmark photo is read once at a quarter size and kept in memory (`Landmarks.keptThumb`).
 - Not done (in the reports): Where to stand's crowded action stack, Describe it's headline ("60 days"), People's second tab
   bar over the app's, the search order for "Riyadh, Kingdom Tower", the viewfinder's per-frame allocations, display-cutout
-  insets, the three screen tests already failing on 6.25.0 (`aiPlannerMakesAPlan`, `joystickWalksYou`,
+  insets, the screen tests already failing on 6.25.0 (`aiPlannerMakesAPlan`, `joystickWalksYou`,
   `nowShowsBothAndHidesItsNotes`).
+## Decisions for 6.26.1 (2026-12-17)
+Owner, with Your shot of a shot saved as a line of sight (a tower still drawn): "I saved only line of sight and it didn't save, the
+save button was moved from the center, move the Lined up pill to the side, it covers the view, give the buildings an outline".
+Claude's calls (not yet confirmed):
+- **Why it did not save**: a saved shot counts as unchanged while its points, moment and body are the same, so a new height was never
+  written, and Your shot's Saved key does nothing on a saved shot. Now a height chosen for a shot already saved (a height, a kind, or
+  a line of sight) is written to it at once, with "Saved as a line of sight (no subject height)." in the bar (`keepHeightOnSaved`,
+  `Trip.setHeight`); Save in the viewfinder writes it too. A line of sight is drawn with no subject on Your shot's picture and in the
+  viewfinder (`shotHeight`): Find the spot and Build the shot no longer fall back to the kind's usual height there. Their sums still
+  use it. `ScreensTest.aSavedShotKeepsALineOfSight`.
+- **Save is the middle key again** (Answer band: AR, Height, Save, Both, Move); the Camera layout's row is as before.
+- **Lined up is a fixed chip** in the picture's top left corner, under the compass ("● Lined up"), never beside the body; the chips
+  that point to an unseen body on the left start one slot lower.
+- **Buildings have an outline**: their joined outline is drawn in a light line (stronger against a dark sky).
+
+## Decisions for 6.26.0 (2026-12-17)
+Owner, with the viewfinder of a moon shot: a line of sight with no subject should be a clear option, Height at the foot and Turn at
+the top, always start in landscape, buildings easier to see at night, and a no-height subject kept when a saved shot is edited.
+Claude's calls (not yet confirmed):
+- **Line of sight only** (`HeightDialog`, `MainActivity.H_NONE`): a tick box at the top of the Height dialog ("Line of sight only (no
+  subject height)", ticked when there is no height; the small "No height" key went) and a last row in What is it?. It is kept as a
+  height of 0 (`heightToSave`): the shot is saved, replaced and shared with none, and a shot saved so reopens as a line of sight.
+  Before, Find the spot and Build the shot saved the kind's usual height instead, so the choice was lost on editing a saved shot.
+- **Keys**: Turn is in the top bar (Back, Help, Turn, Remind me, Share); Height is in the foot row (AR, Height, Save, Both, Move since 6.26.1).
+- **The viewfinder opens in landscape** (`FrameScreen`): the picture is a landscape frame whichever way the phone is held; Turn
+  changes it, and turning the phone itself still does (`winPortrait`).
+- **Buildings at night**: against a dark sky they are lifted towards blue-grey and get a stronger lit edge (`FrameView.drawBuildings`).
 
 ## Decisions for 6.25.0 (2026-12-16)
 Owner, after the full review of 6.17.1 (`docs/full-review-2026-12-15.md`: a blind run, an expert bug hunt, the suite, the

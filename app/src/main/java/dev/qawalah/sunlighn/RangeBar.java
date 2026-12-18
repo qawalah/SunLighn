@@ -43,7 +43,7 @@ final class RangeBar extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    // ---- 6.26 (audit: Sun height, Distance and Lens could not be set with TalkBack) ----
+    // ---- 6.27 (audit: Sun height, Distance and Lens could not be set with TalkBack) ----
     /** How a value is said ("12°", "450 m"); plain tenths when the caller gives none. */
     private java.util.function.DoubleFunction<String> say = v -> String.valueOf(Math.round(v * 10) / 10.0);
     /** The thumb TalkBack moves (two thumbs: a double tap changes it). */

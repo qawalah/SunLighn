@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A saved item's "unchanged" check covers every field the person can edit.** A shot counted as the same while its points
+  and moment were, so a line of sight (no height) chosen on a saved shot was never written, and the Saved key did nothing.
+  (2026-12-17) → DevStore
 - **One screen's own setting never changes another screen's answer.** Closing the viewfinder on an upright phone saved
   "portrait", and Find the spot read it for its distances: "590 m to 730 m" became "no distance works" after a look in the
   viewfinder. (2026-12-15) → DevStore
@@ -519,13 +522,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A hint about something off screen goes at a fixed place on the edge, never over the middle of the picture.**
   (2026-12-15, SunWhere 6.24.0) "Moon is 124° to the right" sat a fifth of the way down the viewfinder, over the subject. → DevStore
 - **An accent colour that is fine as a fill can fail as words: give it a text twin and pick it in the one text helper.**
-  (2026-12-18, SunWhere 6.26.0) The sun's orange `#D9640A` reads 3.05:1 on the paper colour, so every link, tag and "More
+  (2026-12-18, SunWhere 6.27.0) The sun's orange `#D9640A` reads 3.05:1 on the paper colour, so every link, tag and "More
   choices" drawn in it failed WCAG AA, though the filled main key (dark ink on that orange, 4.78:1) passed. `Ui.text` and
   `Ui.Note.color` now swap it for `#A84A05` (about 5:1); fills and lines keep the orange. → DevStore
-- **A custom slider or time strip is invisible to TalkBack until it says it is a SeekBar.** (2026-12-18, SunWhere 6.26.0)
+- **A custom slider or time strip is invisible to TalkBack until it says it is a SeekBar.** (2026-12-18, SunWhere 6.27.0)
   The Sun height, Distance and Lens sliders (`RangeBar`), the viewfinder's time ruler and Now's day chart were bare Views:
   a screen-reader user could not set the app's main question. Each now reports `SeekBar`, its range and spoken value, and
   moves on scroll forward/backward. → DevStore
-- **An Undo bar must be announced and must not time out under TalkBack.** (2026-12-18, SunWhere 6.26.0) Since 5.0 the app
+- **An Undo bar must be announced and must not time out under TalkBack.** (2026-12-18, SunWhere 6.27.0) Since 5.0 the app
   prefers Undo to "are you sure?", but the bar was never read out and went after 10 s, so a deleted trip was lost for a
   TalkBack user. It is now announced, uses the phone's recommended timeout, and stays while TalkBack is on. → DevStore

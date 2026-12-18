@@ -2,7 +2,7 @@
 
 Owner: "use most of impeccable skills to audit / critique / enhance / clarify for the whole app; focus on Pocket map".
 Method: dual-agent. A, a design review of the screen tests' pictures (Pocket map, day and night, phone); B, a native code
-audit. The HTML detector does not read Java Views (not applicable). What 6.26.0 fixed is listed in CLAUDE.md's Decisions
+audit. The HTML detector does not read Java Views (not applicable). What 6.27.0 fixed is listed in CLAUDE.md's Decisions
 for 6.26.0; the rest stays open below.
 
 ## Scores

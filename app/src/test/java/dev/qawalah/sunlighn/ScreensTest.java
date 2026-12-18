@@ -2268,6 +2268,28 @@ public class ScreensTest {
         assertNotNull(describedFrom("Settings: Sunrise ·"));
     }
 
+    /** 6.26.1 (owner: "I saved only line of sight and it didn't save"): a saved shot takes a line of sight, and back. */
+    @Test public void aSavedShotKeepsALineOfSight() throws Exception {
+        fresh(null, SUB, "3,0,1");
+        prefs().edit().putBoolean("drone", true).apply();
+        open();
+        waitForPrefix(" of Big Ben");
+        clickWhenReady("Fly here");
+        click(byDescription("Save this shot"));
+        waitForPrefix("Saved as ");
+        java.util.List<Trip.Line> lines = Trip.loadLines(act);
+        assertEquals(1, lines.size());
+        assertTrue("saved with a height", lines.get(0).height > 0);
+        act.subjectHeight(0, lines.get(0).kind);
+        idle();
+        assertEquals("a line of sight is kept", 0, Trip.loadLines(act).get(0).height, 1e-9);
+        waitForPrefix("Saved as a line of sight");
+        act.subjectHeight(42, 4);
+        idle();
+        assertEquals(42, Trip.loadLines(act).get(0).height, 1e-9);
+        assertEquals(4, Trip.loadLines(act).get(0).kind);
+    }
+
     /** Review 8: starting Build the shot sets your spot aside; back on Home it is back. */
     @Test public void buildTheShotSetsYouAsideNotAway() throws Exception {
         goHome();

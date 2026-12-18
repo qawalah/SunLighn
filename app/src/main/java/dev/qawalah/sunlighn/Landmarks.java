@@ -98,7 +98,7 @@ final class Landmarks {
     private static final android.util.LruCache<String, Bitmap> THUMBS = new android.util.LruCache<>(48);
 
     /**
-     * 6.26 (audit: Saved decoded each row's whole photo on the main thread at every rebuild): a small copy of the kept
+     * 6.27 (audit: Saved decoded each row's whole photo on the main thread at every rebuild): a small copy of the kept
      * photo (a quarter of its size), read once and kept in memory; null when there is none.
      */
     static Bitmap keptThumb(Context c, String name, double lat, double lon) {

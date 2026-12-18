@@ -194,7 +194,7 @@ final class Ui {
             setMoon(moon);
             amber = night ? BRAUN_SUN_NIGHT : BRAUN_SUN_DAY;
             violet = night ? BRAUN_MOON_NIGHT : BRAUN_MOON_DAY;
-            bad = design == ALMANAC ? (night ? 0xFFE8806E : 0xFFC2412D) : night ? 0xFFF87171 : 0xFFB91C1C;   // 6.26: 5.6:1 on paper
+            bad = design == ALMANAC ? (night ? 0xFFE8806E : 0xFFC2412D) : night ? 0xFFF87171 : 0xFFB91C1C;   // 6.27: 5.6:1 on paper
         }
 
         /** The body chosen. With the accent on Sun and moon, the accent turns amber or violet. */
@@ -438,10 +438,10 @@ final class Ui {
     /** The day sun's text colour: the orange darkened to 5:1 on paper (the orange itself is 3:1; 6.26). */
     static final int SUN_TEXT_DAY = 0xFFA84A05;
     /**
-     * 6.26 (audit: the sun's orange as words on paper read at 3.05:1): words in the day sun's orange are drawn in
+     * 6.27 (audit: the sun's orange as words on paper read at 3.05:1): words in the day sun's orange are drawn in
      * its darker twin; the orange stays for fills, lines and the main key.
      */
-    /** 6.26: the words on a disc of the body's colour: dark on the orange, white on the day violet, dark on the night one. */
+    /** 6.27: the words on a disc of the body's colour: dark on the orange, white on the day violet, dark on the night one. */
     static int onBody(Palette p, boolean moon) { return moon && !p.night ? 0xFFFFFFFF : 0xFF14121F; }
 
     static int readable(int color) { return color == BRAUN_SUN_DAY ? SUN_TEXT_DAY : color; }
@@ -663,7 +663,7 @@ final class Ui {
         return b;
     }
 
-    /** 6.26 (critique: When's one action read as a side key): the small key filled in the accent, the step's main action. */
+    /** 6.27 (critique: When's one action read as a side key): the small key filled in the accent, the step's main action. */
     static TextView smallMain(Context c, Palette p, String label) {
         TextView b = smallButton(c, p, label);
         b.setTextColor(p.ink);
@@ -1227,7 +1227,7 @@ final class Ui {
             lit = on;
             drawable = tinted();
             invalidate();
-            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? "On" : null);   // 6.26: TalkBack says it is on
+            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? "On" : null);   // 6.27: TalkBack says it is on
         }
 
         @Override public CharSequence getAccessibilityClassName() { return android.widget.Button.class.getName(); }

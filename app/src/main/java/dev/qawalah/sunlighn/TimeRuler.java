@@ -78,7 +78,7 @@ final class TimeRuler extends View {
 
     void setListener(Listener l) { listener = l; }
 
-    // ---- 6.26 (audit): TalkBack moves the time ten minutes a swipe and says it ----
+    // ---- 6.27 (audit): TalkBack moves the time ten minutes a swipe and says it ----
     @Override public CharSequence getAccessibilityClassName() { return android.widget.SeekBar.class.getName(); }
 
     @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
