@@ -50,7 +50,7 @@ final class ComposeScreen extends FrameLayout {
             MOON_LIGHTS = {"Moonset", "Moonrise", "Any"};
     // Where the sun sits (from Where to stand, folded in here in 3.6): keys that snap the body there
     private static final String[] SITS = {"Horizon", "Middle", "On top"};
-    private static final String[] SITS_WORDS = {"On the horizon", "Behind the middle", "Just on top"};
+    private static final String[] SITS_WORDS = {"Horizon", "Middle", "On top"};
     // How full the moon must be (from Where to stand, 3.6): Any, half or more, nearly full
     private static final String[] FULL = {"Any", "Half or more", "Nearly full"};
     private static final double[] FULL_LIT = {0, 0.5, 0.9};

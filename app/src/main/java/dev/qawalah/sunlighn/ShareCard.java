@@ -32,7 +32,7 @@ final class ShareCard {
     private ShareCard() {}
 
     static final int W = 1200, H = 675, SW = 1080, SH = 1920;
-    private static final int PAPER = 0xFFECEBE7, DISC = 0xFFEE5A1E, INK = 0xFF22211F, MUTED = 0xFF5B5A56, GREY = 0xFFD3D2CE;
+    private static final int PAPER = 0xFFECEBE7, DISC = 0xFFD9640A, INK = 0xFF22211F, MUTED = 0xFF5B5A56, GREY = 0xFFD3D2CE;
     /** The moon's violet; the body's colour for words on the paper (darker, so they read: about 4.5:1 and more). */
     private static final int MOON = 0xFF6E63D9, SUN_INK = 0xFFB8470C, MOON_INK = 0xFF4F45B8;
 

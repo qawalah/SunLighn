@@ -2018,7 +2018,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         snack.removeCallbacks(hideSnack);
         // 5.30 (phone audit of 5.26): Undo had gone when Ali reached for it; a bar with Undo stays 10 s
         // 6.17.1 (first-use run): "Look from here? Place it / No" went before it was answered; a question (two keys) stays 20 s
-        snack.postDelayed(hideSnack, names[0] == null ? 4000 : "Undo".equals(a1) ? 10000 : a2 != null ? 20000 : 7000);
+        int ms = names[0] == null ? 4000 : "Undo".equals(a1) ? 10000 : a2 != null ? 20000 : 7000;
+        // 6.26 (audit): TalkBack reads the bar as it comes, and a bar with a key waits for its user: the phone's own
+        // timeout, never gone while TalkBack is on (a deleted trip's Undo went before it could be reached)
+        android.view.accessibility.AccessibilityManager am =
+                (android.view.accessibility.AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+        boolean talk = am != null && am.isTouchExplorationEnabled();
+        if (am != null && Build.VERSION.SDK_INT >= 29) {
+            ms = am.getRecommendedTimeoutMillis(ms, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT
+                    | (names[0] != null ? android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS : 0));
+        }
+        if (!(talk && names[0] != null)) snack.postDelayed(hideSnack, ms);
+        if (talk) snack.announceForAccessibility(message);
     }
 
     private void placeSnack() {
@@ -2952,7 +2963,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.addView(new Ui.GlyphView(this, firstMoon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN, firstMoon ? p.violet : p.amber, 20));
-            TextView t = Ui.text(this, "Soonest " + Fmt.whenShort(this, first.timeMs, tz), 15, 700, p.text);
+            TextView t = Ui.text(this, "Soonest · " + Fmt.whenShort(this, first.timeMs, tz), 15, 700, p.text);
             t.setSingleLine(true);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -3066,7 +3077,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout.LayoutParams ltl = new LinearLayout.LayoutParams(0, -2, 1f);
         ltl.setMarginStart(Ui.dp(this, 8));
         label.addView(lt, ltl);
-        TextView see = Ui.smallButton(this, p, "Viewfinder");
+        TextView see = Ui.smallMain(this, p, "Viewfinder");
         see.setContentDescription("See the soonest in the viewfinder");
         final long at = first.timeMs;
         see.setOnClickListener(v -> openMoment(at));
@@ -3147,6 +3158,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         RangeBar bar = new RangeBar(this, p, 0, sliderTop);       // from the horizon, a tenth of a degree at a time
         bar.set(showLo, showHi);
         bar.setContentDescription((flow.moon ? "Moon" : "Sun") + " height range");
+        bar.setSpoken(v -> Math.round(v * 10) / 10.0 + " degrees");
         bar.setListener((lo, hi, done) -> {
             aValue.setText(Fmt.heights(lo, hi));
             if (!done) return;
@@ -3173,10 +3185,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } else if (real.isEmpty() && fnd.hidden) {
             // 5.29 (phone audit of 5.26, 3): it does line up, behind what hides it; "no time" said the opposite of the note below
         } else if (real.isEmpty()) {
-            body.addView(note(Ui.Icon.CHART, "No time in the coming year puts the " + bn + " on this line above the horizon.")
+            body.addView(note(Ui.Icon.CHART, "This year the " + bn + " never lines up here above the horizon.")
                     .color(p.text).size(12.5f, 500), top(4));
         } else {
-            body.addView(note(Ui.Icon.CHART, "Shaded: the heights the " + bn + " really is on this line in the coming year, "
+            body.addView(note(Ui.Icon.CHART, "Shaded: the heights the " + bn + " lines up at here this year, "
                     + String.format(Locale.US, "%.1f° to %.1f°", lowest, highest) + ".").color(p.text).size(12.5f, 500), top(4));
         }
         if (hideTo > 0.05) body.addView(note(Ui.Icon.WARNING, "Red: hidden up to " + String.format(Locale.US, "%.1f°", hideTo) + ".")
@@ -3696,8 +3708,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             map.redraw();
         });
         body.addView(chart, top(4));
-        body.addView(note(flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, (flow.moon ? "Purple is the moon" : "Orange is the sun")
-                + ": how high it is through the day."), top(10));
+        body.addView(note(flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, "The curve is the " + (flow.moon ? "moon" : "sun") + "'s height through the day."), top(10));
         body.addView(note(Ui.Icon.STACK, "The strip under it is the light."), top(6));
         body.addView(note(Ui.Icon.MOVE, "Drag along the chart, or the " + (flow.moon ? "moon" : "sun")
                 + " on the map, to pick a time; the map shows it then, and its path."), top(6));
@@ -4441,7 +4452,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             locate(false);
             return;
         }
-        say("Start the map where you are?", "Use my location", () -> locate(true), null, null);
+        say("Start the map at your location?", "Use my location", () -> locate(true), null, null);
         snack.removeCallbacks(hideSnack);
         snack.postDelayed(hideSnack, 15000);   // long enough to read it (Ali, 2026-11-22: it went in 7 s)
     }
@@ -4578,6 +4589,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.14 (Ali: "Shot planner, Big Ben · Shot planner"): the step is not said again when it is the tool's own name
         if (step == null || step.equalsIgnoreCase(tool)) return tool + (subjectName != null ? ", " + subjectName : "");
         String what = subjectName != null ? subjectName + " · " : "";
+        // 6.26 (critique: "A street, The far end"): mid-sentence, the step starts in lower case
+        if (what.isEmpty()) step = step.substring(0, 1).toLowerCase(Locale.ROOT) + step.substring(1);
         return tool + ", " + what + step;
     }
 
@@ -7618,6 +7631,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         RangeBar bar = new RangeBar(this, p, 0, 40);
         bar.set(findLo, findHi);
         bar.setContentDescription((flow.moon ? "Moon" : "Sun") + " height range");
+        bar.setSpoken(v -> Math.round(v * 10) / 10.0 + " degrees");
         bar.setListener((lo, hi, done) -> {
             value.setText(heightRange(lo, hi));
             if (!done) return;
@@ -7665,6 +7679,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             RangeBar bar = new RangeBar(this, p, 0, 100);
             bar.set(distToProgress(findDMin), distToProgress(findDMax));
             bar.setContentDescription("Distance range");
+            bar.setSpoken(v -> Fmt.distance(progressToDist(v)));
             bar.setListener((lo, hi, done) -> {
                 value.setText(Fmt.distance(progressToDist(lo)) + " to " + Fmt.distance(progressToDist(hi)));
                 if (!done) return;
@@ -7699,6 +7714,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         RangeBar lens = new RangeBar(this, p, 0, Spots.STOPS.length - 1);
         lens.set(stopIndex(findLensLo), stopIndex(findLensHi));
         lens.setContentDescription("Lens range");
+        lens.setSpoken(v -> Math.round(Spots.STOPS[(int) Math.round(v)]) + " millimetres");
         lens.setListener((lo, hi, done) -> {
             double a = Spots.STOPS[(int) Math.round(lo)], b = Spots.STOPS[(int) Math.round(hi)];
             lv.setText(a <= 14 && b >= 400 ? "Any lens" : lensRange(a, b) + " (" + Spots.phoneZoom(a)

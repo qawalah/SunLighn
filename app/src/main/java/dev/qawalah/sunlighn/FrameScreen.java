@@ -2107,7 +2107,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             if (!line.free) {                       // the subject and the line to it; a view with none has only the wedge
                 paint.setStrokeWidth(3 * k);
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setColor(Ui.routeGreen());
+                paint.setColor(Ui.design(getContext()) == Ui.POCKET ? (line.moon ? 0xFFAE9FFF : 0xFFF5A524) : Ui.routeGreen());   // 6.26: the body's line
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(Ui.routeBlue());

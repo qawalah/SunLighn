@@ -1206,10 +1206,8 @@ final class FrameView extends View {
         paint.setStrokeWidth(2 * k);
         paint.setColor(color);
         c.drawCircle(x, y, r + 7 * k, paint);
-        // 4.16 (Ali: the tag covered a compass number): under the body when above it would meet the compass along the top
-        float ty = y - r - 24 * k;
-        if (ty < frame.top + 40 * k) ty = y + r + 24 * k;
-        pill(c, "Lined up", x, ty, color, 0xFF1A1203);
+        // 6.26 (critique: "Lined up" said six times, the pill over the subject the owner disliked in 6.24): the ring alone
+        // marks it in the scene; the band, the status and the ruler say the words
     }
 
     /**

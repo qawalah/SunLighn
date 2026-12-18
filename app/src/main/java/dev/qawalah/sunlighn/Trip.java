@@ -813,7 +813,7 @@ final class Trip extends FrameLayout {
 
         if (tab == 0) {
             // 4.13 (audit: a paragraph before anything else): one short line, and only once there is something to tap
-            if (!lines.isEmpty()) caption("Tap a shot to open it. Hold it to rename it.");
+            if (!lines.isEmpty()) caption("Tap a shot to open it. Hold to rename.");
             // The lines in this trip.
             if (removed != null) {
                 int n = removedReminders.size();
@@ -1571,7 +1571,7 @@ final class Trip extends FrameLayout {
         img.setContentDescription("Photo of " + subject);
         left.addView(img, new FrameLayout.LayoutParams(-1, -1));
         if (stop != null) {
-            TextView num = Ui.text(c, String.valueOf(stop.number), 13, 700, 0xFFFFFFFF);
+            TextView num = Ui.text(c, String.valueOf(stop.number), 13, 700, Ui.onBody(p, m.moon));
             num.setGravity(Gravity.CENTER);
             num.setBackground(Ui.shape(c, bodyColour, 0, 99, false));
             num.setContentDescription("Place " + stop.number);
@@ -1765,7 +1765,7 @@ final class Trip extends FrameLayout {
         th.setImageDrawable(new FeedMedia.Poster(c, l, cityOf(l)));
         String subject = l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : null;
         if (subject != null) {
-            android.graphics.Bitmap kept = Landmarks.kept(c, subject, l.subLat, l.subLon);
+            android.graphics.Bitmap kept = Landmarks.keptThumb(c, subject, l.subLat, l.subLon);
             if (kept != null) th.setImageBitmap(kept);
         }
         return th;
@@ -2007,7 +2007,7 @@ final class Trip extends FrameLayout {
     /** A moment's place number in a disc of the body's colour (the colour code of 3.10 stays), as on the trip's map. */
     private void numberMark(LinearLayout row, int number, boolean moon) {
         Context c = getContext();
-        TextView n = Ui.text(c, String.valueOf(number), number > 99 ? 10 : 12.5f, 700, 0xFFFFFFFF);
+        TextView n = Ui.text(c, String.valueOf(number), number > 99 ? 10 : 12.5f, 700, Ui.onBody(p, moon));
         n.setGravity(Gravity.CENTER);
         n.setBackground(Ui.shape(c, moon ? p.violet : p.amber, 0, 99, false));
         n.setContentDescription("Place " + number);

@@ -434,7 +434,7 @@ final class SettingsSheet extends FrameLayout {
         android.app.AlertDialog dlg = dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
                 .setMessage(recover ? null : "A name and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
                 .setView(w)
-                .setPositiveButton(recover ? "Sign in" : "Make it", null)
+                .setPositiveButton(recover ? "Sign in" : "Make my account", null)
                 .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
                 .setNegativeButton("Cancel", null).create();
         // 5.30 (phone audit of 5.26): the keyboard came up at the second field's tap and moved the form under the finger,

@@ -321,7 +321,7 @@ final class Tutorial extends FrameLayout {
         return new Page("Using the map", null, A_TAP,
                 "Tap to put a point down. Drag a pin to move it.",
                 Ui.Icon.SEARCH, "Or search for a place above.",
-                Ui.Icon.HEIGHT, "What is it? sets its height.",
+                Ui.Icon.HEIGHT, "Pick what it is to set its height.",
                 Ui.Icon.CUBE, "Two fingers tilt the map.")
                 .more("Search by name: the places come grouped by city, the one you named first.",
                         "Pick a kind for its usual height, or Set the height… The map's own height is used when it has one.",
@@ -368,7 +368,7 @@ final class Tutorial extends FrameLayout {
                 new Page("Your subject", Ui.Icon.TOOL_FIND, A_TAP,
                         "Search for it by name, or tap it on the map.",
                         Ui.Icon.SEARCH, "Search a place above.",
-                        Ui.Icon.HEIGHT, "What is it? sets its height.")
+                        Ui.Icon.HEIGHT, "Pick what it is to set its height.")
                         .more("Landmarks come grouped by city, the city you named first.",
                                 "The height decides how far away you stand. The map's own height is used when it has one."),
                 new Page("How you want it", Ui.Icon.TOOL_FIND, A_SITS,
@@ -769,7 +769,7 @@ final class Tutorial extends FrameLayout {
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(t[2 * i]);
             if (android.os.Build.VERSION.SDK_INT >= 28) sb.setSpan(new android.text.style.TypefaceSpan(Ui.font(c, 700)), 0, sb.length(), 0);
             else sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
-            sb.setSpan(new android.text.style.ForegroundColorSpan(p.accent), 0, sb.length(), 0);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.readable(p.accent)), 0, sb.length(), 0);
             sb.append(t[2 * i + 1]);
             TextView line = Ui.text(c, "", big ? 18 : 16, false, p.text);
             line.setText(sb);
@@ -1839,7 +1839,7 @@ final class Tutorial extends FrameLayout {
             cv.restore();
             corners(cv, pic, k);
             // 6.10: where it sits, said under the picture (a drawn three-part switch read as one to press)
-            String[] names = {"On the horizon", "Behind the middle", "Just on top"};
+            String[] names = {"Horizon", "Middle", "On top"};
             caption(cv, names[stage], b.centerX(), b.bottom - 16 * k, p.text, k);
         }
 

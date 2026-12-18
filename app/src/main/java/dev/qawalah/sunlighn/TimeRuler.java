@@ -78,6 +78,45 @@ final class TimeRuler extends View {
 
     void setListener(Listener l) { listener = l; }
 
+    // ---- 6.26 (audit): TalkBack moves the time ten minutes a swipe and says it ----
+    @Override public CharSequence getAccessibilityClassName() { return android.widget.SeekBar.class.getName(); }
+
+    @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        String now = spokenTime();
+        if (now != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) info.setStateDescription(now);
+            else info.setText(now);
+        }
+    }
+
+    @Override public boolean performAccessibilityAction(int action, android.os.Bundle args) {
+        int dir = action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1
+                : action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD ? -1 : 0;
+        if (dir == 0) return super.performAccessibilityAction(action, args);
+        stepBy(dir * 10 * 60_000L);
+        String now = spokenTime();
+        if (now != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(now);
+            else announceForAccessibility(now);
+        }
+        return true;
+    }
+
+    private void stepBy(long ms) {
+        scroller.forceFinished(true);
+        move(timeMs + ms);
+    }
+
+    private String spokenTime() {
+        if (tz == null) return null;
+        java.text.DateFormat f = android.text.format.DateFormat.getTimeFormat(getContext());
+        f.setTimeZone(tz);
+        return f.format(new java.util.Date(timeMs));
+    }
+
     void setStyle(int style) {
         this.style = style;
         requestLayout();

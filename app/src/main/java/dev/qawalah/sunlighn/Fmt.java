@@ -92,9 +92,9 @@ final class Fmt {
         if (ms < now) return "";
         long min = (ms - now) / 60000;
         if (min < 1) return "now";
-        if (min < 90) return "in " + min + " min";
-        if (min < 36 * 60) return "in " + Math.round(min / 60.0) + " h";
-        return "in " + Math.round(min / 1440.0) + " days";
+        if (min < 90) return "in\u00a0" + min + "\u00a0min";
+        if (min < 36 * 60) return "in\u00a0" + Math.round(min / 60.0) + "\u00a0h";
+        return "in\u00a0" + Math.round(min / 1440.0) + "\u00a0days";
     }
 
     static String distance(double metres) {

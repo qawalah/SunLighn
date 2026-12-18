@@ -33,6 +33,7 @@
         android:label="SunWhere"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false"
         android:resizeableActivity="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity

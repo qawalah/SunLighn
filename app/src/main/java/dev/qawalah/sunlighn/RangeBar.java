@@ -39,7 +39,61 @@ final class RangeBar extends View {
         lo = min;
         hi = max;
         setMinimumHeight(Math.round(56 * k));
+        setFocusable(true);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
+
+    // ---- 6.26 (audit: Sun height, Distance and Lens could not be set with TalkBack) ----
+    /** How a value is said ("12°", "450 m"); plain tenths when the caller gives none. */
+    private java.util.function.DoubleFunction<String> say = v -> String.valueOf(Math.round(v * 10) / 10.0);
+    /** The thumb TalkBack moves (two thumbs: a double tap changes it). */
+    private boolean speakHigh;
+
+    void setSpoken(java.util.function.DoubleFunction<String> f) { if (f != null) say = f; }
+
+    private String spoken() {
+        if (single) return say.apply(lo);
+        return say.apply(lo) + " to " + say.apply(hi) + ", moving the " + (speakHigh ? "high" : "low") + " end";
+    }
+
+    @Override public CharSequence getAccessibilityClassName() { return android.widget.SeekBar.class.getName(); }
+
+    @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        double v = single || !speakHigh ? lo : hi;
+        info.setRangeInfo(android.view.accessibility.AccessibilityNodeInfo.RangeInfo.obtain(
+                android.view.accessibility.AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT, (float) min, (float) max, (float) v));
+        if (android.os.Build.VERSION.SDK_INT >= 30) info.setStateDescription(spoken());
+        else info.setText(spoken());
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        if (!single) info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, speakHigh ? "Move the low end" : "Move the high end"));
+    }
+
+    @Override public boolean performAccessibilityAction(int action, android.os.Bundle args) {
+        int dir = action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1
+                : action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD ? -1 : 0;
+        if (dir != 0) {
+            double step = Math.max(0.1, Math.round((max - min) / 40 * 10) / 10.0);
+            if (single) lo = hi = clamp(lo + dir * step);
+            else if (speakHigh) hi = Math.max(lo, clamp(hi + dir * step));
+            else lo = Math.min(hi, clamp(lo + dir * step));
+            invalidate();
+            if (listener != null) listener.onRange(lo, hi, true);
+            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(spoken());
+            else announceForAccessibility(spoken());
+            return true;
+        }
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && !single) {
+            speakHigh = !speakHigh;
+            announceForAccessibility(spoken());
+            return true;
+        }
+        return super.performAccessibilityAction(action, args);
+    }
+
+    private double clamp(double v) { return Math.round(Math.max(min, Math.min(max, v)) * 10) / 10.0; }
 
     void setListener(Listener l) { listener = l; }
 

@@ -95,6 +95,26 @@ final class Landmarks {
         return jpg.isFile() ? BitmapFactory.decodeFile(jpg.getPath()) : null;
     }
 
+    private static final android.util.LruCache<String, Bitmap> THUMBS = new android.util.LruCache<>(48);
+
+    /**
+     * 6.26 (audit: Saved decoded each row's whole photo on the main thread at every rebuild): a small copy of the kept
+     * photo (a quarter of its size), read once and kept in memory; null when there is none.
+     */
+    static Bitmap keptThumb(Context c, String name, double lat, double lon) {
+        if (name == null || name.isEmpty()) return null;
+        String k = key(name, lat, lon);
+        Bitmap b = THUMBS.get(k);
+        if (b != null) return b;
+        File jpg = new File(new File(c.getFilesDir(), "landmarks"), k + ".jpg");
+        if (!jpg.isFile()) return null;
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = 4;
+        b = BitmapFactory.decodeFile(jpg.getPath(), o);
+        if (b != null) THUMBS.put(k, b);
+        return b;
+    }
+
     /** The photo when it is already here (memory or the phone); null otherwise. Cheap enough for the main thread once read. */
     static Photo now(Context c, Planner.Idea i) {
         String k = key(i);
@@ -294,6 +314,7 @@ final class Landmarks {
                         try (OutputStream o = new FileOutputStream(new File(dir, k + ".jpg"))) {
                             b.compress(Bitmap.CompressFormat.JPEG, 86, o);
                         }
+                        THUMBS.remove(k);   // another photo: Saved's small copy goes with the old one
                         write(new File(dir, k + ".txt"), f.credit);
                         write(new File(dir, k + ".src"), f.file);
                         //noinspection ResultOfMethodCallIgnored

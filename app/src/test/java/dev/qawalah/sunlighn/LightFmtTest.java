@@ -35,9 +35,9 @@ public class LightFmtTest {
     @Test public void untilSaysHowLong() {
         long now = 1_000_000_000_000L;
         assertEquals("", Fmt.until(now - 1, now));
-        assertEquals("in 40 min", Fmt.until(now + 40 * 60000L, now));
-        assertEquals("in 5 h", Fmt.until(now + 5 * 3600000L, now));
-        assertEquals("in 3 days", Fmt.until(now + 3 * 86400000L, now));
+        assertEquals("in\u00a040\u00a0min", Fmt.until(now + 40 * 60000L, now));
+        assertEquals("in\u00a05\u00a0h", Fmt.until(now + 5 * 3600000L, now));
+        assertEquals("in\u00a03\u00a0days", Fmt.until(now + 3 * 86400000L, now));
     }
 
     @Test public void distancesAndZones() {

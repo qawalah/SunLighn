@@ -251,7 +251,7 @@ final class Welcome extends FrameLayout {
         TextView problem = Ui.text(c, "", 14, 500, p.bad);
         problem.setVisibility(GONE);
         add(problem, 10);
-        TextView go = Ui.button(c, p, signIn ? "Sign in" : "Make it", true);
+        TextView go = Ui.button(c, p, signIn ? "Sign in" : "Make my account", true);
         add(go, 14);
         java.util.function.Consumer<String> say = words -> {
             problem.setText(words);
@@ -340,7 +340,7 @@ final class Welcome extends FrameLayout {
     private void gear() {
         Context c = getContext();
         add(head("Your gear", "Step 2 of 2"), 0);
-        TextView ask = Ui.text(c, "What do you shoot with? Plans pick the lens for it, in millimetres or as your phone's zoom.",
+        TextView ask = Ui.text(c, "What do you shoot with? Each plan then says which lens or zoom to use.",
                 15, 400, p.muted);
         ask.setLineSpacing(0, 1.12f);
         add(ask, 6);

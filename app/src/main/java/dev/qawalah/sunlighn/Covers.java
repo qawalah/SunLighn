@@ -564,7 +564,7 @@ final class Covers {
         return android.graphics.Color.rgb(r, g, bl);
     }
 
-    static final int PAPER = 0xFFECEBE7, DISC = 0xFFEE5A1E, LINE = 0xFF4A4946;
+    static final int PAPER = 0xFFECEBE7, DISC = 0xFFD9640A, LINE = 0xFF4A4946;
 
     /**
      * Draws a design as a pocket map's cover (owner's picture of Braun-style map booklets, 3.30): paper, a large orange

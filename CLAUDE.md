@@ -865,6 +865,35 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.26.0 (2026-12-18)
+Owner: "use most of impeccable skills to audit / critique / enhance / clarify the whole app; focus on one theme, Pocket map".
+Done as an impeccable critique (a design review of the screen tests' pictures, 25/40) and a native audit of the code (13/20),
+then clarify and polish fixes; reports in `docs/impeccable-review-2026-12-18.md`. Claude's calls (not yet confirmed):
+- **Contrast**: words in the day sun's orange (`#D9640A`, 3.05:1 on paper) are drawn in its darker twin `#A84A05` (about 5:1;
+  `Ui.readable`, in `Ui.text` and notes); fills, lines and the main key keep the orange. Pocket map's day warning red is
+  `#B91C1C` (was `#DC2626`, 4.05:1). Place numbers on the body's disc are dark on the orange and the night violet, white on the
+  day violet (`Ui.onBody`; white on the night orange read 2:1).
+- **TalkBack**: Sun height, Distance and Lens (`RangeBar`), the viewfinder's time ruler and Now's day chart are SeekBars with
+  their value said ("3 to 15 degrees", "450 m", "8:25 PM") and move on a swipe up or down (a tenth of the range; ten minutes);
+  a double tap on a two-thumb slider changes which end moves. Icon keys are buttons and say "On" when lit. The bar that says
+  what happened is read out, keeps the phone's accessibility timeout, and a bar with a key stays while TalkBack is on.
+- **One look**: the covers' and share cards' orange is the app's sun (`#EE5A1E` went); the trip map's and the walk map's line
+  is the body's colour, as the main map's (was route green). The viewfinder's "Lined up" pill over the subject went: the ring
+  marks it, the band and the ruler say it.
+- **When's Viewfinder key is filled** in the accent (`Ui.smallMain`): it is the step's main action (Controls table).
+- **Words** (clarify): "in 19 h" never breaks before its unit (no-break spaces in `Fmt.until`); Where it sits is Horizon /
+  Middle / On top everywhere (the guides and Build the shot's spoken label said On the horizon / Behind the middle / Just on
+  top); the planner's edit page says Behind subject (as the tools); Make my account (was Make it); the day chart's note no
+  longer leans on colour ("The curve is the sun's height through the day."); shorter planner, gear, Saved and When notes;
+  Continue says "A street, the far end".
+- **Back** is pinned to the old path in the manifest (`enableOnBackInvokedCallback="false"`), so a later targetSdk 36 cannot
+  make Back leave the app from every screen; predictive back waits for a move to back callbacks.
+- **Saved's photos**: each row's landmark photo is read once at a quarter size and kept in memory (`Landmarks.keptThumb`).
+- Not done (in the reports): Where to stand's crowded action stack, Describe it's headline ("60 days"), People's second tab
+  bar over the app's, the search order for "Riyadh, Kingdom Tower", the viewfinder's per-frame allocations, display-cutout
+  insets, the three screen tests already failing on 6.25.0 (`aiPlannerMakesAPlan`, `joystickWalksYou`,
+  `nowShowsBothAndHidesItsNotes`).
+
 ## Decisions for 6.25.0 (2026-12-16)
 Owner, after the full review of 6.17.1 (`docs/full-review-2026-12-15.md`: a blind run, an expert bug hunt, the suite, the
 code): "Proceed" (fixes 1 to 9 of its list; made beside other sessions' 6.18 to 6.24 and released after them). Claude's calls (not yet confirmed):

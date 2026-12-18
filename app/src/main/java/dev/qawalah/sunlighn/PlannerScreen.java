@@ -201,7 +201,7 @@ final class PlannerScreen extends FrameLayout {
             if (!voice) {
                 voice = true;
                 prefs.edit().putBoolean("plan_voice", true).apply();
-                host.say("Read aloud is on: answers are spoken. The speaker key at the top turns it off.");
+                host.say("Read aloud is on. Tap the speaker at the top to turn it off.");
                 render();                               // the speaker key shows it (the words are saved already)
             }
         }));
@@ -398,7 +398,7 @@ final class PlannerScreen extends FrameLayout {
             double[] r = cam.range();
             String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
                     : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
-            words.addView(Ui.text(c, cam.describe() + " · " + range + " full frame" + (guess ? " · a guess: Edit to say yours" : ""),
+            words.addView(Ui.text(c, cam.describe() + " · " + range + " full frame" + (guess ? " · a guess (Edit to set yours)" : ""),
                     12.5f, false, p.muted));
             row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView edit = Ui.smallButton(c, p, "Edit");
@@ -483,7 +483,7 @@ final class PlannerScreen extends FrameLayout {
         stepsBox.setOrientation(LinearLayout.VERTICAL);
         add(stepsBox, 8);
         fillSteps();
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "Takes about a minute. You can leave this screen: nothing is saved until Save the trip."), 14);
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "About a minute. Nothing is saved until Save the trip."), 14);
         TextView stop = Ui.button(c, p, "Stop", false);
         stop.setOnClickListener(v -> back());
         add(stop, 14);
@@ -1216,7 +1216,7 @@ final class PlannerScreen extends FrameLayout {
                     TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
                     r.tz = tz == null ? TimeZone.getDefault() : tz;
                     // 6.25 (review B13: "Its time zone: Etc/UTC"): the zone said by its place, and a failed look-up said
-                    String zw = tz == null ? "Its time zone could not be looked up: this phone's time is used."
+                    String zw = tz == null ? "Times are in this phone's time zone (the city's could not be looked up)."
                             : "Times are " + r.city + " time.";
                     main.post(() -> { if (gen == generation) detail(zw); });
                 }
@@ -1574,7 +1574,7 @@ final class PlannerScreen extends FrameLayout {
         }), 12);
 
         label("Where the " + (d.moon ? "moon" : "sun") + " is", 16);
-        add(Ui.segmented(c, p, new String[]{"Behind the subject", "Behind you"}, d.behindYou ? 1 : 0, k -> {
+        add(Ui.segmented(c, p, new String[]{"Behind subject", "Behind you"}, d.behindYou ? 1 : 0, k -> {
             double keep = Math.sqrt(d.distLo * d.distHi);
             d.behindYou = k == 1;
             setDistance(d, keep);
@@ -1612,6 +1612,7 @@ final class PlannerScreen extends FrameLayout {
         db.setSingle(true);
         db.set(sliderAt(dist), sliderAt(dist));
         db.setContentDescription("Distance");
+        db.setSpoken(v -> Fmt.distance(distAt(v)));
         if (coupled) db.setAvailability(toArray(okD), -90);
         db.setListener((lo, hi, done) -> {
             dlab.setText(distWords.apply(distAt(lo)));
@@ -1640,6 +1641,7 @@ final class PlannerScreen extends FrameLayout {
             hb.setSingle(true);
             hb.set(alt, alt);
             hb.setContentDescription((d.moon ? "Moon" : "Sun") + " height");
+            hb.setSpoken(v -> Math.round(v * 10) / 10.0 + " degrees");
             hb.setAvailability(toArray(okH), -90);
             hb.setListener((lo, hi, done) -> {
                 hl.setText(String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", lo));

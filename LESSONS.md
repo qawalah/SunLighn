@@ -518,3 +518,14 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   that wrapped to two changed the band's size at every step of fast forward, so the picture under it shook. → DevStore
 - **A hint about something off screen goes at a fixed place on the edge, never over the middle of the picture.**
   (2026-12-15, SunWhere 6.24.0) "Moon is 124° to the right" sat a fifth of the way down the viewfinder, over the subject. → DevStore
+- **An accent colour that is fine as a fill can fail as words: give it a text twin and pick it in the one text helper.**
+  (2026-12-18, SunWhere 6.26.0) The sun's orange `#D9640A` reads 3.05:1 on the paper colour, so every link, tag and "More
+  choices" drawn in it failed WCAG AA, though the filled main key (dark ink on that orange, 4.78:1) passed. `Ui.text` and
+  `Ui.Note.color` now swap it for `#A84A05` (about 5:1); fills and lines keep the orange. → DevStore
+- **A custom slider or time strip is invisible to TalkBack until it says it is a SeekBar.** (2026-12-18, SunWhere 6.26.0)
+  The Sun height, Distance and Lens sliders (`RangeBar`), the viewfinder's time ruler and Now's day chart were bare Views:
+  a screen-reader user could not set the app's main question. Each now reports `SeekBar`, its range and spoken value, and
+  moves on scroll forward/backward. → DevStore
+- **An Undo bar must be announced and must not time out under TalkBack.** (2026-12-18, SunWhere 6.26.0) Since 5.0 the app
+  prefers Undo to "are you sure?", but the bar was never read out and went after 10 s, so a deleted trip was lost for a
+  TalkBack user. It is now announced, uses the phone's recommended timeout, and stays while TalkBack is on. → DevStore

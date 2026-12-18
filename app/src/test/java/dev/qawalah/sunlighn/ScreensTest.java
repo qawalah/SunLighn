@@ -686,7 +686,7 @@ public class ScreensTest {
         assertNull(findOrNull("Sun"));          // no sun section heading
         shot("04-when-moon");
         click(tab("Day chart"));
-        waitForPrefix("Purple is the moon");
+        waitForPrefix("The curve is the moon");
         shot("04b-when-day-moon");
     }
 
@@ -744,7 +744,7 @@ public class ScreensTest {
         click(byDescription("Pull the sheet up or down"));
 
         click(tab("Day chart"));
-        waitForPrefix("Orange is the sun");
+        waitForPrefix("The curve is the sun");
         assertNull(walk(root(), "Moon at ", true, false));
         shot("2-day");
         click(tab("All times"));
@@ -928,7 +928,7 @@ public class ScreensTest {
     @Test public void buildTheShotWhereTheSunSits() throws Exception {
         ComposeScreen cs = openBuild(null, null);
         click(describedFrom("Settings: "));                // 3.10: the card pulled up shows Where the sun sits
-        assertNotNull(byDescription("Where the sun sits: Just on top"));
+        assertNotNull(byDescription("Where the sun sits: On top"));
         double top = cs.bodyPlace()[1];
         click(find("Horizon"));
         assertEquals(0, prefs().getInt("stand_place", 2));
@@ -956,7 +956,7 @@ public class ScreensTest {
         l.onStopTrackingTouch(sb);
         idle();
         assertTrue("farther: the top is lower: " + cs.bodyPlace()[1] + " < " + near, cs.bodyPlace()[1] < near);
-        assertNotNull(byDescription("Where the sun sits: Just on top"));
+        assertNotNull(byDescription("Where the sun sits: On top"));
         for (int i = 0; i < 100 && !describedFrom("Settings: ").getContentDescription().toString().contains(" km away"); i++) {
             Thread.sleep(50);
             idle();
@@ -2342,7 +2342,7 @@ public class ScreensTest {
         waitFor("All times");
         waitForPrefix("Sun at the far end");
         click(tab("Day chart"));
-        waitForPrefix("Orange is the sun");
+        waitForPrefix("The curve is the sun");
         java.lang.reflect.Field lf = MainActivity.class.getDeclaredField("lineOverlay");
         lf.setAccessible(true);
         Object layer = lf.get(act);
@@ -3267,7 +3267,7 @@ public class ScreensTest {
             fields[0].setText("Sara");
             fields[1].setText("a long password");
             fields[2].setText("sara@example.com");
-            click(find("Make it"));
+            click(find("Make my account"));
             for (int i = 0; i < 100 && act.welcomeForTest().step() != Welcome.GEAR; i++) {
                 Thread.sleep(50);
                 idle();
