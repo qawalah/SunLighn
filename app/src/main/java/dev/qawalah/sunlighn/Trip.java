@@ -78,7 +78,7 @@ final class Trip extends FrameLayout {
         }
 
         String where() {
-            return mode == 0 ? "behind subject" : "behind you";
+            return mode == 0 ? "behind subject" : "behind you";   // older shots read as streets, so no "far end" here
         }
 
         /**
@@ -86,7 +86,9 @@ final class Trip extends FrameLayout {
          * viewfinder). Build the shot frames the body off the line on purpose, so its shots keep the plain words.
          */
         String whereAt() {
-            if (timeMs > 0 && tool != Flow.BUILD) {
+            // 6.28 (critique P2-10: a planned shot read "177° off the line"): Find the spot frames beside the line on
+            // purpose too (Beside it, the planner's sides), so only a street's or a line's moment says it is off
+            if (timeMs > 0 && tool != Flow.BUILD && tool != Flow.FIND) {
                 double[] pos = moon ? Astro.moon(timeMs, youLat, youLon) : Astro.sun(timeMs, youLat, youLon);
                 double off = Math.abs(FrameMath.diff(pos[0], bearing()));
                 if (off >= 0.6) return Math.round(off) + "° off the line";
@@ -655,7 +657,7 @@ final class Trip extends FrameLayout {
 
     /** The heading a shot sits under in Saved (3.29): its city, or why there is none. */
     static String cityOf(Line l) {
-        if (l.city == null) return "Place not known yet";
+        if (l.city == null) return "Place not named yet";
         return l.city.isEmpty() ? "Other places" : l.city;
     }
 
@@ -1095,7 +1097,7 @@ final class Trip extends FrameLayout {
                     long last = phoneNoon(dateKey(startDay + e * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault()));
                     dayHeading("Days " + (d + 1) + " to " + (e + 1) + " · " + Fmt.days(c, first, last, TimeZone.getDefault()));
                 }
-                TextView free = Ui.text(c, e == d ? "Free day" : "Free days", 13.5f, 400, p.muted);
+                TextView free = Ui.text(c, e == d ? "Free day" : "No shots planned", 13.5f, 400, p.muted);
                 LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
                 fl.topMargin = Ui.dp(c, 4);
                 body.addView(free, fl);

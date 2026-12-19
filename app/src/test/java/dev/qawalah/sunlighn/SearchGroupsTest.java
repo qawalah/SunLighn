@@ -36,6 +36,10 @@ public class SearchGroupsTest {
         assertTrue(kingdom);
         assertEquals("Kingdom Centre", g.get(first).get(0).name);   // the famous one leads its city
         assertTrue("London too, under its own heading", g.containsKey("London, United Kingdom"));
+        // 6.28 (critique P3-12): with the map on London the city named still leads (the city's own article came first
+        // in its group and was not counted as named, so London's nearness won)
+        LinkedHashMap<String, List<Places.Place>> nearLondon = Places.grouped(all, "Riyadh, Kingdom Tower", new double[]{51.5007, -0.1246});
+        assertEquals("Riyadh, Saudi Arabia", nearLondon.keySet().iterator().next());
     }
 
     /** "big ben": Wikipedia's London first (the map calls it Elizabeth Tower); Photon's peaks follow, grouped by their country; one Big Ben, not two. */

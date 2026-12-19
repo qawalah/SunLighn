@@ -101,7 +101,9 @@ final class PeopleScreen extends FrameLayout {
         switcher.removeAllViews();
         switcher.setVisibility(shown ? VISIBLE : GONE);
         if (!shown) return;
-        switcher.setBackgroundColor(p.bg);
+        // 6.28 (critique P2-10: two identical bars read as eight tabs): People's own bar sits on the raised paper and
+        // marks its part under the name, so it reads as People's pages, not more of the app's tabs
+        switcher.setBackgroundColor(p.raised);
         View rule = new View(c);
         rule.setBackgroundColor(p.line);
         switcher.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
@@ -114,19 +116,20 @@ final class PeopleScreen extends FrameLayout {
             LinearLayout k = new LinearLayout(c);
             k.setOrientation(LinearLayout.VERTICAL);
             k.setGravity(Gravity.CENTER_HORIZONTAL);
-            View line = new View(c);
-            line.setBackground(Ui.shape(c, on ? p.mark() : 0, 0, 2, false));
-            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 3));
-            ll.bottomMargin = Ui.dp(c, 8);
-            k.addView(line, ll);
+            k.setPadding(0, Ui.dp(c, 8), 0, 0);
             ImageView ic = new ImageView(c);
             ic.setImageDrawable(Ui.icon(c, PART_ICONS[i], on ? p.mark() : p.muted));
-            k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
-            TextView t = Ui.text(c, PARTS[i], 12, on ? 700 : 500, on ? p.text : p.muted);
+            k.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+            TextView t = Ui.text(c, PARTS[i], 12.5f, on ? 700 : 500, on ? p.text : p.muted);
             t.setSingleLine(true);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
             tl.topMargin = Ui.dp(c, 3);
             k.addView(t, tl);
+            View line = new View(c);
+            line.setBackground(Ui.shape(c, on ? p.mark() : 0, 0, 2, false));
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 3));
+            ll.topMargin = Ui.dp(c, 6);
+            k.addView(line, ll);
             k.setClickable(true);
             k.setSelected(on);
             Ui.pressable(k);

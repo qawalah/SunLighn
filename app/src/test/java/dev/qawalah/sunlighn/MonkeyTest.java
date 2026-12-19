@@ -296,7 +296,7 @@ public class MonkeyTest {
             if (k < 3) {
                 android.widget.Button bt = ((android.app.AlertDialog) d).getButton(which[k]);
                 if (bt != null && bt.isShown()) {
-                    String t = bt.getText().toString();
+                    String t = bt.getText().toString().replace("\u00a0·", " ·");
                     bt.performClick();
                     idle();
                     return "dialog button: " + t;
@@ -408,7 +408,7 @@ public class MonkeyTest {
 
     private static View walkText(View v, String s) {
         if (v.getVisibility() != View.VISIBLE) return null;
-        if (v instanceof TextView && ((TextView) v).getText().toString().equals(s) && v.isClickable()) return v;
+        if (v instanceof TextView && ((TextView) v).getText().toString().replace("\u00a0·", " ·").equals(s) && v.isClickable()) return v;
         if (v instanceof ViewGroup) for (int i = ((ViewGroup) v).getChildCount() - 1; i >= 0; i--) {
             View r = walkText(((ViewGroup) v).getChildAt(i), s);
             if (r != null) return r;

@@ -529,18 +529,17 @@ final class Places {
         String q = " " + fold(query).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
         java.util.Map<String, List<Place>> by = new java.util.HashMap<>();
         java.util.Map<String, Integer> score = new java.util.HashMap<>();
+        // 6.28 (critique P3-12: "Riyadh, Kingdom Tower" listed London first): every place counts towards its group's
+        // score, not only the first; the first was often the city's own article, which never counts as named
         for (Place pl : places) {
             String key = heading(pl);
-            if (!by.containsKey(key)) {
-                by.put(key, new ArrayList<>());
-                int s = pl.order;
-                if (named(q, pl.city, pl.name)) s -= 2000;
-                else if (named(q, pl.country, pl.name)) s -= 1000;
-                score.put(key, s);
-            }
-            if (near != null && !named(q, pl.city, pl.name) && Astro.distance(near[0], near[1], pl.lat, pl.lon) < 300_000)
-                score.put(key, Math.min(score.get(key), pl.order - 1500));
-            by.get(key).add(pl);
+            by.computeIfAbsent(key, k -> new ArrayList<>()).add(pl);
+            boolean city = named(q, pl.city, pl.name);
+            int s = pl.order;
+            if (city) s -= 2000;
+            else if (named(q, pl.country, pl.name)) s -= 1000;
+            else if (near != null && Astro.distance(near[0], near[1], pl.lat, pl.lon) < 300_000) s -= 1500;
+            score.merge(key, s, Math::min);
         }
         List<String> keys = new ArrayList<>(by.keySet());
         keys.sort((x, y) -> Integer.compare(score.get(x), score.get(y)));

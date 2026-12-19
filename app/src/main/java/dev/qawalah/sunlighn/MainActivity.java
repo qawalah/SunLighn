@@ -26,6 +26,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -233,11 +234,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
         } else showHome();
 
+        // 6.28 (audit P1-4): Android 13 and later call Back through this callback (the manifest opts in, so a later
+        // targetSdk cannot make Back leave the app from every screen); older phones still call onBackPressed. Both run
+        // the same Back, which on Home lets the system do its own (the task goes back).
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+        }
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             insetTop = insets.getSystemWindowInsetTop();
             insetBottom = insets.getSystemWindowInsetBottom();
             insetLeft = insets.getSystemWindowInsetLeft();
             insetRight = insets.getSystemWindowInsetRight();
+            // 6.28 (audit P2-7): the camera cut-out too, so the rail or the panel never sits under a punch-hole on a
+            // phone held sideways (the system bars' insets leave it out there); the keyboard stays in the bottom
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                insetTop = b.top;
+                insetLeft = b.left;
+                insetRight = b.right;
+                insetBottom = Math.max(b.bottom, ime.bottom);
+            } else if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+                android.view.DisplayCutout cut = insets.getDisplayCutout();
+                insetTop = Math.max(insetTop, cut.getSafeInsetTop());
+                insetLeft = Math.max(insetLeft, cut.getSafeInsetLeft());
+                insetRight = Math.max(insetRight, cut.getSafeInsetRight());
+            }
             applyInsets();
             return insets;
         });
@@ -467,7 +490,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String who = l.name == null || l.name.isEmpty() ? "A shared shot" : l.name;
             java.util.TimeZone zone = Zones.of(this, l.subLat, l.subLon);
             String when = l.timeMs > 0 ? Fmt.when(this, l.timeMs, zone) : "any time it lines up";
-            new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            new android.app.AlertDialog.Builder(this, dlg())
                     .setTitle(who)
                     .setMessage((l.moon ? "Moon " : "Sun ") + l.where() + "\n" + when + "\n\nSave it to your shots and open it?")
                     .setPositiveButton("Save and open", (d, w) -> {
@@ -485,7 +508,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             names.append(l.moon ? "Moon · " : "Sun · ").append(l.name == null || l.name.isEmpty() ? "Shot" : l.name).append('\n');
         }
         if (shots.size() > 8) names.append("and ").append(shots.size() - 8).append(" more\n");
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle(shots.size() + " shared shots")
                 .setMessage(names + "\nSave them to your shots?")
                 .setPositiveButton("Save all", (d, w) -> {
@@ -515,7 +538,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 + Fmt.when(this, shotMs, tz) + " (" + Fmt.zoneName(tz) + ")\nOpen it in SunWhere: " + ShotLink.url(d)
                 + (have != null && Social.url(this, have.id) != null ? "\nGuide page: " + Social.url(this, have.id) : "");
         // 3.28: a link (text) or a .sunwhere file, which the other phone opens with no network.
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle("Share this shot")
                 .setItems(new String[]{"Send as a link", "Send as a file (works offline)", "Share as a picture (X, Instagram…)",
                         publishItem()}, (dlg, which) -> {
@@ -589,7 +612,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (root.getPaddingLeft() != insetLeft || root.getPaddingRight() != insetRight)
             root.setPadding(insetLeft, 0, insetRight, 0);
         applyShape();
-        int below = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105));
+        int below = (masthead() ? 0 : insetTop + s) + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105));
         FrameLayout.LayoutParams sk = (FrameLayout.LayoutParams) sideKeys.getLayoutParams();
         int keysTop = wide ? insetTop + s : below + s;    // landscape: the step bar is over the panel, not the map
         if (sk.topMargin != keysTop) {
@@ -671,6 +694,30 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return Math.max(Math.min(lo, w / 2), Math.min(hi, Math.round(w * 0.46f)));
     }
 
+    /** 6.28 (owner: "make the tools look like Home"): Pocket map's step bar is a masthead across the top, upright. */
+    private boolean masthead() { return p.pocketLike() && !wide; }
+    private Ui.Masthead mastBg;
+    private boolean mastOn;
+
+    /** The step bar as a masthead (paper, a rule under it, Home's disc in the corner) or as a card over the map. */
+    private void styleBar(boolean mast) {
+        if (mastBg == null) mastBg = new Ui.Masthead(this, p);
+        mastBg.top = insetTop;
+        if (mast != mastOn || topBar.getBackground() == null) {
+            mastOn = mast;
+            topBar.setBackground(mast ? mastBg : Ui.shape(this, p.panel, p.line, 16, false));
+            // the Sun / Moon key: words on the paper with a hairline round them, as Home has no grey keys
+            ((View) bodyText.getParent()).setBackground(Ui.shape(this, mast ? 0x00000000 : p.raised, p.line, 12, false));
+        }
+        int padTop = mast ? insetTop : 0;
+        if (topBar.getPaddingTop() != padTop) topBar.setPadding(0, padTop, 0, 0);
+        int end = mast ? Math.round((float) Math.sqrt(Math.max(0, mastBg.radius() * mastBg.radius()
+                - Math.pow(insetTop + Ui.dp(this, 26), 2)))) + Ui.dp(this, 4) : 0;
+        if (stepRow.getPaddingEnd() != end) stepRow.setPaddingRelative(0, 0, end, 0);
+        topBar.invalidate();
+        updateStepBar();
+    }
+
     /** Where the bar, the sheet, the tabs and the map sit, for the screen's shape. */
     private void applyShape() {
         if (topBar == null || sheet == null) return;
@@ -687,15 +734,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             tabs.setRail(wide, insetTop);
         }
         FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+        boolean mast = masthead();
         int tw = wide ? panelW() - 2 * s : -1, tg = wide ? Gravity.TOP | Gravity.START : Gravity.TOP;
-        int tStart = wide ? rail + s : s;
-        if (tp.width != tw || tp.gravity != tg || tp.leftMargin != tStart || tp.topMargin != insetTop + s) {
+        int tStart = wide ? rail + s : mast ? 0 : s, tTop = mast ? 0 : insetTop + s, tEnd = mast ? 0 : s;
+        if (tp.width != tw || tp.gravity != tg || tp.leftMargin != tStart || tp.topMargin != tTop || tp.rightMargin != tEnd) {
             tp.width = tw;
             tp.gravity = tg;
-            tp.setMargins(tStart, insetTop + s, s, 0);
+            tp.setMargins(tStart, tTop, tEnd, 0);
             tp.setMarginStart(tStart);
             topBar.setLayoutParams(tp);
         }
+        styleBar(mast);
         FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) sheet.getLayoutParams();
         if (wide) {
             int top = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105)) + Ui.dp(this, 8);
@@ -1176,7 +1225,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.23: the building edits are the Edit buildings mode's; held here, it opens on this spot
         String[] items = {flow.tool == Flow.LINE ? "Move the far end here" : "Move the subject here", "Move You here",
                 mine != null ? "Your building here\u2026" : "This building's height\u2026", "Draw a building here"};
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setItems(items, (d, which) -> {
                     held = null;
                     if (which == 0) place(0, pt);
@@ -1378,7 +1427,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : was != null ? mapSays + " You set " + Fmt.height(was.height) + "." : mapSays + " Type its true height. It counts in the times, the warnings, the viewfinder, the shadows and the planners.";
         android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
         if (!hidden) {
-            TextView hide = Ui.text(this, "Hide this building", 15, 600, 0xFFFF8A80);
+            TextView hide = Ui.text(this, "Hide this building", 15, 600, frame != null || p.night ? 0xFFFF8A80 : p.bad);
             hide.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
             hide.setOnClickListener(v -> {
                 if (dlg[0] != null) dlg[0].dismiss();
@@ -1386,7 +1435,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             });
             box.addView(hide);
         }
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle(hidden ? "A hidden building" : "This building's height")
                 .setMessage(msg)
                 .setView(box)
@@ -1442,7 +1491,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 int s = Ui.dp(this, 20);
                 box.setPadding(s, Ui.dp(this, 8), s, 0);
                 box.addView(h, new LinearLayout.LayoutParams(-1, -2));
-                new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                new android.app.AlertDialog.Builder(this, dlg())
                         .setTitle("Its height").setView(box)
                         .setPositiveButton("Set", (d, w) -> {
                             double v = number(h, -1);
@@ -1478,7 +1527,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         int s = Ui.dp(this, 20);
         box.setPadding(s, Ui.dp(this, 8), s, 0);
         box.addView(h, new LinearLayout.LayoutParams(-1, -2));
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle("How tall is it?")
                 .setMessage("In metres, to its roof or tip. About 3 m a floor.")
                 .setView(box)
@@ -1509,6 +1558,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 .show();
     }
 
+    /**
+     * 6.28 (audit P2-6: a dozen dialogs were forced dark over the paper day screens): a dialog's theme follows the
+     * screen's, and is dark over the viewfinder, which is always dark.
+     */
+    private int dlg() {
+        return p.night || frame != null ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
+    }
+
     private android.widget.EditText heightField(double value) {
         android.widget.EditText e = new android.widget.EditText(this);
         e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -1517,6 +1574,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double r = Math.round(value * 10) / 10.0;
         e.setText(r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r));
         e.setSelectAllOnFocus(true);
+        if (dlg() == android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT) Ui.ink(e, p);   // 6.28: on the paper dialog
         return e;
     }
 
@@ -2288,6 +2346,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView h = Ui.text(this, headline, 20, 700, p.text);
+        h.setText(Ui.keyed(p, headline, Ui.timeIn(headline)));   // 6.28: the time in the body's colour, as Home's key words
         h.setMaxLines(1);
         h.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(h);
@@ -2428,7 +2487,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         int room = root.getHeight() - foot - Ui.dp(this, 12) - ((FrameLayout.LayoutParams) sideKeys.getLayoutParams()).topMargin;
         if (root.getHeight() == 0) room = Integer.MAX_VALUE;
         sideKeys.setRoom(room);
-        sideKeys.setVisibility(room >= Ui.dp(this, 52) ? View.VISIBLE : View.INVISIBLE);
+        // 6.28 (critique P3-11): the Shot planner's question asks nothing of the map, so its keys step aside
+        boolean ask = flow != null && flow.tool == Flow.ONE && flow.current() == Flow.ASK;
+        sideKeys.setVisibility(room >= Ui.dp(this, 52) && !ask ? View.VISIBLE : View.INVISIBLE);
     }
 
     /** With the sheet at rest, the line is fitted again into the map's room (the steps after the points). */
@@ -3042,7 +3103,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         else refitMap();
                     }
                 }), tab == 1 ? top(4) : top(0));
-        sheet.setMoreWords(tab == 0 ? "Pull up for the other times" : "Pull up for the day chart");
+        sheet.setMoreWords(tab == 0 ? "Pull up for every time" : "Pull up for the whole day");
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         sb.addView(body, top(0));
@@ -3100,7 +3161,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         // The day is in the label; the time alone is large, so it never breaks (3.9: "PM" fell to a second line).
-        TextView big = Ui.text(this, Fmt.time(this, first.timeMs, tz), 30, 700, p.text);
+        TextView big = Ui.text(this, Fmt.time(this, first.timeMs, tz), p.pocketLike() ? 34 : 30, 700, p.text);
+        big.setText(Ui.keyed(p, big.getText().toString(), big.getText().toString()));   // 6.28: Home's key word
         big.setLetterSpacing(-0.02f);
         big.setFontFeatureSettings("tnum");
         big.setSingleLine(true);
@@ -3970,7 +4032,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         // 3.25 (phase 3 B-18): the app says why before Android asks, as it does for the location
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)   // over the dark viewfinder
+        new android.app.AlertDialog.Builder(this, dlg())   // over the dark viewfinder
                 .setTitle("Use the camera?")
                 .setMessage("With the camera, the " + (flow.moon ? "moon" : "sun") + "'s path is drawn over what you see. "
                         + "Nothing is recorded or sent. Android asks next.")
@@ -4498,8 +4560,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /**
      * Back closes the top thing first, then goes one step back in the tool, then to Home; only Home leaves the
-     * app (all is saved as you go). A plain Activity has no AndroidX dispatcher; with targetSdk 35 and no
-     * enableOnBackInvokedCallback in the manifest, onBackPressed is still what Back calls.
+     * app (all is saved as you go). A plain Activity has no AndroidX dispatcher. 6.28: on Android 13 and later the
+     * OnBackInvokedCallback registered in onCreate calls this; earlier, the system does.
      */
     @Override
     public void onBackPressed() {
@@ -4957,7 +5019,23 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.tool == Flow.HOME) return;
         // 4.25 (audit: a shot opened from Saved or a trip said "4 of 4 · Your shot"): the count belongs to a tool's run
         String bar = fromSaved && flow.current() == Flow.SHOT ? "Your shot" : flow.bar();
-        stepText.setText(bar);
+        int dot = bar.indexOf(" · ");
+        if (mastOn) {      // 6.28: the masthead names the step as Home names the app, the count small before it
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+            if (dot > 0) {
+                sb.append(bar.substring(0, dot)).append("  ");
+                sb.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, dot, 0);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(p.muted), 0, dot, 0);
+                sb.setSpan(new Ui.FontSpan(Ui.font(this, 500)), 0, dot, 0);
+            }
+            sb.append(dot > 0 ? bar.substring(dot + 3) : bar);
+            stepText.setText(sb);
+            stepText.setTextSize(20);
+        } else {
+            stepText.setText(bar);
+            stepText.setTextSize(15);
+        }
+        if (topBar != null) topBar.invalidate();
         stepText.setContentDescription("Step " + bar);
         boolean both = flow.tool == Flow.NOW && nowBoth;
         bodyText.setText(both ? "Both" : flow.moon ? "Moon" : "Sun");
@@ -5409,7 +5487,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void shareCardNow(Trip.Line shared, String words) {
         boolean[] story = {false};
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle("Share as a picture")
                 .setItems(new String[]{"Feed (X, WhatsApp, Telegram)", "Story (Instagram, X story)"}, (dlg, which) -> {
                     if (!ShareCard.send(this, ShareCard.shot(this, cardData(shared), which == 1), words))
@@ -5493,7 +5571,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final java.util.List<ShareCard.City> list = new java.util.ArrayList<>(cities.values());
         final int count = shots.size();
         String words = name + ", " + dates + ": " + count + (count == 1 ? " shot" : " shots") + ", planned with SunWhere.";
-        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new android.app.AlertDialog.Builder(this, dlg())
                 .setTitle("Share " + name + " as a picture")
                 .setItems(new String[]{"Feed (X, WhatsApp, Telegram)", "Story (Instagram, X story)"}, (dlg, which) -> {
                     if (!ShareCard.send(this, ShareCard.trip(this, name, dates, count, list, which == 1), words))
@@ -5940,7 +6018,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void renderDescribe() {
         sheet.setPullable(false);
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
-        sheet.head.addView(Ui.text(this, "Describe the shot", 22, 700, p.text));
+        sheet.head.addView(Ui.bookTitle(this, p, "Describe the shot", "shot"));
         boolean asking = !aiQuestion.isEmpty() && !aiBusy;
         if (asking) {
             TextView q = Ui.text(this, aiQuestion, 16, 600, p.text);
@@ -6290,14 +6368,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
         OneShot.Want w = aiWant;
         if (w == null || aiRuns == null) {
-            sheet.head.addView(Ui.text(this, "Find it again", 22, 700, p.text));
+            sheet.head.addView(Ui.bookTitle(this, p, "Find it again"));
             TextView again = Ui.button(this, p, "Back to your words", true);
             again.setOnClickListener(v -> { flow.go(Flow.DESCRIBE); enterStep(); });
             sheet.head.addView(again, top(12));
             return;
         }
         int days = aiFound.size();
-        sheet.head.addView(Ui.text(this, days == 0 ? "No day found" : days == 1 ? "1 day" : days + " days", 22, 700, p.text));
+        // 6.28 (critique P2-8: "60 days" is a count, not an answer): the soonest first, how many more under it
+        OneShot.Found first = null;
+        for (OneShot.Found f : aiFound) if (first == null || f.timeMs < first.timeMs) first = f;
+        if (first == null) sheet.head.addView(Ui.bookTitle(this, p, "No day found"));
+        else {
+            String hl = "Soonest · " + Fmt.whenShort(this, first.timeMs, tz);
+            TextView h = Ui.bookTitle(this, p, hl, Ui.timeIn(hl));
+            h.setContentDescription(hl + (days > 1 ? ", and " + (days - 1) + " more days" : ""));
+            sheet.head.addView(h);
+            if (days > 1) sheet.head.addView(Ui.text(this, "and " + (days - 1) + (days == 2 ? " more day" : " more days"), 14, 500, p.muted), top(2));
+        }
         sheet.head.addView(note(Ui.Icon.INFO, w.said), top(6));
         String what = (w.mode == OneShot.BETWEEN ? "Between " + w.things.get(0).name + " and " + w.things.get(1).name
                 : w.things.get(0).name + " · sun and moon together") + " · " + Math.round(w.lensLo) + "–" + Math.round(w.lensHi)
@@ -6315,6 +6403,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         TextView change = Ui.button(this, p, "Change it by asking", days == 0);
         change.setOnClickListener(v -> { flow.go(Flow.DESCRIBE); enterStep(); });
         sheet.head.addView(change, top(12));
+        sheet.setMoreWords("Pull up for every day");
 
         Calendar cal = Calendar.getInstance(tz);
         int lastMonth = -1;
@@ -6349,10 +6438,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    /** 6.28: one book glows at a time on the Shot planner's question. */
+    private boolean glowing;
+
     private void renderAsk() {
+        glowing = false;
         sheet.setPullable(false);
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
-        sheet.head.addView(Ui.text(this, "What do you have in mind?", 22, 700, p.text));
+        sheet.head.addView(Ui.bookTitle(this, p, "What do you have in mind?"));
         String b = flow.moon ? "moon" : "sun";
         Object[][] rows = {
                 {Ui.Icon.TOOL_PLAN, "Describe it", "Say the shot in your own words.", Flow.AI, Flow.DESCRIBE, Tutorial.Kind.DESCRIBE},
@@ -6385,7 +6478,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Ui.IconButton guide = new Ui.IconButton(this, p, Ui.Icon.GUIDE, "Guide: " + r[1]).small();
             // 6.12 (owner: "make the guide glowing to invite the user to check the guide, it stops glowing when used")
             String used = "book_used_" + kind.name();
-            if (!prefs.getBoolean(used, false)) Ui.glow(guide, p.accent, true);
+            // 6.28 (critique P3-11: four glowing books competed): one glows at a time, the first not yet opened
+            if (!prefs.getBoolean(used, false) && !glowing) {
+                Ui.glow(guide, p.accent, true);
+                glowing = true;
+            }
             guide.setOnClickListener(v -> {
                 prefs.edit().putBoolean(used, true).apply();
                 Ui.unglow(v);
@@ -6398,7 +6495,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
             sheet.head.addView(row);
         }
-        // 6.11 (owner: "a step by step tour for the user to make his first shots"): one quiet row under the four
+        // 6.11 (owner: "a step by step tour for the user to make his first shots"): one quiet row under the four.
+        // 6.28 (critique P3-11): only until Home's Take the tour has been pressed or a tour ended; then it is Home's
+        if (prefs.getBoolean("tour_seen", false) || prefs.getBoolean("tour_done", false)) return;
         View rule = new View(this);
         rule.setBackgroundColor(p.line);
         sheet.head.addView(rule, top(8));
@@ -6412,7 +6511,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         android.widget.ImageView ti = new android.widget.ImageView(this);
         ti.setImageDrawable(Ui.icon(this, Ui.Icon.PLAY, p.accent));
         take.addView(ti, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        TextView tw = Ui.text(this, "New here? Take the tour of a first shot.", 14, 500, p.accent);
+        TextView tw = Ui.text(this, "New here? Take the tour.", 14, 500, p.accent);
         LinearLayout.LayoutParams twl = new LinearLayout.LayoutParams(0, -2, 1f);
         twl.setMarginStart(Ui.dp(this, 10));
         take.addView(tw, twl);
@@ -6580,7 +6679,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             r.setContentDescription(title);
             sheet.head.addView(r);
         } else {
-            sheet.head.addView(Ui.text(this, title, 22, 700, p.text));
+            sheet.head.addView(Ui.bookTitle(this, p, title, "subject", "far end", "stand"));
         }
         // 3.8: the subject first in both tools, then where you stand (owner: "inconsistent").
         // 4.14 (owner: "the most reduction of text"): one short line; the rest is in its bubble
@@ -6920,7 +7019,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String where = a.behindYou ? "Behind you" : a.beside ? (findSits == Spots.HORIZON ? "On the horizon beside the subject"
                 : findSits == Spots.MIDDLE ? "Beside the subject's middle" : "Beside the subject's top")
                 : findSits == Spots.HORIZON ? "On the horizon behind the subject"
-                : findSits == Spots.MIDDLE ? "Behind the subject's middle" : "Just on top of the subject";
+                : findSits == Spots.MIDDLE ? "Middle of the subject" : "On top of the subject";
         String up = !a.behindYou && findSits == Spots.HORIZON ? "" : ", " + heightRange(a.lo, a.hi).toLowerCase(Locale.ROOT);
         // 6.15.1 (first-use review: "Distance no distance" in red): said as it is
         return where + up + (findTooHigh() ? " · no distance works" : " · Distance " + findDistances());
@@ -7313,7 +7412,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
         computeSpots();                         // worked out while choosing, so Next shows them at once
         String bn = bodyWord();
-        sheet.head.addView(Ui.text(this, "How do you want the " + bn + "?", 22, 700, p.text));
+        sheet.head.addView(Ui.bookTitle(this, p, "How do you want the " + bn + "?", bn));
         TextView sum = Ui.text(this, findSummary(), 14, 500, p.muted);
         sum.setMaxLines(2);
         sheet.head.addView(sum, top(4));
@@ -7342,16 +7441,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
         more.setContentDescription(findMore ? "Fold the other choices"
                 : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
-        more.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+        more.setMinHeight(Ui.dp(this, 48));      // 6.28 (audit P2-4): a finger's height
+        more.setGravity(Gravity.CENTER_VERTICAL);
         more.setOnClickListener(v -> {
             findMore = !findMore;
             buildSheet();
         });
         sb.addView(more, top(4));
-        if (!findMore) {
-            sb.addView(Ui.text(this, findSummary(), 13, 400, p.muted), top(4));
-            return;
-        }
+        // 6.28 (critique P2-6): the summary is said once, in the head; not again under More choices
+        if (!findMore) return;
         // 5.0.1 (owner: "no need for viewfinder views"): the ready-made pictures say it; no viewfinder here
         // Where the sun is: behind the subject or behind you
         sb.addView(Ui.text(this, "Where the " + bn + " is", 14, 600, p.text), top(14));
@@ -7360,7 +7458,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             findChanged();
         }), top(6));
         if (findBehind == 0) {
-            sb.addView(Ui.withInfo(this, p, Ui.text(this, "Where it sits on the subject", 14, 600, p.text), Ui.SITS_INFO), top(14));
+            sb.addView(Ui.withInfo(this, p, Ui.text(this, "Where it sits", 14, 600, p.text), Ui.SITS_INFO), top(14));
             sb.addView(Ui.segmented(this, p, FIND_SITS, findSits, i -> {
                 findSits = i;
                 findChanged();
@@ -7519,8 +7617,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } else {
             Spots.Spot s = nextDay(r);
             boolean soonest = findPick < 0 || findRuns.indexOf(r) == soonestRun();
-            String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1 ? Fmt.days(this, r.first().timeMs, r.last().timeMs, tz)
-                    + " · " + r.days.size() + " days" : Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
+            // 6.28 (critique P1-4: "Tomorrow" said twice, in the head and here): the run in words, not its first day again
+            String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1 ? r.days.size() + "\u00a0days in a row, to "
+                    + Fmt.dayShort(this, r.last().timeMs, tz) : "Only " + Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, s.alt < 1, s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),
                     spotWords(s), moreKey()));
@@ -7539,13 +7638,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             stand.setContentDescription("Next: Your shot at " + Fmt.when(this, s.timeMs, tz) + ", from this spot");
             stand.setAlpha(bad ? 0.5f : 1f);              // dimmed, never disabled: the tap says why (3.23, B-07)
             stand.setOnClickListener(v -> standAtSpot(false));
+            // 6.28 (critique P1-4: seven actions before the picture, Close a round key here and a button on Your shot):
+            // Next and Close as on Your shot; Save and Remind me as named keys; Compose it yourself a quiet link
             keys.addView(stand, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView build = Ui.button(this, p, "Compose it yourself", false);
-            build.setContentDescription("Compose it yourself: frame it exactly, with this subject");
-            build.setOnClickListener(v -> buildFromLine());
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
-            bl.setMarginStart(Ui.dp(this, 8));
-            keys.addView(build, bl);
+            TextView close = Ui.button(this, p, "Close", false);
+            close.setContentDescription("Close: back to Home, nothing saved");
+            close.setOnClickListener(v -> closeTool());
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+            cl.setMarginStart(Ui.dp(this, 8));
+            keys.addView(close, cl);
             sheet.head.addView(keys, top(12));
             // 6.23.2 (owner: "Where to stand doesn't have closure actions"): Save, Remind me and Close here too, as on
             // Your shot; Save and Remind me take this spot and keep it (Your shot then shows it saved)
@@ -7558,10 +7659,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             remind.setContentDescription("Remind me 30 minutes before, and save the shot");
             remind.setAlpha(future ? 1f : 0.45f);
             remind.setOnClickListener(v -> spotThen(() -> remind(shotMs, this::buildSheet)));
-            LinearLayout close = Ui.namedKey(this, p, Ui.Icon.CLOSE, "Close", false);
-            close.setContentDescription("Close: back to Home, nothing saved");
-            close.setOnClickListener(v -> closeTool());
-            for (View k : new View[]{save, remind, close}) ends.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout build = Ui.namedKey(this, p, Ui.Icon.TOOL_BUILD, "Compose", false);
+            build.setContentDescription("Compose it yourself: frame it exactly, with this subject");
+            build.setOnClickListener(v -> buildFromLine());
+            for (View k : new View[]{save, remind, build}) ends.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
             sheet.head.addView(ends, top(10));
             if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
             {
@@ -7975,7 +8076,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             locate(false);
         } else if (here != null) {
             // the app says why before Android asks (3.22); 6.25 (review B4): not while the sheet itself asks
-            say("Now shows the light where you are. Use your location, or tap the map.", "Use my location", () -> {
+            say("Where are you? Use your location, or tap the map.", "Use my location", () -> {
                 pendingSetHere = true;
                 locate(true);
             }, null, null);
@@ -8027,7 +8128,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // (Now's own tabs, whether or not they are up yet: a guide over it hides them for a moment)
             sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16),
                     insetBottom + (wide ? 0 : Ui.dp(this, TabBar.HEIGHT_DP)) + Ui.dp(this, 12));
-            sheet.head.addView(Ui.text(this, "Where are you?", 22, 700, p.text));
+            sheet.head.addView(Ui.bookTitle(this, p, "Where are you?", "Where"));
             TextView use = Ui.button(this, p, "Use my location", true);
             use.setOnClickListener(v -> {
                 pendingSetHere = true;
@@ -8376,7 +8477,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             pendingChanged = changed;
             pendingLine = line;
             // 6.16 (first-use review): why first, as the camera (3.25, B-18); then Android asks
-            new android.app.AlertDialog.Builder(this)
+            new android.app.AlertDialog.Builder(this, dlg())
                     .setTitle("Remind you of this shot?")
                     .setMessage("SunWhere sends a notification 30 minutes before the moment. Android asks next whether it may.")
                     .setPositiveButton("Go on", (d, w) -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY))
@@ -8609,7 +8710,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         private long dragMs;                               // the time the dragged body stands at
 
         LineLayer() {
-            labelText.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
+            labelText.setTextSize(Ui.spPx(MainActivity.this, 12.5f));
             labelText.setTypeface(Ui.font(MainActivity.this, 700));
             labelText.setTextAlign(Paint.Align.CENTER);
             labelEdge.setStyle(Paint.Style.STROKE);

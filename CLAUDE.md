@@ -335,7 +335,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A round key on the map's side (outlined, 6.23.4; a second column when the map is short) | Changes the map, not the answer | Map look (layers), Go to my location (6.17: on a point step it asks to place the pin there), 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns; 6.17: again, back to the way it was turned), Edit buildings (6.23: a pencil; the mode in which a tap sets a building's height or draws one) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
 | A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me |
-| Two or three parts in one track (`Ui.segmented`, one line each) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
+| Two or three parts in one track (`Ui.segmented`, one line each; Pocket map since 6.28: words over a rule, the chosen one over an accent bar, as Home's Sun \| Moon) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
 | A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
@@ -864,6 +864,50 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.28.0 (2026-12-19)
+Owner, on the 6.27.0 review's questions: "Do everything open in the report, make the tools look like Home". Claude's calls
+(not yet confirmed):
+- **The tools look like Home** (Pocket map and Almanac, upright): the step bar is a **masthead** (`Ui.Masthead`): the paper
+  across the top under the status bar, a rule under it and Home's quarter disc in its corner (the sun, or the moon with its
+  craters, in the accent); the step named at 20 sp as Home names the app, "3 of 4" small and grey before it; the Sun / Moon
+  key words in a hairline, no grey fill. On its side the step bar stays a card beside the map. The **sheet is paper**
+  (`p.bg`, was the lighter panel), so cards in it stand off it as Home's do. **Either/or switches are Home's Sun | Moon**
+  (`Ui.segBg`): words over a rule, the chosen one bold over a bar in the accent, the parts parted by a short hairline, 48 dp
+  (was a grey track with a raised part). **Titles and answers in Home's voice** (`Ui.bookTitle`, `Ui.keyed`): step titles at
+  24 sp with their key word in the body's colour ("How do you want the **sun**?", "**Where** are you?"), and the time of
+  every answer head (When's soonest at 34 sp, Where to stand, Your shot, Build the shot, Describe it) in the body's colour.
+  **Build the shot's card is paper** in a day session (its palette is no longer forced to night; the picture keeps its
+  planning sky), so "Fly here" is the day's orange, not the night amber (review P1-5). The viewfinder stays dark (3.1.1).
+- **Where to stand** (review P1-4): Next and **Close** in one row as on Your shot (Close was a round key); Save, Remind me
+  and **Compose** as named keys; the run line says "Soonest · 13 days in a row, to Dec 31" (it repeated "Tomorrow").
+- **Describe it answers first** (P2-8): "Soonest · Dec 23 · 5:31 AM", "and 59 more days" under it (was "60 days");
+  "Pull up for every day".
+- **How you want it** (P2-6): the summary is said once (it was repeated under More choices); the presets' names in ink
+  (grey read as disabled); "Where it sits" is the one label (was "Where it sits on the subject" / "Where the sun sits on
+  the subject"); "Middle of the subject" / "On top of the subject" in the summary.
+- **People's Feed / Friends / Me** (P2-10) stay at the foot and drawn as tabs (owner, 5.24, 5.25), but on the raised paper
+  with the chosen part's bar under its name, so they read as People's own pages and not three more app tabs. A planned
+  shot no longer says "177° off the line" (Find the spot frames beside the line on purpose, as Build the shot).
+- **The Shot planner's question** (P3-11): the map's keys step aside; one book glows at a time (the first not yet opened;
+  6.13 glowed all four); "New here? Take the tour." only until Home's Take the tour has been pressed or a tour ended.
+- **Search** (P3-12): a group is scored by every place in it, so the city named in the words leads even with the map
+  elsewhere ("Riyadh, Kingdom Tower" listed London first: Riyadh's first row, the city's own article, never counted as named).
+- **Words**: a "·" never starts a line (`Ui.glue`: the space before it does not break); "Pull up for every time" / "the
+  whole day"; "Place not named yet"; "No shots planned" (was Free days); "Red: distances with no result."; the walk panel
+  "451 m NE of the subject"; Now's bar "Where are you? Use your location, or tap the map."; a street's shot says "at the far
+  end"; Welcome's "Your shots stay on this phone either way." and "Also saved to your account."; Welcome's art says "lined
+  up" only on its tall picture (it bled into the band over the forms). No "Lined up" chip on a small still picture (the ring
+  says it); the walk map draws You as the pin on its halo and the subject as an ink dot, as the main map.
+- **The audit's rest**: Back runs through an `OnBackInvokedCallback` on Android 13+ (the manifest opts in; was pinned off,
+  6.27); insets include the camera cut-out and the keyboard explicitly (`WindowInsets.Type`), `adjustResize` declared; keys
+  made of layouts say "Button" (`Ui.asButton` in `pressable`); small keys, Home's How it works and Take the tour, More
+  choices are 48 dp, the sheet's grab zone 28 dp and it tells TalkBack its height with expand / collapse; the map's dialogs
+  follow the theme (light by day, dark at night and over the viewfinder; `dlg()`, `Ui.dialogTheme`, `Ui.dialogContext`);
+  canvas text uses the system's font curve (`Ui.spPx`); the viewfinder reuses its arrays, dashes, sky and glow shaders,
+  and reads Shadows once a showing; Welcome, the glow, the day chart and the planner scene allocate less a frame.
+- Not done: the map chip "Distance 209 m to 600 m" against the credit on a very short map; Home's predictive back
+  animation (the callback stays registered on Home).
 
 ## Decisions for 6.27.0 (2026-12-18)
 Owner: "use most of impeccable skills to audit / critique / enhance / clarify the whole app; focus on one theme, Pocket map".

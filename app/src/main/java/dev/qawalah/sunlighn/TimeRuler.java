@@ -47,6 +47,8 @@ final class TimeRuler extends View {
 
     private final Ui.Palette p;
     private final float k, sp;
+    /** 6.28 (audit P3-1): {@code v} sp in px by the system\'s curve. */
+    private float sp(float v) { return Ui.spPx(getContext(), v); }
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -210,7 +212,7 @@ final class TimeRuler extends View {
         float col = 4 * k;
         Light.Kind runKind = null;
         float runStart = 0;
-        text.setTextSize(10.5f * sp);
+        text.setTextSize(sp(10.5f));
         text.setTextAlign(Paint.Align.CENTER);
         for (float px = 0; px <= w; px += col) {
             Light.Kind kind = px >= w ? null : Light.of(Astro.sun(timeMs + (long) ((px + col / 2 - mid) / pxPerMs), lat, lon)[1]);
@@ -231,7 +233,7 @@ final class TimeRuler extends View {
         cal.set(Calendar.MINUTE, 0);
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
-        text.setTextSize(11.5f * sp);
+        text.setTextSize(sp(11.5f));
         text.setTextAlign(Paint.Align.CENTER);
         paint.setStrokeWidth(Math.max(1, k));
         for (long t = cal.getTimeInMillis(); t <= to + 1800000L; t += 1800000L) {
@@ -250,7 +252,7 @@ final class TimeRuler extends View {
         }
 
         // The moments worth stopping at: a pin down to the strip, its name and time on a free lane.
-        text.setTextSize(11.5f * sp);
+        text.setTextSize(sp(11.5f));
         float end1 = -1e9f, end2 = -1e9f;
         java.util.List<Mark> sorted = new java.util.ArrayList<>(marks);
         java.util.Collections.sort(sorted, (a, b) -> Long.compare(a.timeMs, b.timeMs));
@@ -309,7 +311,7 @@ final class TimeRuler extends View {
         float mid = w / 2f, col = 4 * k;
         Light.Kind run = null;
         float runStart = 0;
-        text.setTextSize(10 * sp);
+        text.setTextSize(sp(10f));
         text.setTextAlign(Paint.Align.LEFT);
         paint.setStyle(Paint.Style.FILL);
         for (float px = 0; px <= w; px += col) {
@@ -345,7 +347,7 @@ final class TimeRuler extends View {
         cal.set(Calendar.MINUTE, cal.get(Calendar.MINUTE) / 5 * 5);
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
-        text.setTextSize(10.5f * sp);
+        text.setTextSize(sp(10.5f));
         text.setTextAlign(Paint.Align.CENTER);
         paint.setStyle(Paint.Style.STROKE);
         for (long t = cal.getTimeInMillis(); t <= to + 300000L; t += 300000L) {
@@ -366,7 +368,7 @@ final class TimeRuler extends View {
         }
 
         // The stations: a bar down to the scale, the name and time on a free lane.
-        text.setTextSize(10.5f * sp);
+        text.setTextSize(sp(10.5f));
         text.setTypeface(Ui.font(getContext(), 600));
         float end1 = -1e9f, end2 = -1e9f, lane1 = 34 * k, lane2 = 47 * k;
         java.util.List<Mark> sorted = new java.util.ArrayList<>(marks);
@@ -415,7 +417,7 @@ final class TimeRuler extends View {
         cal.set(Calendar.MINUTE, 0);
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
-        text.setTextSize(10.5f * sp);
+        text.setTextSize(sp(10.5f));
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Ui.font(getContext(), 500));
         for (long t = cal.getTimeInMillis(); t <= to + 3600000L; t += 3600000L) {

@@ -48,6 +48,8 @@ final class FrameView extends View {
     void setTurns(boolean on) { turns = on; }
 
     private final float k, sp;
+    /** 6.28 (audit P3-1): {@code v} sp in px by the system\'s curve. */
+    private float sp(float v) { return Ui.spPx(getContext(), v); }
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -339,7 +341,7 @@ final class FrameView extends View {
     }
 
     private void drawShadowsNow(Canvas c) {
-        if (ar || compose || !Shadows.on(getContext())) return;
+        if (ar || compose || !shadowsOn) return;
         boolean byMoon = only == 1;
         double az = byMoon ? moonAz : sunAz, alt = byMoon ? moonAlt : sunAlt;
         double s = Shadows.strength(alt, byMoon);
@@ -638,6 +640,33 @@ final class FrameView extends View {
         return pitch + Math.toDegrees(Math.atan((cy - y) / pxPerUnit));
     }
 
+    // 6.28 (audit P2-1: the viewfinder made arrays, path effects and shaders on every frame while it plays): scratch
+    // arrays for the hot loops, the dashes made once, the glows made once per size and moved by a matrix
+    private final double[] proj = new double[2];
+    private final float[] pt = new float[2];
+    private DashPathEffect dashGrip, dashPath, dashLine;
+    private final android.graphics.Matrix glowAt = new android.graphics.Matrix();
+    private RadialGradient sunGlow, moonGlow;
+    private float sunGlowR = -1, moonGlowR = -1;
+    private int moonGlowA = -1;
+    private LinearGradient skyShader;
+    private int[] skyColors;
+    private int skyH = -1;
+    private boolean shadowsOn = true;
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        shadowsOn = Shadows.on(getContext());       // read once a showing, not in every draw
+    }
+
+    /** {@link #at} into the scratch point; false when behind the camera. The point is reused: copy what you keep. */
+    private boolean atInto(double az, double alt) {
+        if (!FrameMath.project(az, alt, azCenter, pitch, proj)) return false;
+        pt[0] = cx + (float) proj[0] * pxPerUnit;
+        pt[1] = cy + (float) proj[1] * pxPerUnit;
+        return true;
+    }
+
     private float[] at(double az, double alt) {
         double[] q = FrameMath.project(az, alt, azCenter, pitch);
         if (q == null) return null;
@@ -696,7 +725,8 @@ final class FrameView extends View {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2 * k);
                 paint.setColor(composeMoon ? MOON_INK : SUN_INK);
-                paint.setPathEffect(new DashPathEffect(new float[]{4 * k, 5 * k}, 0));
+                if (dashGrip == null) dashGrip = new DashPathEffect(new float[]{4 * k, 5 * k}, 0);
+                paint.setPathEffect(dashGrip);
                 c.drawCircle(q[0], q[1], r, paint);
                 paint.setPathEffect(null);
                 if (!dragged) label(c, composeMoon ? "Drag the moon" : "Drag the sun", q[0], q[1] - r - 10 * k, 0xFFFFFFFF, 12);
@@ -801,23 +831,26 @@ final class FrameView extends View {
             y = frame.top - 16 * k;
             if (!above || y - 12 * k < topInset + headroomDp * k - 4 * k) return;
         }
-        text.setTextSize(12 * sp);
+        text.setTextSize(sp(12f));
         // Clear of the heights scale on the right: the short words when the long ones would reach it
         String s = text.measureText(impossibleWhy) + 20 * k < frame.width() - 2 * 48 * k ? impossibleWhy
                 : "The " + (composeMoon ? "moon" : "sun") + " can't be here";
         pill(c, s, frame.centerX(), y, 0xD92A0E10, 0xFFFECACA);
     }
 
+    private static final float[] SKY_STOPS = {0f, 1 / 6f, 2 / 6f, 3 / 6f, 4 / 6f, 5 / 6f, 1f};
+
     private void drawSky(Canvas c, int w, int h) {
         int n = 7;
         int[] colors = new int[n];
-        float[] stops = new float[n];
-        for (int i = 0; i < n; i++) {
-            stops[i] = i / (float) (n - 1);
-            colors[i] = skyAt(Math.max(0, elevationAt(h * stops[i])));
+        for (int i = 0; i < n; i++) colors[i] = skyAt(Math.max(0, elevationAt(h * SKY_STOPS[i])));
+        if (skyShader == null || skyH != h || !java.util.Arrays.equals(colors, skyColors)) {
+            skyShader = new LinearGradient(0, 0, 0, h, colors, SKY_STOPS, Shader.TileMode.CLAMP);
+            skyColors = colors;
+            skyH = h;
         }
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(0, 0, 0, h, colors, stops, Shader.TileMode.CLAMP));
+        paint.setShader(skyShader);
         c.drawRect(0, 0, w, h, paint);
         paint.setShader(null);
 
@@ -859,19 +892,20 @@ final class FrameView extends View {
         path.reset();
         boolean pen = false;
         for (int i = 0; i < az.length; i++) {
-            float[] q = alt[i] < -1.5 || Math.abs(FrameMath.diff(az[i], azCenter)) > 85 ? null : at(az[i], alt[i]);
-            if (q == null) { pen = false; continue; }
-            if (!pen) { path.moveTo(q[0], q[1]); pen = true; } else path.lineTo(q[0], q[1]);
+            if (alt[i] < -1.5 || Math.abs(FrameMath.diff(az[i], azCenter)) > 85 || !atInto(az[i], alt[i])) { pen = false; continue; }
+            if (!pen) { path.moveTo(pt[0], pt[1]); pen = true; } else path.lineTo(pt[0], pt[1]);
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeWidth(2 * k);
         paint.setColor(Ui.withAlpha(color, 215));
-        paint.setPathEffect(new DashPathEffect(new float[]{1.5f * k, 5 * k}, 0));
+        if (dashPath == null) dashPath = new DashPathEffect(new float[]{1.5f * k, 5 * k}, 0);
+        paint.setPathEffect(dashPath);
         c.drawPath(path, paint);
         paint.setPathEffect(null);
-        text.setTextSize(11 * sp);
+        text.setTextSize(sp(11f));
         text.setTextAlign(Paint.Align.CENTER);
+        float[] now = at(sunAz, sunAlt);         // no hour beside the sun itself: its own label goes there (once a draw)
         for (int i = 0; i < az.length; i++) {
             if (pLabels == null || pLabels[i] == null || alt[i] < 0) continue;
             if (Math.abs(FrameMath.diff(az[i], azCenter)) > 85) continue;
@@ -880,7 +914,6 @@ final class FrameView extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.withAlpha(color, 230));
             c.drawCircle(q[0], q[1], 2.6f * k, paint);
-            float[] now = at(sunAz, sunAlt);     // no hour beside the sun itself: its own label goes there
             // No hour under the keys or over the compass along the picture's top (they ran into "Back", audit 3.2.2)
             boolean clear = q[1] - 8 * k > Math.max(topInset + headroomDp * k, frame.top + 30 * k)    // below the compass strip
                     && !(q[0] > frame.right - 64 * k && q[0] < frame.right + 40 * k);           // and off the height scale
@@ -902,7 +935,8 @@ final class FrameView extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.2f * k);
         paint.setColor(0x80FFFFFF);
-        paint.setPathEffect(new DashPathEffect(new float[]{5 * k, 6 * k}, 0));
+        if (dashLine == null) dashLine = new DashPathEffect(new float[]{5 * k, 6 * k}, 0);
+        paint.setPathEffect(dashLine);
         c.drawLine(base[0], base[1], top == null ? base[0] : top[0], ty, paint);
         paint.setPathEffect(null);
     }
@@ -910,8 +944,14 @@ final class FrameView extends View {
     private void drawSun(Canvas c, float x, float y, float r) {
         float glow = Math.max(r * 7, 30 * k);
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(x, y, glow, new int[]{0xCCFFE9A8, 0x55FFB45A, 0x00FF9F40},
-                new float[]{0f, 0.3f, 1f}, Shader.TileMode.CLAMP));
+        if (sunGlow == null || sunGlowR != glow) {
+            sunGlow = new RadialGradient(0, 0, glow, new int[]{0xCCFFE9A8, 0x55FFB45A, 0x00FF9F40},
+                    new float[]{0f, 0.3f, 1f}, Shader.TileMode.CLAMP);
+            sunGlowR = glow;
+        }
+        glowAt.setTranslate(x, y);
+        sunGlow.setLocalMatrix(glowAt);
+        paint.setShader(sunGlow);
         c.drawCircle(x, y, glow, paint);
         paint.setShader(null);
         // Low in the sky the sun is deep orange; high up it is near white.
@@ -924,8 +964,15 @@ final class FrameView extends View {
         paint.setStyle(Paint.Style.FILL);
         // A soft glow, so the moon is the brightest thing in the picture even when it is a thin crescent.
         float glow = Math.max(r * 5, 24 * k);
-        paint.setShader(new RadialGradient(x, y, glow, new int[]{(int) (0x70 * (0.45 + 0.55 * moonLit)) << 24 | 0xF4F1E6, 0x00F4F1E6},
-                null, Shader.TileMode.CLAMP));
+        int ga = (int) (0x70 * (0.45 + 0.55 * moonLit));
+        if (moonGlow == null || moonGlowR != glow || moonGlowA != ga) {
+            moonGlow = new RadialGradient(0, 0, glow, new int[]{ga << 24 | 0xF4F1E6, 0x00F4F1E6}, null, Shader.TileMode.CLAMP);
+            moonGlowR = glow;
+            moonGlowA = ga;
+        }
+        glowAt.setTranslate(x, y);
+        moonGlow.setLocalMatrix(glowAt);
+        paint.setShader(moonGlow);
         c.drawCircle(x, y, glow, paint);
         paint.setShader(null);
         paint.setColor(0x52F4F1E6);
@@ -1226,7 +1273,9 @@ final class FrameView extends View {
         c.drawCircle(x, y, r + 7 * k, paint);
         // 6.26.1 (owner: "move the lined up pill, keep it on the side, it is covering the view"): a small chip at a fixed
         // place, the picture's top left just under the compass, never over the subject or the body
-        text.setTextSize(12 * sp);
+        // 6.28 (critique P1-1): not on a small still picture (Your shot, Where to stand): the ring says it, the sheet too
+        if (still) return;
+        text.setTextSize(sp(12f));
         String s = "\u25cf Lined up";
         float w = text.measureText(s) + 20 * k;
         pill(c, s, frame.left + 8 * k + w / 2, frame.top + 40 * k + 10 * k, color, 0xFF1A1203);
@@ -1234,7 +1283,7 @@ final class FrameView extends View {
 
     /** 6.26.1: the Lined up chip holds the top left slot, so a chip pointing left starts below it. */
     private boolean linedChipShown() {
-        return (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt)) || (drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
+        return !still && (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt)) || !still && (drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
     }
 
     /**
@@ -1248,7 +1297,7 @@ final class FrameView extends View {
         if (alt >= -1 && seen) {
             if (onLine(az, alt)) return;                       // the ring already names it
             if (r < 12 * k) {
-                text.setTextSize(12 * sp);
+                text.setTextSize(sp(12f));
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setColor(0x80000000);
                 c.drawText(name, q[0] + r + 7 * k + k, q[1] + 4 * k + k, text);
@@ -1269,7 +1318,7 @@ final class FrameView extends View {
             s = left ? "\u2190 " + name + " " + Math.round(Math.abs(off)) + "\u00b0"
                     : name + " " + Math.round(Math.abs(off)) + "\u00b0 \u2192";
         }
-        text.setTextSize(11 * sp);
+        text.setTextSize(sp(11f));
         text.setTextAlign(Paint.Align.CENTER);
         float w = text.measureText(s) + 16 * k, h = 20 * k;
         if (left && linedChipShown()) slot += 1;                       // 6.26.1: below the Lined up chip
@@ -1308,7 +1357,7 @@ final class FrameView extends View {
         float y = frame.top;
         double half = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
         int step = half > 30 ? 15 : half > 12 ? 5 : half > 4 ? 2 : 1;
-        text.setTextSize(11 * sp);
+        text.setTextSize(sp(11f));
         text.setTextAlign(Paint.Align.CENTER);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, k));
@@ -1332,7 +1381,7 @@ final class FrameView extends View {
     private void drawHeights(Canvas c, float yH) {
         double span = FrameMath.fovV(focal, portrait);
         int step = span > 50 ? 10 : span > 20 ? 5 : span > 8 ? 2 : 1;
-        text.setTextSize(10.5f * sp);
+        text.setTextSize(sp(10.5f));
         text.setTextAlign(Paint.Align.RIGHT);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, k));
@@ -1351,7 +1400,7 @@ final class FrameView extends View {
 
     /** Words straight on the scene, with a soft shadow so they read on any sky. */
     private void label(Canvas c, String s, float x, float y, int color, float size) {
-        text.setTextSize(size * sp);
+        text.setTextSize(sp(size));
         text.setTextAlign(Paint.Align.CENTER);
         float w = text.measureText(s);
         x = Math.max(w / 2 + 6 * k, Math.min(getWidth() - w / 2 - 6 * k, x));
@@ -1362,7 +1411,7 @@ final class FrameView extends View {
     }
 
     private void pill(Canvas c, String s, float x, float y, int bg, int fg) {
-        text.setTextSize(12 * sp);
+        text.setTextSize(sp(12f));
         text.setTextAlign(Paint.Align.CENTER);
         float w = text.measureText(s) + 20 * k, h = 24 * k;
         x = Math.max(w / 2 + 4 * k, Math.min(getWidth() - w / 2 - 4 * k, x));

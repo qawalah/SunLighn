@@ -2052,7 +2052,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             return;
         }
         double back = Astro.bearing(line.subLat, line.subLon, line.youLat, line.youLon);
-        walkWords.setText("Distance " + Fmt.distance(distance()) + " " + Astro.compass(back) + " of the subject");
+        walkWords.setText(Fmt.distance(distance()) + " " + Astro.compass(back) + " of the subject");
     }
 
     /** One step of walking: forward (towards the subject) and to the right, in metres. The scene follows at once. */
@@ -2116,15 +2116,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setColor(Ui.design(getContext()) == Ui.POCKET ? (line.moon ? 0xFFAE9FFF : 0xFFF5A524) : Ui.routeGreen());   // 6.27: the body's line
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
+                // 6.28 (critique P1-5): the main map's marks, the subject an ink dot in a white ring
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.routeBlue());
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(b.x, b.y, 7 * k, paint);
+                paint.setColor(0xFF1C1B19);
                 c.drawCircle(b.x, b.y, 5 * k, paint);
             }
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFFFFFFF);
-            c.drawCircle(a.x, a.y, 7 * k, paint);
-            paint.setColor(p.accent);
-            c.drawCircle(a.x, a.y, 5 * k, paint);
+            // and you the pin on its blue halo, as on the main map (6.19.2)
+            float u = 1.3f * k;
+            Ui.drawPinHalo(c, a.x, a.y, u, 0xFF1F5FD1, 1f);
+            Ui.drawPin(c, a.x, a.y, u, 0f, 1f);
         }
     }
 

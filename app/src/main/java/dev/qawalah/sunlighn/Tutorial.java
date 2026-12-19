@@ -1161,7 +1161,7 @@ final class Tutorial extends FrameLayout {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), 700));
-            paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
+            paint.setTextSize(Ui.spPx(getContext(), 12.5f));
             float tw = paint.measureText(s), th = paint.getTextSize();
             // 5.32: kept inside the picture (Stand here's tag was cut at the map's edge)
             x = Math.max(tw / 2 + 14 * k, Math.min(getWidth() - tw / 2 - 14 * k, x));
@@ -1222,7 +1222,7 @@ final class Tutorial extends FrameLayout {
             if (hours) {
                 String[] hs = {"2", "3", "4", "5"};
                 paint.setTypeface(Ui.font(getContext(), 600));
-                paint.setTextSize(10.5f * getResources().getDisplayMetrics().scaledDensity);
+                paint.setTextSize(Ui.spPx(getContext(), 10.5f));
                 for (int i = 0; i < hs.length; i++) {
                     pm.getPosTan(pm.getLength() * (0.15f + 0.24f * i), pos, null);
                     paint.setStyle(Paint.Style.FILL);
@@ -1283,7 +1283,7 @@ final class Tutorial extends FrameLayout {
             d.draw(cv);
             paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), on ? 600 : 500));
-            paint.setTextSize(12.5f * getResources().getDisplayMetrics().scaledDensity);
+            paint.setTextSize(Ui.spPx(getContext(), 12.5f));
             float room = slot - 12 * k;   // the name fits its share of the row, with a gap to the next
             if (paint.measureText(name) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(name));
             paint.setColor(on ? p.text : p.muted);
@@ -1451,7 +1451,7 @@ final class Tutorial extends FrameLayout {
             paint.setPathEffect(null);
             paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), 500));
-            paint.setTextSize(15f * getResources().getDisplayMetrics().scaledDensity);
+            paint.setTextSize(Ui.spPx(getContext(), 15f));
             String all = "\u201C" + words + "\u201D";
             float room = r.width() - 8 * k;
             if (paint.measureText(all) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(all));
@@ -1475,7 +1475,7 @@ final class Tutorial extends FrameLayout {
             cv.drawCircle(x, y + lift, 10.5f * k, paint);
             paint.setColor(0xFFFFFFFF);
             paint.setTypeface(Ui.font(getContext(), 700));
-            paint.setTextSize(11.5f * getResources().getDisplayMetrics().scaledDensity);
+            paint.setTextSize(Ui.spPx(getContext(), 11.5f));
             cv.drawText(n, x - paint.measureText(n) / 2, y + lift + paint.getTextSize() * 0.36f, paint);
             paint.setAlpha(255);
         }
@@ -1641,7 +1641,7 @@ final class Tutorial extends FrameLayout {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(Ui.font(getContext(), 600));
-            paint.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
+            paint.setTextSize(Ui.spPx(getContext(), 13.5f));
             float room = getWidth() - 16 * k;
             if (paint.measureText(s) > room) paint.setTextSize(paint.getTextSize() * room / paint.measureText(s));
             paint.setColor(color);
@@ -1677,7 +1677,7 @@ final class Tutorial extends FrameLayout {
             float a = part(0.5f, 0.7f);
             if (a > 0) {   // the compass along the top
                 paint.setTypeface(Ui.font(getContext(), 600));
-                paint.setTextSize(10.5f * getResources().getDisplayMetrics().scaledDensity);
+                paint.setTextSize(Ui.spPx(getContext(), 10.5f));
                 paint.setStyle(Paint.Style.FILL);
                 String[] dirs = {"S", "210", "SW", "240", "W"};
                 for (int i = 0; i < dirs.length; i++) {
@@ -1689,7 +1689,7 @@ final class Tutorial extends FrameLayout {
             float h = part(0.7f, 0.9f);
             if (h > 0) {   // the heights down the side
                 paint.setTypeface(Ui.font(getContext(), 600));
-                paint.setTextSize(10.5f * getResources().getDisplayMetrics().scaledDensity);
+                paint.setTextSize(Ui.spPx(getContext(), 10.5f));
                 paint.setStyle(Paint.Style.FILL);
                 float horizon = b.top + b.height() * 0.70f;
                 for (int i = 1; i <= 2; i++) {

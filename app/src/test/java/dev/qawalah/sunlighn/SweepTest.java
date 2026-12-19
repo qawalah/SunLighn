@@ -516,7 +516,7 @@ public class SweepTest {
             if (swap == null) swap = findOrNull("Show Behind you");
         }
         if (swap == null) return;   // no such case here (the line lines up both ways): nothing to tap
-        String label = ((TextView) swap).getText().toString();
+        String label = ((TextView) swap).getText().toString().replace("\u00a0·", " ·");
         doubleTap(swap);
         waitForPrefix(label.endsWith("you") ? " behind you" : " at Big Ben");
     }
@@ -582,7 +582,7 @@ public class SweepTest {
             Thread.sleep(50);
             idle();
             for (TextView t : texts(root())) {
-                String s = t.getText().toString().toLowerCase();
+                String s = t.getText().toString().replace("\u00a0·", " ·").toLowerCase();
                 said |= s.contains("network") || s.contains("connection") || s.contains("could not") || s.contains("nothing found") || s.contains("no place");
             }
         }
@@ -697,7 +697,7 @@ public class SweepTest {
         // Spots beyond 3 km are not looked at and count as results: at sea the note must not send you to one of them
         TextView note = (TextView) walk(root(), "Nearest that does: ", true, false);
         if (note != null) {
-            String n = note.getText().toString();
+            String n = note.getText().toString().replace("\u00a0·", " ·");
             assertFalse("at sea the note recommends an unchecked distance: '" + n + "'", n.matches(".*Nearest that does: [0-9.]+ km.*"));
         }
         assertNotNull("the slider says no distance works", walk(root(), "No distance works here", true, false));
@@ -753,7 +753,7 @@ public class SweepTest {
         assertNotNull(where + ": the shading was worked out", ok);
         double alt = cs.bodyPlace()[1];
         double low = Sky.lowest(false, sub[0], sub[1], System.currentTimeMillis(), 42);
-        String head = headline().getText().toString();
+        String head = headline().getText().toString().replace("\u00a0·", " ·");
         StringBuilder shaded = new StringBuilder();
         for (int a = 0; a < ok.length; a++) shaded.append(ok[a] ? '.' : '#');
         shot("never-" + where.replace("ø", "o") + (drone ? "-drone" : "-foot"));
@@ -890,7 +890,7 @@ public class SweepTest {
                     assertNotNull(what + ": Fly here", fly);
                     TextView head = headline();
                     assertNotNull(what + ": a headline", head);
-                    String h = head.getText().toString();
+                    String h = head.getText().toString().replace("\u00a0·", " ·");
                     // the answer agrees with the settings: an Any light names its side, a sunset is not shown for Sunrise
                     if (!h.contains("never")) {
                         assertTrue(what + ": Fly here enabled with an answer (" + h + ")", fly.isEnabled());
@@ -1003,12 +1003,12 @@ public class SweepTest {
         click(describedFrom("Continue"));
         waitForPrefix(" of Big Ben");
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 20000);
-        String sunsetHead = headline().getText().toString();
+        String sunsetHead = headline().getText().toString().replace("\u00a0·", " ·");
         click(describedFrom("Settings: "));
         click(describedFrom("Light: "));
         byDescription("Sunrise").performClick();               // from here no idle: the new answer cannot arrive
         byDescription("Done: show the answer").performClick();
-        String head = headline().getText().toString();
+        String head = headline().getText().toString().replace("\u00a0·", " ·");
         View fly = find("Fly here");
         View when = describedFrom(root(), "When: ");
         String settings = describedFrom(root(), "Settings: ").getContentDescription().toString();
@@ -1058,7 +1058,7 @@ public class SweepTest {
         View right = walk(root(), side, true, false);
         // the card's words agree with the switch
         for (TextView t : texts(root())) {
-            String s = t.getText().toString();
+            String s = t.getText().toString().replace("\u00a0·", " ·");
             if (s.startsWith("Sun" + wrong) || s.startsWith("Moon" + wrong))
                 fail("the switch says" + side + " but the card says '" + s + "'");
         }
@@ -1226,7 +1226,7 @@ public class SweepTest {
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 15000);
         Thread.sleep(300);
         idle();
-        for (TextView t : texts(root())) assertFalse("a moon tool shows the sun: " + t.getText(), t.getText().toString().startsWith("Sun behind"));
+        for (TextView t : texts(root())) assertFalse("a moon tool shows the sun: " + t.getText(), t.getText().toString().replace("\u00a0·", " ·").startsWith("Sun behind"));
         assertWhenHasAWayOn("moon, London");
         click(tab("Day chart"));
         click(tab("All times"));
@@ -1775,7 +1775,7 @@ public class SweepTest {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
         } else if (v instanceof TextView) {
-            String t = ((TextView) v).getText().toString();
+            String t = ((TextView) v).getText().toString().replace("\u00a0·", " ·");
             if (prefix ? t.contains(s) : t.equals(s)) return v;
         }
         if (v instanceof ViewGroup) {

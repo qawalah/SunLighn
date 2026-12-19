@@ -23,6 +23,11 @@ final class DayChart extends View {
     private final Ui.Palette p;
     private final float k;       // 1 dp in px
     private final float sp;      // 1 sp in px
+    /** 6.28 (audit P3-1): {@code v} sp in px by the system\'s curve. */
+    private static final String[] HOURS = new String[25];
+    static { for (int i = 0; i <= 24; i++) HOURS[i] = (i < 10 ? "0" : "") + i; }
+    private final RectF band = new RectF();
+    private float sp(float v) { return Ui.spPx(getContext(), v); }
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
 
@@ -160,7 +165,7 @@ final class DayChart extends View {
         // Height lines and the horizon.
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, k));
-        paint.setTextSize(10.5f * sp);
+        paint.setTextSize(sp(10.5f));
         paint.setTypeface(Ui.font(getContext(), 400));
         paint.setTextAlign(Paint.Align.LEFT);
         for (int a = 30; a < yMax; a += 30) {
@@ -201,7 +206,8 @@ final class DayChart extends View {
         float r = 5 * k;
         c.save();
         path.reset();
-        path.addRoundRect(new RectF(left, bandTop, right, bandBottom), r, r, Path.Direction.CW);
+        band.set(left, bandTop, right, bandBottom);   // 6.28 (audit P3-3): no rectangle or string a draw
+        path.addRoundRect(band, r, r, Path.Direction.CW);
         c.clipPath(path);
         paint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < n - 1; i++) {
@@ -213,12 +219,12 @@ final class DayChart extends View {
         // Hours.
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(p.muted);
-        paint.setTextSize(11 * sp);
+        paint.setTextSize(sp(11f));
         int[] hours = {0, 6, 12, 18, 24};
         for (int h : hours) {
             long t = Math.min(end, start + h * 3600000L);
             paint.setTextAlign(h == 0 ? Paint.Align.LEFT : h == 24 ? Paint.Align.RIGHT : Paint.Align.CENTER);
-            c.drawText(String.format("%02d", h), h == 0 ? left : h == 24 ? right : x(t), bandBottom + 16 * k, paint);
+            c.drawText(HOURS[h], h == 0 ? left : h == 24 ? right : x(t), bandBottom + 16 * k, paint);
         }
 
         drawCursor(c);
@@ -292,7 +298,7 @@ final class DayChart extends View {
         }
         // The time, in a pill on top of the cursor.
         String label = timeFormat == null ? "" : timeFormat.format(new Date(cursor));
-        paint.setTextSize(12.5f * sp);
+        paint.setTextSize(sp(12.5f));
         paint.setTypeface(Ui.font(getContext(), 700));
         paint.setTextAlign(Paint.Align.CENTER);
         float w = paint.measureText(label) + 20 * k, h = 24 * k;

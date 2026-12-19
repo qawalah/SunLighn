@@ -732,7 +732,7 @@ public class AliDriver {
     private static String labelOf(View v) {
         CharSequence d = v.getContentDescription();
         if (d != null && d.length() > 0) return d.toString();
-        if (v instanceof TextView && ((TextView) v).getText().length() > 0) return ((TextView) v).getText().toString();
+        if (v instanceof TextView && ((TextView) v).getText().length() > 0) return ((TextView) v).getText().toString().replace("\u00a0·", " ·");
         StringBuilder b = new StringBuilder();
         texts(v, b);
         String s = b.toString().trim().replace('\n', ' ');

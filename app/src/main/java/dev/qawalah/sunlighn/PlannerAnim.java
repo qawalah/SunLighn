@@ -45,6 +45,7 @@ final class PlannerAnim extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private DashPathEffect arcDash;
     private final RectF rect = new RectF();
     private final float k;
 
@@ -152,7 +153,8 @@ final class PlannerAnim extends View {
             by = (float) (ground - Math.sin(a) * ground * 0.86);
             line.setStrokeWidth(1.5f * k);
             line.setColor(Ui.withAlpha(body, 90));
-            line.setPathEffect(new DashPathEffect(new float[]{2 * k, 5 * k}, 0));
+            if (arcDash == null) arcDash = new DashPathEffect(new float[]{2 * k, 5 * k}, 0);   // 6.28 (audit P3-3)
+            line.setPathEffect(arcDash);
             rect.set(w * 0.07f, ground - ground * 0.86f, w * 0.93f, ground + ground * 0.86f);
             c.drawArc(rect, 180, 180, false, line);
             line.setPathEffect(null);

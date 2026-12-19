@@ -274,7 +274,7 @@ public class TabletTest {
 
     private static View startsWith(View v, String s) {
         if (v.getVisibility() != View.VISIBLE) return null;
-        if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(s)) return v;
+        if (v instanceof TextView && ((TextView) v).getText().toString().replace("\u00a0·", " ·").startsWith(s)) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
@@ -319,7 +319,7 @@ public class TabletTest {
         while (!q.isEmpty()) {
             View x = q.poll();
             if (x.getVisibility() != View.VISIBLE) continue;
-            if (x instanceof TextView && ((TextView) x).getText().toString().equals(s)
+            if (x instanceof TextView && ((TextView) x).getText().toString().replace("\u00a0·", " ·").equals(s)
                     && (best == null || at(x)[1] < at(best)[1])) best = x;
             if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) q.add(((ViewGroup) x).getChildAt(i));
         }
@@ -331,7 +331,7 @@ public class TabletTest {
         if (description) {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
-        } else if (v instanceof TextView && ((TextView) v).getText().toString().equals(s)) return v;
+        } else if (v instanceof TextView && ((TextView) v).getText().toString().replace("\u00a0·", " ·").equals(s)) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = g.getChildCount() - 1; i >= 0; i--) {

@@ -1581,7 +1581,7 @@ final class PlannerScreen extends FrameLayout {
             redrawEdit();
         }), 6);
         if (!d.behindYou) {
-            label("Where it sits on the subject", 16);
+            label("Where it sits", 16);
             add(Ui.segmented(c, p, new String[]{"Horizon", "Middle", "On top", "Any"}, Math.min(3, d.sits), k -> {
                 double keep = Math.sqrt(d.distLo * d.distHi);
                 d.sits = k;
@@ -1725,7 +1725,9 @@ final class PlannerScreen extends FrameLayout {
         simple.addView(near, nl);
         TextView moreRow = Ui.text(c, (editMore ? "Fewer choices ▴" : "More choices ▾") , 14, 600, p.accent);
         moreRow.setContentDescription(editMore ? "Fold the other choices" : "More choices: the body, where it is and sits, the sliders, the height");
-        moreRow.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 4));
+        moreRow.setPadding(0, Ui.dp(c, 10), 0, 0);
+        moreRow.setMinHeight(Ui.dp(c, 48));         // 6.28 (audit P2-4)
+        moreRow.setGravity(Gravity.CENTER_VERTICAL);
         moreRow.setOnClickListener(v -> {
             editMore = !editMore;
             redrawEdit();

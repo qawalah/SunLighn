@@ -532,3 +532,15 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **An Undo bar must be announced and must not time out under TalkBack.** (2026-12-18, SunWhere 6.27.0) Since 5.0 the app
   prefers Undo to "are you sure?", but the bar was never read out and went after 10 s, so a deleted trip was lost for a
   TalkBack user. It is now announced, uses the phone's recommended timeout, and stays while TalkBack is on. → DevStore
+- **A group's place in a list is scored from every member, not from the first one in.** (2026-12-19, SunWhere 6.28.0)
+  "Riyadh, Kingdom Tower" listed London first: the Riyadh group took its score from its first row, the city's own article,
+  which never counts as "the city named in the words", so London's "near the map" bonus won. Every row now counts and the
+  group keeps its best. `SearchGroupsTest` checks it with the map on London. → DevStore
+- **A dialog's theme follows the screen it opens over, and its views are made in that theme.** (2026-12-19, SunWhere 6.28.0)
+  A dozen dialogs were forced dark so their Spinner, CheckBox and fields (made in the activity's dark theme) stayed
+  readable, which flashed a dark box over the paper day screens. Now the dialog is light by day, dark at night and over the
+  always-dark viewfinder, and its views are made in a `ContextThemeWrapper` of the same theme (`Ui.dialogContext`). → DevStore
+- **Opt into the Back callback before a targetSdk bump does it for you.** (2026-12-19, SunWhere 6.28.0) With
+  `enableOnBackInvokedCallback` left to its default, targetSdk 36 stops calling `onBackPressed`, so every carefully specified
+  Back would leave the app. The manifest opts in and one `OnBackInvokedCallback` runs the same Back on Android 13+;
+  `onBackPressed` still serves older phones and the tests. → DevStore

@@ -15,7 +15,9 @@ final class HeightDialog {
     interface Done { void set(double metres, int kind); }
 
     /** {@code required}: the caller cannot do without a height, so there is no "No height" key. */
-    static AlertDialog show(Context c, Ui.Palette p, double height, int startKind, boolean required, Done done) {
+    static AlertDialog show(Context c0, Ui.Palette p, double height, int startKind, boolean required, Done done) {
+        // 6.28 (audit P2-6): paper by day, dark by night and over the viewfinder (its palette is the night one)
+        Context c = Ui.dialogContext(c0, p);
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         int s = Ui.dp(c, 20);
@@ -47,7 +49,7 @@ final class HeightDialog {
         // 6.26 (owner): "no subject, only a line of sight" is a clear choice at the top, not a small key at the foot
         final android.widget.CheckBox sight = new android.widget.CheckBox(c);
         sight.setText("Line of sight only (no subject height)");
-        sight.setTextColor(0xFFFFFFFF);
+        sight.setTextColor(p.night ? 0xFFFFFFFF : p.text);
         sight.setContentDescription("Line of sight only: the subject has no height");
         sight.setChecked(!required && !(height > 0));
         Runnable sync = () -> { hs.setEnabled(!sight.isChecked()); metres.setEnabled(!sight.isChecked()); hs.setAlpha(sight.isChecked() ? 0.4f : 1f); metres.setAlpha(sight.isChecked() ? 0.4f : 1f); };
@@ -58,7 +60,7 @@ final class HeightDialog {
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
         ml.topMargin = Ui.dp(c, 12);
         box.addView(metres, ml);
-        AlertDialog.Builder b = new AlertDialog.Builder(c, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        AlertDialog.Builder b = new AlertDialog.Builder(c0, Ui.dialogTheme(p))
                 .setTitle("Subject height")
                 .setMessage("What it is and how tall, so it is drawn to scale. Pick what it is for a usual height, or type the real one. Or tick Line of sight only if you are aiming at a spot, not a thing.")
                 .setView(box)

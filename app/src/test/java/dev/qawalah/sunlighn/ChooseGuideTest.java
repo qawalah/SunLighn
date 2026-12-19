@@ -48,7 +48,7 @@ public class ChooseGuideTest {
         for (View v : all) if (v instanceof HorizontalScrollView) pager = (HorizontalScrollView) v;
         for (View v : all) if (v instanceof TextView) {
             TextView t = (TextView) v;
-            String s = t.getText().toString();
+            String s = t.getText().toString().replace("\u00a0·", " ·");
             if (!s.startsWith("You give") && !s.startsWith("You get") && !s.startsWith("It takes")) continue;
             Layout l = t.getLayout();
             assertTrue("laid out: " + s, l != null);

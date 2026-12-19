@@ -315,8 +315,9 @@ final class HomeScreen extends FrameLayout {
         Context c = getContext();
         LinearLayout links = new LinearLayout(c);
         TextView help = Ui.text(c, "How it works", 15, 600, p.accent);
-        int lp = Ui.dp(c, tighter ? 6 : tight ? 9 : 12);
-        help.setPadding(0, lp, Ui.dp(c, 24), lp);
+        help.setPadding(0, 0, Ui.dp(c, 24), 0);
+        help.setMinHeight(Ui.dp(c, 48));            // 6.28 (audit P2-4): a finger's height, whatever the room
+        help.setGravity(Gravity.CENTER_VERTICAL);
         help.setClickable(true);
         help.setOnClickListener(v -> host.showHelp());
         links.addView(help);     // 6.0: Which mode? went from Home (one path); it stays in Settings, Guides
@@ -327,7 +328,7 @@ final class HomeScreen extends FrameLayout {
         tour.setGravity(Gravity.CENTER_VERTICAL);
         tour.setClickable(true);
         tour.setContentDescription("Take the tour of a first shot");
-        tour.setMinimumHeight(Ui.dp(c, 40));
+        tour.setMinimumHeight(Ui.dp(c, 48));
         tour.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 14), 0);
         android.widget.ImageView ti = new android.widget.ImageView(c);
         ti.setImageDrawable(Ui.icon(c, Ui.Icon.PLAY, p.accent));

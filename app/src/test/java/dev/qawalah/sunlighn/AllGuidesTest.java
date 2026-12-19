@@ -91,7 +91,7 @@ public class AllGuidesTest {
     private static String firstWords(View v) {
         List<View> in = new ArrayList<>();
         collect(v, in);
-        for (View t : in) if (t instanceof TextView && ((TextView) t).getText().length() > 0) return ((TextView) t).getText().toString();
+        for (View t : in) if (t instanceof TextView && ((TextView) t).getText().length() > 0) return ((TextView) t).getText().toString().replace("\u00a0·", " ·");
         return "?";
     }
 

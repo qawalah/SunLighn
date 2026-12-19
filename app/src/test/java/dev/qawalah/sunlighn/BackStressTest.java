@@ -987,7 +987,7 @@ public class BackStressTest {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
         } else if (v instanceof TextView) {
-            String t = ((TextView) v).getText().toString();
+            String t = ((TextView) v).getText().toString().replace("\u00a0·", " ·");
             if (prefix ? t.contains(s) : t.equals(s)) return v;
         }
         if (v instanceof ViewGroup) {

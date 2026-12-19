@@ -332,7 +332,7 @@ public class LandscapeTest {
 
     private static View startsWith(View v, String s) {
         if (v.getVisibility() != View.VISIBLE) return null;
-        if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(s)) return v;
+        if (v instanceof TextView && ((TextView) v).getText().toString().replace("\u00a0·", " ·").startsWith(s)) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
@@ -374,7 +374,7 @@ public class LandscapeTest {
         if (description) {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
-        } else if (v instanceof TextView && ((TextView) v).getText().toString().equals(s)) return v;
+        } else if (v instanceof TextView && ((TextView) v).getText().toString().replace("\u00a0·", " ·").equals(s)) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = g.getChildCount() - 1; i >= 0; i--) {

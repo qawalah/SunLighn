@@ -125,14 +125,14 @@ public class ToolsTest {
         assertNotNull("a day row", byDescription("Pick a day of the year"));
         assertNotNull("Move", byDescription("Move: walk where you stand"));
         assertNotNull("Save", byDescription("Save this shot"));
-        String day = ((TextView) byDescription("Pick a day of the year")).getText().toString();
+        String day = ((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·");
         click(byDescription("The day after"));
-        assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
+        assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·")));
         // 6.4: fast forward runs the time through the days (a day a second); a second press stops
-        String before = ((TextView) byDescription("Pick a day of the year")).getText().toString();
+        String before = ((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·");
         click(byDescription("Fast forward"));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
-        assertTrue("the days ran", !before.equals(((TextView) byDescription("Pick a day of the year")).getText().toString()));
+        assertTrue("the days ran", !before.equals(((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·")));
         click(byDescription("Stop fast forward"));
         assertNotNull(byDescription("Fast forward"));
         shot("43b-path-stand");
@@ -212,7 +212,7 @@ public class ToolsTest {
         idle();
         // nothing folded: every choice is on the page
         assertNull("no folded settings", describedFrom(root(), "Settings: "));
-        for (String t : new String[]{"Where the sun is", "Where it sits on the subject", "Sun height", "Distance from the subject",
+        for (String t : new String[]{"Where the sun is", "Where it sits", "Sun height", "Distance from the subject",
                 "Lens", "How you get there"}) assertNotNull(t, find(t));
         assertNotNull(byDescription("Light: Any"));
         assertNotNull(byDescription("Lens range"));
@@ -238,7 +238,7 @@ public class ToolsTest {
         click(find("Horizon"));
         assertNotNull(walk(root(), "On the horizon: just clear of it", true, false));
         click(find("Behind you"));
-        assertNull("behind you: no subject's top to sit on", findOrNull("Where it sits on the subject"));
+        assertNull("behind you: no subject's top to sit on", findOrNull("Where it sits"));
         click(find("Behind subject"));
         click(find("On top"));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
@@ -252,7 +252,7 @@ public class ToolsTest {
         // 3.25: at 10° the two sides are named by what they are, not Sunset / Sunrise
         assertNotNull("grouped by type: evenings", find("Afternoon, going down"));
         assertNotNull("and mornings, apart", find("Morning, going up"));
-        assertNull("no settings here: they are the step before", findOrNull("Where it sits on the subject"));
+        assertNull("no settings here: they are the step before", findOrNull("Where it sits"));
         shot("45-find-list");
         View row = descriptionEndsWith("Pick these days");
         assertNotNull(row);
@@ -381,11 +381,11 @@ public class ToolsTest {
         for (String a : new String[]{"Describe it", "A subject", "A street", "Where I'll stand"})
             assertNotNull(a, byDescription("Guide: " + a));
         shot("43c-question-guides");
-        // 6.12: each book glows until it is used
+        // 6.12: a book glows until it is used; 6.28: one at a time, the first not yet opened (Describe it's)
+        org.junit.Assert.assertTrue("the first book glows", byDescription("Guide: Describe it").getBackground() instanceof Ui.Glow);
         View book = byDescription("Guide: A subject");
-        assertTrue("the book glows", book.getBackground() instanceof Ui.Glow);
+        org.junit.Assert.assertFalse("only one glows", book.getBackground() instanceof Ui.Glow);
         click(book);
-        org.junit.Assert.assertFalse("used, it stops glowing", book.getBackground() instanceof Ui.Glow);
         assertTrue(read().getBoolean("book_used_FIND", false));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
@@ -398,7 +398,7 @@ public class ToolsTest {
         assertEquals("Pick a ready-made picture. Tap for more.", String.valueOf(point.getContentDescription()));
         ViewGroup panel = (ViewGroup) point.getParent();
         TextView more = (TextView) panel.getChildAt(panel.indexOfChild(point) + 1);
-        assertTrue(more.getText().toString().startsWith("Sun on top, Silhouette"));
+        assertTrue(more.getText().toString().replace("\u00a0·", " ·").startsWith("Sun on top, Silhouette"));
         assertEquals(View.GONE, more.getVisibility());
         click(point);
         assertEquals("pressed, it says more", View.VISIBLE, more.getVisibility());
@@ -532,7 +532,7 @@ public class ToolsTest {
         use.getLocationOnScreen(u);
         tabs.getLocationOnScreen(t);
         assertTrue("Use my location clears the tabs: " + (u[1] + use.getHeight()) + " > " + t[1], u[1] + use.getHeight() <= t[1]);
-        assertNull("no bar over the sheet saying it again", walk(root(), "Now shows the light where you are", true, false));
+        assertNull("no bar over the sheet saying it again", walk(root(), "Where are you? Use your location", true, false));
         shot("49b-now-where-are-you");
     }
 
@@ -769,7 +769,7 @@ public class ToolsTest {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
         } else if (v instanceof TextView) {
-            String t = ((TextView) v).getText().toString();
+            String t = ((TextView) v).getText().toString().replace("\u00a0·", " ·");
             if (prefix ? t.contains(s) : t.equals(s)) return v;
         }
         if (v instanceof ViewGroup) {

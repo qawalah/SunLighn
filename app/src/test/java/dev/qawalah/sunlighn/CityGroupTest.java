@@ -34,7 +34,7 @@ public class CityGroupTest {
         List<Trip.Line> in = Arrays.asList(shot("a", "Lisbon"), shot("b", null), shot("c", "Porto"),
                 shot("d", "Lisbon"), shot("e", ""));
         Map<String, List<Trip.Line>> g = Trip.byCity(in);
-        assertEquals(Arrays.asList("Lisbon", "Porto", "Other places", "Place not known yet"), new ArrayList<>(g.keySet()));
+        assertEquals(Arrays.asList("Lisbon", "Porto", "Other places", "Place not named yet"), new ArrayList<>(g.keySet()));
         assertEquals(2, g.get("Lisbon").size());
         assertEquals("d", g.get("Lisbon").get(1).id);
     }

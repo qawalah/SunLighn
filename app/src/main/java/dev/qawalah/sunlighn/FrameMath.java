@@ -165,6 +165,18 @@ final class FrameMath {
      * Where a point at (azimuth, altitude) lands for a camera looking at azCenter, tilted up by pitch degrees.
      * Returns {x, y} in units of the focal length (x to the right, y down), or null when it is behind the camera.
      */
+    /** {@link #project} into {@code out} (6.28, audit P2-1: no array a point a frame); false when behind the camera. */
+    static boolean project(double az, double alt, double azCenter, double pitch, double[] out) {
+        double da = Math.toRadians(diff(az, azCenter)), a = Math.toRadians(alt), p = Math.toRadians(pitch);
+        double vx = Math.cos(a) * Math.sin(da), vy = Math.sin(a), vz = Math.cos(a) * Math.cos(da);
+        double y2 = vy * Math.cos(p) - vz * Math.sin(p);
+        double z2 = vy * Math.sin(p) + vz * Math.cos(p);
+        if (z2 <= 0.02) return false;
+        out[0] = vx / z2;
+        out[1] = -y2 / z2;
+        return true;
+    }
+
     static double[] project(double az, double alt, double azCenter, double pitch) {
         double da = Math.toRadians(diff(az, azCenter)), a = Math.toRadians(alt), p = Math.toRadians(pitch);
         double vx = Math.cos(a) * Math.sin(da), vy = Math.sin(a), vz = Math.cos(a) * Math.cos(da);

@@ -143,11 +143,13 @@ final class Welcome extends FrameLayout {
         int s = Ui.dp(c, 24);
         scene.setPadding(0, insetTop, 0, 0);
         if (sideways) {
+            scene.labels = true;
             body.setPadding(s, insetTop + Ui.dp(c, 16), s, insetBottom + Ui.dp(c, 20));
             return;
         }
         int screen = Math.max(getResources().getDisplayMetrics().heightPixels, Ui.dp(c, 480));
         int h = step == START ? (int) (screen * 0.46f) : Ui.dp(c, 148) + insetTop;
+        scene.labels = step == START;
         android.view.ViewGroup.LayoutParams l = scene.getLayoutParams();
         if (l != null && l.height != h) {
             l.height = h;
@@ -232,7 +234,7 @@ final class Welcome extends FrameLayout {
     private void form(boolean signIn) {
         Context c = getContext();
         add(head(signIn ? "Welcome back" : "Make an account", null), 0);
-        add(Ui.note(c, p, Ui.Icon.SAVED, "Shots and gear stay on this phone either way."), 8);
+        add(Ui.note(c, p, Ui.Icon.SAVED, "Your shots stay on this phone either way."), 8);
         EditText name = field(signIn ? "Your name or @handle" : "Your name (shown on your guides)");
         name.setText(typedName);
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
@@ -413,7 +415,7 @@ final class Welcome extends FrameLayout {
         addRow.addView(addCam);
         add(addRow, 10);
         add(Ui.note(c, p, Social.signedIn(c) ? Ui.Icon.PEOPLE : Ui.Icon.SAVED, Social.signedIn(c)
-                ? "Kept in your account too."
+                ? "Also saved to your account."
                 : "Kept here; it joins an account made later."), 14);
         View fill = new View(c);
         body.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
@@ -484,6 +486,9 @@ final class Welcome extends FrameLayout {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** Tests draw a moment of their own; below zero, the clock. */
         float at = -1;
+        private final Path spire = new Path();
+        /** The "lined up" labels: on the tall picture only (6.28). */
+        boolean labels = true;
 
         Scene(Context c, Ui.Palette p) {
             super(c);
@@ -602,7 +607,8 @@ final class Welcome extends FrameLayout {
             float sw = w * 0.026f;
             cv.drawRect(towerX - sw, ground - h * 0.30f, towerX + sw, ground, paint);
             cv.drawRoundRect(towerX - sw * 2.1f, ground - h * 0.33f, towerX + sw * 2.1f, ground - h * 0.27f, sw, sw, paint);
-            Path spire = new Path();
+            Path spire = this.spire;          // 6.28 (audit P3-3): one path, reset each frame
+            spire.reset();
             spire.moveTo(towerX - sw * 0.6f, ground - h * 0.33f);
             spire.lineTo(towerX, towerTop);
             spire.lineTo(towerX + sw * 0.6f, ground - h * 0.33f);
@@ -639,8 +645,10 @@ final class Welcome extends FrameLayout {
                 paint.setStyle(Paint.Style.FILL);
             }
             // the moment each sits on the line, said over everything
-            if (t >= 4.6f && t < 6.2f) lined(cv, sunX, sunY, r, t - 4.6f, p.amber, "Sunset · lined up", d);
-            if (t >= 9.8f && t < 11.6f) lined(cv, sunX, sunY, r, t - 9.8f, p.violet, "Moonrise · lined up", d);
+            // 6.28 (critique P2-9): only on the tall picture; in the band over a form the label bled into its corner
+            boolean say = labels;
+            if (say && t >= 4.6f && t < 6.2f) lined(cv, sunX, sunY, r, t - 4.6f, p.amber, "Sunset · lined up", d);
+            if (say && t >= 9.8f && t < 11.6f) lined(cv, sunX, sunY, r, t - 9.8f, p.violet, "Moonrise · lined up", d);
             cv.restore();
         }
 

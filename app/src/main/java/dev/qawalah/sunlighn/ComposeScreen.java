@@ -119,7 +119,10 @@ final class ComposeScreen extends FrameLayout {
                   double focal, boolean portrait, TimeZone tz, boolean drone, long from, boolean moon) {
         super(c);
         this.moonBody = moon;
-        this.p = new Ui.Palette(c, true);
+        // 6.28 (owner: "make the tools look like Home"): in Pocket map the card under the picture is paper, as Home is,
+        // and the accent the day's (it was the night amber in a light session); the picture keeps its planning sky
+        int design = Ui.design(c);
+        this.p = new Ui.Palette(c, design != Ui.POCKET && design != Ui.ALMANAC);
         this.host = host;
         this.subLat = subLat;
         this.subLon = subLon;
@@ -221,10 +224,10 @@ final class ComposeScreen extends FrameLayout {
 
         lensBar = new LinearLayout(c);
         lensBar.setGravity(Gravity.CENTER_VERTICAL);
-        lensBar.setBackground(Ui.shape(c, 0xA60B1220, 0x33FFFFFF, 24, false));
+        lensBar.setBackground(p.night ? Ui.shape(c, 0xA60B1220, 0x33FFFFFF, 24, false) : Ui.shape(c, p.panel, p.line, 24, false));
         Ui.IconButton wider = new Ui.IconButton(c, p, Ui.Icon.MINUS, "Wider lens").bare();
         Ui.IconButton longer = new Ui.IconButton(c, p, Ui.Icon.PLUS, "Longer lens").bare();
-        lensLabel = Ui.text(c, "", 13.5f, 700, 0xFFFFFFFF);
+        lensLabel = Ui.text(c, "", 13.5f, 700, p.night ? 0xFFFFFFFF : p.text);
         lensLabel.setGravity(Gravity.CENTER);
         lensLabel.setMinWidth(Ui.dp(c, 140));
         wider.setOnClickListener(v -> lens(-1));
@@ -239,7 +242,7 @@ final class ComposeScreen extends FrameLayout {
         panel = new Card(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         // The sheet stands apart from the scene: a lighter edge and a shadow (3.1.1).
-        panel.setBackground(Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
+        panel.setBackground(p.pocketLike() ? Ui.shape(c, p.bg, p.line, 22, true) : Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
         panel.setElevation(Ui.dp(c, 12));
         panel.setClickable(true);
         android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
@@ -292,7 +295,7 @@ final class ComposeScreen extends FrameLayout {
         LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
         kl.topMargin = Ui.dp(c, 6);
         panelBody.addView(ks, kl);
-        TextView sitsName = Ui.text(c, "Where the " + (moon ? "moon" : "sun") + " sits on the subject", 13, 500, p.muted);
+        TextView sitsName = Ui.text(c, "Where it sits", 13, 500, p.muted);
         LinearLayout.LayoutParams sn = pad(14);
         panelBody.addView(Ui.withInfo(c, p, sitsName, Ui.SITS_INFO), sn);   // 4.16: what the three keys mean
         LinearLayout.LayoutParams sl0 = new LinearLayout.LayoutParams(-1, -2);
@@ -474,7 +477,7 @@ final class ComposeScreen extends FrameLayout {
         else stl.setMarginStart(Ui.dp(c, 8));
         stand.setLayoutParams(stl);
         if (!wide) {
-            panel.setBackground(Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
+            panel.setBackground(p.pocketLike() ? Ui.shape(c, p.bg, p.line, 22, true) : Ui.shape(c, p.panel, 0x40FFFFFF, 22, true));
             addView(view, new LayoutParams(-1, -1));
             addView(topBar, new LayoutParams(-1, -2, Gravity.TOP));
             addView(lensBar, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
@@ -798,7 +801,7 @@ final class ComposeScreen extends FrameLayout {
                     + Fmt.distance(progressToDist(nearestOk(at))) + ".");
             distNote.icon(Ui.Icon.WARNING, p.bad).color(p.bad);
         } else {
-            distNote.setText(all ? "" : "Red on the slider: distances that don't work.");
+            distNote.setText(all ? "" : "Red: distances with no result.");
             distNote.icon(Ui.Icon.INFO, p.muted).color(p.muted);
         }
     }
@@ -1064,7 +1067,8 @@ final class ComposeScreen extends FrameLayout {
         // 3.19.7 (owner): the soonest first, then its distance named as Distance (not "Stand 459 m", which read as an order)
         long soonestAt = Long.MAX_VALUE;
         for (Run x : runs) soonestAt = Math.min(soonestAt, x.first);
-        headline.setText((r.first == soonestAt ? "Soonest · " : "") + (any() ? lightOf(r) + " · " : "") + Fmt.when(c, r.first, tz));
+        String hl = (r.first == soonestAt ? "Soonest · " : "") + (any() ? lightOf(r) + " · " : "") + Fmt.when(c, r.first, tz);
+        headline.setText(Ui.keyed(p, hl, Ui.timeIn(hl)));   // 6.28: the time in the body's colour, as Home's key words
         distLine.setVisibility(VISIBLE);
         distLine.setText("Distance " + Fmt.distance(distance()) + " " + Astro.compass(bearing) + " of " + who);
         double dif = Heights.difference(c, r.lat, r.lon, subLat, subLon);

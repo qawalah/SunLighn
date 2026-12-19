@@ -331,7 +331,23 @@ final class Ui {
 
     /** Presses scale a control to 0.97 (CrossPaths); it never blocks the click. */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
+    /**
+     * 6.28 (audit P2-3): a key made of a layout or a word says "Button" to TalkBack, as a real button does. A view
+     * that already has its own accessibility delegate keeps it.
+     */
+    static void asButton(View v) {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && v.getAccessibilityDelegate() != null) return;
+        v.setAccessibilityDelegate(BUTTON_ROLE);
+    }
+    private static final View.AccessibilityDelegate BUTTON_ROLE = new View.AccessibilityDelegate() {
+        @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(host, info);
+            info.setClassName(android.widget.Button.class.getName());
+        }
+    };
+
     static void pressable(View v) {
+        asButton(v);
         v.setOnTouchListener((view, e) -> {
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
@@ -426,7 +442,7 @@ final class Ui {
 
     static TextView text(Context c, String s, float sp, int weight, int color) {
         TextView t = new TextView(c);
-        t.setText(s);
+        t.setText(glue(s));
         t.setTextSize(scaled(sp));
         t.setTextColor(sp >= 18 ? color : readable(color));   // large words pass at 3:1 in the orange itself
         t.setTypeface(font(c, weight));
@@ -434,6 +450,12 @@ final class Ui {
         t.setLineSpacing(0, 1.25f);
         return t;
     }
+
+    /**
+     * 6.28 (critique P2-7: "· Night" alone at a line's start): the space before a "·" never breaks, so a line ends on
+     * the dot and the next starts with a word.
+     */
+    static String glue(String s) { return s == null ? null : s.replace(" · ", "\u00a0· "); }
 
     /** The day sun's text colour: the orange darkened to 5:1 on paper (the orange itself is 3:1; 6.26). */
     static final int SUN_TEXT_DAY = 0xFFA84A05;
@@ -458,7 +480,7 @@ final class Ui {
     static LinearLayout iconKey(Context c, Palette p, Icon icon, String label, String description, boolean main, Runnable go) {
         LinearLayout k = new LinearLayout(c);
         k.setGravity(android.view.Gravity.CENTER);
-        k.setMinimumHeight(dp(c, 44));
+        k.setMinimumHeight(dp(c, 48));              // 6.28 (audit P2-4): was 44
         k.setPadding(dp(c, label.isEmpty() ? 11 : 14), 0, dp(c, label.isEmpty() ? 11 : 16), 0);
         k.setBackground(main ? shape(c, p.accent, 0, 22, false) : shape(c, p.panel, p.line, 22, false));
         int ink = main ? p.ink : p.text;
@@ -546,7 +568,7 @@ final class Ui {
         }
 
         Note setText(CharSequence s) {
-            text.setText(s == null ? "" : s);
+            text.setText(s == null ? "" : s instanceof String ? glue((String) s) : s);
             setVisibility(s == null || s.length() == 0 ? GONE : VISIBLE);
             return this;
         }
@@ -606,6 +628,18 @@ final class Ui {
      * 4.8 (owner: "the text is white on white, in multiple places"): a text field takes the app's own ink. The screen runs
      * on Android's dark theme, so a field left alone writes white, which a light dialog or a day screen cannot show.
      */
+    /**
+     * 6.28 (audit P2-6: a dozen dialogs were forced dark over the paper day screens): a dialog's theme follows the
+     * palette, and its views are made in a context of the same theme (a Spinner or a CheckBox made in the activity's dark
+     * theme writes white).
+     */
+    static int dialogTheme(Palette p) {
+        return p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
+    }
+    static Context dialogContext(Context c, Palette p) {
+        return p.night ? c : new android.view.ContextThemeWrapper(c, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+    }
+
     static void ink(android.widget.EditText e, Palette p) {
         e.setTextColor(p.text);
         e.setHintTextColor(p.muted);
@@ -655,7 +689,7 @@ final class Ui {
     static TextView smallButton(Context c, Palette p, String label) {
         TextView b = text(c, label, 13, 600, p.text);
         b.setGravity(android.view.Gravity.CENTER);
-        b.setMinHeight(dp(c, 40));
+        b.setMinHeight(dp(c, 48));                  // 6.28 (audit P2-4): was 40
         b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
         b.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.keyRadius(), false));
         b.setClickable(true);
@@ -668,7 +702,6 @@ final class Ui {
         TextView b = smallButton(c, p, label);
         b.setTextColor(p.ink);
         b.setBackground(shape(c, p.accent, 0, p.keyRadius(), false));
-        b.setMinHeight(dp(c, 44));
         return b;
     }
 
@@ -686,22 +719,24 @@ final class Ui {
                                                  java.util.function.IntConsumer pick) {
         android.widget.LinearLayout track = new android.widget.LinearLayout(c);
         boolean ro = p.readoutLike(), lcd = p.design == READOUT;    // Appliance: a raised face in a sunk track
-        track.setBackground(shape(c, p.raised, ro ? 0 : p.line, ro ? 99 : p.design == ALMANAC ? 10 : 12, false));
-        int pad = dp(c, 3);
+        boolean book = p.pocketLike();   // 6.28 (owner: "make the tools look like Home"): Home's Sun | Moon, words over a rule
+        if (book) track.setBackground(underRule(c, p.line, 1));
+        else track.setBackground(shape(c, p.raised, ro ? 0 : p.line, ro ? 99 : p.design == ALMANAC ? 10 : 12, false));
+        int pad = book ? 0 : dp(c, 3);
         track.setPadding(pad, pad, pad, pad);
         final int[] cur = {selected};
         final int onText = lcd ? p.readoutText : p.text;
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             boolean on = i == selected;
-            TextView t = text(c, labels[i], 13.5f, on ? 700 : 500, on ? onText : p.muted);
+            TextView t = text(c, labels[i], book ? 14.5f : 13.5f, on ? 700 : 500, on ? onText : p.muted);
             t.setGravity(android.view.Gravity.CENTER);
-            t.setMinHeight(dp(c, 42));
+            t.setMinHeight(dp(c, book ? 48 : 42));
             t.setPadding(dp(c, 8), 0, dp(c, 8), 0);
             t.setMaxLines(1);                       // 5.1.1: "Pocket map" wrapped and was cut; one line, smaller if need be
             if (android.os.Build.VERSION.SDK_INT >= 26)
                 t.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-            if (on) t.setBackground(segOn(c, p));
+            t.setBackground(segBg(c, p, on, i == 0));
             // 4.8 (owner: "it is not clear it switched", in a dialog nobody rebuilds): the parts restyle themselves at once
             View.OnClickListener click = v -> {
                 if (idx == cur[0]) return;
@@ -714,9 +749,9 @@ final class Ui {
                     tv.setTypeface(font(c, lit ? 700 : 500));
                     tv.setTextColor(lit ? onText : p.muted);
                     part.setSelected(lit);
-                    if (part instanceof TextView) part.setBackground(lit ? segOn(c, p) : null);
+                    if (part instanceof TextView) part.setBackground(segBg(c, p, lit, j == 0));
                     else {
-                        part.setBackground(lit ? segOn(c, p) : null);
+                        part.setBackground(segBg(c, p, lit, j == 0));
                         android.graphics.drawable.Drawable d = icon(c, icons[j], lit ? p.mark() : p.muted);
                         int sz = dp(c, 20);
                         d.setBounds(0, 0, sz, sz);
@@ -741,8 +776,8 @@ final class Ui {
             t.setPadding(0, 0, 0, 0);
             t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             android.widget.FrameLayout part = new android.widget.FrameLayout(c);
-            part.setMinimumHeight(dp(c, 42));
-            if (on) part.setBackground(segOn(c, p));
+            part.setMinimumHeight(dp(c, book ? 48 : 42));
+            part.setBackground(segBg(c, p, on, i == 0));
             part.setClickable(true);
             part.setSelected(on);
             part.setContentDescription(labels[i]);
@@ -751,6 +786,126 @@ final class Ui {
             track.addView(part, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
         }
         return track;
+    }
+
+    /**
+     * A part's background. Pocket map (6.28): Home's Sun | Moon, the chosen word over a bar in the accent, the parts
+     * parted by a short hairline. Else the raised part (or nothing).
+     */
+    static android.graphics.drawable.Drawable segBg(Context c, Palette p, boolean lit, boolean first) {
+        if (!p.pocketLike()) return lit ? segOn(c, p) : null;
+        java.util.List<android.graphics.drawable.Drawable> layers = new java.util.ArrayList<>();
+        java.util.List<int[]> spec = new java.util.ArrayList<>();   // gravity, height (-1: fill), width (-1: fill), inset
+        if (lit) { layers.add(shape(c, p.mark(), 0, 2, false)); spec.add(new int[]{android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL, dp(c, 3), -1, 0}); }
+        if (!first) { layers.add(new android.graphics.drawable.ColorDrawable(p.line)); spec.add(new int[]{android.view.Gravity.START | android.view.Gravity.FILL_VERTICAL, -1, Math.max(1, dp(c, 1)), dp(c, 12)}); }
+        if (layers.isEmpty()) return null;
+        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(layers.toArray(new android.graphics.drawable.Drawable[0]));
+        for (int i = 0; i < spec.size(); i++) {
+            int[] q = spec.get(i);
+            d.setLayerGravity(i, q[0]);
+            if (q[1] > 0) d.setLayerHeight(i, q[1]);
+            if (q[2] > 0) d.setLayerWidth(i, q[2]);
+            if (q[3] > 0) { d.setLayerInsetTop(i, q[3]); d.setLayerInsetBottom(i, q[3]); }
+        }
+        return d;
+    }
+
+    /**
+     * 6.28 (owner: "make the tools look like Home"): Pocket map's step bar is a masthead, the paper across the top with a
+     * rule under it and Home's quarter disc in the corner, the sun (or the moon with its craters) in the accent.
+     */
+    static final class Masthead extends android.graphics.drawable.Drawable {
+        private final Palette p;
+        private final float k;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path clip = new android.graphics.Path();
+        int top;       // the status bar's height: the disc rises behind it, as on Home
+        Masthead(Context c, Palette p) { this.p = p; k = c.getResources().getDisplayMetrics().density; }
+        /** The disc's radius: the status bar and the step row's upper half. */
+        float radius() { return top + 46 * k; }
+        @Override public void draw(Canvas cv) {
+            android.graphics.Rect b = getBounds();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(p.bg);
+            cv.drawRect(b, paint);
+            float r = radius(), cx = b.right, cy = b.top;
+            cv.save();
+            cv.clipRect(b);
+            paint.setColor(p.accent);
+            cv.drawCircle(cx, cy, r, paint);
+            if (p.moon()) {
+                clip.reset();
+                clip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW);
+                cv.clipPath(clip);
+                paint.setColor(withAlpha(0xFF000000, p.night ? 46 : 34));
+                float[][] craters = {{-0.45f, 0.58f, 0.13f}, {-0.18f, 0.28f, 0.09f}, {-0.64f, 0.30f, 0.07f}, {-0.22f, 0.76f, 0.06f}};
+                for (float[] q : craters) cv.drawCircle(cx + q[0] * r, cy + q[1] * r, q[2] * r, paint);
+            }
+            cv.restore();
+            paint.setColor(p.line);
+            cv.drawRect(b.left, b.bottom - Math.max(1, k), b.right, b.bottom, paint);
+        }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+    }
+
+    /** A typeface for part of the words (TypefaceSpan(Typeface) needs Android 9; this works from 7). */
+    static final class FontSpan extends android.text.style.MetricAffectingSpan {
+        private final Typeface tf;
+        FontSpan(Typeface tf) { this.tf = tf; }
+        @Override public void updateDrawState(android.text.TextPaint tp) { tp.setTypeface(tf); }
+        @Override public void updateMeasureState(android.text.TextPaint tp) { tp.setTypeface(tf); }
+    }
+
+    /**
+     * 6.28 (owner: "make the tools look like Home"): Home's headline in the tools. In Pocket map the key words (the
+     * body, "where", a time) are set bold in the body's colour, as Home's "sun" and "where"; elsewhere plain.
+     */
+    static CharSequence keyed(Palette p, String words, String... keys) {
+        words = glue(words);
+        if (!p.pocketLike() || p.design == ALMANAC) return words;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(words);
+        int body = p.moon() ? p.violet : p.amber;
+        for (String k : keys) {
+            if (k == null || k.isEmpty()) continue;
+            int at = words.indexOf(k);
+            if (at < 0) continue;
+            b.setSpan(new android.text.style.ForegroundColorSpan(body), at, at + k.length(), 0);
+        }
+        return b;
+    }
+
+    /** A step's title in Home's voice: 24 sp, its key words in the body's colour (Pocket map). */
+    static TextView bookTitle(Context c, Palette p, String words, String... keys) {
+        TextView t = text(c, "", p.pocketLike() ? 24 : 22, 700, p.text);
+        t.setText(keyed(p, words, keys));
+        t.setLetterSpacing(p.pocketLike() ? -0.02f : 0);
+        return t;
+    }
+
+    /** The time in a moment's words ("Tomorrow · 9:25 AM": "9:25 AM"), or null. */
+    static String timeIn(String words) {
+        int i = words.lastIndexOf(" · ");
+        String last = i >= 0 ? words.substring(i + 3) : words;
+        return last.matches(".*\\d{1,2}:\\d{2}.*") ? last : null;
+    }
+
+    /**
+     * 6.28 (audit P3-1): text drawn on a canvas, in px for {@code v} sp, by Android's own curve (Android 14 grows large
+     * text less than small; a plain scaledDensity multiple doubled the ruler's and the chart's words at 200%).
+     */
+    static float spPx(Context c, float v) {
+        return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, v, c.getResources().getDisplayMetrics());
+    }
+
+    /** A hairline along the foot of a view (Pocket map's rules). */
+    static android.graphics.drawable.Drawable underRule(Context c, int colour, int dpH) {
+        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(colour)});
+        d.setLayerGravity(0, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
+        d.setLayerHeight(0, Math.max(1, dp(c, dpH)));
+        return d;
     }
 
     /** The raised part of a segmented switch: paper, or the graphite of the readout in Readout. */
@@ -1081,9 +1236,11 @@ final class Ui {
             ring.setStrokeWidth(Math.max(1, dp(c, 1.5f)));
         }
 
+        private final RectF box = new RectF(), inner = new RectF();
         @Override public void draw(Canvas cv) {
             android.graphics.Rect b = getBounds();
-            RectF r = new RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+            RectF r = box;                    // 6.28 (audit P3-3): it breathes for ever on Home; no rectangles a frame
+            r.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
             fill.setColor(withAlpha(color, Math.round(22 + 48 * phase)));
             ring.setColor(withAlpha(color, Math.round(70 + 150 * phase)));
             if (round) {
@@ -1093,7 +1250,8 @@ final class Ui {
             } else {
                 cv.drawRoundRect(r, corner, corner, fill);
                 float h = ring.getStrokeWidth() / 2f;
-                cv.drawRoundRect(new RectF(r.left + h, r.top + h, r.right - h, r.bottom - h), corner, corner, ring);
+                inner.set(r.left + h, r.top + h, r.right - h, r.bottom - h);
+                cv.drawRoundRect(inner, corner, corner, ring);
             }
         }
 

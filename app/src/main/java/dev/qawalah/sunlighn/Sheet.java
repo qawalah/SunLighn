@@ -54,11 +54,11 @@ final class Sheet extends LinearLayout {
         if (side == on) return;
         side = on;
         if (anim != null) anim.cancel();
-        setBackground(Ui.shape(getContext(), p.panel, p.line, 22, !on));
+        setBackground(Ui.shape(getContext(), p.pocketLike() ? p.bg : p.panel, p.line, 22, !on));
         grab.setVisibility(!on && pullable ? VISIBLE : INVISIBLE);
         View grabZone = (View) grab.getParent();
         LayoutParams gl = (LayoutParams) grabZone.getLayoutParams();
-        gl.height = Ui.dp(getContext(), on ? 14 : 24);
+        gl.height = Ui.dp(getContext(), on ? 14 : 28);
         grabZone.setLayoutParams(gl);
         LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
         if (on) {
@@ -87,7 +87,7 @@ final class Sheet extends LinearLayout {
         k = Ui.dp(c, 1);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         setOrientation(VERTICAL);
-        setBackground(Ui.shape(c, p.panel, p.line, 22, true));
+        setBackground(Ui.shape(c, p.pocketLike() ? p.bg : p.panel, p.line, 22, true));
         setClickable(true); // taps on the sheet must not reach the map
 
         FrameLayout grabZone = new FrameLayout(c);
@@ -96,10 +96,34 @@ final class Sheet extends LinearLayout {
         grab.setVisibility(INVISIBLE);   // shown once the sheet can be pulled
         grabZone.addView(grab, new FrameLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 5), Gravity.CENTER));
         grabZone.setContentDescription("Pull the sheet up or down");
+        // 6.28 (audit P3-2): TalkBack hears how tall the sheet is and can grow or shrink it; nothing while it cannot be pulled
+        grabZone.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        grabZone.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+                String at = stop == PEEK ? "small" : stop == HALF ? "half height" : "full height";
+                if (android.os.Build.VERSION.SDK_INT >= 30) info.setStateDescription(at);
+                else info.setContentDescription("Pull the sheet up or down, " + at);
+                if (stop != FULL) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
+                if (stop != PEEK) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE);
+            }
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (pullable && action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND && stop != FULL) {
+                    setStop(stop + 1, true);
+                    return true;
+                }
+                if (pullable && action == android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE && stop != PEEK) {
+                    setStop(stop - 1, true);
+                    return true;
+                }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
         grabZone.setOnClickListener(v -> {
             if (pullable) setStop(stop == PEEK ? HALF : stop == HALF ? FULL : PEEK, true);
         });
-        addView(grabZone, new LayoutParams(-1, Ui.dp(c, 24)));
+        addView(grabZone, new LayoutParams(-1, Ui.dp(c, 28)));   // 6.28 (audit P2-4): a little taller to grab
 
         head = new LinearLayout(c);
         head.setOrientation(VERTICAL);
@@ -217,6 +241,7 @@ final class Sheet extends LinearLayout {
         pullable = on;
         if (side) return;                  // a side panel keeps its size; the flag is used when it is a sheet again
         grab.setVisibility(on ? VISIBLE : INVISIBLE);
+        ((View) grab.getParent()).setImportantForAccessibility(on ? IMPORTANT_FOR_ACCESSIBILITY_YES : IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) getLayoutParams();
         LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
         if (on) {

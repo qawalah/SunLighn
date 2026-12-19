@@ -52,7 +52,7 @@ final class Presets {
             View pic = picture(c, p, moon, k);
             pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             tile.addView(pic, new LinearLayout.LayoutParams(-1, Ui.dp(c, 56)));
-            TextView name = Ui.text(c, names[k], 13.5f, k == on ? 700 : 500, k == on ? p.text : p.muted);
+            TextView name = Ui.text(c, names[k], 13.5f, k == on ? 700 : 500, p.text);   // 6.28 (critique P2-6): grey read as disabled; the chosen one is ringed and bold
             name.setGravity(Gravity.CENTER);
             name.setSingleLine(true);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);

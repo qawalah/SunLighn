@@ -276,7 +276,7 @@ public class Sweep324Test {
             }
             click(find("Auto"));
             click(find("Behind you"));
-            assertNull(findOrNull("Where it sits on the subject"));
+            assertNull(findOrNull("Where it sits"));
             sheetTo(Sheet.HALF);
             click(find("Next"));
             assertStep("Step 3 of 4");
@@ -295,7 +295,7 @@ public class Sweep324Test {
         TextView words = (TextView) walk(root(), "°\u00A0up", true, false);
         assertNotNull(words);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9.]+)°\u00A0up").matcher(words.getText());
-        assertTrue(words.getText().toString(), m.find());
+        assertTrue(words.getText().toString().replace("\u00a0·", " ·"), m.find());
         assertEquals("the answer's height: '" + words.getText() + "'", 6.0, Double.parseDouble(m.group(1)), 0.3);
         // and its distance is the one Auto works out for 6° on top of a 30 m building
         String want = "Distance " + Fmt.distance(Spots.distanceFor(Spots.ON_TOP, 30, 6));
@@ -633,7 +633,7 @@ public class Sweep324Test {
 
     private String firstTitle() {
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
-        for (TextView tv : texts(t)) if (tv.getText().length() > 0 && tv.getTextSize() > 40) return tv.getText().toString();
+        for (TextView tv : texts(t)) if (tv.getText().length() > 0 && tv.getTextSize() > 40) return tv.getText().toString().replace("\u00a0·", " ·");
         return "?";
     }
 
@@ -778,7 +778,7 @@ public class Sweep324Test {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
         } else if (v instanceof TextView) {
-            String t = ((TextView) v).getText().toString();
+            String t = ((TextView) v).getText().toString().replace("\u00a0·", " ·");
             if (prefix ? t.contains(s) : t.equals(s)) return v;
         }
         if (v instanceof ViewGroup) {

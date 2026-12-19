@@ -452,7 +452,7 @@ public class ScreensTest {
             android.widget.LinearLayout card = (android.widget.LinearLayout) byDescription(tool);
             assertEquals(tool, android.widget.LinearLayout.VERTICAL, card.getOrientation());
             assertTrue(tool + ": a picture on top", card.getChildAt(0).getHeight() > 0);
-            assertEquals(tool, ((TextView) card.getChildAt(1)).getText().toString());
+            assertEquals(tool, ((TextView) card.getChildAt(1)).getText().toString().replace("\u00a0·", " ·"));
         }
         byDescription("Trip planner").getLocationInWindow(a0);
         byDescription("Shot planner").getLocationInWindow(a1);
@@ -1456,7 +1456,7 @@ public class ScreensTest {
         idle();
         View read = walk(root(), "Sun ", true, false);
         assertNotNull(read);
-        String words = ((TextView) read).getText().toString();
+        String words = ((TextView) read).getText().toString().replace("\u00a0·", " ·");
         assertTrue("a line for each: " + words, words.contains("Sun ") && words.contains("\nMoon "));
         DayChart dc = (DayChart) ofType(root(), DayChart.class);
         assertNotNull(dc);
@@ -1579,7 +1579,7 @@ public class ScreensTest {
             assertNotNull("Big Ben's sunset is planned", walk(root(), "Big Ben", false, false));
             TextView save = (TextView) walk(root(), "Save the trip · ", true, false);
             assertNotNull("the plan has shots", save);
-            int planned = Integer.parseInt(save.getText().toString().replaceAll("\\D+", ""));
+            int planned = Integer.parseInt(save.getText().toString().replace("\u00a0·", " ·").replaceAll("\\D+", ""));
             click(save);
             java.util.List<Trip.Line> saved = new java.util.ArrayList<>(), kept = new java.util.ArrayList<>();
             for (Trip.Line l : Trip.loadLines(act)) (l.todo ? kept : saved).add(l);
@@ -1640,7 +1640,7 @@ public class ScreensTest {
             idle();
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
             assertNotNull(find("More choices ▾"));
-            assertNull("the sliders are folded", findOrNull("Where it sits on the subject"));
+            assertNull("the sliders are folded", findOrNull("Where it sits"));
             // 5.8: How you want it's four ready-made choices are a quick edit here
             assertNotNull("the four choices", find("Silhouette"));
             assertNotNull(find("Lit by low sun"));
@@ -2533,7 +2533,7 @@ public class ScreensTest {
         waitForPrefix(" at the far end");
         boolean found = false;
         for (TextView t : texts(root())) {
-            String x = t.getText().toString();
+            String x = t.getText().toString().replace("\u00a0·", " ·");
             assertFalse("a full weekday in a headline: " + x, x.matches("^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), .* · \\d.*"));
             found |= x.matches("^[A-Z][a-z]{2} \\d{1,2} · \\d{1,2}:\\d{2}.*")
                     || x.matches("^\\d{1,2}:\\d{2}( [AP]M)?$");   // 3.9: the card's time alone, the day in its label
@@ -2594,8 +2594,8 @@ public class ScreensTest {
         openTrip();
         waitForPrefix(" behind subject");
         View moment = null;
-        for (TextView t : texts(root())) if (t.getText().toString().contains(" behind subject") && t.isClickable()) moment = t;
-        if (moment == null) for (TextView t : texts(root())) if (t.getText().toString().contains(" behind subject")) moment = (View) t.getParent();
+        for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject") && t.isClickable()) moment = t;
+        if (moment == null) for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject")) moment = (View) t.getParent();
         click(moment);
         idle();
         // 4.17.1 (owner): a shot opens Your shot, with its map, not the viewfinder
@@ -2704,10 +2704,10 @@ public class ScreensTest {
             wv.measure(View.MeasureSpec.makeMeasureSpec(wv.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             wv.layout(wv.getLeft(), wv.getTop(), wv.getRight(), wv.getTop() + wv.getMeasuredHeight());
         }
-        assertEquals(wv.getText().toString(), 1, wv.getLineCount());
+        assertEquals(wv.getText().toString().replace("\u00a0·", " ·"), 1, wv.getLineCount());
         assertEquals(wv.getText() + " is cut", 0, wv.getLayout().getEllipsisCount(0));
         assertNull("no long hint under the picture", walk(root(), "Drag the picture to frame it", true, false));
-        for (TextView t : texts(root())) assertFalse("short words: " + t.getText(), t.getText().toString().contains(" tall."));
+        for (TextView t : texts(root())) assertFalse("short words: " + t.getText(), t.getText().toString().replace("\u00a0·", " ·").contains(" tall."));
         // Settings folded: one row naming them; a tap unfolds Light, Look in, On foot / Drone in place.
         assertNull(walk(root(), "Light: Sunset", false, true));
         click(describedFrom("Settings: "));
@@ -2716,7 +2716,7 @@ public class ScreensTest {
         assertNull("no Fly here under open settings", walk(root(), "Fly here", false, false));
         assertNull("no When under open settings", describedFrom(root(), "When: "));
         assertNull("no Soonest under open settings", walk(root(), "Soonest", true, false));
-        assertNotNull(find("Where the sun sits on the subject"));
+        assertNotNull(find("Where it sits"));
         // 3.19.7: the Distance slider is marked where it gives a result (3.22: words only for a problem)
         for (int i = 0; i < 100 && !cs.distanceChecked(); i++) {
             Thread.sleep(50);
@@ -3058,10 +3058,10 @@ public class ScreensTest {
         shot("17-build-the-shot");
         // A longer lens keeps the picture and moves you back; the moon can be placed instead of the sun.
         TextView head = (TextView) walk(root(), " of Big Ben", true, false);
-        String before = head.getText().toString();
+        String before = head.getText().toString().replace("\u00a0·", " ·");
         click(byDescription("Longer lens"));
         waitForPrefix(" of Big Ben");
-        assertFalse(before.equals(((TextView) walk(root(), " of Big Ben", true, false)).getText().toString()));
+        assertFalse(before.equals(((TextView) walk(root(), " of Big Ben", true, false)).getText().toString().replace("\u00a0·", " ·")));
         pick("Light", "Sunrise");
         waitForPrefix(" of Big Ben");
         pick("Days", "The coming year");
@@ -3296,7 +3296,7 @@ public class ScreensTest {
             }
             assertEquals(Welcome.GEAR, act.welcomeForTest().step());
             assertTrue(Social.signedIn(act));
-            assertNotNull(find("Kept in your account too."));
+            assertNotNull(find("Also saved to your account."));
             shot("60c-welcome-gear");
         } finally {
             stub.stop();
@@ -3571,7 +3571,7 @@ public class ScreensTest {
             CharSequence d = v.getContentDescription();
             if (d != null && d.toString().equals(s)) return v;
         } else if (v instanceof TextView) {
-            String t = ((TextView) v).getText().toString();
+            String t = ((TextView) v).getText().toString().replace("\u00a0·", " ·");
             if (prefix ? t.contains(s) : t.equals(s)) return v;
         }
         if (v instanceof ViewGroup) {
