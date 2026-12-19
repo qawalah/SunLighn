@@ -544,3 +544,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   `enableOnBackInvokedCallback` left to its default, targetSdk 36 stops calling `onBackPressed`, so every carefully specified
   Back would leave the app. The manifest opts in and one `OnBackInvokedCallback` runs the same Back on Android 13+;
   `onBackPressed` still serves older phones and the tests. → DevStore
+- **A Back callback registered for good kills the system's predictive back on the first screen.** (2026-12-19, SunWhere
+  6.29.0) With one `OnBackInvokedCallback` always on, Back on Home was the app's, so Android could not show its peek at the
+  launcher. Take the callback off while Back would leave the app (Home, nothing over it) and put it back as soon as anything
+  opens over it; a layout listener keeps it right for lists and pages added from anywhere. → DevStore
+- **A screen test waits for what a worker thread makes; "fails only in the full suite" means it did not.** (2026-12-19,
+  SunWhere 6.29.0) `LandscapeTest.yourShotAndTheViewfinder` looked for the soonest's key right after opening the step; alone
+  it passed, after the other classes the workers were busy and it failed for weeks, read as a broken screen. Poll for it
+  (sleep and idle) as the other tests' `waitFor` helpers do. → DevStore

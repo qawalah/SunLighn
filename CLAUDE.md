@@ -865,6 +865,20 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.29.0 (2026-12-19)
+Owner: "Fix the two not done and the failing tests" (6.28.0's). Claude's calls (not yet confirmed):
+- **A map label keeps clear of the credit** (`MainActivity` layer's `label`): on a short map "Distance 209 m to 600 m" lay
+  over "© OpenStreetMap contributors" and under the sheet's rounded top. A label now stays in the map you see (above the
+  sheet, under the step bar) and, where it would meet the credit, moves beside it (else above it).
+- **Home leaves Back to Android** (`updateBackCallback`, `backLeavesApp`): the app's back callback (6.28) is taken off while
+  Home shows with nothing over it, so Android 13+ plays its own predictive back (the peek at the launcher) there; it is put
+  back as soon as anything opens over Home (a page, a tool, a list, a guide), checked on every layout.
+  `ScreensTest.homeLeavesBackToAndroid`.
+- **The two failing tests were the tests**: `joystickWalksYou` still expected the walk map centred on you (since 6.19.1 you
+  sit 22% under its middle, so its middle is that far ahead); `LandscapeTest.yourShotAndTheViewfinder` did not wait for the
+  soonest, which is worked out off the main thread (it passed alone, failed after the rest of the suite). The whole suite
+  passes again.
+
 ## Decisions for 6.28.0 (2026-12-19)
 Owner, on the 6.27.0 review's questions: "Do everything open in the report, make the tools look like Home". Claude's calls
 (not yet confirmed):
@@ -906,8 +920,8 @@ Owner, on the 6.27.0 review's questions: "Do everything open in the report, make
   follow the theme (light by day, dark at night and over the viewfinder; `dlg()`, `Ui.dialogTheme`, `Ui.dialogContext`);
   canvas text uses the system's font curve (`Ui.spPx`); the viewfinder reuses its arrays, dashes, sky and glow shaders,
   and reads Shadows once a showing; Welcome, the glow, the day chart and the planner scene allocate less a frame.
-- Not done: the map chip "Distance 209 m to 600 m" against the credit on a very short map; Home's predictive back
-  animation (the callback stays registered on Home).
+- Not done then (done in 6.29): the map chip "Distance 209 m to 600 m" against the credit on a very short map; Home's
+  predictive back animation (the callback stays registered on Home).
 
 ## Decisions for 6.27.0 (2026-12-18)
 Owner: "use most of impeccable skills to audit / critique / enhance / clarify the whole app; focus on one theme, Pocket map".

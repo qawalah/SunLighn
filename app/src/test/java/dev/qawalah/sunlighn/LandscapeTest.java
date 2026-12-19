@@ -132,7 +132,13 @@ public class LandscapeTest {
     @Test public void yourShotAndTheViewfinder() throws Exception {
         open(true);
         click(describedFrom("Continue"));
-        View see = findOrNull("See it in the viewfinder");
+        // the soonest is worked out off the main thread: wait for it (with the whole suite the workers can be busy)
+        View see = null;
+        for (int i = 0; i < 600 && see == null; i++) {
+            see = findOrNull("See it in the viewfinder");
+            if (see == null) see = walk(root(), "See the soonest in the viewfinder", true);
+            if (see == null) { Thread.sleep(50); idle(); }
+        }
         if (see == null) see = byDescription("See the soonest in the viewfinder");
         click(see);
         FrameScreen frame = (FrameScreen) ofType(root(), FrameScreen.class);

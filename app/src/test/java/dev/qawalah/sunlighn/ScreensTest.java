@@ -401,6 +401,23 @@ public class ScreensTest {
         return null;
     }
 
+    /** 6.29: on Home Back is Android's (its predictive back peeks at the launcher); over Home it is the app's. */
+    @Test public void homeLeavesBackToAndroid() throws Exception {
+        fresh(null, null, null);
+        assertTrue(act.backLeavesApp());
+        assertFalse("Home lets Android play its back animation", act.holdsBackForTest());
+        click(byDescription("Settings"));
+        idle();
+        assertTrue("over Home, Back is the app's", act.holdsBackForTest());
+        act.onBackPressed();
+        idle();
+        assertNotNull(byDescription("Trip planner"));
+        assertFalse(act.holdsBackForTest());
+        click(byDescription("Shot planner"));
+        idle();
+        assertTrue("inside a tool, Back is the app's", act.holdsBackForTest());
+    }
+
     @Test public void opensOnHome() throws Exception {
         fresh(null, null, null);
         assertNotNull(byDescription("Trip planner"));
@@ -2917,8 +2934,11 @@ public class ScreensTest {
         FrameScreen fs = (FrameScreen) ofType(root(), FrameScreen.class);
         assertEquals(y1, fs.walkMapYou()[0], 1e-6);
         assertEquals(x1, fs.walkMapYou()[1], 1e-6);
-        assertTrue("the map follows you", Astro.distance(mini.getMapCenter().getLatitude(), mini.getMapCenter().getLongitude(), y1, x1)
-                < Astro.distance(y0, x0, y1, x1) + 1);
+        // 6.19.1: you sit a little under the map's middle (22% of its height), so its middle is that far ahead of you
+        float mpx = mini.getProjection().metersToPixels(1f);
+        double ahead = mpx > 0 ? mini.getHeight() * 0.22 / mpx : 0;
+        assertTrue("the map follows you", Math.abs(Astro.distance(mini.getMapCenter().getLatitude(),
+                mini.getMapCenter().getLongitude(), y1, x1) - ahead) < Math.max(3, ahead * 0.05));
         waitForPrefix("You moved");
         act.onBackPressed();                              // Back closes the joystick first
         idle();

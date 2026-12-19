@@ -237,9 +237,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.28 (audit P1-4): Android 13 and later call Back through this callback (the manifest opts in, so a later
         // targetSdk cannot make Back leave the app from every screen); older phones still call onBackPressed. Both run
         // the same Back, which on Home lets the system do its own (the task goes back).
+        // 6.29: on Home with nothing over it Back leaves the app, so the callback steps aside there and Android plays
+        // its own predictive back (the peek at the launcher); it comes back as soon as anything opens over Home.
         if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+            updateBackCallback();
+            getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(this::updateBackCallback);
         }
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             insetTop = insets.getSystemWindowInsetTop();
@@ -1941,6 +1943,32 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * pages that open over it. Settings as a page (4.9) made that three full screens a frame. What lies under the top page
      * is now invisible (its layout kept, so nothing moves), and shown again when the page goes.
      */
+    private Object backCallback;        // android.window.OnBackInvokedCallback, when registered (6.29)
+
+    /** True when Back would leave the app: Home showing, nothing over it (6.29). */
+    boolean backLeavesApp() {
+        return home != null && home.getVisibility() == View.VISIBLE && welcome == null && mapLook == null
+                && tutorial == null && settings == null && frame == null && search == null && people == null
+                && planner == null && trip == null && !editing && !pickLook && !PickSheet.isOpen(this);
+    }
+
+    private void updateBackCallback() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        boolean want = !backLeavesApp();
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (want && backCallback == null) {
+            android.window.OnBackInvokedCallback cb = this::onBackPressed;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            backCallback = cb;
+        } else if (!want && backCallback != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+    }
+
+    /** For tests: whether the app holds Back now (6.29). */
+    boolean holdsBackForTest() { return backCallback != null; }
+
     private void hideUnderPages() {
         if (root == null) return;
         int top = -1;
@@ -1960,6 +1988,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
         }
         underPage.retainAll(childrenOfRoot());
+        updateBackCallback();
     }
 
     private java.util.Set<View> childrenOfRoot() {
@@ -9419,6 +9448,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (map != null && map.view().getWidth() > 0) x = Math.max(w / 2 + 4 * k, Math.min(map.view().getWidth() - w / 2 - 4 * k, x));
             // 4.16 (Ali: the subject's name was clipped behind the map's keys): a label that would sit under them moves left
             if (overKeys(x + w / 2, y - h / 2, h / 2) && sideKeys != null) x = Math.max(w / 2 + 4 * k, sideKeys.getLeft() - w / 2 - 6 * k);
+            // 6.29: a label stays in the map you see: above the sheet (the map runs 22 dp under its rounded top) and
+            // under the step bar
+            if (map != null && !wide && sheet != null && sheet.getVisibility() == View.VISIBLE) {
+                float foot = Math.min(map.view().getHeight() - Ui.dp(MainActivity.this, 22), sheet.getY() - map.view().getY()) - 2 * k;
+                float head = topBar != null && topBar.getVisibility() == View.VISIBLE ? topBar.getBottom() - map.view().getTop() + 2 * k : 0;
+                if (foot > 0 && y > foot) y = Math.max(head + h, foot);
+            }
+            // 6.29 (the 6.27 review): on a short map a label at its foot lay over the credit; it goes beside it, else above
+            if (credit != null && credit.getVisibility() == View.VISIBLE && credit.getWidth() > 0 && map != null) {
+                View mv = map.view();
+                float ox = credit.getLeft() - mv.getLeft(), oy = credit.getTop() - mv.getTop(), g = 4 * k;
+                RectF cr = new RectF(ox - g, oy - g, ox + credit.getWidth() + g, oy + credit.getHeight() + g);
+                if (RectF.intersects(cr, new RectF(x - w / 2, y - h, x + w / 2, y))) {
+                    float x2 = cr.right + w / 2 + 2 * k;
+                    if (x2 + w / 2 <= mv.getWidth() - 4 * k && !overKeys(x2 + w / 2, y - h / 2, h / 2)) x = x2;
+                    else y = cr.top - 2 * k;
+                }
+            }
             RectF r = new RectF(x - w / 2, y - h, x + w / 2, y);
             labelBg.setColor(p.panel);
             c.drawRoundRect(r, h / 2, h / 2, labelBg);
