@@ -144,6 +144,65 @@ public class ToolsTest {
         assertNotNull("Home", byDescription("Shot planner"));
     }
 
+    /**
+     * 6.30 (owner: "when in map editing mode, make it a full screen mode, hide the rest to avoid confusion"): the step bar,
+     * the sheet and the map look and location keys step aside; a head and a foot hold the mode; Back drops a drawing, then
+     * the mode, and everything comes back.
+     */
+    @Test public void editBuildingsIsFullScreen() throws Exception {
+        open(prefs());
+        startTool(Flow.LINE);
+        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
+        idle();
+        Sheet sheet = (Sheet) ofType(root(), Sheet.class);
+        assertEquals(View.VISIBLE, sheet.getVisibility());
+        click(byDescription("Edit buildings"));
+        idle();
+        assertEquals("the sheet steps aside", View.GONE, sheet.getVisibility());
+        assertNull("no step bar", visibleDescribedFrom("Step "));
+        assertNull("no map look key", visibleByDescription("Map look"));
+        assertNotNull(find("Tap a building to set its true height, or hide it. Yours are amber."));
+        assertNotNull(find("Draw a building"));
+        assertNotNull(find("Done"));
+        shot("47-edit-buildings");
+        click(find("Draw a building"));
+        idle();
+        assertNotNull(find("Undo corner"));
+        shot("47b-edit-draw");
+        back();
+        assertNotNull("Back drops the drawing", find("Draw a building"));
+        back();
+        assertEquals("Back ends the mode: the sheet is back", View.VISIBLE, sheet.getVisibility());
+        assertNotNull("the step bar is back", visibleDescribedFrom("Step "));
+        assertNull(findOrNull("Draw a building"));
+    }
+
+    private View visibleDescribedFrom(String prefix) {
+        View v = describedFromOrNull(root(), prefix);
+        return v != null && shown(v) ? v : null;
+    }
+
+    private View visibleByDescription(String d) {
+        View v = walk(root(), d, false, true);
+        return v != null && shown(v) ? v : null;
+    }
+
+    private static boolean shown(View v) {
+        for (View x = v; x != null; x = x.getParent() instanceof View ? (View) x.getParent() : null)
+            if (x.getVisibility() != View.VISIBLE) return false;
+        return true;
+    }
+
+    private static View describedFromOrNull(View v, String prefix) {
+        CharSequence d = v.getContentDescription();
+        if (d != null && d.toString().startsWith(prefix)) return v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View f = describedFromOrNull(((ViewGroup) v).getChildAt(i), prefix);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
     /** Line up a street asks for a line: the far end, then where you stand; When has only the Sun height slider. */
     @Test public void lineUpAStreetIsALine() throws Exception {
         open(prefs());

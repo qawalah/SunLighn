@@ -80,6 +80,7 @@ final class SettingsSheet extends FrameLayout {
         insetTop = top;
         insetBottom = bottom;
         applyPadding();
+        Ui.statusScrim(this, p, top);             // 6.30: nothing scrolls under the status bar
     }
 
     private void applyPadding() {
@@ -404,6 +405,9 @@ final class SettingsSheet extends FrameLayout {
     }
 
     private void onMain(Runnable r) { new android.os.Handler(android.os.Looper.getMainLooper()).post(r); }
+
+    /** 6.30: People's Make an account / Sign in opens the same form here. */
+    void askAccount(boolean signIn) { askName(getContext(), signIn); }
 
     /** Asks the name (and, to get an account back, the recovery code too). */
     private void askName(Context c, boolean recover) {

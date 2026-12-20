@@ -132,6 +132,8 @@ final class Trip extends FrameLayout {
         void replan(TripDef trip, String city);
         /** 4.27: Find the spot on a landmark kept to plan; the shot saved there takes its place in the trip */
         void planTodo(Line l);
+        /** 6.30: Saved's empty state: the Shot planner, from its first question. */
+        void planShot();
     }
 
     private final Ui.Palette p;
@@ -217,6 +219,7 @@ final class Trip extends FrameLayout {
         insetTop = top;
         insetBottom = bottom;
         applyPadding();
+        Ui.statusScrim(this, p, top);             // 6.30: nothing scrolls under the status bar
     }
 
     private static final float LEFT_PAGE = 0.42f;
@@ -882,7 +885,9 @@ final class Trip extends FrameLayout {
                 anyTrip = true;
                 body.addView(tripRow(t, n), rowParams());
                 // 6.25 (review W2: a tester looked for a trip's shot here and found only its row): the trip's shots are
-                // listed under it too, soonest first; the row still opens the book
+                // listed under it too, soonest first; the row still opens the book. 6.30 (owner: "trip shots should be
+                // collapsed as default"): folded under the row until its ▾ opens them; kept per trip
+                if (!tripOpen(t.id)) continue;
                 List<Line> own = new ArrayList<>();
                 for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) own.add(l);
                 own.sort((x, y) -> Long.compare(x.timeMs <= 0 ? Long.MAX_VALUE : x.timeMs, y.timeMs <= 0 ? Long.MAX_VALUE : y.timeMs));
@@ -906,7 +911,22 @@ final class Trip extends FrameLayout {
             // No "Save the line on the map" here: Saved opens from Home, where that line is not in sight, and Save
             // on Your shot is the one way to save (audit 3.2.2: it made an "Any time" shot nobody expected).
             if (lines.isEmpty()) {
-                note("Nothing saved yet. Every tool ends on Your shot: press Save there.");
+                // 6.30 (review P1-7: an empty Saved was a sentence and a file key): a picture, one line, and the key that
+                // fills it
+                body.addView(new Ui.EmptyArt(c, p), new LinearLayout.LayoutParams(-1, Ui.dp(c, 132)));
+                TextView h = Ui.text(c, "No shots yet", 20, 700, p.text);
+                h.setGravity(Gravity.CENTER);
+                body.addView(h, new LinearLayout.LayoutParams(-1, -2));
+                TextView w = Ui.text(c, "Plan one, and Save it on Your shot: it waits here, with its reminder.", 14, 400, p.muted);
+                w.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
+                wl.topMargin = Ui.dp(c, 4);
+                body.addView(w, wl);
+                TextView plan = Ui.button(c, p, "Plan a shot", true);
+                plan.setOnClickListener(v -> host.planShot());
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+                pl.topMargin = Ui.dp(c, 16);
+                body.addView(plan, pl);
             }
             body.addView(fileRow(true), rowParams());
 
@@ -1832,9 +1852,32 @@ final class Trip extends FrameLayout {
         words.addView(name);
         words.addView(Ui.text(c, dateRange(t.start, t.days) + " · " + (shots == 1 ? "1 shot" : shots + " shots"), 13, 400, p.muted));
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.ImageView go = new android.widget.ImageView(c);
-        go.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_RIGHT, p.muted));
-        row.addView(go, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        // 6.30: the trip's shots fold under it; a key of its own at the row's end, parted from the row by a hairline
+        View rule = new View(c);
+        rule.setBackgroundColor(p.line);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), Ui.dp(c, 28));
+        rl.setMarginStart(Ui.dp(c, 8));
+        row.addView(rule, rl);
+        boolean open = tripOpen(t.id);
+        android.widget.ImageView fold = new android.widget.ImageView(c);
+        fold.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.text));
+        fold.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        int fp = Ui.dp(c, 14);
+        fold.setPadding(fp, fp, fp, fp);
+        fold.setRotation(open ? 180 : 0);
+        fold.setClickable(true);
+        Ui.pressable(fold);
+        Ui.asButton(fold);
+        fold.setContentDescription((open ? "Hide the shots of " : "Show the shots of ") + shownName(t.name));
+        fold.setOnClickListener(v -> {
+            setTripOpen(t.id, !open);
+            if (motion()) fold.animate().rotation(open ? 0 : 180).setDuration(200).setInterpolator(Ui.EASE_OUT)
+                    .withEndAction(this::render).start();
+            else render();
+        });
+        row.addView(fold, new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
+        row.setPadding(Ui.dp(c, 14), Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 4));
+        row.setMinimumHeight(Ui.dp(c, 64));
         row.setClickable(true);
         Ui.pressable(row);
         row.setContentDescription("Open the trip " + shownName(t.name) + ", " + dateRange(t.start, t.days) + ", " + shots + (shots == 1 ? " shot" : " shots"));
@@ -2049,7 +2092,7 @@ final class Trip extends FrameLayout {
         if (open) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             if (!lines.isEmpty()) lp.setMarginStart(Ui.dp(c, 8));
-            row.addView(Ui.iconKey(c, p, Ui.Icon.SAVED, "Open a file", "Shots from a file: pick one to open", false, host::openFile), lp);
+            row.addView(Ui.iconKey(c, p, Ui.Icon.FILE, "Open a file", "Shots from a file: pick one to open", false, host::openFile), lp);
         }
         return row;
     }
@@ -2070,6 +2113,17 @@ final class Trip extends FrameLayout {
     }
 
     /** The cities folded in Saved (3.34, owner: "make the cities collapsible"), kept as you go. */
+    /** 6.30: the trips whose shots are shown under their row in Shots (folded by default). */
+    private boolean tripOpen(String id) {
+        return prefs.getStringSet("trips_open", java.util.Collections.emptySet()).contains(id);
+    }
+
+    private void setTripOpen(String id, boolean open) {
+        java.util.Set<String> f = new java.util.HashSet<>(prefs.getStringSet("trips_open", java.util.Collections.emptySet()));
+        if (open) f.add(id); else f.remove(id);
+        prefs.edit().putStringSet("trips_open", f).apply();
+    }
+
     private boolean folded(String city) {
         return prefs.getStringSet("folded_cities", java.util.Collections.emptySet()).contains(city);
     }

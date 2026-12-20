@@ -75,6 +75,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private Ui.IconButton northKey;              // north up (3.20): its needle points to north as the map turns
     private Ui.IconButton layersKey;
     private Ui.IconButton editKey;             // 6.23: Edit buildings
+    private Ui.IconButton locateKey;
+    private Ui.IconButton stepBack;            // 6.30: the step bar's Back, hidden on Now (a tab)
     private Sheet sheet;
     private Tutorial tutorial;
     private Tour tour;                  // 6.11: the first-shot tour over the app
@@ -615,8 +617,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             root.setPadding(insetLeft, 0, insetRight, 0);
         applyShape();
         int below = (masthead() ? 0 : insetTop + s) + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105));
+        if (sheet != null) sheet.setTopLimit(masthead() && topBar.getHeight() > 0 ? topBar.getHeight() - Ui.dp(this, 1) : 0);
         FrameLayout.LayoutParams sk = (FrameLayout.LayoutParams) sideKeys.getLayoutParams();
         int keysTop = wide ? insetTop + s : below + s;    // landscape: the step bar is over the panel, not the map
+        if (editing && editCard != null) keysTop = editHeadH() + s;   // 6.30: under the edit screen's head
         if (sk.topMargin != keysTop) {
             sk.topMargin = keysTop;
             sideKeys.setLayoutParams(sk);
@@ -1266,6 +1270,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (first != null) drawing.add(first);
         if (map.zoom() < 15 && first == null) map.animateTo(map.center(), 16);
         paintEditCard();
+        enterEditScreen();
         map.redraw();
     }
 
@@ -1273,37 +1278,110 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         editing = false;
         drawing = null;
         editPick = null;
-        if (editCard != null) {
-            root.removeView(editCard);
-            editCard = null;
-        }
-        if (topBar != null) topBar.setVisibility(View.VISIBLE);
+        leaveEditScreen();
         if (editKey != null) editKey.setLit(false);
         map.redraw();
     }
 
-    /** The card over the step bar while editing: what to do, and its keys. */
+    /**
+     * 6.30 (owner: "when in map editing mode, make it a full screen mode, hide the rest to avoid confusion"): the step
+     * bar, the sheet, the tabs, the map look and the location keys and the line's pins step aside; the map takes the
+     * screen between a paper head (what to do) and a foot (its keys), as Home's masthead. 3D and North stay: they serve
+     * the buildings. Done or Back puts everything back as it was.
+     */
+    private final List<View> editHid = new ArrayList<>();
+
+    private void enterEditScreen() {
+        if (!editHid.isEmpty()) return;
+        View[] away = {topBar, sheet, layersKey, locateKey, editKey, tour};
+        for (View v : away) {
+            if (v != null && v.getVisibility() == View.VISIBLE) {
+                v.setVisibility(View.GONE);
+                editHid.add(v);
+            }
+        }
+        if (snack != null) snack.setVisibility(View.GONE);
+        updateTabs();
+        boolean moves = Reveal.motion(this);
+        if (moves) {
+            editCard.setTranslationY(-Ui.dp(this, 24));
+            editCard.setAlpha(0f);
+            editCard.animate().translationY(0).alpha(1f).setDuration(320).setInterpolator(Ui.EASE_OUT).start();
+            editFoot.setTranslationY(Ui.dp(this, 24));
+            editFoot.setAlpha(0f);
+            editFoot.animate().translationY(0).alpha(1f).setDuration(320).setInterpolator(Ui.EASE_OUT).start();
+        }
+        root.post(() -> {
+            squeezeMap();
+            applyInsets();
+        });
+    }
+
+    private void leaveEditScreen() {
+        View card = editCard, foot = editFoot;
+        editCard = null;
+        editFoot = null;
+        // they leave on the root's overlay (out of the screen's views at once), faster than they came
+        boolean moves = Reveal.motion(this) && card != null && foot != null && card.isAttachedToWindow();
+        if (card != null) root.removeView(card);
+        if (foot != null) root.removeView(foot);
+        if (moves) {
+            root.getOverlay().add(card);
+            root.getOverlay().add(foot);
+            card.animate().translationY(-Ui.dp(this, 16)).alpha(0f).setDuration(180).setInterpolator(Ui.EASE_IN)
+                    .withEndAction(() -> root.getOverlay().remove(card)).start();
+            foot.animate().translationY(Ui.dp(this, 16)).alpha(0f).setDuration(180).setInterpolator(Ui.EASE_IN)
+                    .withEndAction(() -> root.getOverlay().remove(foot)).start();
+        }
+        for (View v : editHid) if (v.getVisibility() == View.GONE) v.setVisibility(View.VISIBLE);
+        editHid.clear();
+        updateTabs();
+        root.post(() -> {
+            squeezeMap();
+            applyInsets();
+            refitMap();
+        });
+    }
+
+    /** The edit screen's head's height, for the keys under it (0 when not editing). */
+    private int editHeadH() {
+        return editCard == null ? 0 : editCard.getHeight() > 0 ? editCard.getHeight() : insetTop + Ui.dp(this, 96);
+    }
+
+    private int editFootH() {
+        return editFoot == null ? 0 : editFoot.getHeight() > 0 ? editFoot.getHeight() : insetBottom + Ui.dp(this, 76);
+    }
+
+    private LinearLayout editFoot;
+
+    /** The edit screen: the head (its name, what to do, a cross) and the foot (its keys). */
     private void paintEditCard() {
         if (editCard == null) {
             editCard = new LinearLayout(this);
             editCard.setOrientation(LinearLayout.VERTICAL);
             editCard.setClickable(true);                 // a touch on the card is not the map's
-            int pad = Ui.dp(this, 14);
-            editCard.setPadding(pad, Ui.dp(this, 12), pad, pad);
-            editCard.setBackground(Ui.shape(this, p.bg, p.line, p.keyRadius(), false));
-            editCard.setElevation(Ui.dp(this, 4));
-            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-            FrameLayout.LayoutParams bar = (FrameLayout.LayoutParams) topBar.getLayoutParams();
-            tp.setMargins(bar.leftMargin, bar.topMargin, bar.rightMargin, 0);
-            tp.width = topBar.getWidth() > 0 ? topBar.getWidth() : -1;
-            root.addView(editCard, tp);
-            topBar.setVisibility(View.INVISIBLE);
+            editCard.setBackground(editBand(true));
+            root.addView(editCard, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+            editFoot = new LinearLayout(this);
+            editFoot.setClickable(true);
+            editFoot.setBackground(editBand(false));
+            root.addView(editFoot, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            editCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (b - t != ob - ot) root.post(this::applyInsets);
+            });
+            editFoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (b - t != ob - ot) root.post(this::squeezeMap);
+            });
         }
-        if (editKey != null) editKey.setLit(true);
+        int pad = Ui.dp(this, 16);
+        editCard.setPadding(pad, insetTop + Ui.dp(this, 10), pad, Ui.dp(this, 14));
+        editFoot.setPadding(pad, Ui.dp(this, 12), pad, insetBottom + Ui.dp(this, 12));
         editCard.removeAllViews();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(this, drawing != null ? "Draw a building" : "Edit buildings", 17, 700, p.text);
+        TextView title = Ui.text(this, drawing != null ? "Draw a building" : "Edit buildings", 20, 700, p.text);
+        title.setSingleLine(true);
+        Ui.asHeading(title);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.IconButton close = new Ui.IconButton(this, p, Ui.Icon.CLOSE, drawing != null ? "Cancel drawing" : "Done editing").small();
         close.setOnClickListener(v -> {
@@ -1321,20 +1399,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else words = drawing.size() + (drawing.size() == 1 ? " corner" : " corners")
                 + (drawing.size() < 3 ? ": tap the next corner." : ". Tap more, or Finish.");
         TextView line = Ui.text(this, words, 14, 400, p.muted);
-        editCard.addView(line, top(4));
-        LinearLayout keys = new LinearLayout(this);
+        editCard.addView(line, top(2));
+        editFoot.removeAllViews();
+        LinearLayout keys = editFoot;
         if (drawing == null) {
+            TextView done = Ui.button(this, p, "Done", false);
+            done.setOnClickListener(v -> stopEditing());
+            keys.addView(done, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView draw = Ui.button(this, p, "Draw a building", true);
             draw.setOnClickListener(v -> {
                 drawing = new ArrayList<>();
                 paintEditCard();
             });
-            keys.addView(draw, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView done = Ui.button(this, p, "Done", false);
-            done.setOnClickListener(v -> stopEditing());
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
-            dl.setMarginStart(Ui.dp(this, 8));
-            keys.addView(done, dl);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1.4f);
+            dl.setMarginStart(Ui.dp(this, 10));
+            keys.addView(draw, dl);
         } else {
             TextView undo = Ui.button(this, p, "Undo corner", false);
             undo.setEnabled(!drawing.isEmpty());
@@ -1356,11 +1435,22 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 }
                 finishDrawing();
             });
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
-            fl.setMarginStart(Ui.dp(this, 8));
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1.4f);
+            fl.setMarginStart(Ui.dp(this, 10));
             keys.addView(finish, fl);
         }
-        editCard.addView(keys, top(10));
+    }
+
+    /** The head and the foot of the edit screen: the paper, with a rule on the side that meets the map. */
+    private android.graphics.drawable.Drawable editBand(boolean head) {
+        int rule = Math.max(1, Ui.dp(this, 1));
+        android.graphics.drawable.ColorDrawable paper = new android.graphics.drawable.ColorDrawable(p.bg);
+        android.graphics.drawable.ColorDrawable line = new android.graphics.drawable.ColorDrawable(p.line);
+        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{line, paper});
+        if (head) d.setLayerInset(1, 0, 0, 0, rule);
+        else d.setLayerInset(1, 0, rule, 0, 0);
+        return d;
     }
 
     /** A tap on the map while editing: a corner when drawing; else the building there. */
@@ -1764,6 +1854,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Ui.IconButton back = new Ui.IconButton(this, p, Ui.Icon.BACK, "Back").bare();
         back.setOnClickListener(v -> onBackPressed());
         stepRow.addView(back);
+        stepBack = back;
         stepText = Ui.text(this, "", 15, 700, p.text);
         stepText.setMaxLines(1);
         stepText.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1844,6 +1935,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Ui.IconButton locate = new Ui.IconButton(this, p, Ui.Icon.LOCATE, "Go to my location").onMap();
         locate.setOnClickListener(v -> askLocation());   // 3.23 (phase 3): the reason first, then Android asks
         sideKeys.addView(locate);
+        locateKey = locate;
         if (map.tilts()) {
             // 3.15 (owner: "tilt to see the map in 3D, as an option"): the key tilts the map and stands the buildings
             // up; again, it lies flat with north up. Two fingers do the same.
@@ -1891,7 +1983,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
         snack = new LinearLayout(this);
         snack.setGravity(Gravity.CENTER_VERTICAL);
-        snack.setBackground(Ui.shape(this, p.night ? 0xFFE8EEFC : 0xFF0F172A, 0, 14, false));
+        // 6.30 (review P1-3: the navy slab was the one colour not in the palette): the ink of the page (paper at night)
+        snack.setBackground(Ui.shape(this, snackFill(), 0, p.pocketLike() ? p.keyRadius() : 14, false));
         snack.setVisibility(View.GONE);
         snack.setClickable(true);
         FrameLayout.LayoutParams sn = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
@@ -1917,7 +2010,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         boolean top = home != null || trip != null || people != null || settings != null
                 || (flow.tool == Flow.NOW && home == null);
         boolean show = top && tutorial == null && welcome == null && frame == null && compose == null && search == null && mapLook == null
-                && planner == null;            // 4.2: the AI planner is a screen of its own, with Back
+                && planner == null            // 4.2: the AI planner is a screen of its own, with Back
+                && !editing;                  // 6.30: the edit screen is full screen
         int sel = settings != null ? TabBar.SETTINGS : people != null ? TabBar.PEOPLE : trip != null ? TabBar.SAVED
                 : home != null ? TabBar.PLAN : TabBar.NOW;
         tabs.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -2063,7 +2157,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** A bar above the sheet: what happened, and up to two keys. It goes by itself after a few seconds. */
     private void say(String message, String a1, Runnable r1, String a2, Runnable r2) {
-        int ink = p.night ? 0xFF0F172A : 0xFFF3F5FA, key = p.accentOnInverse();   // the bar is in the other theme
+        int ink = p.pocketLike() ? (p.night ? p.bg : 0xFFF4F3EF) : p.night ? 0xFF0F172A : 0xFFF3F5FA, key = p.accentOnInverse();   // the bar is in the other theme
+        boolean arriving = snack.getVisibility() != View.VISIBLE;
         snack.removeAllViews();
         // 6.10 (owner, a squeezed tip: "what is this"): a long message, or two actions, takes the bar's whole width and
         // its actions stand on a row under it, at its end (Android's own snackbar); a short one keeps its action beside it
@@ -2097,6 +2192,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             keys.addView(b);
         }
         snack.setVisibility(View.VISIBLE);
+        if (arriving && Reveal.motion(this)) {    // 6.30: it rises into place, 220 ms
+            snack.setAlpha(0f);
+            snack.setTranslationY(Ui.dp(this, 12));
+            snack.animate().alpha(1f).translationY(0).setDuration(220).setInterpolator(Ui.EASE_OUT).start();
+        } else {
+            snack.setAlpha(1f);
+            snack.setTranslationY(0);
+        }
         snack.bringToFront();
         for (View over : new View[]{trip, people, planner, settings, search, compose, frame, tutorial}) if (over != null) over.bringToFront();
         if (tabsShown) tabs.bringToFront();       // 5.10 (Ali): the pages came over the tabs, which were then hidden under them
@@ -2120,10 +2223,84 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (talk) snack.announceForAccessibility(message);
     }
 
+    /**
+     * 6.30 (owner: "enhance animations for each transition going back and forth"): a page comes in and goes out the way
+     * it is reached. A tab's page (Saved, People, Settings) rises 12 dp as it fades in (260 ms); the Trip planner comes in
+     * from the side (300 ms); search and the viewfinder rise from below (300 ms). Every page leaves faster than it came
+     * (180 ms), drawn on the root's overlay so it is out of the screen's views at once (touches and the tests see what is
+     * under it). Exponential ease-out in, ease-in out; nothing moves with animations off.
+     */
+    static final int PAGE_TAB = 0, PAGE_PUSH = 1, PAGE_UP = 2;
+
+    private void pageIn(View v, int how) {
+        if (v == null || !Reveal.motion(this)) return;
+        v.animate().cancel();
+        v.setAlpha(0f);
+        if (how == PAGE_PUSH) v.setTranslationX(Ui.dp(this, 40));
+        else v.setTranslationY(Ui.dp(this, how == PAGE_UP ? 36 : 12));
+        v.animate().alpha(1f).translationX(0).translationY(0).setDuration(how == PAGE_TAB ? 260 : 300)
+                .setInterpolator(Ui.EASE_OUT).start();
+    }
+
+    private void pageOut(View v, int how) {
+        if (v == null) return;
+        // Saved (its trip maps are released when it leaves the window) and the viewfinder (its sensors and camera) are
+        // not moved to the overlay, which would attach them again: they go at once, as before
+        if (!Reveal.motion(this) || v.getParent() != root || v.getWidth() == 0 || v instanceof Trip || v instanceof FrameScreen) {
+            root.removeView(v);
+            return;
+        }
+        v.animate().cancel();
+        root.removeView(v);
+        root.getOverlay().add(v);
+        android.view.ViewPropertyAnimator a = v.animate().alpha(0f).setDuration(180).setInterpolator(Ui.EASE_IN);
+        if (how == PAGE_PUSH) a.translationX(Ui.dp(this, 40));
+        else a.translationY(Ui.dp(this, how == PAGE_UP ? 24 : 8));
+        a.withEndAction(() -> root.getOverlay().remove(v)).start();
+    }
+
+    /**
+     * 6.30: a step changes with its sheet's words sliding the way the step goes, forward from the right, back from the
+     * left (220 ms); the map stays put, so only what changed moves.
+     */
+    private int lastStepPos = -1;
+    private int lastStepTool = -1;
+
+    private void slideSheet() {
+        int pos = flow.position(), tool = flow.tool;
+        boolean same = tool == lastStepTool;
+        int dir = !same || lastStepPos < 0 ? 0 : Integer.compare(pos, lastStepPos);
+        lastStepPos = pos;
+        lastStepTool = tool;
+        if (dir == 0 || sheet == null || !Reveal.motion(this) || frame != null) return;
+        float dx = Ui.dp(this, 28) * dir;
+        for (View v : new View[]{sheet.head, sheet.body}) {
+            v.animate().cancel();
+            v.setTranslationX(dx);
+            v.setAlpha(0f);
+            v.animate().translationX(0).alpha(1f).setDuration(220).setInterpolator(Ui.EASE_OUT).start();
+        }
+    }
+
+    /** 6.30: the bar's fill: the page's ink on Pocket map and Almanac (paper at night), the other theme elsewhere. */
+    private int snackFill() {
+        if (p.pocketLike()) return p.night ? p.text : 0xFF1C1B19;
+        return p.night ? 0xFFE8EEFC : 0xFF0F172A;
+    }
+
     private void placeSnack() {
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
+        if (editing && editFoot != null) {
+            // 6.30: the edit screen: just over its foot, across the screen
+            int bottom = editFootH() + Ui.dp(this, 12);
+            l.width = -1;
+            l.gravity = Gravity.BOTTOM;
+            l.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), bottom);
+            snack.setLayoutParams(l);
+            return;
+        }
         if (wide) {
             // 5.1: landscape: at the foot of the map, beside the panel (or of the page, beside the rail), never too wide
             boolean besidePanel = overMap && home == null && people == null && settings == null && planner == null
@@ -2459,6 +2636,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (map == null || sheet == null) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) map.view().getLayoutParams();
         if (l == null) return;
+        if (editing && editFoot != null) {
+            // 6.30: the edit screen: the map across the whole screen, down to its foot
+            int foot = editFootH();
+            if (l.leftMargin != 0 || l.bottomMargin != foot) {
+                l.leftMargin = 0;
+                l.bottomMargin = foot;
+                map.view().setLayoutParams(l);
+            }
+            if (credit != null) {
+                FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+                cr.setMarginStart(Ui.dp(this, 12));
+                cr.leftMargin = Ui.dp(this, 12);
+                cr.bottomMargin = foot + Ui.dp(this, 8);
+                credit.setLayoutParams(cr);
+            }
+            fitKeys(foot);
+            return;
+        }
         if (wide) {
             // 5.1: landscape: the map takes the screen right of the panel, its whole height
             int start = railW() + panelW();
@@ -2492,6 +2687,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
         }
         fitKeys(want);
+        // 6.30: the credit goes with the map: hidden while the sheet leaves it no room to be seen
+        if (credit != null && topBar != null) {
+            int seen = root.getHeight() - want - (topBar.getVisibility() == View.VISIBLE ? topBar.getBottom() : 0);
+            int show = root.getHeight() == 0 || seen >= Ui.dp(this, 96) ? View.VISIBLE : View.INVISIBLE;
+            if (credit.getVisibility() != show && !underPage.contains(credit)) credit.setVisibility(show);
+        }
         if (l.bottomMargin == want) return;
         l.bottomMargin = want;
         map.view().setLayoutParams(l);
@@ -3776,21 +3977,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         buildDay(cursorMs);
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton prev = new Ui.IconButton(this, p, Ui.Icon.CHEV_LEFT, "Previous day");
-        Ui.IconButton next = new Ui.IconButton(this, p, Ui.Icon.CHEV_RIGHT, "Next day");
-        prev.setOnClickListener(v -> moveDay(-1));
-        next.setOnClickListener(v -> moveDay(1));
-        TextView date = Ui.smallButton(this, p, Fmt.day(this, dayStart + 3600000L, tz));
-        date.setContentDescription("Pick a day");
-        date.setOnClickListener(v -> pickDate(cursorMs, ms -> {
-            cursorMs = ms + 12 * 3600000L;      // midday of the picked day
-            buildSheet();
-        }));
-        nav.addView(prev);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1f);
-        dl.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        nav.addView(date, dl);
-        nav.addView(next);
+        // 6.30: the day as one stepper, as Now's
+        nav.addView(Ui.dayStepper(this, p, Fmt.day(this, dayStart + 3600000L, tz), () -> moveDay(-1),
+                () -> pickDate(cursorMs, ms -> {
+                    cursorMs = ms + 12 * 3600000L;      // midday of the picked day
+                    buildSheet();
+                }), () -> moveDay(1)), new LinearLayout.LayoutParams(0, -2, 1f));
         body.addView(nav, top(4));
 
         sunRead = Ui.text(this, "", 14, 400, p.text);
@@ -4043,6 +4235,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         search = new SearchScreen(this, p, this, asYou, !asYou && flow.tool == Flow.LINE);
         search.setInsets(insetTop, insetBottom);
         root.addView(search, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(search, PAGE_UP);
         // 5.29 (phone audit of 5.26, 1): the mode's tip lay over the results, Amman Citadel under it; it goes
         if (snack != null) {
             snack.removeCallbacks(hideSnack);
@@ -4094,8 +4287,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override public void closeSearch() {
         if (search == null) return;
         search.hideKeyboard();
-        root.removeView(search);
+        View gone = search;
         search = null;
+        pageOut(gone, PAGE_UP);
     }
 
     @Override public void placePicked(Places.Place place, boolean asYou) {
@@ -4178,6 +4372,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         frame = new FrameScreen(this, this, l, ms, focal, portrait);
         frame.setInsets(insetTop, insetBottom);
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(frame, PAGE_UP);
         setupWindow();
         hideSnack.run();
         guideOnce(Tutorial.Kind.FRAME);   // 3.20: how the viewfinder works, the first time it opens
@@ -4188,8 +4383,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         cursorMs = frame.time();
         setShotFraming(frame.panDeg(), frame.framePitch());
         boolean onShot = flow.current() == Flow.SHOT;
-        root.removeView(frame);
+        View gone = frame;
         frame = null;
+        pageOut(gone, PAGE_UP);
         setupWindow();
         if ((you != null && subject != null && (tab == 1 || onShot)) || flow.current() == Flow.HERE) buildSheet();
         if (onShot) guideOnce(Tutorial.Kind.SHOT);   // the viewfinder came first (a time picked on When): Your shot's now   // Your shot's picture as left there; Now's time
@@ -4454,12 +4650,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         });
         settings.setInsets(insetTop, navBottom());
         root.addView(settings, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(settings, PAGE_TAB);
     }
 
     private void closeSettings() {
         if (settings == null) return;
-        root.removeView(settings);
+        View gone = settings;
         settings = null;
+        pageOut(gone, PAGE_TAB);
     }
 
     private void showTutorial() {
@@ -4687,15 +4885,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             home = new HomeScreen(this, p, this);
             home.setInsets(insetTop, insetBottom);
             root.addView(home, new FrameLayout.LayoutParams(-1, -1));
+            if (lastStepTool >= 0) pageIn(home, PAGE_TAB);   // 6.30: back from a tool (the first showing has its own entrance)
         }
         home.refresh(flow.moon, continueText());
         hideSnack.run();
+        lastStepPos = -1;                          // the next tool started slides nothing in: Home fades off it
+        lastStepTool = Flow.HOME;
     }
 
     private void hideHome() {
         if (home == null) return;
-        root.removeView(home);
+        View gone = home;
         home = null;
+        pageOut(gone, PAGE_TAB);                   // 6.30: Home fades off the tool's first step
     }
 
     /** What the Continue card says, or null when there is nothing to go back to. */
@@ -4803,6 +5005,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         people = new PeopleScreen(this, p, this);
         people.setInsets(insetTop, insetBottom);
         root.addView(people, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(people, PAGE_TAB);
     }
 
     // ---- the AI planner (4.2) ----
@@ -4812,6 +5015,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * 4.27: a landmark the planner kept in a trip with no spot: Find the spot on it (How you want it first), the trip's
      * entry remembered as where the shot comes from, so Save puts the shot in its place, on its day in the plan.
      */
+    @Override public void planShot() {
+        closeTrip();
+        startTool(Flow.ONE);
+        updateTabs();
+    }
+
     @Override public void planTodo(Trip.Line l) {
         if (trip != null) closeTrip();
         subject = new GeoPoint(l.subLat, l.subLon);
@@ -4857,13 +5066,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         planner = new PlannerScreen(this, p, this);
         planner.setInsets(insetTop, insetBottom);
         root.addView(planner, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(planner, PAGE_PUSH);
         guideOnce(Tutorial.Kind.TRIP);   // 6.8: its guide, the first time (a card over it: the bar is under the page)
     }
 
     @Override public void closePlanner() {
         if (planner == null) return;
-        root.removeView(planner);
+        View gone = planner;
         planner = null;
+        pageOut(gone, PAGE_PUSH);
         String shotId = prefs.getString("plan_from_shot", null);
         if (shotId != null) {
             prefs.edit().remove("plan_from_shot").remove("plan_replace").apply();
@@ -4959,10 +5170,34 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         updateTabs();
     }
 
+    /** 6.30: People's "Make an account" / "Sign in": Settings, with its account form open. */
+    @Override public void makeAccount(boolean signIn) {
+        onTab(TabBar.SETTINGS);
+        if (settings != null) settings.askAccount(signIn);
+    }
+
+    /** 6.30: the dot on the People tab (something new in its activity). */
+    @Override public void peopleDot(boolean on) {
+        if (tabs != null) tabs.setDot(TabBar.PEOPLE, on);
+    }
+
+    /** 6.30: asks the server whether something new happened to you (likes, follows, asks, comments): the People tab's dot. */
+    private void checkActivity() {
+        if (!Social.signedIn(this)) {
+            peopleDot(false);
+            return;
+        }
+        Social.activity(this, (error, json, cached) -> {
+            if (error == null && !cached && json instanceof org.json.JSONObject)
+                peopleDot(((org.json.JSONObject) json).optInt("unread") > 0);
+        });
+    }
+
     @Override public void closePeople() {
         if (people == null) return;
-        root.removeView(people);
+        View gone = people;
         people = null;
+        pageOut(gone, PAGE_TAB);
     }
 
     @Override public void showHelp() { showTutorial(); }
@@ -5041,6 +5276,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else removeCompose();
         updateStepBar();
         refresh();
+        slideSheet();
         if (flow.current() == Flow.SHOT) root.post(() -> { if (frame == null && flow.current() == Flow.SHOT) guideOnce(Tutorial.Kind.SHOT); });
     }
 
@@ -5050,20 +5286,34 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String bar = fromSaved && flow.current() == Flow.SHOT ? "Your shot" : flow.bar();
         int dot = bar.indexOf(" · ");
         if (mastOn) {      // 6.28: the masthead names the step as Home names the app, the count small before it
+            // 6.30 (owner: "2 of 2 Where you…" was cut): the count on its own small line over the name, and the name
+            // made smaller until it fits on one line (never under 16 sp); the Sun / Moon key keeps its icon only
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
             if (dot > 0) {
-                sb.append(bar.substring(0, dot)).append("  ");
-                sb.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, dot, 0);
-                sb.setSpan(new android.text.style.ForegroundColorSpan(p.muted), 0, dot, 0);
-                sb.setSpan(new Ui.FontSpan(Ui.font(this, 500)), 0, dot, 0);
+                sb.append(bar.substring(0, dot)).append("\n");
+                sb.setSpan(new android.text.style.AbsoluteSizeSpan(12, true), 0, dot + 1, 0);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(p.muted), 0, dot + 1, 0);
+                sb.setSpan(new Ui.FontSpan(Ui.font(this, 500)), 0, dot + 1, 0);
             }
-            sb.append(dot > 0 ? bar.substring(dot + 3) : bar);
+            String name = dot > 0 ? bar.substring(dot + 3) : bar;
+            sb.append(name);
+            stepText.setMaxLines(dot > 0 ? 2 : 1);
+            stepText.setLineSpacing(0, 0.92f);
             stepText.setText(sb);
             stepText.setTextSize(20);
+            fitStepName(name);
         } else {
+            stepText.setMaxLines(1);
+            stepText.setLineSpacing(0, 1f);
             stepText.setText(bar);
             stepText.setTextSize(15);
         }
+        bodyText.setVisibility(mastOn ? View.GONE : View.VISIBLE);
+        // 6.30 (review P1-2: Now is a tab, and the other tabs have no Back): Now's bar names it alone; the phone's Back
+        // and the tabs go Home as before
+        boolean tab = flow.tool == Flow.NOW;
+        stepBack.setVisibility(tab ? View.GONE : View.VISIBLE);
+        stepText.setPaddingRelative(tab ? Ui.dp(this, 16) : 0, 0, 0, 0);
         if (topBar != null) topBar.invalidate();
         stepText.setContentDescription("Step " + bar);
         boolean both = flow.tool == Flow.NOW && nowBoth;
@@ -5074,6 +5324,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         int st = flow.current();
         searchRow.setVisibility(st == Flow.YOU || st == Flow.SUBJECT ? View.VISIBLE : View.GONE);
         ((View) searchRow.getParent()).requestLayout();
+    }
+
+    /** 6.30: the masthead's step name made smaller (to 16 sp) until it fits the room it has. */
+    private void fitStepName(String name) {
+        stepText.post(() -> {
+            if (!mastOn) return;
+            int room = stepText.getWidth() - stepText.getPaddingLeft() - stepText.getPaddingRight();
+            if (room <= 0) return;
+            android.text.TextPaint tp = new android.text.TextPaint(stepText.getPaint());
+            float sp = 20;
+            float dens = getResources().getDisplayMetrics().scaledDensity;
+            while (sp > 16) {
+                tp.setTextSize(sp * dens);
+                if (tp.measureText(name) <= room) break;
+                sp -= 1;
+            }
+            if (Math.abs(stepText.getTextSize() - sp * dens) > 0.5f) stepText.setTextSize(sp);
+        });
     }
 
     private void nextStep() {
@@ -6625,6 +6893,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             frame = new FrameScreen(this, this, l, t, focal, portrait);
             frame.setInsets(insetTop, insetBottom);
             root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+            pageIn(frame, PAGE_UP);
             setupWindow();
             hideSnack.run();
             guideOnce(Tutorial.Kind.FRAME);
@@ -6648,6 +6917,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         frame = new FrameScreen(this, this, l, t, focal, portrait);
         frame.setInsets(insetTop, insetBottom);
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(frame, PAGE_UP);
         setupWindow();
         hideSnack.run();
         guideOnce(Tutorial.Kind.FRAME);
@@ -8213,25 +8483,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout sb = sheet.body;
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton prev = new Ui.IconButton(this, p, Ui.Icon.CHEV_LEFT, "Previous day");
-        Ui.IconButton next = new Ui.IconButton(this, p, Ui.Icon.CHEV_RIGHT, "Next day");
-        prev.setOnClickListener(v -> moveDay(-1));
-        next.setOnClickListener(v -> moveDay(1));
-        TextView date = Ui.smallButton(this, p, Fmt.day(this, dayStart + 3600000L, tz));
-        date.setContentDescription("Pick a day");
-        date.setOnClickListener(v -> pickDate(cursorMs, ms -> {
-            cursorMs = ms + 12 * 3600000L;
-            buildSheet();
-        }));
-        nav.addView(prev);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1f);
-        dl.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        nav.addView(date, dl);
-        nav.addView(next);
-        TextView back = Ui.smallButton(this, p, "Now");
-        back.setContentDescription("Back to the time now");
-        back.setAlpha(isNow ? 0.5f : 1f);
-        back.setOnClickListener(v -> {
+        // 6.30 (owner, the Now key circled): the day is one stepper (‹ day ›), Now a key of the same shape beside it
+        LinearLayout stepper = Ui.dayStepper(this, p, Fmt.day(this, dayStart + 3600000L, tz), () -> moveDay(-1),
+                () -> pickDate(cursorMs, ms -> {
+                    cursorMs = ms + 12 * 3600000L;
+                    buildSheet();
+                }), () -> moveDay(1));
+        nav.addView(stepper, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout back = Ui.nowKey(this, p, isNow, () -> {
             cursorMs = System.currentTimeMillis();
             buildSheet();
         });
@@ -8382,6 +8641,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         frame = new FrameScreen(this, this, l, cursorMs, focal, portrait);
         frame.setInsets(insetTop, insetBottom);
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(frame, PAGE_UP);
         setupWindow();
         hideSnack.run();
         guideOnce(Tutorial.Kind.FRAME);
@@ -8394,6 +8654,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         trip = new Trip(this, p, this);
         trip.setInsets(insetTop, insetBottom);
         root.addView(trip, new FrameLayout.LayoutParams(-1, -1));
+        pageIn(trip, PAGE_TAB);
         if (online()) trip.nameUnnamed();
     }
 
@@ -8405,8 +8666,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     @Override public void closeTrip() {
         if (trip == null) return;
-        root.removeView(trip);
+        View gone = trip;
         trip = null;
+        pageOut(gone, PAGE_TAB);
         refresh(); // reminders or the line's name may have changed
     }
 
@@ -8640,6 +8902,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         map.onResume();
         Social.sync(this, this::savedCameIn);     // what waited for a network goes up now (server 0.1)
         watchNetwork();
+        checkActivity();
     }
 
     /** Shots or trips came from the account (5.18): Saved, if it is open, shows them (and saves nothing stale over them). */
@@ -8904,6 +9167,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.current() == Flow.HERE) {          // Now (3.24): where you are and the day round it, nothing else
                 if (here == null) return;
                 drawMine(c, pr, k);
+                if (editing) return;
                 Point a = pr.toPixels(here);
                 if (a == null) return;
                 drawDay(c, a, k, drag == 3 ? dragMs : cursorMs);
@@ -8924,6 +9188,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
 
             drawMine(c, pr, k);
+            if (editing) return;                        // 6.30: the edit screen shows the buildings, nothing else
             if (flow.tool == Flow.STAND && you != null) {   // 6.2 (owner): your spot with the sun's and moon's arcs round it
                 Point a = pr.toPixels(you);
                 if (a == null) return;
@@ -9453,6 +9718,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (map != null && !wide && sheet != null && sheet.getVisibility() == View.VISIBLE) {
                 float foot = Math.min(map.view().getHeight() - Ui.dp(MainActivity.this, 22), sheet.getY() - map.view().getY()) - 2 * k;
                 float head = topBar != null && topBar.getVisibility() == View.VISIBLE ? topBar.getBottom() - map.view().getTop() + 2 * k : 0;
+                if (foot - head < h + 16 * k) return;   // 6.30: no map to be seen: no label over the masthead's edge
                 if (foot > 0 && y > foot) y = Math.max(head + h, foot);
             }
             // 6.29 (the 6.27 review): on a short map a label at its foot lay over the credit; it goes beside it, else above

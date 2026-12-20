@@ -830,6 +830,42 @@ final class Social {
 
     static void cityGuides(Context c, String slug, Answer cb) { get(c, "/api/cities/" + enc(slug) + "/guides", cb); }
 
+    /** 6.30 (server 0.8): the newest public guides; no account needed. */
+    static void explore(Context c, Answer cb) { get(c, "/api/explore", cb, true); }
+
+    /** One guide, as a list gives it (an activity's guide opened). */
+    static void guide(Context c, String id, Answer cb) { get(c, "/api/guides/" + enc(id), cb, true); }
+
+    /** A guide's comments, oldest first; anyone who may see the guide. */
+    static void comments(Context c, String guide, Answer cb) { get(c, "/api/guides/" + enc(guide) + "/comments", cb, true); }
+
+    /** Writes a comment; answers with the guide's comments. */
+    static void comment(Context c, String guide, String text, Answer cb) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("text", text);
+        } catch (JSONException ignored) {
+        }
+        act(c, "POST", "/api/guides/" + enc(guide) + "/comments", b, cb);
+    }
+
+    static void deleteComment(Context c, String id, Answer cb) { act(c, "DELETE", "/api/comments/" + enc(id), null, cb); }
+
+    /** What happened to me: {unread, items}. */
+    static void activity(Context c, Answer cb) { get(c, "/api/me/activity", cb); }
+
+    static void activitySeen(Context c) { act(c, "POST", "/api/me/activity/seen", null, (e, j, ca) -> { }); }
+
+    /** Reports a guide (the server hides it after a few reports). */
+    static void report(Context c, String guide, String reason, Answer cb) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("reason", reason);
+        } catch (JSONException ignored) {
+        }
+        act(c, "POST", "/api/guides/" + enc(guide) + "/report", b, cb);
+    }
+
     static void search(Context c, String q, Answer cb) { get(c, "/api/people?q=" + urlEncode(q.trim()), cb); }
 
     static void saveProfile(Context c, String handle, String name, String bio, Answer cb) {
@@ -899,9 +935,12 @@ final class Social {
     }
 
     /** A read: answers from the server and keeps it; with no network, the last good answer and "Needs a network". */
-    private static void get(Context c, String path, Answer cb) {
+    private static void get(Context c, String path, Answer cb) { get(c, path, cb, false); }
+
+    /** {@code open}: the server answers anyone, so a phone with no account asks too (without a token). */
+    private static void get(Context c, String path, Answer cb, boolean open) {
         Context app = c.getApplicationContext();
-        if (!signedIn(app)) {
+        if (!open && !signedIn(app)) {
             toMain(() -> cb.answer("Make an account in Settings, Sharing online.", cached(app, path), cached(app, path) != null));
             return;
         }

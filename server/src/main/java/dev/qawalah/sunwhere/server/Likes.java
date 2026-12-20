@@ -48,6 +48,10 @@ final class Likes {
         if (photo > 0 && !app.hasPhoto(g.id, photo)) throw ApiError.notFound();
         if (!app.limits.allow("like:" + me.id, 300, App.DAY)) throw ApiError.tooMany();
         store.like(me.id, g.id, photo, on);
+        if (photo == 0) {                                   // 0.8: the owner is told (a photo's like is not)
+            if (on) store.activity(g.owner, me.id, "like", g.id);
+            else store.unsay(g.owner, me.id, "like", g.id);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("likes", store.likeCounts(g.id)[photo]);
         out.put("liked", on);

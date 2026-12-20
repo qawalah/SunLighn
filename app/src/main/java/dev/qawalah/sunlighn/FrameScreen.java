@@ -373,26 +373,28 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
         panel.setBackgroundColor(CASE);
         int s12 = Ui.dp(c, 12);
-        // The time on screen, and Now.
-        LinearLayout nowRow = new LinearLayout(c);
-        nowRow.setGravity(Gravity.CENTER_VERTICAL);
+        // 6.30 (owner, the row "‹ Last lined up · Not lined up these days · Next › lined up · Now" circled: crowded, Next cut):
+        // how far from lined up on a line of its own, then the two jumps side by side, each half the width and one line;
+        // Now went to the day row, beside the days it jumps between
         nowLine = Ui.text(c, "", 13, 500, TEXT);
         nowLine.setFontFeatureSettings("tnum");
         steady(nowLine);
         nowLine.setGravity(Gravity.CENTER);
-        nowRow.addView(lineKey(c, false));          // 6.22: the last lined-up moment
-        nowRow.addView(nowLine, new LinearLayout.LayoutParams(0, -2, 1f));
-        nowRow.addView(lineKey(c, true));           // 6.22: the next lined-up moment
-        TextView now = Ui.text(c, "Now", 13, 600, SOFT);
-        now.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8));
-        now.setContentDescription("Now: show the sky as it is now");
-        now.setOnClickListener(v -> jump(System.currentTimeMillis()));
-        nowRow.addView(now);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-        wl.leftMargin = Ui.dp(c, 16);
-        wl.rightMargin = Ui.dp(c, 12);
-        wl.topMargin = Ui.dp(c, 4);
-        panel.addView(nowRow, wl);
+        wl.leftMargin = wl.rightMargin = s12;
+        wl.topMargin = Ui.dp(c, 6);
+        panel.addView(nowLine, wl);
+        LinearLayout nowRow = new LinearLayout(c);
+        nowRow.setGravity(Gravity.CENTER_VERTICAL);
+        View last = lineKey(c, false, true), next = lineKey(c, true, true);
+        nowRow.addView(last);
+        nowRow.addView(next);
+        LinearLayout.LayoutParams jl = new LinearLayout.LayoutParams(-1, -2);
+        jl.leftMargin = jl.rightMargin = s12;
+        jl.topMargin = Ui.dp(c, 4);
+        jl.bottomMargin = Ui.dp(c, 4);
+        panel.addView(nowRow, jl);
+        if (line.free) nowRow.setVisibility(GONE);
         // 3.14.1 (owner saw no buildings and no reason): what the buildings are doing, in one quiet line
         houseRead = Ui.text(c, "", 12, 400, MUTED);
         houseRead.setVisibility(GONE);
@@ -482,8 +484,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
         sl.leftMargin = Ui.dp(c, 12);
         head.addView(status, sl);
-        head.addView(lineKey(c, false));             // 6.22: the last and the next lined-up moment
-        head.addView(lineKey(c, true));
+        head.addView(lineKey(c, false, false));      // 6.22: the last and the next lined-up moment
+        head.addView(lineKey(c, true, false));
         words.addView(head);
         words.addView(dayLine);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
@@ -1007,31 +1009,45 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      * buttons for next alignment time need to be clearer for their purpose"): a bordered key that says it, "‹ Last" or
      * "Next ›" over "lined up", not a bare chevron.
      */
-    private View lineKey(Context c, boolean forward) {
+    private View lineKey(Context c, boolean forward, boolean across) {
         LinearLayout k = new LinearLayout(c);
-        k.setOrientation(LinearLayout.VERTICAL);
+        k.setOrientation(across ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         k.setGravity(Gravity.CENTER);
-        k.setMinimumHeight(Ui.dp(c, 44));
+        k.setMinimumHeight(Ui.dp(c, across ? 44 : 44));
         k.setPadding(Ui.dp(c, 10), Ui.dp(c, 3), Ui.dp(c, 10), Ui.dp(c, 3));
-        android.graphics.drawable.GradientDrawable g = Ui.shape(c, 0x1FFFFFFF, 0, 10, false);
-        g.setStroke(Math.max(1, Ui.dp(c, 1)), 0x59FFFFFF);
-        k.setBackground(g);
-        TextView top = Ui.text(c, forward ? "Next \u203a" : "\u2039 Last", 13, 700, TEXT);
-        TextView under = Ui.text(c, "lined up", 10.5f, 500, SOFT);
-        top.setGravity(Gravity.CENTER);
-        under.setGravity(Gravity.CENTER);
-        k.addView(top);
-        k.addView(under);
+        k.setBackground(jumpShape(c));
+        if (across) {
+            // 6.30: one line, "‹ Last lined up" / "Next lined up ›", the arrow at the side it goes
+            TextView t = Ui.text(c, forward ? "Next lined up  \u203a" : "\u2039  Last lined up", 13.5f, 600, TEXT);
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            k.addView(t);
+        } else {
+            TextView top = Ui.text(c, forward ? "Next \u203a" : "\u2039 Last", 13, 700, TEXT);
+            TextView under = Ui.text(c, "lined up", 10.5f, 500, SOFT);
+            top.setGravity(Gravity.CENTER);
+            under.setGravity(Gravity.CENTER);
+            k.addView(top);
+            k.addView(under);
+        }
         k.setClickable(true);
         k.setFocusable(true);
+        Ui.asButton(k);
         k.setContentDescription(forward ? "Go to the next lined-up moment" : "Go to the last lined-up moment");
         k.setOnClickListener(v -> seekLined(forward));
-        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
-        kl.setMarginStart(Ui.dp(c, forward ? 8 : 0));
-        kl.setMarginEnd(Ui.dp(c, forward ? 0 : 8));
+        LinearLayout.LayoutParams kl = across ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-2, -2);
+        kl.setMarginStart(Ui.dp(c, forward ? (across ? 4 : 8) : 0));
+        kl.setMarginEnd(Ui.dp(c, forward ? 0 : (across ? 4 : 8)));
         k.setLayoutParams(kl);
         if (line.free) k.setVisibility(GONE);
         return k;
+    }
+
+    /** 6.30: the keys that jump in time (Last, Next, Now) share one look: a faint fill in a hairline. */
+    private static android.graphics.drawable.Drawable jumpShape(Context c) {
+        android.graphics.drawable.GradientDrawable g = Ui.shape(c, 0x1FFFFFFF, 0, 10, false);
+        g.setStroke(Math.max(1, Ui.dp(c, 1)), 0x59FFFFFF);
+        return g;
     }
 
     /** 6.24: one line, cut with "…" when long, so a line's height never changes while the time runs. */
@@ -1773,6 +1789,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         dayText = Ui.text(c, Fmt.day(c, cursorMs, line.tz), 15, 600, TEXT);
         dayText.setGravity(Gravity.CENTER);
+        steady(dayText);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            dayText.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         dayText.setContentDescription("Pick a day of the year");
         dayText.setOnClickListener(v -> { play(0); pickDay(); });
         row.addView(dayText, new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f));
@@ -1783,6 +1802,20 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         playDays = playKey(c, row, Ui.Icon.PLAY_DAYS, "Fast forward");
         playDays.setOnClickListener(v -> play(playing == 2 ? 0 : 2));
+        // 6.30: Now jumps in time as the days do: at the row's end, in the jump keys' look
+        TextView now = Ui.text(c, "Now", 13, 600, TEXT);
+        now.setGravity(Gravity.CENTER);
+        now.setMinHeight(Ui.dp(c, 36));
+        now.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 12), 0);
+        now.setBackground(jumpShape(c));
+        now.setClickable(true);
+        Ui.asButton(now);
+        now.setContentDescription("Now: show the sky as it is now");
+        now.setOnClickListener(v -> { play(0); jump(System.currentTimeMillis()); });
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
+        nl.setMarginStart(Ui.dp(c, 2));
+        nl.setMarginEnd(Ui.dp(c, 6));
+        row.addView(now, nl);
         return row;
     }
 

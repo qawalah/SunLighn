@@ -88,7 +88,7 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 | `GET /api/me/cameras`, `PUT /api/me/cameras [..]` | my cameras for the AI planner (0.3): a JSON list of at most 12, 8 KB, private to the account |
 | `PUT /api/me/avatar` (JPEG, 1 MB), `DELETE /api/me/avatar`, `GET /u/{handle}/avatar.jpg` | your picture (0.6): public; `avatar` (when it was set, 0 for none) rides on `/api/me`, a person, the network's rows and a guide's `authorAvatar` |
 | `GET /api/me/saved`, `PUT /api/me/saved {lines, trips, gone}` | my saved shots and trips (0.5): one document the phones merge (each item's `u` is when it changed, `gone` the ids removed and when), at most 5000 shots, 500 trips, 3 MB, private to the account |
-| `GET /api/people?q=` | search by handle prefix (20) |
+| `GET /api/people?q=` | search by handle prefix or any part of the name (0.8), handle matches first (20) |
 | `GET /api/people/{handle}` | profile, stats and my relation (404 when blocked either way) |
 | `POST` / `DELETE /api/people/{handle}/follow` | follow (instant; public guides) |
 | `POST` / `DELETE /api/people/{handle}/friend` | ask or accept; cancel, decline or unfriend |
@@ -106,3 +106,14 @@ guide's photos are served to its friends when the app sends its token.
 
 0.7 (app 5.26): a shot in `shots` may carry `"about"` (up to 400 characters: the AI planner's words for the picture),
 kept and given back with the guide.
+
+0.8 (app 6.30): comments, activity and Explore.
+
+| | |
+|---|---|
+| `GET /api/guides/{id}/comments`, `POST {text}` (1 to 500, 100 a day) | a guide's comments, oldest first, each `{id, handle, name, avatar, text, created, mine, canDelete}`; anyone who may see the guide reads them, people blocked either way are left out; the POST gives the list back |
+| `DELETE /api/comments/{cid}` | its writer, or the guide's owner |
+| `GET /api/me/activity`, `POST /api/me/activity/seen` | `{unread, items}`: likes, follows, friend asks and acceptances, comments on my guides (newest 60); a like or follow undone is taken back, and one given again replaces the old |
+| `GET /api/explore` | the newest public guides (30), no account needed |
+
+A guide's description carries `comments` (how many).

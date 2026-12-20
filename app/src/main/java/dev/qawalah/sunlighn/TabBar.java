@@ -96,6 +96,17 @@ final class TabBar extends LinearLayout {
 
     int selected() { return selected; }
 
+    private final boolean[] dots = new boolean[5];
+
+    /** 6.30: a dot on a tab's icon: something new there (People: someone liked, followed, asked or commented). */
+    void setDot(int tab, boolean on) {
+        if (dots[tab] == on) return;
+        dots[tab] = on;
+        build();
+    }
+
+    boolean dot(int tab) { return dots[tab]; }
+
     private void build() {
         Context c = getContext();
         setBackgroundColor(p.bg);
@@ -123,13 +134,21 @@ final class TabBar extends LinearLayout {
         k.addView(line, ll);
         ImageView ic = new ImageView(c);
         ic.setImageDrawable(Ui.icon(c, ICONS[i], on ? p.mark() : p.muted));
-        k.addView(ic, new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+        if (dots[i]) {
+            android.widget.FrameLayout box = new android.widget.FrameLayout(c);
+            box.addView(ic, new android.widget.FrameLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+            View dot = new View(c);
+            dot.setBackground(Ui.shape(c, p.accent, p.bg, 99, false));
+            android.widget.FrameLayout.LayoutParams dl = new android.widget.FrameLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10), Gravity.TOP | Gravity.END);
+            box.addView(dot, dl);
+            k.addView(box, new LayoutParams(Ui.dp(c, 30), Ui.dp(c, 24)));
+        } else k.addView(ic, new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
         TextView t = Ui.text(c, NAMES[i], 12, on ? 700 : 500, on ? p.text : p.muted);
         t.setSingleLine(true);
         LayoutParams tl = new LayoutParams(-2, -2);
         tl.topMargin = Ui.dp(c, 3);
         k.addView(t, tl);
-        k.setContentDescription(SAYS[i]);
+        k.setContentDescription(SAYS[i] + (dots[i] ? ", something new" : ""));
         k.setSelected(on);
         k.setClickable(true);
         Ui.pressable(k);

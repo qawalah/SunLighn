@@ -71,6 +71,14 @@ final class Store {
             s.execute("CREATE TABLE IF NOT EXISTS report(guide_id TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
                     + " account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL,"
                     + " PRIMARY KEY(guide_id, account_id))");
+            // 0.8: comments on a guide, and what happened to you (likes, follows, friends, comments)
+            s.execute("CREATE TABLE IF NOT EXISTS comment(id TEXT PRIMARY KEY, guide TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
+                    + " account TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, text TEXT NOT NULL, created INTEGER NOT NULL)");
+            s.execute("CREATE INDEX IF NOT EXISTS comment_guide ON comment(guide, created)");
+            s.execute("CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + " recipient TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, actor TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,"
+                    + " kind TEXT NOT NULL, guide TEXT REFERENCES guide(id) ON DELETE CASCADE, created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0)");
+            s.execute("CREATE INDEX IF NOT EXISTS activity_recipient ON activity(recipient, id DESC)");
         }
     }
 
@@ -701,6 +709,82 @@ final class Store {
         try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT MIN(city), COUNT(*) FROM guide WHERE level='public' AND hidden=0"
                 + " GROUP BY city_slug ORDER BY COUNT(*) DESC, MIN(city) LIMIT " + limit); ResultSet r = p.executeQuery()) {
             while (r.next()) out.add(new String[]{r.getString(1), String.valueOf(r.getInt(2))});
+        } catch (SQLException e) {
+            throw wrap(e);
+        }
+        return out;
+    }
+
+    // ---- comments and activity (0.8)
+
+    /** Adds a comment; returns its id. */
+    String addComment(String guide, String account, String text) {
+        String id = Text.id();
+        update("INSERT INTO comment(id,guide,account,text,created) VALUES(?,?,?,?,?)", id, guide, account, text, now());
+        return id;
+    }
+
+    /** The comments of a guide, oldest first, leaving out people blocked either way with the viewer and banned accounts. */
+    List<java.util.Map<String, Object>> comments(String guide, String viewer, int limit) {
+        String v = viewer == null ? "" : viewer;
+        return rows("SELECT c.id AS id, a.handle AS handle, a.name AS name, a.avatar AS avatar, c.text AS text, c.created AS created,"
+                + " CASE WHEN c.account=? THEN 1 ELSE 0 END AS mine FROM comment c JOIN account a ON a.id=c.account"
+                + " WHERE c.guide=? AND a.banned=0 AND c.account NOT IN (SELECT blocked FROM block WHERE blocker=?)"
+                + " AND c.account NOT IN (SELECT blocker FROM block WHERE blocked=?) ORDER BY c.created, c.id LIMIT " + limit, v, guide, v, v);
+    }
+
+    /** {guide, author} of a comment, or null. */
+    String[] comment(String id) {
+        List<java.util.Map<String, Object>> r = rows("SELECT guide, account FROM comment WHERE id=?", id);
+        return r.isEmpty() ? null : new String[]{(String) r.get(0).get("guide"), (String) r.get(0).get("account")};
+    }
+
+    void deleteComment(String id) { update("DELETE FROM comment WHERE id=?", id); }
+
+    int commentCount(String guide) { return count("SELECT COUNT(*) FROM comment WHERE guide=?", guide); }
+
+    /** Says something happened to {@code recipient}. A like or a follow said again replaces the old one (no stacks of the same). */
+    void activity(String recipient, String actor, String kind, String guide) {
+        if (recipient == null || recipient.equals(actor)) return;
+        if (!"comment".equals(kind)) unsay(recipient, actor, kind, guide);
+        update("INSERT INTO activity(recipient,actor,kind,guide,created) VALUES(?,?,?,?,?)", recipient, actor, kind, guide, now());
+    }
+
+    /** Takes back a like or a follow that was undone. */
+    void unsay(String recipient, String actor, String kind, String guide) {
+        if (guide == null) update("DELETE FROM activity WHERE recipient=? AND actor=? AND kind=? AND guide IS NULL", recipient, actor, kind);
+        else update("DELETE FROM activity WHERE recipient=? AND actor=? AND kind=? AND guide=?", recipient, actor, kind, guide);
+    }
+
+    /** What happened to a person, newest first, with who did it and the guide's title. */
+    List<java.util.Map<String, Object>> activityOf(String recipient, int limit) {
+        return rows("SELECT x.id AS id, x.kind AS kind, x.created AS created, x.seen AS seen, a.handle AS handle, a.name AS name,"
+                + " a.avatar AS avatar, x.guide AS guide, g.title AS title FROM activity x JOIN account a ON a.id=x.actor"
+                + " LEFT JOIN guide g ON g.id=x.guide WHERE x.recipient=? AND a.banned=0"
+                + " AND x.actor NOT IN (SELECT blocked FROM block WHERE blocker=?) AND x.actor NOT IN (SELECT blocker FROM block WHERE blocked=?)"
+                + " ORDER BY x.id DESC LIMIT " + limit, recipient, recipient, recipient);
+    }
+
+    int unread(String recipient) {
+        return count("SELECT COUNT(*) FROM activity x JOIN account a ON a.id=x.actor WHERE x.recipient=? AND x.seen=0 AND a.banned=0"
+                + " AND x.actor NOT IN (SELECT blocked FROM block WHERE blocker=?)", recipient, recipient);
+    }
+
+    void markSeen(String recipient) { update("UPDATE activity SET seen=1 WHERE recipient=? AND seen=0", recipient); }
+
+    /** Rows as column label to value. */
+    private List<java.util.Map<String, Object>> rows(String sql, Object... args) {
+        List<java.util.Map<String, Object>> out = new ArrayList<>();
+        try (Connection c = open(); PreparedStatement p = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
+            try (ResultSet r = p.executeQuery()) {
+                java.sql.ResultSetMetaData md = r.getMetaData();
+                while (r.next()) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    for (int i = 1; i <= md.getColumnCount(); i++) m.put(md.getColumnLabel(i), r.getObject(i));
+                    out.add(m);
+                }
+            }
         } catch (SQLException e) {
             throw wrap(e);
         }

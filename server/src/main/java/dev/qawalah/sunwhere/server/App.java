@@ -53,6 +53,7 @@ public final class App {
         routes();
         new People(this).routes(web);
         new Likes(this).routes(web);
+        new Talk(this).routes(web);
         new Admin(this, cfg).routes(web);
     }
 
@@ -516,6 +517,7 @@ public final class App {
         m.put("likes", lc[0]);
         m.put("photoLikes", new int[]{lc[1], lc[2], lc[3]});
         m.put("liked", lb[0]);
+        m.put("comments", store.commentCount(g.id));
         m.put("photoLiked", new boolean[]{lb[1], lb[2], lb[3]});
         m.put("url", cfg.publicUrl + "/g/" + g.id);
         try {
@@ -626,6 +628,9 @@ public final class App {
         if (s.isEmpty()) throw ApiError.bad(key + " is needed.");
         return clip(s, max);
     }
+
+    /** A text field of the request's JSON body ("" when missing). */
+    String bodyText(Context ctx, String field) { return body(ctx).path(field).asText(""); }
 
     private static String clip(String s, int max) { return s.length() > max ? s.substring(0, max) : s; }
 

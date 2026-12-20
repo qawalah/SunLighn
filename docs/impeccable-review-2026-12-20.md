@@ -1,0 +1,63 @@
+# SunWhere 6.30: review, fixes and the social overhaul (2026-12-20)
+
+⚠️ DEGRADED: single-context (the critique was one design review of the screen tests' pictures, made by a helper agent, plus
+this session's own look; the impeccable detector reads web markup only, so it does not apply to this Java app).
+
+Asked by the owner with five phone screenshots: "some of the buttons don't look great; when in map editing mode, make it a
+full screen mode; enhance animations for each transition going back and forth; trip shots collapsed by default; a thorough
+review; the social aspect requires a lot of work, to feel more like a social media app."
+
+The full critique is in `docs/design-critique-2026-12-20.md` (P0 to P3 and the social items S-1 to S-16).
+
+## Done in 6.30
+
+- **Edit buildings is a full screen mode** (owner): the step bar, the sheet, the tabs, the map's other keys and a tour step
+  aside; a paper head ("Edit buildings", one line, ✕) and a foot (Done, Draw a building; while drawing, Undo corner,
+  Finish) frame the map, which fills the rest. Leaving puts everything back.
+- **Transitions both ways** (owner): pages come in and go out (tabs fade and rise 12 dp, the planner pushes from the side,
+  search and the viewfinder rise), the old page leaving on the overlay so the new one is live at once; a step's sheet
+  slides by the direction walked (forward from the right, back from the left). Exponential ease out in, ease in out.
+  Nothing moves with animations off.
+- **Saved: a trip's shots are folded under its row** (owner), a chevron key opens them, kept per trip.
+- **Buttons** (critique P1-1): one secondary look, a 1.5 dp ink outline on paper at the key's radius (the grey fill read
+  as disabled; the pills broke "no pills"); the main key filled.
+- **Now** (owner): the day is one stepper (‹ day ›, one line, never wrapped) and **Now** a key of the same shape; Now has
+  no Back arrow (it is a tab).
+- **The masthead never cuts the step's name** (owner): "3 of 4" on its own small line over the name, which shrinks to fit;
+  the Sun / Moon key is its icon alone there.
+- **The viewfinder's row** (owner): what is lined up on its own line, then "‹ Last lined up" and "Next lined up ›" as two
+  equal keys; Now a key at the end of the day row.
+- **Pages never scroll under the status bar** (owner's screenshot): Saved, People, Settings and the planner paint the bar's
+  inset in the paper.
+- **The bar that says what happened** is ink on paper (critique P1-3: navy was off the palette) and rises in.
+- **A full sheet meets the masthead** instead of running under it; a map too short for its credit or a label leaves them
+  out.
+- **Saved's empty page** has a picture, "No shots yet", a line and **Plan a shot**; "Open a file" a file icon.
+- **The social overhaul** (owner; critique P0-1, P0-3, S-2, S-3, S-5, S-6, S-9, S-10, S-11), with the server 0.8:
+  - People without an account says why to make one, with **Make an account** and **I have an account** (Settings' form),
+    and shows **Explore** under them (it was a sentence and nothing else).
+  - Feed has **Following | Explore** (everyone's newest public guides); a quiet feed points to Explore.
+  - A post is the author ("@omar · Al Khobar · 2 h"), the drawn cover edge to edge (no card in a card), then the actions:
+    the heart (flips at the tap, a small pop, back only if the server says no), comments with their count, Share, and ⋯
+    (Copy the link, Report this guide, Block). A double tap on the cover likes it, a heart bursting under the finger.
+  - **Comments** on an open guide: the writer's disc, name, how long ago, the words; a press and hold takes yours down
+    (the owner of the guide: any); the box and the send key under them.
+  - **Activity** behind a bell in People's title: who liked, commented, followed, asked or accepted, newest first; a dot on
+    the bell and on the People tab while something is new; opening it marks all seen.
+  - Search **as you type** (a third of a second after the last key), by name or handle; the page under it hides meanwhile.
+  - Friends' rows show the relation as the key (Friends, Asked, Following); its menu holds Unfriend / Cancel / Unfollow and
+    Block. Follow and the rest no longer say "Following @x." in the bar: the key says it.
+  - A shared guide's shot never says "177° off the line".
+
+## Not done (for later, or the owner's call)
+
+- S-1 photo-first posts: kept the drawn covers, the owner's own choice in 5.24 ("the cover is the drawn one").
+- S-4 "Save the guide" into a trip, S-8 profile tabs (Photos, Map), S-12 a handle on sign-up, S-14 "light this week", S-15
+  skeletons and pull to refresh, paging the feed.
+- P0-2 a larger map at the sheet's half stop, P1-5 the two stacked switches on When, P1-6 the viewfinder's picture share.
+
+## Questions for the owner
+
+1. People's own Feed / Friends / Me bar at the foot (5.24, 5.25) costs about 64 dp over the app's tabs. Keep it, or move
+   to a title row with your picture (your profile) and Friends as a part of it (critique S-7)?
+2. Posts lead with the drawn cover. Would you like the guide's own result photos first when it has them (S-1)?

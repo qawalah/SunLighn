@@ -11,6 +11,16 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A script that cuts a file between two markers finds the end marker after the start and checks each is unique.** A
+  slice from `index(start)` to `index(end)` matched the wrong occurrences and wiped 4,400 lines of MainActivity; caught only
+  because the compile failed. (2026-12-20) → DevStore
+- **A view put back into the tree runs its attach code again.** Moving a leaving page to the overlay to animate it out
+  re-attached Saved (which releases its maps on detach) and the viewfinder (sensors, camera); those go at once instead.
+  (2026-12-20) → DevStore
+- **A page that animates out leaves the view tree first.** Left in place while it faded, it still took touches and the
+  tests' finds; on the overlay it only draws. (2026-12-20) → DevStore
+- **A social tab never ends in a sentence pointing elsewhere.** People signed out said "Make an account in Settings" with
+  no key and nothing to look at; it now has the key and the public guides under it. (2026-12-20) → DevStore
 - **A saved item's "unchanged" check covers every field the person can edit.** A shot counted as the same while its points
   and moment were, so a line of sight (no height) chosen on a saved shot was never written, and the Saved key did nothing.
   (2026-12-17) → DevStore

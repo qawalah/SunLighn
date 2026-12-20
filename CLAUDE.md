@@ -310,14 +310,14 @@ this table and add its row. A "words only" in the last column is a gap.
 | Where to stand (Find the spot) | Next (Your shot; or tap the picture: the viewfinder), Compose it yourself (was Build the shot), Save, Remind me, Close (6.23.2), Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; why the soonest was passed over (6.25); the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
-| Now | Look through the camera; Now (in the day's row, 5.26) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
+| Now | Look through the camera; Now (a key at the day stepper's end, 5.26, 6.30) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
-| Edit buildings (6.23) | Draw a building, Done; Finish once three corners are drawn | a mapped building's height (Set), Hide it, Map's height / Show it; your building's height, Remove; Undo corner | the outline lit while asked; yours amber, changed ones with their height, hidden ones red; the 3D map stands them up |
+| Edit buildings (6.23; a full screen since 6.30: only the map, a head and a foot) | Draw a building, Done, ✕; Finish once three corners are drawn | a mapped building's height (Set), Hide it, Map's height / Show it; your building's height, Remove; Undo corner | the outline lit while asked; yours amber, changed ones with their height, hidden ones red; the 3D map stands them up |
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band: the main key, the middle of the foot row since 6.2; Height in the top bar), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); ‹ Last / Next › lined up, the last and the next lined-up moment (6.22; keys with their words since 6.24); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time (the scale, the day row), the framing (drag sideways turns, up and down tilts, 6.5), height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30; its shots listed under it since 6.25), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
-| People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); search a handle (Feed and Friends); open a guide: a shot's card or row opens it | your picture (a tap on your disc), List / Pictures on a guide's shots | the part lit (its accent line); a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
+| People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); the bell (Activity, 6.30); search a name or handle as you type (Feed and Friends); Following / Explore (6.30); a post's heart, comments, Share, ⋯ (Copy the link, Report, Block); double tap a cover to like; open a guide: a shot's card or row opens it; its comments and the box to write one; signed out: Make an account, I have an account, Explore | your picture (a tap on your disc), List / Pictures on a guide's shots, likes, comments (yours taken down by a hold), the relation's menu | the part lit (its accent line); the heart filled at the tap; a comment in the list at once; the dot on the bell and the People tab; a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -346,6 +346,10 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A key over the viewfinder | Always an icon with its name under it | Back, Help, AR, Turn, Sun / Moon / Both (4.10, cycles since 5.14), Height, Move, Share, Save (Take the shot in the Camera layout) |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`); a mode's opens on its Which mode? card, its points rows with a chevron that open what they say more (6.11) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | A line with a cloud (4.22) | The forecast at the shot's hour, green good, red bad | Plan cards, a trip's shot cards |
+| A double tap on a guide's cover (6.30) | Like it (a heart bursts where the finger is) | People's posts and an open guide |
+| An outlined key: a 1.5 dp ink line on paper (`Ui.secondary`, 6.30) | Another action than the step's main one | Close, Done, Change the plan, New trip…, Edit profile, a relation (Friends, Following) |
+| A day stepper: ‹ day › in one track (`Ui.dayStepper`, 6.30) | The day before or after; the day itself picks a date | Now, When's Day chart |
+| A chevron key on a row (6.30) | Opens or folds what belongs to the row | Saved, Shots: a trip's shots |
 | A press and hold on a landmark's photo (5.25) | Find another photo of it | A plan card, a trip's shot card, a guide's shot card |
 | A pencil key (4.21) | Edit this one shot | A plan card (beside Remove), a trip's shot card (beside the bell) |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
@@ -369,7 +373,7 @@ other end.
 | Where | Back does |
 |---|---|
 | A dropdown list, a ? bubble (4.9), a guide (How it works, a tool's, the viewfinder's), Settings, a dialog, the share menu, the joystick, the compass calibration | Closes it, nothing changed |
-| Edit buildings (6.23) | Drops the building being drawn, then ends the mode |
+| Edit buildings (6.23) | Drops the building being drawn, then ends the mode (6.30: the step bar, sheet and tabs come back) |
 | A tour running (6.11) | What it does without the tour (the tour takes no key); the tour shows the step that fits where you land |
 | Viewfinder | Back to the step it was opened from (Your shot). Lens, orientation and height are saved as you go |
 | Your shot opened from Saved | Back to Saved (3.2.2) |
@@ -394,6 +398,7 @@ other end.
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
 | People, a search (5.24) | Clears it: the page it was typed on |
+| People, Activity (6.30) | The page it was opened over (a guide or person opened from it closes onto it first) |
 | People, a person's page (5.10) | Back to the list it was opened from (a guide opened from it closes onto it first); the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
 
@@ -403,6 +408,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.30.0: **Explore** = Feed's other part (everyone's newest public guides); **Activity** = the bell's page; **Comments**
+= a guide's conversation; **Plan a shot** = Saved's empty Shots key; **No shots yet** = its title; **Report this guide** = a
+post's ⋯ item.
 Added in 6.25.0: **A street**, **A subject**, **Compose it yourself** = the paths' names everywhere on screen (were Line up a
 street, Find the spot, Build the shot on Continue, the guides and the step bar); **Viewfinder** = When's small key (was See it);
 **Home** = the three dots' last item.
@@ -864,6 +872,61 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.30.0 and the server 0.8 (2026-12-20)
+Owner, with five phone screenshots: "some of the buttons don't look great; when in map editing mode, make it a full screen
+mode, hide the rest to avoid confusion; enhance animations for each transition going back and forth; trip shots should be
+collapsed by default; do a thorough review, more freedom to change as you see fit; the social aspect requires a lot of work
+to feel more like a social media app". A design critique of the screen tests' pictures (`docs/design-critique-2026-12-20.md`)
+and the summary with what was left (`docs/impeccable-review-2026-12-20.md`). Claude's calls (not yet confirmed):
+- **Edit buildings is a full screen** (`enterEditScreen`, `leaveEditScreen`, `paintEditCard`): the step bar, the sheet, the
+  tabs, the map's other keys and the tour step aside; a paper head under the status bar ("Edit buildings", one line, ✕) and
+  a foot over the navigation bar (**Done** outlined, **Draw a building** filled; while drawing, Undo corner and Finish)
+  frame the map, which fills the rest. The map draws only the buildings while editing. Back as 6.23.
+- **Transitions both ways** (`MainActivity.pageIn`, `pageOut`, `slideSheet`; `Ui.EASE_OUT`, `EASE_IN`): a tab's page fades
+  in and rises 12 dp (260 ms), the planner pushes in from the side, search and the viewfinder rise from below; a page leaving
+  goes to the root's overlay and fades out (180 ms) so the next one is live at once (Saved and the viewfinder go at once:
+  they release maps, sensors and the camera when detached). A step's sheet slides in the way you walked (forward from the
+  right, back from the left). Nothing moves with animations off.
+- **A trip's shots in Shots are folded** under its row (6.25 listed them open), a 48 dp chevron opens them, kept per trip
+  (`trips_open`).
+- **Buttons** (critique P1-1): a secondary key is a 1.5 dp ink outline on paper at the key's radius (`Ui.secondary`, in
+  `button`, `smallButton`, `iconKey`); the grey fill read as disabled and the outlined pills broke No pills. Readout keeps its
+  raised keys.
+- **Now's day is one stepper** (`Ui.dayStepper`: ‹ day ›, the day on one line, shrinking) and **Now** a key of its shape
+  (`Ui.nowKey`); Line up a street's Day chart uses the stepper too. Now has no Back arrow in its masthead (a tab).
+- **The masthead never cuts the step's name**: "3 of 4" on a small line over it, the name shrinking to 16 sp to fit; the
+  Sun / Moon key is its icon there.
+- **The viewfinder's row**: what is lined up on its own line, then **‹ Last lined up** and **Next lined up ›** as two equal
+  keys; **Now** a key at the end of the day row (6.24's keys were cut).
+- **Pages paint the status bar** (`Ui.statusScrim`): Saved, People, Settings and the planner no longer scroll under it.
+- **The bar that says what happened** is ink on paper in Pocket map (navy was off the palette) and rises in; a full sheet
+  stops at the masthead; a map under 96 dp leaves its credit out, and a label with no room is not drawn.
+- **Saved's empty Shots**: a picture, "No shots yet", one line and **Plan a shot** (the Shot planner); Open a file has a file
+  icon (`ic_file`).
+- **People, signed out**, says why an account helps with **Make an account** / **I have an account** (Settings' form opens,
+  `SettingsSheet.askAccount`) and shows **Explore** under them (critique P0-1: it was a sentence).
+- **Feed: Following | Explore** (`people_explore`; server `GET /api/explore`, the newest public guides, no account needed); a
+  quiet feed offers Explore.
+- **A post** (critique S-1 to S-3, S-11): the author's row with when it was shared ("@omar · Al Khobar · 2 h"), the drawn
+  cover edge to edge (5.24's cover kept; no card in a card), then the heart (flips at the tap with a small pop, back only if
+  the server refuses), the comments' bubble and count, Share, and ⋯ (Copy the link, Report this guide, Block); a double tap
+  on the cover likes it, a heart bursting under the finger.
+- **Comments** (server 0.8, `Talk.java`): on an open guide, oldest first, each the writer's disc, name, how long ago and the
+  words; a press and hold takes one down (its writer, or the guide's owner); the box with a send key under them. Signed out:
+  read, and "Make an account to comment".
+- **Activity** (server 0.8): a bell in People's title opens who liked, commented, followed, asked to be friends or accepted,
+  newest first; a dot on the bell and on the People tab (`TabBar.setDot`, checked on resume) while something is new; opening
+  it marks all seen. A like or follow undone is taken back on the server.
+- **Search as you type** (350 ms after the last key; server 0.8: by name too), the page under it hidden meanwhile; the
+  Search key went.
+- **Friends' rows show the relation as the key** (Friends, Asked, Following), its menu holding Unfriend, Cancel the request,
+  Unfollow and Block (critique S-9); follow, accept and the rest say nothing in the bar: the key says it. A shared guide's
+  shot never says "off the line".
+- **Redeploy the server** (Deploy on fly.io) for 0.8: until then Explore, comments and the activity say the server could not
+  do that, and the rest works as before.
+- Not done: photo-first posts (the owner chose drawn covers in 5.24), Save the guide into a trip, profile tabs, a handle on
+  sign-up, paging the feed, a bigger map at the sheet's half stop, the viewfinder's picture share.
 
 ## Decisions for 6.29.0 (2026-12-19)
 Owner: "Fix the two not done and the failing tests" (6.28.0's). Claude's calls (not yet confirmed):

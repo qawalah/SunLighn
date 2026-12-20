@@ -31,15 +31,34 @@ final class People {
             for (Store.Guide g : store.seenBy(t.id, viewer, friend, app.holdBefore())) out.add(app.describe(g, viewer));
             ctx.json(out);
         });
-        web.post("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> store.follow(me.id, t.id, true)));
-        web.delete("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> store.follow(me.id, t.id, false)));
+        web.post("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> {
+            boolean was = store.following(me.id, t.id);
+            store.follow(me.id, t.id, true);
+            if (!was) store.activity(t.id, me.id, "follow", null);
+        }));
+        web.delete("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> {
+            store.follow(me.id, t.id, false);
+            store.unsay(t.id, me.id, "follow", null);
+        }));
         web.post("/api/people/{handle}/friend", ctx -> {
             Store.Account me = app.account(ctx);
             Store.Account t = target(ctx, me.id, true);
             limit(me);
-            ctx.json(Map.of("state", store.friendRequest(me.id, t.id)));
+            boolean asked = store.pending(t.id, me.id), friends = store.areFriends(me.id, t.id);
+            String state = store.friendRequest(me.id, t.id);
+            if (!friends) {                                 // 0.8: an ask, or the other's ask accepted
+                if (asked) {
+                    store.unsay(me.id, t.id, "friend_ask", null);
+                    store.activity(t.id, me.id, "friend_ok", null);
+                } else store.activity(t.id, me.id, "friend_ask", null);
+            }
+            ctx.json(Map.of("state", state));
         });
-        web.delete("/api/people/{handle}/friend", ctx -> act(ctx, (me, t) -> store.friendRemove(me.id, t.id)));
+        web.delete("/api/people/{handle}/friend", ctx -> act(ctx, (me, t) -> {
+            store.friendRemove(me.id, t.id);
+            store.unsay(t.id, me.id, "friend_ask", null);
+            store.unsay(me.id, t.id, "friend_ask", null);
+        }));
         web.post("/api/people/{handle}/block", ctx -> {
             Store.Account me = app.account(ctx);
             Store.Account t = store.byHandle(ctx.pathParam("handle"));
@@ -102,14 +121,14 @@ final class People {
 
     private void search(Context ctx) {
         String q = ctx.queryParam("q") == null ? "" : ctx.queryParam("q").trim().toLowerCase(Locale.ROOT);
-        if (q.length() < 2) throw ApiError.bad("Type at least 2 characters of a handle.");
+        if (q.length() < 2) throw ApiError.bad("Type at least 2 characters of a name or handle.");
         q = q.replace("\\", "").replace("%", "").replace("_", "\\_");
         String viewer = app.viewer(ctx);
         List<Map<String, Object>> out = new ArrayList<>();
         String v = viewer == null ? "" : viewer;
-        for (String[] p : store.people("SELECT handle, name, avatar FROM account WHERE handle LIKE ? ESCAPE '\\' AND banned=0 AND id<>?"
+        for (String[] p : store.people("SELECT handle, name, avatar FROM account WHERE (handle LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\') AND banned=0 AND id<>?"
                 + " AND id NOT IN (SELECT blocked FROM block WHERE blocker=?) AND id NOT IN (SELECT blocker FROM block WHERE blocked=?)"
-                + " ORDER BY handle LIMIT 20", q + "%", v, v, v))
+                + " ORDER BY CASE WHEN handle LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, handle LIMIT 20", q + "%", "%" + q + "%", v, v, v, q + "%"))
             out.add(Map.of("handle", p[0], "name", p[1], "avatar", Long.parseLong(p[2])));
         ctx.json(out);
     }

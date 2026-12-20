@@ -426,6 +426,20 @@ final class Ui {
     }
 
     /** Flat rounded surface with a 1dp border. Radii in dp, one per corner is not needed: top-only sheets use topOnly. */
+    /**
+     * 6.30 (review P1-1: grey filled keys read as disabled on paper, and seven shapes did the same jobs): the second key of
+     * a step on Pocket map and Almanac is an outline in the ink (1.5 dp, 40%) on whatever it stands on, the main key's
+     * corners and height; Readout keeps its raised keys. Three looks only: main (filled), second (outlined), quiet (words).
+     */
+    static GradientDrawable secondary(Context c, Palette p) {
+        if (!p.pocketLike()) return shape(c, p.raised, p.line, p.keyRadius(), false);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x00000000);
+        g.setStroke(Math.max(1, Math.round(dp(c, 1) * 1.5f)), withAlpha(p.text, 0x66));
+        g.setCornerRadius(dp(c, p.keyRadius()));
+        return g;
+    }
+
     static GradientDrawable shape(Context c, int fill, int stroke, float radiusDp, boolean topOnly) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
@@ -482,7 +496,7 @@ final class Ui {
         k.setGravity(android.view.Gravity.CENTER);
         k.setMinimumHeight(dp(c, 48));              // 6.28 (audit P2-4): was 44
         k.setPadding(dp(c, label.isEmpty() ? 11 : 14), 0, dp(c, label.isEmpty() ? 11 : 16), 0);
-        k.setBackground(main ? shape(c, p.accent, 0, 22, false) : shape(c, p.panel, p.line, 22, false));
+        k.setBackground(main ? shape(c, p.accent, 0, p.keyRadius(), false) : secondary(c, p));   // 6.30: no pills
         int ink = main ? p.ink : p.text;
         android.widget.ImageView ic = new android.widget.ImageView(c);
         ic.setImageDrawable(icon(c, icon, ink));
@@ -575,6 +589,102 @@ final class Ui {
     }
 
     /**
+     * 6.30: the app's motion curves (impeccable animate: exponential ease-out for what arrives, a quicker ease-in for what
+     * leaves; no bounce).
+     */
+    static final android.view.animation.Interpolator EASE_OUT = new android.view.animation.PathInterpolator(0.16f, 1f, 0.3f, 1f);
+    static final android.view.animation.Interpolator EASE_IN = new android.view.animation.PathInterpolator(0.7f, 0f, 0.84f, 0f);
+
+    /**
+     * 6.30 (owner, Saved's tabs under the clock): a page's content scrolled under the status bar. The page's foreground
+     * keeps that band in the page's own colour, so the clock and icons stand on paper, never on what scrolls by.
+     */
+    static void statusScrim(View page, Palette p, int top) {
+        if (top <= 0) {
+            page.setForeground(null);
+            return;
+        }
+        final int fill = p.bg;
+        page.setForeground(new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint();
+            @Override public void draw(android.graphics.Canvas c) {
+                paint.setColor(fill);
+                c.drawRect(0, 0, getBounds().width(), top, paint);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        });
+    }
+
+    /**
+     * 6.30 (review P1-7): an empty page's picture, in the product's own words: a ruled horizon, a pin where you stand,
+     * a dashed line to a tower, and the sun (the moon) sitting on its top. Drawn, not a stock illustration.
+     */
+    static final class EmptyArt extends View {
+        private final Palette p;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+
+        EmptyArt(Context c, Palette p) {
+            super(c);
+            this.p = p;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float k = getResources().getDisplayMetrics().density, w = getWidth(), h = getHeight();
+            float cx = w / 2, ground = h * 0.78f;
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeWidth(1.5f * k);
+            paint.setColor(p.line);
+            c.drawLine(cx - 110 * k, ground, cx + 110 * k, ground, paint);
+            // the tower on the right
+            float tx = cx + 52 * k, tw = 14 * k, th = 56 * k;
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(withAlpha(p.text, 0xB0));
+            c.drawRect(tx - tw / 2, ground - th, tx + tw / 2, ground, paint);
+            // the body on its top
+            int body = p.moon() ? p.violet : p.amber;
+            paint.setColor(body);
+            c.drawCircle(tx, ground - th - 11 * k, 11 * k, paint);
+            // the pin where you stand, on the left, and the dashed line from it over the tower's top
+            float px = cx - 62 * k;
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(1.8f * k);
+            paint.setColor(p.accent);
+            paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{4 * k, 5 * k}, 0));
+            c.drawLine(px, ground - 8 * k, tx, ground - th - 11 * k, paint);
+            paint.setPathEffect(null);
+            path.reset();
+            float r = 9 * k, py = ground - 22 * k;
+            path.addCircle(px, py, r, android.graphics.Path.Direction.CW);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(p.bg);
+            c.drawPath(path, paint);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setColor(p.text);
+            c.drawPath(path, paint);
+            c.drawLine(px, py + r, px, ground, paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            c.drawCircle(px, py, 3 * k, paint);
+        }
+    }
+
+    /** Marks a title a heading for TalkBack. */
+    /** Puts the keyboard away from a field. */
+    static void hideKeyboard(View v) {
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(v.getWindowToken(), 0);
+    }
+
+    static void asHeading(View v) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) v.setAccessibilityHeading(true);
+    }
+
+    /**
      * 4.13: the title of a tab's page (Saved, People, Settings), the same on all three: its name alone, no Back or
      * close key (the phone's Back and the tabs go Home; Material's top-level destinations have no Up).
      */
@@ -616,8 +726,9 @@ final class Ui {
         TextView b = text(c, label, 15, 700, primary ? p.ink : p.text);
         b.setGravity(android.view.Gravity.CENTER);
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
-        b.setBackground(shape(c, primary ? p.accent : p.raised, primary ? 0 : p.line, p.keyRadius(), false));
+        b.setBackground(primary ? shape(c, p.accent, 0, p.keyRadius(), false) : secondary(c, p));
         if (p.readoutLike()) b.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 14));
+        b.setMinHeight(dp(c, 48));
         b.setClickable(true);
         pressable(b);
         return b;
@@ -691,10 +802,76 @@ final class Ui {
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinHeight(dp(c, 48));                  // 6.28 (audit P2-4): was 40
         b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
-        b.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.keyRadius(), false));
+        b.setBackground(secondary(c, p));      // 6.30: the second key's one look
         b.setClickable(true);
         pressable(b);
         return b;
+    }
+
+    /**
+     * 6.30 (owner, Now's day row: "some of the buttons don't look great"): the day picker as one control, a track 48 dp
+     * tall with ‹ at one end, the day in the middle (one line, made smaller to fit, never wrapped) and › at the other;
+     * the Now key beside it has the same height and corners (see {@link #nowKey}).
+     */
+    static LinearLayout dayStepper(Context c, Palette p, String day, Runnable prev, Runnable pick, Runnable next) {
+        LinearLayout t = new LinearLayout(c);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        t.setMinimumHeight(dp(c, 48));
+        t.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.keyRadius(), false));
+        t.addView(stepperEnd(c, p, Icon.CHEV_LEFT, "Previous day", prev), new LinearLayout.LayoutParams(dp(c, 44), dp(c, 48)));
+        TextView d = text(c, day, 14, 600, p.text);
+        d.setGravity(android.view.Gravity.CENTER);
+        d.setSingleLine(true);
+        d.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            d.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        d.setMinHeight(dp(c, 48));
+        d.setClickable(true);
+        pressable(d);
+        d.setContentDescription("Pick a day: " + day);
+        d.setOnClickListener(v -> pick.run());
+        d.setTag("day_label");
+        t.addView(d, new LinearLayout.LayoutParams(0, dp(c, 48), 1f));
+        t.addView(stepperEnd(c, p, Icon.CHEV_RIGHT, "Next day", next), new LinearLayout.LayoutParams(dp(c, 44), dp(c, 48)));
+        return t;
+    }
+
+    private static View stepperEnd(Context c, Palette p, Icon icon, String description, Runnable go) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageDrawable(icon(c, icon, p.text));
+        v.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        int pad = dp(c, 13);
+        v.setPadding(pad, pad, pad, pad);
+        v.setClickable(true);
+        pressable(v);
+        asButton(v);
+        v.setContentDescription(description);
+        v.setOnClickListener(x -> go.run());
+        return v;
+    }
+
+    /** 6.30: the Now key beside a day stepper: the clock and "Now", the same height and corners; quiet when it is now. */
+    static LinearLayout nowKey(Context c, Palette p, boolean isNow, Runnable go) {
+        LinearLayout k = new LinearLayout(c);
+        k.setGravity(android.view.Gravity.CENTER);
+        k.setMinimumHeight(dp(c, 48));
+        k.setPadding(dp(c, 12), 0, dp(c, 14), 0);
+        k.setBackground(shape(c, p.pocketLike() ? p.panel : p.raised, p.line, p.keyRadius(), false));
+        int ink = isNow ? p.muted : p.text;
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(icon(c, Icon.CLOCK, isNow ? p.muted : p.accent));
+        k.addView(ic, new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18)));
+        TextView t = text(c, "Now", 14, 600, ink);
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.setMarginStart(dp(c, 6));
+        k.addView(t, tl);
+        k.setClickable(true);
+        pressable(k);
+        k.setContentDescription("Back to the time now");
+        if (isNow && android.os.Build.VERSION.SDK_INT >= 30) k.setStateDescription("The time now is shown");
+        k.setOnClickListener(v -> go.run());
+        return k;
     }
 
     /** 6.27 (critique: When's one action read as a side key): the small key filled in the accent, the step's main action. */
@@ -1172,9 +1349,10 @@ final class Ui {
         LIST(R.drawable.ic_list), CHART(R.drawable.ic_chart), CUBE(R.drawable.ic_cube),
         WARNING(R.drawable.ic_warning), INFO(R.drawable.ic_info), CLOCK(R.drawable.ic_clock), HILL(R.drawable.ic_hill), CHECK(R.drawable.ic_check), NORTH(R.drawable.ic_north), PEOPLE(R.drawable.ic_people), HEART(R.drawable.ic_heart),
         PHOTO(R.drawable.ic_photo), GLOBE(R.drawable.ic_globe), PLAN(R.drawable.ic_plan), TOOL_PLAN(R.drawable.ic_tool_plan),
-        CAMERA(R.drawable.ic_camera), PHONE(R.drawable.ic_phone), PERSON_ADD(R.drawable.ic_person_add), PERSON_CHECK(R.drawable.ic_person_check), GRID(R.drawable.ic_grid),
+        CAMERA(R.drawable.ic_camera), PHONE(R.drawable.ic_phone), PERSON_ADD(R.drawable.ic_person_add), PERSON_CHECK(R.drawable.ic_person_check), GRID(R.drawable.ic_grid), FILE(R.drawable.ic_file),
         MIC(R.drawable.ic_mic), SPEAKER(R.drawable.ic_speaker), SPEAKER_OFF(R.drawable.ic_speaker_off), BOTH(R.drawable.ic_both),
-        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days), GUIDE(R.drawable.ic_guide);
+        PLAY(R.drawable.ic_play), PAUSE(R.drawable.ic_pause), PLAY_DAYS(R.drawable.ic_play_days), GUIDE(R.drawable.ic_guide),
+        COMMENT(R.drawable.ic_comment), SEND(R.drawable.ic_send), HEART_ON(R.drawable.ic_heart_on);
         final int res;
         Icon(int res) { this.res = res; }
     }

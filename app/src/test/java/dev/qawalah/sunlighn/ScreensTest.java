@@ -1910,9 +1910,13 @@ public class ScreensTest {
     /** People needs a network and says so; with no account it says how to make one; Back goes Home. */
     @Test public void peopleScreenOffline() throws Exception {
         offline();
+        Social.setBase(act, "http://127.0.0.1:9");               // nothing listens: Explore says it needs a network
         goHome();
         click(byDescription("People"));
-        waitFor("Make an account in Settings, Sharing online, to publish guides and add friends.");
+        waitFor("Share the light you find");                    // 6.30: why an account helps, and Explore under it
+        assertNotNull(find("Make an account"));
+        assertNotNull(find("I have an account"));
+        waitForPrefix("Needs a network");
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();
@@ -1965,6 +1969,8 @@ public class ScreensTest {
             waitFor("@dina");
             assertNotNull(byDescription("Accept @dina"));
             assertNotNull(findOrNull("@bader"));
+            assertNotNull("6.30: the relation is the key", byDescription("You are friends with @bader. Tap for more"));
+            assertNull("no Unfriend on the row", findOrNull("Unfriend"));
             shot("21-people-friends");
             click(byDescription("Accept @dina"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/dina/friend"); i++) { Thread.sleep(20); idle(); }
@@ -1975,11 +1981,12 @@ public class ScreensTest {
             android.widget.EditText field = firstField(root());
             assertNotNull(field);
             field.setText("om");
-            click(byDescription("Search people"));
+            field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);   // 6.30: as you type, or Search on the keyboard
             waitFor("@omar");
             waitForDescription("Follow @omran");                         // 5.10: the rows say where you stand
             assertNotNull(byDescription("You follow @omar. Tap to unfollow"));
-            assertNotNull(byDescription("Ask @omran to be friends"));
+            View doha = findOrNull("Doha");
+            assertTrue("the page under a search hides", doha == null || !doha.isShown());
             click(byDescription("Follow @omran"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/follow"); i++) { Thread.sleep(20); idle(); }
             assertTrue(srv.saw("POST /api/people/omran/follow"));
@@ -2119,6 +2126,74 @@ public class ScreensTest {
             for (int i = 0; i < 100 && !srv.saw("DELETE /api/guides/guide-0001/like"); i++) { Thread.sleep(20); idle(); }
             assertTrue("the second press must unlike", srv.saw("DELETE /api/guides/guide-0001/like"));
             waitForDescription("Like the guide Khobar sunset, 0 likes");
+        } finally {
+            srv.stop();
+        }
+    }
+
+    /** 6.30 (server 0.8): Explore, a post's actions, comments on an open guide, the bell's activity and the tab's dot. */
+    @Test public void peopleExploreCommentsActivity() throws Exception {
+        offline();
+        StubServer srv = new StubServer();
+        try {
+            Trip.Line d = new Trip.Line("s1", "Water tower", 26.30, 50.20, 26.31, 50.21, 0);
+            d.timeMs = 1_795_000_000_000L;
+            String code = ShotLink.encode(d);
+            long now = System.currentTimeMillis() / 1000L;
+            String g1 = "{\"id\":\"guide-0001\",\"title\":\"Khobar at sunset\",\"city\":\"Al Khobar\",\"author\":\"Omar\","
+                    + "\"authorHandle\":\"omar\",\"level\":\"public\",\"likes\":3,\"liked\":false,\"comments\":1,\"month\":12,"
+                    + "\"year\":2026,\"updated\":" + (now - 7200) + ",\"url\":\"https://x.test/g/guide-0001\","
+                    + "\"shots\":[{\"name\":\"Water tower\",\"code\":\"" + code + "\"}]}";
+            String c1 = "{\"id\":\"c1\",\"handle\":\"dina\",\"name\":\"Dina\",\"text\":\"Shot it from the pier, perfect.\","
+                    + "\"created\":" + (now - 3600) + ",\"mine\":false,\"canDelete\":false}";
+            String c2 = "{\"id\":\"c2\",\"handle\":\"sara\",\"name\":\"Sara\",\"text\":\"Going on Friday\","
+                    + "\"created\":" + now + ",\"mine\":true,\"canDelete\":true}";
+            srv.on("GET /api/feed", 200, "[]")
+                    .on("GET /api/explore", 200, "[" + g1 + "]")
+                    .on("GET /api/cities", 200, "[]")
+                    .on("GET /api/guides/guide-0001/comments", 200, "[" + c1 + "]")
+                    .on("POST /api/guides/guide-0001/comments", 201, "[" + c1 + "," + c2 + "]")
+                    .on("POST /api/guides/guide-0001/like", 200, "{\"likes\":4,\"liked\":true}")
+                    .on("GET /api/me/activity", 200, "{\"unread\":2,\"items\":["
+                            + "{\"kind\":\"comment\",\"created\":" + (now - 600) + ",\"seen\":false,\"handle\":\"dina\",\"name\":\"Dina\","
+                            + "\"avatar\":0,\"guide\":\"guide-0003\",\"title\":\"Hejaz station\"},"
+                            + "{\"kind\":\"follow\",\"created\":" + (now - 90000) + ",\"seen\":false,\"handle\":\"omar\",\"name\":\"Omar\",\"avatar\":0}]}")
+                    .on("POST /api/me/activity/seen", 204, "");
+            signedInAs("Sara", srv.url());
+            prefs().edit().putInt("people_tab", 2).putBoolean("people_explore", false).commit();
+            goHome();
+            click(byDescription("People"));
+            waitFor("Your feed is quiet");                               // a new account's feed points to Explore
+            shot("27-people-feed-quiet");
+            click(find("Explore"));
+            waitFor("Khobar at sunset");
+            waitForPrefix("@omar · Al Khobar · 2");                      // when it was shared
+            shot("27b-people-explore");
+            click(byDescription("Like the guide Khobar at sunset, 3 likes"));
+            assertNotNull("flips at the tap", byDescription("Unlike the guide Khobar at sunset, 4 likes"));
+            click(byDescription("1 comment: open them"));
+            waitFor("Shot it from the pier, perfect.");
+            android.widget.EditText box = null;
+            for (View v : allViews(root())) if (v instanceof android.widget.EditText && "Add a comment".contentEquals(((android.widget.EditText) v).getHint())) box = (android.widget.EditText) v;
+            assertNotNull(box);
+            box.setText("Going on Friday");
+            click(byDescription("Send the comment"));
+            for (int i = 0; i < 100 && !srv.saw("POST /api/guides/guide-0001/comments"); i++) { Thread.sleep(20); idle(); }
+            assertTrue(srv.saw("POST /api/guides/guide-0001/comments"));
+            for (int i = 0; i < 50 && box.length() > 0; i++) { Thread.sleep(20); idle(); }
+            assertEquals("the box empties once it is sent", 0, box.length());
+            shot("27c-people-comments");
+            act.onBackPressed();
+            idle();
+            waitFor("Khobar at sunset");
+            click(byDescription("Activity: likes, follows and comments"));
+            waitFor("1\u00a0d");
+            shot("27d-people-activity");
+            for (int i = 0; i < 100 && !srv.saw("POST /api/me/activity/seen"); i++) { Thread.sleep(20); idle(); }
+            assertTrue("opening it marks all seen", srv.saw("POST /api/me/activity/seen"));
+            act.onBackPressed();
+            idle();
+            waitFor("Khobar at sunset");                                 // Back: the page under it
         } finally {
             srv.stop();
         }
@@ -2330,7 +2405,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("Saved"));
-        waitForPrefix("Nothing saved yet");               // one way to save: Save on Your shot (audit 3.2.2)
+        waitForPrefix("No shots yet");                    // one way to save: Save on Your shot (audit 3.2.2)
         shot("12-saved-empty");
         act.onBackPressed();
         idle();

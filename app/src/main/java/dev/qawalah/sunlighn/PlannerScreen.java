@@ -122,6 +122,7 @@ final class PlannerScreen extends FrameLayout {
         insetTop = top;
         insetBottom = bottom;
         applyPadding();
+        Ui.statusScrim(this, p, top);             // 6.30: nothing scrolls under the status bar
     }
 
     private void applyPadding() {

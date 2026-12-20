@@ -273,6 +273,18 @@ final class Sheet extends LinearLayout {
 
     void setHalfMark(View v) { halfMark = v; }
 
+    /**
+     * 6.30 (review P0-2: pulled up, a 40 dp strip of map was left under the masthead, the credit and a label piled in it):
+     * with a masthead the sheet pulled all the way meets it, a page under its head; 0 keeps 84 dp of map.
+     */
+    private int topLimit;
+
+    void setTopLimit(int px) {
+        if (topLimit == px) return;
+        topLimit = px;
+        if (pullable && stop == FULL) post(() -> setStop(FULL, false));
+    }
+
     void setHalfShare(float share) {
         if (halfShare == share) return;
         halfShare = share;
@@ -290,7 +302,7 @@ final class Sheet extends LinearLayout {
         if (s == PEEK) return peek;
         // 3.11 (owner crossed out the empty space under Your shot's keys): never taller than what the sheet holds
         int content = Math.round(24 * k) + head.getHeight() + body.getHeight() + insetBottom;   // 5.29: the bar is a margin now
-        int full = Math.max(peek, screen() - insetTop - Math.round(84 * k));
+        int full = Math.max(peek, screen() - (topLimit > 0 ? topLimit : insetTop + Math.round(84 * k)));
         if (head.getHeight() > 0 && body.getHeight() > 0) full = Math.max(peek, Math.min(full, content));
         if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
             // the tabs and the navigation bar under it (insetBottom), and the "Pull up" line over its foot
