@@ -891,6 +891,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.35.1 (2026-12-20)
+Owner: "I am most interested in difficulties, and to compare last Ali runs with today's version". Ali ran 6.35.0 blind, the
+same 8 tasks as 6.15 to 6.17.1 (`docs/first-use-review-2026-12-20.md`): sum 62 (6.17.1: 59), no crash. Claude's calls (not
+yet confirmed):
+- **Where to stand's Save and Remind me keep the shot** (`spotThen`): they compared the step's place in the path with a step
+  id, so since 6.23.2 they went to Your shot and kept nothing. `ToolsTest.findTheSpot` presses Save there.
+- A street's "306 m to 306 m from the far end" says one distance.
+- Not done (in the review): a street's words when your line crosses the buildings beside you; Saved's two homes for a
+  city's shots.
+
 ## Decisions for 6.35.0 (2026-12-20)
 Owner: "Do the not done" (6.34.0's four P2 items, `docs/tablet-landscape-audit-2026-12-20.md`). Claude's calls (not yet
 confirmed):

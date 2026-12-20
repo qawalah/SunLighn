@@ -362,6 +362,13 @@ public class ToolsTest {
         shot("46-find-your-shot");
         back();
         assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        // 6.35.1 (Ali): Where to stand's Save went to Your shot and saved nothing (the step was read by its place)
+        click(byDescription("Save this spot's shot"));
+        idle();
+        assertEquals("Step 5 of 5 · Your shot", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("saved from Where to stand", describedFrom("Saved as"));
+        back();
+        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
         back();
         assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();

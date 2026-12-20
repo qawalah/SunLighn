@@ -3638,8 +3638,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String near = Fmt.distance(Math.max(0, length - mine[1])), farther = Fmt.distance(length - mine[0]);
             String words = all ? "Along the street the " + bn + " at the soonest time (" + up + ") clears the buildings anywhere "
                     + Fmt.distance(Math.max(0, length - off[off.length - 1])) + " to " + Fmt.distance(length - off[0]) + " from the far end."
-                    : "At the soonest time (" + up + ") the " + bn + " clears the buildings when you stand " + near + " to "
-                    + farther + " from the far end (you are " + Fmt.distance(length) + " from it).";
+                    : "At the soonest time (" + up + ") the " + bn + " clears the buildings when you stand "
+                    + (near.equals(farther) ? near : near + " to " + farther)   // Ali 6.35: "306 m to 306 m"
+                    + " from the far end (you are " + Fmt.distance(length) + " from it).";
             body.addView(note(Ui.Icon.CUBE, words), top(6));
             return;
         }
@@ -7909,7 +7910,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** Take the picked spot (Your shot), then do what was pressed there; nothing when the spot was refused. */
     private void spotThen(Runnable then) {
         standAtSpot(false);
-        if (flow.tool == Flow.FIND && flow.step == Flow.SHOT) then.run();
+        if (flow.current() == Flow.SHOT) then.run();   // current(): flow.step is a place in the path, not a step
     }
 
     /** Stand at the picked spot: Your shot at its next day's moment (and the viewfinder at once, from the picture). */

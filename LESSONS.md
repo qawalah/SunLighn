@@ -595,3 +595,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Transient messages never lie over a screen's keys.** (2026-12-20, SunWhere 6.32.0) The bar at the screen's foot covered
   the viewfinder's walking panel and its Done. Place it per screen by where the keys are (over a picture's top when keys run
   along the foot). → DevStore
+- **A step is named by its id, never by its place in the path.** (2026-12-20, SunWhere 6.35.1) Where to stand's Save and
+  Remind me checked `flow.step == Flow.SHOT`: `step` is the step's place in the path (3), `SHOT` its id (6), so for a month
+  both keys went to Your shot and kept nothing; no test pressed them. Compare with `flow.current()`, and give every key a
+  test that presses it and checks what it kept.
