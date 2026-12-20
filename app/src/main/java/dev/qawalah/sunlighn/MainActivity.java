@@ -2340,6 +2340,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             int[] sides = compose.messageSides();
             top = new int[]{compose.getLeft() + sides[0], compose.getTop() + compose.messageTop(), compose.getLeft() + sides[1]};
         }
+        if (top == null && wide && !editing && overMap && home == null && people == null && settings == null
+                && planner == null && tutorial == null && sideKeys != null) {
+            // 6.35 (audit P2: beside the side panel the bar lay over the map's foot, its credit, scale and the line's
+            // end): at the top of the map, between the panel and the map's keys, where nothing is drawn
+            int start = railW() + panelW();
+            int end = roomW() - (sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
+                    ? sideKeys.getWidth() + Ui.dp(this, 12) : 0);
+            top = new int[]{start, insetTop + Ui.dp(this, 12), end};
+        }
         snackAtTop = top != null;
         if (top != null) {
             int m = Ui.dp(this, 12);

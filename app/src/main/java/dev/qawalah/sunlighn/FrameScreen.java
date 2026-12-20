@@ -176,6 +176,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         view.setTurns(true);                  // 6.5 (owner: "swiping left and right change composition, not time, in all")
         sceneBox = new FrameLayout(c);
         sceneBox.addView(view, new LayoutParams(-1, -1));
+        sceneBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (fitBox && (b - t != ob - ot || r - l != or - ol)) sceneBox.post(this::fitPicture);
+        });
 
         ruler = new TimeRuler(c, p);
         ruler.setStyle(layout == Ui.VF_BAND ? TimeRuler.TUNING : TimeRuler.SLIM);
@@ -226,6 +229,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             manualPitch = Double.NaN;
             host.frameLens(this.focal, this.portrait);
             update();
+            if (fitBox) sceneBox.post(this::fitPicture);
         });
         // 6.26.1 (owner: Save must stay in the middle): Height sits left of Save, Both and Move right of it
         Ui.IconButton tallBand = layout == Ui.VF_CAMERA ? null : key(keys, Ui.Icon.HEIGHT, "Height", "Subject height");
@@ -295,6 +299,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         sideBox.setOrientation(LinearLayout.VERTICAL);
         sideBox.addView(side, new LinearLayout.LayoutParams(-1, 0, 1f));
         if (Ui.sideways(c) || Ui.windowDp(c)[1] < SHORT_DP) arrange();
+        else if (layout == Ui.VF_BAND && Ui.wide(c)) fitBox = true;   // 6.35: an upright tablet (laid out above)
         // 5.1: the phone on its side is the camera on its side; 5.1.2: the window's own shape (split screen, a tablet)
         // 6.26 (owner: "always start the viewfinder in landscape"): the picture opens as a landscape frame, whichever way the
         // phone is held; Turn changes it, and turning the phone itself still turns it (relayout)
@@ -671,6 +676,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // tall window the keys follow the lens; only a short one (a phone on its side) pins them to the foot
         boolean keysFollow = wide && Ui.windowDp(c)[1] >= TALL_SIDE_DP;
         keysFollowing = keysFollow;
+        unfit();
         footed = wide && !keysFollow;
         unfoot();
         LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
@@ -681,6 +687,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         } else {
             panel.addView(keysRow, pad(layout == Ui.VF_BAND ? 8 : 4));
         }
+        fitBox = layout == Ui.VF_BAND && !wide && !shortWin && Ui.wide(c);
         if (layout == Ui.VF_BAND) {
             for (View v : new View[]{topBar, band, sceneBox, panel}) detach(v);
             if (panelScroll != null) detach(panelScroll);
@@ -691,6 +698,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 else column.addView(sceneBox, new LinearLayout.LayoutParams(0, -1, 1f));
                 sideCol.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
                 sideCol.addView(band, new LinearLayout.LayoutParams(-1, -2));
+                bandLines(c, true);
                 sideCol.addView(panel, new LinearLayout.LayoutParams(-1, -2));
                 sideBox.setBackgroundColor(CASE);
                 column.addView(sideBox, new LinearLayout.LayoutParams(sw, -1));
@@ -698,6 +706,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 column.setOrientation(LinearLayout.VERTICAL);
                 column.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
                 column.addView(band, new LinearLayout.LayoutParams(-1, -2));
+                bandLines(c, false);
                 column.addView(sceneBox, new LinearLayout.LayoutParams(-1, 0, 1f));
                 if (shortWin) {
                     // 5.1.2: a short window (a split screen): the picture keeps its share, the controls under it scroll
@@ -766,6 +775,77 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             panel.setPadding(0, Ui.dp(c, wide ? 8 : 36), 0, insetBottom + Ui.dp(c, 8));
         }
         place();
+    }
+
+    /** 6.35: an upright tablet's Answer band: the picture's part is fitted to its frame (see {@link #fitPicture}). */
+    private boolean fitBox;
+
+    /**
+     * 6.35 (audit P2: on an upright tablet the landscape frame sat in a part of the screen half again as tall, between
+     * two dark bands): the picture's part is as tall as its frame and a little of the scene round it (12% above and
+     * below); the room left parts the lens, the time's controls and the keys. A frame turned upright takes it back.
+     */
+    private void fitPicture() {
+        if (!fitBox || sceneBox.getHeight() == 0 || panel.getChildCount() < 2) return;
+        int fw = sceneBox.getWidth() - Ui.dp(getContext(), 24);
+        float fh = portrait ? fw * 1.5f : fw / 1.5f;
+        int need = Math.round(fh * 1.24f);
+        int now = Math.max(0, fitExtra + sceneBox.getHeight() - need);
+        if (Math.abs(now - fitExtra) < 2) return;
+        // the room goes in two places, so the controls read as groups: the lens with the picture, then the time (the
+        // day, the lined-up keys, the scale) together, then the keys at the foot
+        java.util.List<View> gaps = new java.util.ArrayList<>();
+        for (int i = 1; i < panel.getChildCount(); i++) {
+            View v = panel.getChildAt(i);
+            if (v.getVisibility() == VISIBLE && v.getLayoutParams() instanceof MarginLayoutParams) { gaps.add(v); break; }
+        }
+        if (keysRow.getParent() == panel && keysRow.getLayoutParams() instanceof MarginLayoutParams && !gaps.contains(keysRow))
+            gaps.add(keysRow);
+        if (gaps.isEmpty()) return;
+        int per = now / gaps.size();
+        unfit();
+        for (View v : gaps) {
+            MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
+            fitBase.put(v, lp.topMargin);
+            lp.topMargin += per;
+            v.setLayoutParams(lp);
+        }
+        fitExtra = per * gaps.size();
+    }
+
+    private int fitExtra;
+    private final java.util.Map<View, Integer> fitBase = new java.util.HashMap<>();
+
+    /** 6.35: the controls' own gaps back (before the room is shared out again, or the screen laid out another way). */
+    private void unfit() {
+        for (java.util.Map.Entry<View, Integer> e : fitBase.entrySet()) {
+            if (!(e.getKey().getLayoutParams() instanceof MarginLayoutParams)) continue;
+            MarginLayoutParams lp = (MarginLayoutParams) e.getKey().getLayoutParams();
+            lp.topMargin = e.getValue();
+            e.getKey().setLayoutParams(lp);
+        }
+        fitBase.clear();
+        fitExtra = 0;
+    }
+
+    /** 6.35: whether the band's numbers take two lines (beside the picture, where the band is a column wide). */
+    private boolean bandTwo;
+
+    /**
+     * 6.35 (audit P2: on a phone on its side the band's second line was cut, "distanc…"): in the side column the
+     * numbers take two lines, the light and the height, then the way and the distance; the band keeps one height.
+     */
+    private void bandLines(Context c, boolean two) {
+        if (bandNums == null || bandTwo == two) return;
+        bandTwo = two;
+        bandNums.setMaxLines(two ? 2 : 1);
+        // the band keeps its height: the line it gains comes out of its padding (the keys under it kept their room)
+        if (band != null) band.setPadding(band.getPaddingLeft(), Ui.dp(c, two ? 1 : 6), band.getPaddingRight(), Ui.dp(c, two ? 1 : 6));
+        android.view.ViewGroup.LayoutParams lp = bandNums.getLayoutParams();
+        if (lp != null) {
+            lp.height = bandNums.getLineHeight() * (two ? 2 : 1) + Ui.dp(c, 1);
+            bandNums.setLayoutParams(lp);
+        }
     }
 
     /** Where the picture may sit: the Answer band gives it its own part; the Camera keeps it clear of the words. */
@@ -1043,7 +1123,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             bandLight.setText(light + litNow);
-            bandNums.setText(light + litNow + " · " + up(here[1]) + " · " + Astro.compass(here[0]) + " · " + stand);
+            bandNums.setText(light + litNow + " · " + up(here[1]) + (bandTwo ? "\n" : " · ") + Astro.compass(here[0]) + " · " + stand);
             nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
                     + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")"));

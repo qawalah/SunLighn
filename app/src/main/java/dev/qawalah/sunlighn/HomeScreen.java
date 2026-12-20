@@ -85,7 +85,8 @@ final class HomeScreen extends FrameLayout {
             }
             addView(scroll, new LayoutParams(-1, -1));
             addView(head, new LayoutParams(-1, -2, Gravity.TOP));
-            if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, 150), Ui.dp(c, 150), Gravity.TOP | Gravity.END));
+            int d = discDp(c);
+            if (p.pocketLike()) addView(disc, new LayoutParams(Ui.dp(c, d), Ui.dp(c, d), Gravity.TOP | Gravity.END));
             return;
         }
         // 5.1.1 (owner: "remove the 3rd pane, make a better alternative"): one page beside the rail, not a cover pane
@@ -130,6 +131,12 @@ final class HomeScreen extends FrameLayout {
     private final TextView title;
 
     /** The head's height: the status bar, then the name. */
+    /**
+     * 6.35 (audit P2: in a split screen 380 dp tall the 150 dp disc took 40% of the window and pushed the two ways in
+     * under the tabs): on a short window the disc is 96 dp, as on a wide Home.
+     */
+    static int discDp(Context c) { return Ui.windowDp(c)[1] < 560 ? 96 : 150; }
+
     private int headHeight() { return insetTop + Ui.dp(getContext(), 12 + 34); }
 
     void setInsets(int top, int bottom) {
@@ -184,7 +191,7 @@ final class HomeScreen extends FrameLayout {
             cover.setLineSpacing(0, 1.05f);
             cover.setMaxLines(2);
             // clear of the corner disc (150 dp from the top of the screen), whatever the status bar's height
-            int clear = Ui.dp(c, 160) - headHeight() - Ui.dp(c, 4);
+            int clear = Ui.dp(c, discDp(c) + 10) - headHeight() - Ui.dp(c, 4);
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
             cl.topMargin = Math.max(Ui.dp(c, 20), clear);
             lead.addView(cover, cl);

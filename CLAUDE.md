@@ -891,6 +891,21 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.35.0 (2026-12-20)
+Owner: "Do the not done" (6.34.0's four P2 items, `docs/tablet-landscape-audit-2026-12-20.md`). Claude's calls (not yet
+confirmed):
+- **Home's disc is 96 dp on a short window** (under 560 dp tall: a split screen; `HomeScreen.discDp`): the 150 dp disc took 40%
+  of a 380 dp window and put the two ways in under the tabs; the cover's words clear it as before.
+- **The band's numbers take two lines beside the picture** (`FrameScreen.bandLines`: a phone on its side): the light and the
+  height, then the way and the distance ("distanc…" was cut); the line comes out of the band's padding, so its keys keep room.
+- **The bar that says what happened sits at the top of the map beside the side panel** (`placeSnack`), between the panel and the
+  map's keys, coming down into place: at the foot it lay over the credit, the scale and the line's end.
+- **On an upright tablet the picture's part is fitted to its frame** (`FrameScreen.fitPicture`): the landscape frame and 12% of
+  the scene above and below it, not a part half again as tall between two dark bands; the room left parts the lens, the time's
+  controls (the day, the lined-up keys, the scale) and the keys at the foot. A frame turned upright (Turn) takes the room back.
+  The Camera layout keeps the whole screen (its words lie over the sky).
+- Not seen on a real tablet or foldable.
+
 ## Decisions for 6.34.0 (2026-12-20)
 Owner: "Now audit and critique the tablet version and landscape version, do your best". Audited from the screen tests'
 pictures in every window class (phone on its side, upright tablet, tablet on its side, split screen; a new

@@ -32,11 +32,13 @@ visibility (cut charts and scales), aesthetic and minimalist design (empty halve
 | 9 | Now, phone on its side | The chart below the fold, under Look through the camera | The camera key after the chart on a short window |
 | 10 | Settings and Saved, phone on its side and upright tablet | One column 700 dp wide, keys 700 dp wide | Two columns and the grid from 640 dp; single keys 320 dp |
 
-## P2: noted, not done
+## P2: done in 6.35.0
 
-- Split screen (420 x 380): Home's disc takes about 40% of the height.
-- Phone on its side: the band's second line ends in "…" ("distanc…").
-- Side layout: the bars that ask for the location cover the map's foot.
-- Upright tablet viewfinder: dimmed bands above and below the picture (the landscape frame, kept on purpose).
+- Split screen (420 x 380): Home's disc took about 40% of the height. Now 96 dp on a window under 560 dp tall.
+- Phone on its side: the band's second line ended in "…" ("distanc…"). Now two lines beside the picture.
+- Side layout: the bars that ask for the location covered the map's foot. Now at the top of the map, between the panel and
+  the map's keys.
+- Upright tablet viewfinder: dimmed bands above and below the picture. Now the picture's part fits its frame (12% of scene
+  round it), and the room left parts the lens, the time's controls and the keys.
 
 Not seen on a real tablet or a foldable.
