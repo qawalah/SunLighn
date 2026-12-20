@@ -311,11 +311,11 @@ this table and add its row. A "words only" in the last column is a gap.
 | Your subject (Find the spot, Build the shot) | Next | **Choose your subject** (6.32: Tap it on the map / Search for it, as Where I'll stand), tap, search (a name, an address or a Google Maps link, 6.18; Your spots first, 6.20), drag the pin, Save this spot (6.20), What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
 | Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18; Your spots first, 6.20), Save this spot (6.20) | the line; "Next shows when the sun lines up." |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
-| How you want it (Find the spot) | Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures), More choices ▾ for: Behind subject / you, Where it sits on the subject (and Right behind it / Beside it, 6.12), Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
+| How you want it (Find the spot) | (6.33: opens pulled up) Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures, small scenes since 6.33), More choices (a row, 6.33) for, each a card with its icon (6.33): Behind subject / you, Where it sits on the subject (and Right behind it / Beside it, 6.12), Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
 | Where to stand (Find the spot) | Next (Your shot; or tap the picture: the viewfinder), Compose it yourself (was Build the shot), Save, Remind me, Close (6.23.2), Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; why the soonest was passed over (6.25); the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
-| Now | Look through the camera; Now (a key at the day stepper's end, 5.26, 6.30) and its ? (how to use it) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
+| Now | Look through the camera; Now (a key at the day stepper's end, 5.26, 6.30) and its ? (how to use it); no "Pull up" line, the half height holds the whole chart (6.33) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them), Help | the picture itself; one line of words; the lit key |
 | Your shot | Open the viewfinder (or tap the picture), Close (Home); a shot in a trip: Change it by asking (5.0, the edit page with Claude's answer); one row of named keys (4.0; right under the head since 4.15): Save, Remind me, Directions, Share (a link, a file, a picture for X and the rest, or Publish online: public, friends or link only, waiting for a network); Your photos (up to three, an Add tile); another tool (a ruled row at the foot) (Line up a street and Find the spot: Build the shot; Build the shot: Find the spot) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet |
 | Edit buildings (6.23; a full screen since 6.30: only the map, a head and a foot) | Draw a building, Done, ✕; Finish once three corners are drawn | a mapped building's height (Set), Hide it, Map's height / Show it; your building's height, Remove; Undo corner | the outline lit while asked; yours amber, changed ones with their height, hidden ones red; the 3D map stands them up |
@@ -346,7 +346,8 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Two or three parts in one track (`Ui.segmented`, one line each; Pocket map since 6.28: words over a rule, the chosen one over an accent bar, as Home's Sun \| Moon) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
-| A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging) |
+| A row that names settings, with a chevron | Pulls the settings card up (or down) | Build the shot's Settings (3.10: the card also pulls by dragging); How you want it's More choices (6.33: a gear, what it holds, the chevron turning) |
+| A card per choice: its icon on a disc in the body's colour, its name, its value under it (6.33) | One setting, kept apart from the next | How you want it's More choices |
 | Slider, pinch, ruler | A value | Distance (Build the shot's Settings); lens; time |
 | Filled accent button | The one main action of the step | Next; See it in the viewfinder (When); Stand here; Open the viewfinder |
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
@@ -393,7 +394,7 @@ other end.
 | Search | Back to the step, nothing set |
 | Find the spot opened from a trip's To plan (Plan it, 4.27.1) | From How you want it (its first step), or from Your shot once saved or Closed: the trip's book; between the later steps, the step before |
 | Saved | Back to Home (where it is opened). Saved as you go. An open trip (4.19) closes onto the shelf first |
-| Sheet pulled to full | Goes back to half |
+| Sheet pulled to full | Goes back to half (6.33: not on How you want it, which opens full: Back is the step before) |
 | A tool, step 2 or later | The step before. Points and settings stay |
 | A tool, step 1 | Home |
 | A branch's first step (6.1: a path opened from Plan one shot's question; Where to stand's Build the shot) | The question (or the step it left), choices kept |
@@ -417,6 +418,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.33.0: **More choices** / **Fewer choices** = a row with what it holds ("Where it sits, height, lens, distance,
+light"); **Light and sky** = the moon's Light card; **How you get there** keeps its name, now a card's.
 Added in 6.32.0: **Choose your subject** = Your subject's key (Tap it on the map / Search for it); **What to look at** = Where
 I'll stand's second step; **Look freely** = its choice of no subject (6.21's "Choose a subject to look at" key went into it).
 Added in 6.31.0: **Save the guide as a trip** (one shot: **Save the shot to a trip**) = an open guide's key that makes a trip
@@ -886,6 +889,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.33.0 (2026-12-20)
+Owner, with three screenshots of How you want it (at its small height with "Pull up for every choice"; the four pictures
+circled; the choices open) and one of Now ("Pull up for the whole day" circled over a cut chart): "This screen should start
+with the card pulled up, revise these graphics of the sun position it's too simple, give the last screen more separation
+between the options, it's all mixed, it needs more visual cues"; "This button is useless, remove it, and the graph is
+squeezed". Claude's calls (not yet confirmed):
+- **How you want it opens pulled up** (full: as tall as what it holds, which with the choices folded leaves the map a
+  strip above). Back there is the step before, not the half height (a full sheet's Back is its half height everywhere else).
+- **The four pictures are small scenes** (`Presets.picture`, 84 dp, was 56): the sky in the choice's light (an afternoon
+  for Sun on top, gold for Silhouette, dusk for Sunset behind, a clear sky ahead for Lit by low sun), a far skyline, the
+  subject a tower with a crown and a spire, the body with its glow; Sunset behind sets it half under the horizon beside the
+  tower with the horizon lit; Lit by low sun shows you, your back to the low sun at the picture's edge, the light going past
+  you, the tower lit in its colour with its long shadow. The moon's are night scenes with stars and its seas. Still flat, as
+  a printed map's pictures. The chosen one has a 2.5 dp ring. `PresetsArtTest` draws all eight to `app/build/screens/presets.png`.
+- **More choices is a row** (a gear, "More choices", what it holds, a chevron that turns), outlined in ink. **Each choice is
+  a card** (`choiceCard`): the panel's colour and a hairline, its icon on a disc in the body's colour, its name, then a line
+  saying what it does now or its value in the body's colour on its own line (`choiceValue`: beside a long name it was
+  squeezed into a column). Seven: Where the sun is, Where it sits (with Right behind it / Beside it), Sun height (the ruler
+  icon), Lens (a camera), Distance from the subject (arrows), Light (a clock; the moon's Light and sky with How full and Sky),
+  How you get there (an arrow; says what On foot or Drone allows).
+- **Now has no "Pull up" line** (`Sheet.setHint(false)`; every other step keeps it) and its half height is its half mark's,
+  up to 78% of the window (6.31 capped every half stop at 66%, and the line's room came off the chart too: it was cut).
 
 ## Decisions for 6.32.0 and the server 0.10 (2026-12-20)
 Owner: "Do the not done: handle change from the profile, Camera layout"; then, with phone screenshots of the viewfinder and

@@ -172,6 +172,22 @@ final class Sheet extends LinearLayout {
         moreText.setContentDescription(words);
     }
 
+    /**
+     * 6.33 (owner, Now: "Pull up for the whole day" over a cut chart, "useless, remove it"): a step whose half height
+     * already holds what matters says nothing about pulling, and its half height is its half mark's, up to 78% of the
+     * window (the 6.31 cap of 66% cut Now's chart, and the hint's own room was taken from it).
+     */
+    void setHint(boolean on) {
+        if (hint == on) return;
+        hint = on;
+        if (!on && more.getVisibility() != GONE) {
+            more.setVisibility(GONE);
+            scrollMargin();
+        }
+    }
+
+    private boolean hint = true;
+
     /** The hint shows while the sheet hides some of its body and is not pulled to full. */
     private void updateMore() {
         // 5.32.1 (owner: Now's chart "sometimes disappears"): the half height was worked out before the body was laid out
@@ -183,7 +199,7 @@ final class Sheet extends LinearLayout {
             post(() -> { if (stop == HALF && (anim == null || !anim.isRunning())) setH(heightOf(HALF)); });
         }
         boolean hidden = false;
-        if (pullable && !side && stop != FULL && body.getChildCount() > 0) {
+        if (hint && pullable && !side && stop != FULL && body.getChildCount() > 0) {
             int below = body.getHeight() - scroll.getHeight() - scroll.getScrollY();
             hidden = below > Ui.dp(getContext(), 24) || scroll.getHeight() < Ui.dp(getContext(), 8);
         }
@@ -307,6 +323,9 @@ final class Sheet extends LinearLayout {
         // 6.31 (critique P0-2: at the half stop the map was a strip under the masthead on the steps about the map): the
         // half stop always leaves the map at least 38% of the window; what does not fit scrolls in the sheet
         int most = Math.round(screen() * 0.62f);
+        if (s == HALF && !hint && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
+            return Math.max(peek, Math.min(Math.min(full, Math.round(screen() * 0.78f)), Math.round(24 * k)
+                    + head.getHeight() + halfMark.getTop() + insetBottom + Math.round(20 * k)));
         if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
             // the tabs and the navigation bar under it (insetBottom), and the "Pull up" line over its foot
             return Math.max(peek, Math.min(Math.min(full, Math.max(most, Math.round(screen() * 0.66f))), Math.round(24 * k)

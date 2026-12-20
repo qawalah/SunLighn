@@ -246,7 +246,7 @@ public class Sweep324Test {
             click(describedFrom("Continue"));
             assertStep("Step 2 of 4");
             sheetTo(Sheet.FULL);
-            click(find("More choices ▾"));              // 5.0: the ready-made choices first, the rest folded
+            click(describedFrom("More choices: "));              // 5.0: the ready-made choices first, the rest folded
             sheetTo(Sheet.FULL);
             for (String sits : new String[]{"Horizon", "Middle", "On top"}) {
                 click(find(sits));

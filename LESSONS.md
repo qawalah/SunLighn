@@ -11,6 +11,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A hint never takes the room of what it hints at.** Now's "Pull up for the whole day" stood over its own chart, and the
+  half height's cap (66%, set for map steps) cut the chart under it: the owner saw a cut graph and a useless key. A step whose
+  half height already holds what matters has no hint, and its half height is its content's. (2026-12-20) → DevStore
+- **A step made of choices opens at the height that shows them, and its Back is the step before.** How you want it kept the
+  last step's small height ("Pull up for every choice"); opened full, its Back still halved the sheet first, a wasted press.
+  (2026-12-20) → DevStore
 - **A script that cuts a file between two markers finds the end marker after the start and checks each is unique.** A
   slice from `index(start)` to `index(end)` matched the wrong occurrences and wiped 4,400 lines of MainActivity; caught only
   because the compile failed. (2026-12-20) → DevStore

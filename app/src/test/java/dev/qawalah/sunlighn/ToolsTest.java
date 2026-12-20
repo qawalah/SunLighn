@@ -271,14 +271,14 @@ public class ToolsTest {
         click(find("Next"));
         assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("How do you want the sun?"));
-        ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
+        assertEquals("6.33: it opens pulled up", Sheet.FULL, ((Sheet) ofType(root(), Sheet.class)).stop());
         idle();
         // 5.12 (owner: "more clear to set dates limits"): the days looked in, open above the choices
         assertNotNull(describedFrom("Days: The coming year"));
         shot("43a-find-days");
         // 5.0: ready-made choices first ("Sun on top", "Silhouette"…), the rest under More choices
         assertNotNull(describedFrom("Sun on top"));
-        click(find("More choices ▾"));
+        click(describedFrom("More choices: "));
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
         // nothing folded: every choice is on the page
@@ -288,6 +288,21 @@ public class ToolsTest {
         assertNotNull(byDescription("Light: Any"));
         assertNotNull(byDescription("Lens range"));
         shot("43-find-how-you-want-the-sun");
+        // 6.33 (owner: "more separation between the options, more visual cues"): each choice a card of its own
+        java.lang.reflect.Field sf = Sheet.class.getDeclaredField("scroll");
+        sf.setAccessible(true);
+        android.widget.ScrollView sv = (android.widget.ScrollView) sf.get(ofType(root(), Sheet.class));
+        sv.scrollTo(0, Ui.dp(act, 760));
+        idle();
+        shot("43b-find-choice-cards-top");
+        sv.scrollTo(0, Ui.dp(act, 1500));
+        idle();
+        shot("43c-find-choice-cards");
+        sv.scrollTo(0, Ui.dp(act, 2400));
+        idle();
+        shot("43d-find-choice-cards-end");
+        sv.scrollTo(0, 0);
+        idle();
         // 3.24.3: the sun's heights are a range; the distances follow them (and the lens); Fixed sets your own range
         RangeBar height = (RangeBar) byDescription("Sun height range");
         height.commit(6, 10);
@@ -437,7 +452,7 @@ public class ToolsTest {
         assertTrue(read().getBoolean("guide_stand", false));
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         guide(Tutorial.Kind.STAND);
-        assertNotNull(find("Put your spot on the map. Next opens the view from there."));
+        assertNotNull(find("Put your spot on the map. Then a subject, or look freely."));
         back();
     }
 

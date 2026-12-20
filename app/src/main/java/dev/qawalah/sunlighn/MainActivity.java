@@ -2446,6 +2446,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.body.removeAllViews();
         body = null;
         sunRead = moonRead = null;
+        sheet.setHint(true);                  // 6.33: a step that has nothing more under its half height turns it off
         renderStep();
         sheet.headChanged();
         map.redraw();
@@ -4870,7 +4871,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (planner != null) { if (!planner.back()) closePlanner(); }
         else if (trip != null) { if (!trip.back()) closeTrip(); }   // 4.19: an open trip closes onto the shelf first
         else if (home != null) super.onBackPressed();
-        else if (sheet.stop() == Sheet.FULL && sheet.isPullable()) sheet.setStop(Sheet.HALF, true);
+        // 6.33: How you want it opens full, so its Back is the step before, not the half height
+        else if (sheet.stop() == Sheet.FULL && sheet.isPullable() && flow.current() != Flow.SUN) sheet.setStop(Sheet.HALF, true);
         else if (fromPeople && flow.tool != Flow.HOME) backToPeople();
         else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
                 || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
@@ -5378,6 +5380,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 6.0: the subject's height set aside while It's a street's branch is open (-1: none). */
     private double branchHeight = -1;
 
+    private boolean sunFull;   // 6.33: How you want it opened the sheet full; the next step starts at half
+
     private void enterStep() {
         if (branchHeight >= 0 && flow.tool != Flow.LINE) {   // back from the street: the subject's height again
             if (flow.tool == Flow.FIND) subjectHeight = branchHeight;
@@ -5401,6 +5405,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.current() == Flow.COMPOSE) showCompose();
         else removeCompose();
         updateStepBar();
+        // 6.33 (owner, How you want it at its small height: "this screen should start with the card pulled up"): it is
+        // a page of choices; the pie on the map is the next step's
+        if (flow.current() == Flow.SUN) {
+            sheet.setStop(Sheet.FULL, false);
+            sunFull = true;
+        } else if (sunFull) {                 // the step after (Where to stand, its map of dots) at its usual height
+            sunFull = false;
+            if (sheet.stop() == Sheet.FULL) sheet.setStop(Sheet.HALF, false);
+        }
         refresh();
         slideSheet();
         if (flow.current() == Flow.SHOT) root.post(() -> { if (frame == null && flow.current() == Flow.SHOT) guideOnce(Tutorial.Kind.SHOT); });
@@ -7940,65 +7953,163 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else sb.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), top(4));
         sb.addView(findPresets(bn), top(12));
         sb.addView(composeTile(bn), top(8));
-        TextView more = Ui.text(this, findMore ? "Fewer choices \u25b4" : "More choices \u25be", 14, 600, p.accent);
-        more.setContentDescription(findMore ? "Fold the other choices"
-                : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
-        more.setMinHeight(Ui.dp(this, 48));      // 6.28 (audit P2-4): a finger's height
-        more.setGravity(Gravity.CENTER_VERTICAL);
-        more.setOnClickListener(v -> {
-            findMore = !findMore;
-            buildSheet();
-        });
-        sb.addView(more, top(4));
+        // 6.33 (owner, with the choices open: "it's all mixed, it needs more visual cues"): More choices is a row of its
+        // own (an icon, what it holds, a chevron), and under it every choice is a card with its icon and name
+        sb.addView(moreRow(bn), top(10));
         // 6.28 (critique P2-6): the summary is said once, in the head; not again under More choices
         if (!findMore) return;
         // 5.0.1 (owner: "no need for viewfinder views"): the ready-made pictures say it; no viewfinder here
         // Where the sun is: behind the subject or behind you
-        sb.addView(Ui.text(this, "Where the " + bn + " is", 14, 600, p.text), top(14));
-        sb.addView(Ui.segmented(this, p, new String[]{"Behind subject", "Behind you"}, findBehind, i -> {
+        LinearLayout where = choiceCard(flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, "Where the " + bn + " is",
+                findBehind == 0 ? "Behind the subject: you face the " + bn + "." : "Behind you: it lights the subject.");
+        where.addView(Ui.segmented(this, p, new String[]{"Behind subject", "Behind you"}, findBehind, i -> {
             findBehind = i;
             findChanged();
-        }), top(6));
+        }), top(8));
+        sb.addView(where, top(12));
         if (findBehind == 0) {
-            sb.addView(Ui.withInfo(this, p, Ui.text(this, "Where it sits", 14, 600, p.text), Ui.SITS_INFO), top(14));
-            sb.addView(Ui.segmented(this, p, FIND_SITS, findSits, i -> {
-                findSits = i;
-                findChanged();
-            }), top(6));
             // 6.15 (first-use review: Horizon / Middle / On top stopped a first-time user): the choice in plain words
             String said = findSits == Spots.HORIZON ? "The " + bn + " low on the horizon, behind the subject."
                     : findSits == Spots.MIDDLE ? "The " + bn + " behind the middle of the subject."
                     : "The " + bn + " just above the subject's top.";
-            sb.addView(Ui.text(this, said, 13, 400, p.muted), top(6));
-            // 6.12 (owner: "the moon next to a flag pole, close to its tip"): right behind it, or just beside it
-            sb.addView(Ui.segmented(this, p, new String[]{"Right behind it", "Beside it"}, findBeside ? 1 : 0, i -> {
-                findBeside = i == 1;
+            LinearLayout sits = choiceCard(Ui.Icon.VIEWFINDER, "Where it sits", said);
+            ((LinearLayout) sits.getChildAt(0)).addView(Ui.infoKey(this, p, "where it sits", Ui.SITS_INFO));
+            sits.addView(Ui.segmented(this, p, FIND_SITS, findSits, i -> {
+                findSits = i;
                 findChanged();
             }), top(8));
+            // 6.12 (owner: "the moon next to a flag pole, close to its tip"): right behind it, or just beside it
+            sits.addView(Ui.segmented(this, p, new String[]{"Right behind it", "Beside it"}, findBeside ? 1 : 0, i -> {
+                findBeside = i == 1;
+                findChanged();
+            }), top(10));
+            sb.addView(sits, top(10));
         }
-        addFindHeight(sb, bn);
-        addFindLens(sb);
-        addFindDistance(sb);
+        LinearLayout height = choiceCard(null, null, null);
+        addFindHeight(height, bn);
+        sb.addView(height, top(10));
+        LinearLayout lens = choiceCard(null, null, null);
+        addFindLens(lens);
+        sb.addView(lens, top(10));
+        LinearLayout dist = choiceCard(null, null, null);
+        addFindDistance(dist);
+        sb.addView(dist, top(10));
         String[] lights = {"Any", findSideName(false), findSideName(true)};
-        sb.addView(Ui.dropdown(this, p, "Light", lights, findLight, i -> {
+        LinearLayout light = choiceCard(Ui.Icon.CLOCK, flow.moon ? "Light and sky" : "Light", null);
+        LinearLayout lightPick = Ui.dropdown(this, p, "Light", lights, findLight, i -> {
             findLight = i;
             findChanged();
-        }), top(14));
-        if (flow.moon) sb.addView(Ui.dropdown(this, p, "How full", FIND_FULL, findFull, i -> {
+        });
+        light.addView(flow.moon ? lightPick : Ui.unlabelled(lightPick), top(8));
+        if (flow.moon) light.addView(Ui.dropdown(this, p, "How full", FIND_FULL, findFull, i -> {
             findFull = i;
             findChanged();
-        }), top(12));
-        if (flow.moon) sb.addView(Ui.dropdown(this, p, "Sky", Spots.SKY, findSky, i -> {
+        }), top(10));
+        if (flow.moon) light.addView(Ui.dropdown(this, p, "Sky", Spots.SKY, findSky, i -> {
             findSky = i;
             findChanged();
-        }), top(12));
-        sb.addView(Ui.text(this, "How you get there", 14, 600, p.text), top(14));
-        sb.addView(Ui.segmented(this, p, new String[]{"On foot", "Drone"}, drone ? 1 : 0, i -> {
+        }), top(10));
+        sb.addView(light, top(10));
+        LinearLayout go = choiceCard(Ui.Icon.DIRECTIONS, "How you get there", drone ? "Any spot, over water too." : "Spots on land, outside buildings.");
+        go.addView(Ui.segmented(this, p, new String[]{"On foot", "Drone"}, drone ? 1 : 0, i -> {
             droneChanged(i == 1);
             findChanged();
-        }), top(6));
-        sb.addView(note(Ui.Icon.LAYERS, "On the map: the shaded pie is everywhere you could stand."), top(14));
+        }), top(8));
+        sb.addView(go, top(10));
+        sb.addView(note(Ui.Icon.LAYERS, "On the map: the shaded pie is everywhere you could stand."), top(16));
         sb.addView(note(Ui.Icon.HILL, "Worked out on level ground. Your shot and the viewfinder count the ground, hills and buildings."), top(6));
+    }
+
+    /**
+     * 6.33: one choice on How you want it as a card of its own (owner: "more separation between the options"): the
+     * panel's colour, a hairline, its icon and name over it, and a line saying what the choice does now. With no
+     * name the card is empty: the choice draws its own head ({@link #choiceHead}).
+     */
+    private LinearLayout choiceCard(Ui.Icon icon, String name, String line) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 16));
+        card.setBackground(Ui.shape(this, p.panel, p.line, 16, false));
+        if (name == null) return card;
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        choiceHead(head, icon, name);
+        card.addView(head);
+        if (line != null) {
+            TextView t = Ui.text(this, line, 13, 400, p.muted);
+            LinearLayout.LayoutParams tl = top(4);
+            tl.setMarginStart(Ui.dp(this, 36));
+            card.addView(t, tl);
+        }
+        return card;
+    }
+
+    /** A choice card's head: its icon on a disc in the body's colour, then its name. */
+    private void choiceHead(LinearLayout head, Ui.Icon icon, String name) {
+        android.widget.ImageView ic = new android.widget.ImageView(this);
+        int tone = flow.moon ? p.violet : p.amber;
+        ic.setImageDrawable(Ui.icon(this, icon, Ui.readable(tone)));
+        int pad = Ui.dp(this, 5);
+        ic.setPadding(pad, pad, pad, pad);
+        android.graphics.drawable.GradientDrawable disc = new android.graphics.drawable.GradientDrawable();
+        disc.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        disc.setColor((tone & 0x00FFFFFF) | 0x26000000);
+        ic.setBackground(disc);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
+        il.setMarginEnd(Ui.dp(this, 8));
+        head.addView(ic, 0, il);
+        TextView t = Ui.text(this, name, 15, 700, p.text);
+        t.setAccessibilityHeading(true);
+        head.addView(t, 1);
+    }
+
+    /** 6.33: a choice card's value, on its own line under its name (beside it, a long name squeezed it to a column). */
+    private TextView choiceValue(String words) {
+        TextView v = Ui.text(this, words, 16, 700, Ui.readable(flow.moon ? p.violet : p.amber));
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return v;
+    }
+
+    private LinearLayout.LayoutParams choiceValueAt() {
+        LinearLayout.LayoutParams l = top(4);
+        l.setMarginStart(Ui.dp(this, 36));
+        return l;
+    }
+
+    /** 6.33: More choices as a row with what it holds and a chevron that turns (it was a line of accent words). */
+    private View moreRow(String bn) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 56));
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        row.setBackground(Ui.shape(this, findMore ? p.raised : p.bg, p.text, 16, false));
+        android.widget.ImageView ic = new android.widget.ImageView(this);
+        ic.setImageDrawable(Ui.icon(this, Ui.Icon.SETTINGS, p.text));
+        row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(Ui.text(this, findMore ? "Fewer choices" : "More choices", 15, 700, p.text));
+        TextView sub = Ui.text(this, "Where it sits, height, lens, distance, light", 12.5f, 400, p.muted);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(sub);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+        wl.setMarginStart(Ui.dp(this, 12));
+        row.addView(words, wl);
+        android.widget.ImageView chev = new android.widget.ImageView(this);
+        chev.setImageDrawable(Ui.icon(this, Ui.Icon.CHEV_DOWN, p.text));
+        chev.setRotation(findMore ? 180 : 0);
+        row.addView(chev, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+        row.setClickable(true);
+        Ui.pressable(row);
+        row.setContentDescription(findMore ? "Fewer choices: fold the other choices"
+                : "More choices: where the " + bn + " is and sits, its height, the lens, the distance, the light");
+        row.setOnClickListener(v -> {
+            findMore = !findMore;
+            buildSheet();
+        });
+        return row;
     }
 
     /** 5.0: the choices folded under More choices on How you want it (the presets show first). */
@@ -8267,11 +8378,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, (flow.moon ? "Moon" : "Sun") + " height", 14, 600, p.text));
+        choiceHead(head, Ui.Icon.HEIGHT, (flow.moon ? "Moon" : "Sun") + " height");
         head.addView(Ui.infoKey(this, p, "height", "How high the " + (flow.moon ? "moon" : "sun") + " stands above the horizon, in degrees: 0° is on the horizon. Up to about 6° is golden hour, the warm low light; higher is daylight."));
-        TextView value = Ui.text(this, heightRange(ask.lo, ask.hi), 14, 700, p.text);
-        head.addView(value, Ui.fillEnd(value));
-        sb.addView(head, top(14));
+        TextView value = choiceValue(heightRange(ask.lo, ask.hi));
+        sb.addView(head);
+        sb.addView(value, choiceValueAt());
         if (!ask.behindYou && findSits == Spots.HORIZON) {
             sb.addView(note(Ui.Icon.HEIGHT, "On the horizon: just clear of it, at any distance in the range."), top(2));
             return;
@@ -8309,12 +8420,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Spots.Ask ask = findAsk();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, "Distance from the subject", 14, 600, p.text));
+        choiceHead(head, Ui.Icon.MOVE, "Distance from the subject");
         head.addView(Ui.infoKey(this, p, "distance", "How far you stand from the subject. Closer makes the subject bigger in "
                 + "the picture; farther makes the " + (flow.moon ? "moon" : "sun") + " bigger beside it."));
-        TextView value = Ui.text(this, findDistances(), 14, 700, p.text);
-        head.addView(value, Ui.fillEnd(value));
-        sb.addView(head, top(14));
+        TextView value = choiceValue(findDistances());
+        sb.addView(head);
+        sb.addView(value, choiceValueAt());
         sb.addView(Ui.segmented(this, p, new String[]{"Auto", "Fixed"}, findFixed ? 1 : 0, i -> {
             if (i == 1 && !findFixed) {            // start from what Auto gives, so the change is seen
                 findDMin = Math.max(Spots.NEAREST, ask.dMin);
@@ -8353,12 +8464,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void addFindLens(LinearLayout sb) {
         LinearLayout lh = new LinearLayout(this);
         lh.setGravity(Gravity.CENTER_VERTICAL);
-        lh.addView(Ui.text(this, "Lens", 14, 600, p.text));
+        choiceHead(lh, Ui.Icon.CAMERA, "Lens");
         lh.addView(Ui.infoKey(this, p, "lens", "The zoom, in millimetres. A phone's main camera (1x) is about 24 mm, 3x about "
                 + "72 mm. Longer makes the subject and the " + (flow.moon ? "moon" : "sun") + " bigger."));
-        TextView lv = Ui.text(this, lensRangeWords(), 14, 700, p.text);
-        lh.addView(lv, Ui.fillEnd(lv));
-        sb.addView(lh, top(14));
+        TextView lv = choiceValue(lensRangeWords());
+        sb.addView(lh);
+        sb.addView(lv, choiceValueAt());
         RangeBar lens = new RangeBar(this, p, 0, Spots.STOPS.length - 1);
         lens.set(stopIndex(findLensLo), stopIndex(findLensHi));
         lens.setContentDescription("Lens range");
@@ -8642,7 +8753,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         sheet.setPullable(true);
         sheet.setHalfShare(0.5f);
-        sheet.setMoreWords("Pull up for the whole day");
+        // 6.33 (owner, "Pull up for the whole day" circled over a cut chart: "this button is useless, remove it, and the
+        // graph is squeezed"): no hint, and the half height is the whole day (Sheet.setHint)
+        sheet.setHint(false);
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 10));
         buildDayAt(here.getLatitude(), here.getLongitude(), cursorMs);
         double[] pos = nowBody();

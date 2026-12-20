@@ -1408,7 +1408,7 @@ public class ScreensTest {
         assertNotNull(byDescription("Shot planner"));
     }
 
-    /** 5.31.1 (owner, Now): with the "Pull up" line showing, no empty band lies between the body and it (the chart hid). */
+    /** 5.31.1 (owner, Now): no empty band over the chart; 6.33: no "Pull up" line at all, and the half height holds the chart. */
     @Test public void nowPullLineLeavesNoGap() throws Exception {
         fresh(null, null, null);
         prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
@@ -1426,6 +1426,19 @@ public class ScreensTest {
         idle();
         if (more.getVisibility() == View.VISIBLE)
             assertEquals("the scroll ends on the Pull up line", 0, ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).bottomMargin);
+        // 6.33 (owner: "this button is useless, remove it, and the graph is squeezed"): never the line on Now, and at
+        // half height the whole chart shows above the bar
+        assertEquals("6.33: no Pull up line on Now", View.GONE, more.getVisibility());
+        sheetTo(Sheet.HALF);
+        idle();
+        assertEquals(View.GONE, more.getVisibility());
+        int[] sat = new int[2], cat = new int[2];
+        sheet.getLocationInWindow(sat);
+        View chartV = ofType(root(), DayChart.class);
+        chartV.getLocationInWindow(cat);
+        assertTrue("6.33: the whole chart over the bar at half height",
+                cat[1] + chartV.getHeight() <= sat[1] + sheet.getHeight() - 300);
+        shot("56b-now-half-phone-bar");
         sheetTo(Sheet.FULL);
         idle();
         assertEquals("pulled up, the scroll stops above the bar", 300, ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).bottomMargin);
