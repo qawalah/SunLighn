@@ -3323,6 +3323,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
 
         LinearLayout sb = sheet.body;
+        // 6.31 (critique P1-5: two switches that looked alike stood one on the other, one changing the view, one the
+        // answer): the side changes the answer, so it sits under it, named as on How you want it; the view tabs follow,
+        // right over what they switch
+        if (tab == 0) {
+            sb.addView(Ui.text(this, "Where the " + (flow.moon ? "moon" : "sun") + " is", 14, 600, p.text), top(2));
+            sb.addView(Ui.segmented(this, p, street() ? new String[]{"At the far end", "Behind you"}
+                    : new String[]{"Behind subject", "Behind you"}, mode, this::setMode), top(6));
+        }
         // Two clear tabs, each with its icon (owner, 3.8): the other times as a list, or the day as a chart.
         sb.addView(Ui.bigTabs(this, p, new String[]{"All times", "Day chart"}, new Ui.Icon[]{Ui.Icon.LIST, Ui.Icon.CHART},
                 tab, t -> {
@@ -3332,7 +3340,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         if (sheet.stop() != Sheet.HALF) sheet.setStop(Sheet.HALF, true);
                         else refitMap();
                     }
-                }), tab == 1 ? top(4) : top(0));
+                }), tab == 1 ? top(4) : top(16));
         sheet.setMoreWords(tab == 0 ? "Pull up for every time" : "Pull up for the whole day");
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -3417,8 +3425,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private void renderTimes(String lineWords) {
-        body.addView(Ui.segmented(this, p, street() ? new String[]{"At the far end", "Behind you"}
-                : new String[]{"Behind subject", "Behind you"}, mode, this::setMode), top(12));
         String bn = flow.moon ? "moon" : "sun";
         double hides = hiddenAll();
         // 3.24 (owner, 2026-11-22: "align a street line, not a subject; the sun height as a slider, the app judges the
@@ -5168,6 +5174,78 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             root.addView(people, new FrameLayout.LayoutParams(-1, -1));
         } else showPeople();                 // after a restart: the People tab as it opens
         updateTabs();
+    }
+
+    /**
+     * 6.31 (critique S-4): someone's guide as your own trip. Each shot still to come keeps its day; one already past moves
+     * to its next day in the coming year that gives the same picture (Reschedule: a street keeps where you stand, a subject
+     * moves you round it at the same distance and height). A new trip is made over their days (at most 14 from the first),
+     * named after the guide, and opened. Shots that never come back within a year are left out, said.
+     */
+    @Override public void saveGuide(org.json.JSONObject g) {
+        java.util.List<Trip.Line> shots = FeedMedia.shots(g);
+        if (shots.isEmpty()) {
+            say("This guide holds no shot to save.");
+            return;
+        }
+        say("Finding each shot's next day…");
+        String title = Trip.shownName(g.optString("title")).trim();
+        String city = g.optString("city");
+        new Thread(() -> {
+            long now = System.currentTimeMillis(), soon = now + 10 * 60000L;
+            java.util.List<Trip.Line> kept = new java.util.ArrayList<>();
+            int lost = 0;
+            for (Trip.Line l : shots) {
+                if (l.timeMs > soon) {
+                    kept.add(l);
+                    continue;
+                }
+                Trip.Line moved = null;
+                if (l.timeMs > 0) {
+                    try {
+                        for (Reschedule.Option o : Reschedule.options(l, now, 365, 0, 0)) {
+                            if (o.timeMs > soon) {
+                                moved = Reschedule.moved(l, o);
+                                break;
+                            }
+                        }
+                    } catch (RuntimeException e) {
+                        CrashLog.caught(this, "saveGuide", e);
+                    }
+                }
+                if (moved == null) lost++;
+                else kept.add(moved);
+            }
+            kept.sort((a, b) -> Long.compare(a.timeMs, b.timeMs));
+            final int left = lost;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (kept.isEmpty()) {
+                    say("No shot of this guide comes back within a year.");
+                    return;
+                }
+                long first = kept.get(0).timeMs, last = kept.get(kept.size() - 1).timeMs;
+                java.util.TimeZone tz = Zones.of(this, kept.get(0).subLat, kept.get(0).subLon);
+                int span = (int) Math.max(1, Math.min(Trip.MAX_DAYS, (Trip.midnight(last).getTimeInMillis()
+                        - Trip.midnight(first).getTimeInMillis()) / 86_400_000L + 1));
+                String name = (title.isEmpty() ? (city.isEmpty() ? "Saved guide" : city) : title);
+                Trip.TripDef t = Trip.addTrip(this, name, first, span);
+                for (Trip.Line l : kept) {
+                    l.trip = t.id;
+                    if (l.city == null || l.city.isEmpty()) l.city = city;
+                    if (l.tool == Flow.HOME) l.tool = Flow.FIND;
+                    Trip.addShot(this, l);
+                }
+                String words = (kept.size() == 1 ? "Saved to a new trip, " : "Saved " + kept.size() + " shots to a new trip, ")
+                        + Fmt.days(this, first, last, tz) + "."
+                        + (left == 0 ? "" : left == 1 ? " One shot never comes back within a year." : " " + left + " shots never come back within a year.");
+                say(words, "Open", () -> {
+                    prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).putString("trip_pick", t.id).apply();
+                    onTab(TabBar.SAVED);
+                });
+                if (trip != null) trip.reload();
+            });
+        }).start();
     }
 
     /** 6.30: People's "Make an account" / "Sign in": Settings, with its account form open. */

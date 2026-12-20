@@ -63,12 +63,15 @@ final class Social {
     /** The signed-in handle as last seen from the server ("" until People has asked). */
     static String handle(Context c) { return prefs(c).getString("social_handle", ""); }
 
+    /** 6.31: when your picture was last set (0: none), as /api/me last said it. */
+    static long avatarVersion(Context c) { return prefs(c).getLong("social_avatar", 0); }
+
     static boolean signedIn(Context c) { return !prefs(c).getString("social_token", "").isEmpty(); }
 
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("people_cache").remove("cameras_pulled").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("social_avatar").remove("people_cache").remove("cameras_pulled").apply();
     }
 
     interface Done {
@@ -84,15 +87,22 @@ final class Social {
     static void signUp(Context c, String name, String password, Done cb) { signUp(c, name, password, "", cb); }
 
     /** With an email (optional) the password can be reset by mail. */
-    static void signUp(Context c, String name, String password, String email, Done cb) {
+    static void signUp(Context c, String name, String password, String email, Done cb) { signUp(c, name, "", password, email, cb); }
+
+    /** 6.31 (critique S-12): with the handle chosen ("" lets the server make one from the name). */
+    static void signUp(Context c, String name, String handle, String password, String email, Done cb) {
         Context app = c.getApplicationContext();
         async(() -> {
             String err = null, recovery = null;
             try {
-                Reply r = call(app, "POST", "/api/accounts", null, new JSONObject().put("name", name.trim()).put("password", password).put("email", email.trim()).toString().getBytes(StandardCharsets.UTF_8), "application/json");
+                JSONObject body = new JSONObject().put("name", name.trim()).put("password", password).put("email", email.trim());
+                String h = handle == null ? "" : handle.trim().replaceFirst("^@", "").toLowerCase(java.util.Locale.ROOT);
+                if (!h.isEmpty()) body.put("handle", h);
+                Reply r = call(app, "POST", "/api/accounts", null, body.toString().getBytes(StandardCharsets.UTF_8), "application/json");
                 if (r.status == 201) {
                     JSONObject o = new JSONObject(r.text());
                     prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
+                            .putString("social_handle", o.optString("handle", ""))
                             .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
                     recovery = o.optString("recovery", null);
                 } else err = r.error("The account could not be made.");
@@ -826,6 +836,18 @@ final class Social {
 
     static void feed(Context c, Answer cb) { get(c, "/api/feed", cb); }
 
+    /** 6.31 (server 0.9): the next page of the feed or Explore, after the guide last shown ({@code last} null: the first). */
+    static void feed(Context c, boolean explore, JSONObject last, Answer cb) {
+        String path = explore ? "/api/explore" : "/api/feed";
+        if (last != null) path += "?before=" + last.optLong("updated") + "&after=" + enc(last.optString("id"));
+        get(c, path, cb, explore);
+    }
+
+    /** 6.31 (server 0.9): whether a handle can be had: {handle, free, reason}. Anyone may ask. */
+    static void handleFree(Context c, String handle, Answer cb) {
+        get(c, "/api/handles/" + enc(handle.trim().replaceFirst("^@", "").toLowerCase(java.util.Locale.ROOT)), cb, true);
+    }
+
     static void cities(Context c, Answer cb) { get(c, "/api/cities", cb); }
 
     static void cityGuides(Context c, String slug, Answer cb) { get(c, "/api/cities/" + enc(slug) + "/guides", cb); }
@@ -954,7 +976,8 @@ final class Social {
                     json = parse(r.text());
                     remember(app, path, r.text());
                     if (path.equals("/api/me") && json instanceof JSONObject)
-                        prefs(app).edit().putString("social_handle", ((JSONObject) json).optString("handle")).apply();
+                        prefs(app).edit().putString("social_handle", ((JSONObject) json).optString("handle"))
+                                .putLong("social_avatar", ((JSONObject) json).optLong("avatar")).apply();
                 } else error = failure(r);
             } catch (IOException e) {
                 error = NEEDS_NETWORK;

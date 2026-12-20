@@ -95,7 +95,7 @@ the display name, a bio (160), and public stats. Guides have a **level**: `link`
 | `POST` / `DELETE /api/people/{handle}/block` | block cuts follow and friendship both ways |
 | `GET /api/me/network` | followers, following, friends, requests in and out, blocked |
 | `POST` / `DELETE /api/guides/{id}/like`, `.../photos/{n}/like` | like (not your own) |
-| `GET /api/feed` | newest 30: public guides of people I follow, public and friends-level of friends |
+| `GET /api/feed?before=&after=` | newest 20 a page (0.9; was 30): public guides of people I follow, public and friends-level of friends |
 | `GET /u/{handle}` | the profile page |
 | `GET /admin` | the owner's page (asks for `ADMIN_TOKEN`); `GET /api/admin/stats`, `POST /api/admin/accounts/{handle}/ban` and `/unban` |
 
@@ -114,6 +114,14 @@ kept and given back with the guide.
 | `GET /api/guides/{id}/comments`, `POST {text}` (1 to 500, 100 a day) | a guide's comments, oldest first, each `{id, handle, name, avatar, text, created, mine, canDelete}`; anyone who may see the guide reads them, people blocked either way are left out; the POST gives the list back |
 | `DELETE /api/comments/{cid}` | its writer, or the guide's owner |
 | `GET /api/me/activity`, `POST /api/me/activity/seen` | `{unread, items}`: likes, follows, friend asks and acceptances, comments on my guides (newest 60); a like or follow undone is taken back, and one given again replaces the old |
-| `GET /api/explore` | the newest public guides (30), no account needed |
+| `GET /api/explore?before=&after=` | the newest public guides (20 a page since 0.9), no account needed |
 
 A guide's description carries `comments` (how many).
+
+0.9 (app 6.31): pages and handles.
+
+| | |
+|---|---|
+| `?before=<updated>&after=<id>` on `/api/feed` and `/api/explore` | the next page: guides older than the last one shown (`updated` in seconds; on a tie, ids after it). `before` that is not a number is a 400 |
+| `GET /api/handles/{h}` (300 an hour an address) | `{handle, free, reason}`: reason is the rule broken, `reserved` or `taken`; the app checks a handle while it is typed at sign-up |
+| `POST /api/accounts {name, handle?, password, email?}` | a handle chosen at sign-up (else made from the name); the app asks for one since 6.31 |

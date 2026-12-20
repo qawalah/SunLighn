@@ -65,10 +65,9 @@ final class Talk {
         web.get("/api/explore", ctx -> {
             String viewer = app.viewer(ctx);
             List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.listed(null, app.holdBefore(), 60)) {
+            for (Store.Guide g : store.explore(app.holdBefore(), App.before(ctx), App.after(ctx), App.PAGE)) {   // 0.9: pages, ?before=
                 if (!app.canSee(g, viewer)) continue;
                 out.add(app.describe(g, viewer));
-                if (out.size() >= 30) break;
             }
             ctx.json(out);
         });

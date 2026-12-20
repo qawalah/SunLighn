@@ -674,6 +674,16 @@ final class Ui {
 
     /** Marks a title a heading for TalkBack. */
     /** Puts the keyboard away from a field. */
+    /** 6.31: the keyboard up, on this field (once it is in a window). */
+    static void showKeyboard(View v) {
+        v.requestFocus();
+        v.post(() -> {
+            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                    v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (im != null) im.showSoftInput(v, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+
     static void hideKeyboard(View v) {
         android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
                 v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);

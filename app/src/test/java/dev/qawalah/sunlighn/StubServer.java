@@ -33,6 +33,14 @@ final class StubServer {
         return this;
     }
 
+    private final Map<String, byte[]> bytes = new HashMap<>();
+
+    /** 6.31: a picture (or any bytes) at a route. */
+    StubServer onBytes(String methodAndPath, byte[] body) {
+        synchronized (routes) { bytes.put(methodAndPath, body); }
+        return this;
+    }
+
     boolean saw(String methodAndPath) {
         synchronized (seen) { return seen.contains(methodAndPath); }
     }
@@ -72,6 +80,15 @@ final class StubServer {
                     seen.add(key);
                     bodies.add(new String(body, "UTF-8"));
                     heads.add(h);
+                }
+                byte[] raw;
+                synchronized (routes) { raw = bytes.get(key); }
+                if (raw != null) {
+                    String reply = "HTTP/1.1 200 X\r\nContent-Type: image/jpeg\r\nContent-Length: " + raw.length + "\r\nConnection: close\r\n\r\n";
+                    s.getOutputStream().write(reply.getBytes("UTF-8"));
+                    s.getOutputStream().write(raw);
+                    s.getOutputStream().flush();
+                    continue;
                 }
                 String[] r;
                 synchronized (routes) { r = routes.get(key); }

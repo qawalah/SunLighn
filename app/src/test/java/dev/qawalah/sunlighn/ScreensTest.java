@@ -1952,6 +1952,7 @@ public class ScreensTest {
                     .on("GET /api/feed", 200, "[]")
                     .on("GET /api/cities", 200, "[{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
             signedInAs("Sara", srv.url());
+            prefs().edit().putBoolean("people_top", false).commit();       // 6.31: the bar at the foot (the setting's other side)
             goHome();
             click(byDescription("People"));
             click(tab("Me"));                                              // 5.21: People opens on Feed
@@ -1977,7 +1978,7 @@ public class ScreensTest {
             assertTrue(srv.saw("POST /api/people/dina/friend"));
             assertNotNull("5.23: the search is in Friends too", firstField(root()));
             click(tab("Feed"));
-            waitFor("Doha");                                              // the cities
+            waitFor("Your feed is quiet");                                // 6.31: the cities are Explore's
             android.widget.EditText field = firstField(root());
             assertNotNull(field);
             field.setText("om");
@@ -1985,7 +1986,7 @@ public class ScreensTest {
             waitFor("@omar");
             waitForDescription("Follow @omran");                         // 5.10: the rows say where you stand
             assertNotNull(byDescription("You follow @omar. Tap to unfollow"));
-            View doha = findOrNull("Doha");
+            View doha = findOrNull("Your feed is quiet");
             assertTrue("the page under a search hides", doha == null || !doha.isShown());
             click(byDescription("Follow @omran"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/follow"); i++) { Thread.sleep(20); idle(); }
@@ -2037,10 +2038,11 @@ public class ScreensTest {
                     .on("GET /api/cities", 200, "[{\"slug\":\"al-khobar\",\"name\":\"Al Khobar\",\"guides\":4},"
                             + "{\"slug\":\"madina\",\"name\":\"Madina\",\"guides\":1},{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
             signedInAs("Sara", srv.url());
+            prefs().edit().putBoolean("people_top", false).commit();       // 6.31: the bar at the foot
             goHome();
             click(byDescription("People"));
             click(tab("Me"));                                              // 5.21: People opens on Feed
-            waitFor("Your guides · 1");
+            waitFor("Guides · 1");                                         // 6.31: Guides | Photos | Map
             shot("23-people-me-guides");
             peopleScroll(1400);
             shot("23b-people-me-guides-down");
@@ -2102,6 +2104,135 @@ public class ScreensTest {
                 android.view.ViewGroup g = (android.view.ViewGroup) v;
                 for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
             }
+        }
+    }
+
+    /** A JPEG of one colour with a lighter band, for a guide's photo in the stub. */
+    private static byte[] jpeg(int colour) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(400, 500, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(colour);
+        android.graphics.Paint pt = new android.graphics.Paint();
+        pt.setColor(0xFFFFC27A);
+        cv.drawCircle(300, 180, 60, pt);
+        pt.setColor(0xFF1C1B19);
+        cv.drawRect(0, 360, 400, 500, pt);
+        cv.drawRect(120, 200, 170, 360, pt);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
+        return o.toByteArray();
+    }
+
+    /**
+     * 6.31 (owner: "do the not done, show photos first, and do the alternative for point 1"): People's pages from its title
+     * row (search, the bell, your picture), a post led by its photos, Save the guide as a trip, a profile's Guides, Photos
+     * and Map, Friends inside your profile, and the feed's next page.
+     */
+    @Test public void peopleAtTheTop() throws Exception {
+        offline();
+        StubServer srv = new StubServer();
+        try {
+            Trip.Line d = new Trip.Line("s1", "Water tower", 26.30, 50.20, 26.30, 50.10, 0);   // a street to the west
+            d.timeMs = System.currentTimeMillis() - 3 * 86_400_000L;          // past: Save the guide moves it on
+            d.tool = Flow.LINE;
+            d.subjectName = "Water tower";
+            String code = ShotLink.encode(d);
+            long now = System.currentTimeMillis() / 1000L;
+            String g1 = "{\"id\":\"guide-0001\",\"title\":\"Khobar at sunset\",\"city\":\"Al Khobar\",\"author\":\"Omar\","
+                    + "\"authorHandle\":\"omar\",\"level\":\"public\",\"likes\":12,\"liked\":false,\"comments\":0,\"photos\":2,"
+                    + "\"month\":12,\"year\":2026,\"updated\":" + (now - 7200) + ",\"summary\":\"Two evenings on the corniche.\","
+                    + "\"url\":\"https://x.test/g/guide-0001\",\"shots\":[{\"name\":\"Water tower\",\"photo\":1,\"code\":\"" + code + "\"}]}";
+            StringBuilder page = new StringBuilder("[" + g1);
+            for (int i = 2; i <= 20; i++) page.append(",{\"id\":\"guide-").append(1000 + i).append("\",\"title\":\"Guide ").append(i)
+                    .append("\",\"city\":\"Doha\",\"author\":\"Bader\",\"authorHandle\":\"bader\",\"level\":\"public\",\"likes\":0,")
+                    .append("\"updated\":").append(now - 7200 - i).append(",\"shots\":[]}");
+            page.append("]");
+            String next = "[{\"id\":\"guide-2000\",\"title\":\"From the next page\",\"city\":\"Doha\",\"author\":\"Bader\","
+                    + "\"authorHandle\":\"bader\",\"level\":\"public\",\"likes\":0,\"updated\":" + (now - 90000) + ",\"shots\":[]}]";
+            String mine = "{\"id\":\"guide-0009\",\"title\":\"My corniche\",\"city\":\"Al Khobar\",\"author\":\"Sara\","
+                    + "\"authorHandle\":\"sara\",\"level\":\"public\",\"likes\":2,\"photos\":1,\"month\":12,\"year\":2026,"
+                    + "\"shots\":[{\"name\":\"Water tower\",\"photo\":1,\"code\":\"" + code + "\"}]}";
+            srv.on("GET /api/me", 200, "{\"id\":\"1\",\"name\":\"Sara\",\"handle\":\"sara\",\"bio\":\"Sunsets in the Gulf\"}")
+                    .on("GET /api/people/sara", 200, "{\"handle\":\"sara\",\"name\":\"Sara\",\"stats\":{\"guides\":1,"
+                            + "\"likes\":2,\"followers\":3,\"following\":1,\"friends\":1}}")
+                    .on("GET /api/me/guides", 200, "[" + mine + "]")
+                    .on("GET /api/me/network", 200, "{\"followers\":[],\"following\":[{\"handle\":\"omar\",\"name\":\"Omar\"}],"
+                            + "\"friends\":[{\"handle\":\"bader\",\"name\":\"Bader\"}],\"requests_in\":[{\"handle\":\"dina\",\"name\":\"Dina\"}],"
+                            + "\"requests_out\":[],\"blocked\":[]}")
+                    .on("GET /api/feed", 200, page.toString())
+                    .on("GET /api/feed?before=" + (now - 7220) + "&after=guide-1020", 200, next)
+                    .on("GET /api/cities", 200, "[]")
+                    .on("GET /api/me/activity", 200, "{\"unread\":0,\"items\":[]}")
+                    .on("GET /api/guides/guide-0001/comments", 200, "[]")
+                    .onBytes("GET /g/guide-0001/photo/1.jpg", jpeg(0xFFB86B3C))
+                    .onBytes("GET /g/guide-0001/photo/2.jpg", jpeg(0xFF3C5B86))
+                    .onBytes("GET /g/guide-0009/photo/1.jpg", jpeg(0xFF6B7F4F));
+            signedInAs("Sara", srv.url());
+            prefs().edit().putString("social_handle", "sara").putBoolean("people_explore", false).remove("people_top").commit();
+            goHome();
+            click(byDescription("People"));
+            waitFor("Khobar at sunset");
+            assertNull("no bar of People's own at the foot", findOrNull("Me"));
+            assertNotNull(byDescription("Search people by name or handle"));
+            assertNotNull(byDescription("Your profile, your friends and your gear"));
+            for (int i = 0; i < 150 && !srv.saw("GET /g/guide-0001/photo/2.jpg"); i++) { Thread.sleep(20); idle(); }
+            Thread.sleep(200);
+            idle();
+            waitForPrefix("Water tower · ");                             // the photo says the shot it was taken for
+            assertNotNull("photos first", findOrNull("Photo by @omar"));
+            shot("28-people-top-feed");
+            // the next page as the foot comes into sight
+            peopleScroll(60000);
+            for (int i = 0; i < 150 && !srv.saw("GET /api/feed?before=" + (now - 7220) + "&after=guide-1020"); i++) {
+                peopleScroll(60000);
+                Thread.sleep(20);
+                idle();
+            }
+            assertTrue("the next page is asked", srv.saw("GET /api/feed?before=" + (now - 7220) + "&after=guide-1020"));
+            waitFor("From the next page");
+            peopleScroll(0);
+            // a guide saved as a trip of your own
+            click(byDescription("Open the guide Khobar at sunset"));
+            waitFor("Save the shot to a trip");
+            shot("28b-people-top-guide");
+            click(find("Save the shot to a trip"));
+            for (int i = 0; i < 1500 && Trip.loadTrips(act).isEmpty(); i++) { Thread.sleep(20); idle(); }
+            assertEquals("a new trip", 1, Trip.loadTrips(act).size());
+            assertEquals("its shot", 1, Trip.loadLines(act).size());
+            assertTrue("moved to a day to come", Trip.loadLines(act).get(0).timeMs > System.currentTimeMillis());
+            assertEquals(Trip.loadTrips(act).get(0).id, Trip.loadLines(act).get(0).trip);
+            act.onBackPressed();
+            idle();
+            // your profile from your picture; Friends inside it
+            click(byDescription("Your profile, your friends and your gear"));
+            waitFor("@sara");
+            waitForDescription("Friends: 1 request · 1 friend");
+            waitFor("Guides · 1");
+            shot("28c-people-top-profile");
+            click(find("Photos · 1"));
+            for (int i = 0; i < 150 && !srv.saw("GET /g/guide-0009/photo/1.jpg"); i++) { Thread.sleep(20); idle(); }
+            idle();
+            assertNotNull(byDescription("Photo 1 of the guide My corniche. Opens the guide"));
+            click(find("Map"));
+            waitForPrefix("1 place to stand");
+            click(byDescription("Friends: 1 request · 1 friend"));
+            waitFor("@dina");
+            assertNotNull(byDescription("Accept @dina"));
+            shot("28d-people-top-friends");
+            act.onBackPressed();
+            idle();
+            waitFor("@sara");                                            // Back: Friends onto your profile
+            act.onBackPressed();
+            idle();
+            waitFor("Khobar at sunset");                                 // and your profile onto the feed
+            click(byDescription("Search people by name or handle"));
+            assertNotNull("the search opens its box", firstField(root()));
+            act.onBackPressed();
+            idle();
+            assertNull("Back closes the search", firstField(root()));
+            assertNotNull(ofType(root(), PeopleScreen.class));
+        } finally {
+            srv.stop();
         }
     }
 
@@ -3378,12 +3509,15 @@ public class ScreensTest {
             idle();
             click(find("Make an account"));
             idle();
-            android.widget.EditText[] fields = new android.widget.EditText[3];
+            // 6.31: name, handle (filled from the name), password, email
+            android.widget.EditText[] fields = new android.widget.EditText[4];
             int n = 0;
-            for (View v : all(act.welcomeForTest())) if (v instanceof android.widget.EditText && n < 3) fields[n++] = (android.widget.EditText) v;
+            for (View v : all(act.welcomeForTest())) if (v instanceof android.widget.EditText && n < 4) fields[n++] = (android.widget.EditText) v;
             fields[0].setText("Sara");
-            fields[1].setText("a long password");
-            fields[2].setText("sara@example.com");
+            idle();
+            assertEquals("sara", fields[1].getText().toString());
+            fields[2].setText("a long password");
+            fields[3].setText("sara@example.com");
             click(find("Make my account"));
             for (int i = 0; i < 100 && act.welcomeForTest().step() != Welcome.GEAR; i++) {
                 Thread.sleep(50);

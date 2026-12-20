@@ -304,11 +304,14 @@ final class Sheet extends LinearLayout {
         int content = Math.round(24 * k) + head.getHeight() + body.getHeight() + insetBottom;   // 5.29: the bar is a margin now
         int full = Math.max(peek, screen() - (topLimit > 0 ? topLimit : insetTop + Math.round(84 * k)));
         if (head.getHeight() > 0 && body.getHeight() > 0) full = Math.max(peek, Math.min(full, content));
+        // 6.31 (critique P0-2: at the half stop the map was a strip under the masthead on the steps about the map): the
+        // half stop always leaves the map at least 38% of the window; what does not fit scrolls in the sheet
+        int most = Math.round(screen() * 0.62f);
         if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
             // the tabs and the navigation bar under it (insetBottom), and the "Pull up" line over its foot
-            return Math.max(peek, Math.min(full, Math.round(24 * k) + head.getHeight() + halfMark.getTop() + insetBottom
-                    + Math.round(52 * k)));
-        if (s == HALF) return Math.max(peek, Math.min(full, Math.round(screen() * halfShare)));
+            return Math.max(peek, Math.min(Math.min(full, Math.max(most, Math.round(screen() * 0.66f))), Math.round(24 * k)
+                    + head.getHeight() + halfMark.getTop() + insetBottom + Math.round(52 * k)));
+        if (s == HALF) return Math.max(peek, Math.min(Math.min(full, most), Math.round(screen() * halfShare)));
         return full;
     }
 

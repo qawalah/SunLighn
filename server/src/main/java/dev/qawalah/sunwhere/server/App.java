@@ -138,6 +138,18 @@ public final class App {
         });
 
         web.post("/api/accounts", this::createAccount);
+        // 0.9 (critique S-12, a handle on sign-up): whether a handle can be had, as it is typed: {free, reason}
+        web.get("/api/handles/{h}", ctx -> {
+            if (!limits.allow("handle:" + ip(ctx), 300, HOUR)) throw ApiError.tooMany();
+            String h = ctx.pathParam("h").trim().toLowerCase(java.util.Locale.ROOT);
+            Map<String, Object> m = new LinkedHashMap<>();
+            String why = !h.matches("^[a-z0-9_]{3,20}$") ? "3 to 20 letters, digits or underscores"
+                    : !Text.validHandle(h) ? "reserved" : store.byHandle(h) != null ? "taken" : "";
+            m.put("handle", h);
+            m.put("free", why.isEmpty());
+            m.put("reason", why);
+            ctx.json(m);
+        });
         web.post("/api/accounts/recover", this::recover);
         web.post("/api/accounts/forgot", this::forgot);
         web.post("/api/accounts/reset", this::reset);
@@ -491,6 +503,27 @@ public final class App {
     }
 
     boolean hasPhoto(String guide, int n) { return Files.isRegularFile(media(guide, "photo-" + n + ".jpg")); }
+
+    /** 0.9: a page of the feed or Explore holds this many guides. */
+    static final int PAGE = 20;
+
+    /** 0.9: ?before=<seconds, a guide's updated>: the page of guides changed before that; none, the newest. */
+    static long before(Context ctx) {
+        String b = ctx.queryParam("before");
+        if (b == null || b.isBlank()) return Long.MAX_VALUE;
+        try {
+            long v = Long.parseLong(b.trim());
+            return v > 0 ? v : Long.MAX_VALUE;
+        } catch (NumberFormatException e) {
+            throw ApiError.bad("before is a time in seconds.");
+        }
+    }
+
+    /** 0.9: &after=<id>: with before, the id of the last guide shown (guides changed in the same second go by id). */
+    static String after(Context ctx) {
+        String a = ctx.queryParam("after");
+        return a == null || ctx.queryParam("before") == null ? "" : a.trim();
+    }
 
     Map<String, Object> describe(Store.Guide g, String viewer) {
         Map<String, Object> m = new LinkedHashMap<>();

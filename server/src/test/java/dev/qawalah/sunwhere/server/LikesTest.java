@@ -131,12 +131,12 @@ class LikesTest {
     }
 
     @Test
-    void feedIsNewestFirstAndAtMostThirty() throws Exception {
+    void feedIsNewestFirstInPagesOfTwenty() throws Exception {
         String me = account("me_a"), f = account("followed");
         call("POST", "/api/people/followed/follow", me, null);
         for (int i = 0; i < 33; i++) call("PUT", "/api/guides/guide-1" + String.format("%03d", i), f, guide("public"));
         JsonNode feed = call("GET", "/api/feed", me, null).j();
-        assertEquals(30, feed.size());
+        assertEquals(20, feed.size());           // 0.9: pages of 20 (was at most 30)
         long prev = Long.MAX_VALUE;
         for (JsonNode g : feed) {
             assertTrue(g.get("updated").asLong() <= prev);

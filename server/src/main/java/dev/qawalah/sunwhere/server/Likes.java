@@ -26,7 +26,8 @@ final class Likes {
         web.get("/api/feed", ctx -> {
             Store.Account me = app.account(ctx);
             List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.feed(me.id, 30)) out.add(app.describe(g, me.id));
+            // 0.9: pages of 20; ?before=<updated of the last one shown> gives the next
+            for (Store.Guide g : store.feed(me.id, App.before(ctx), App.after(ctx), App.PAGE)) out.add(app.describe(g, me.id));
             ctx.json(out);
         });
     }

@@ -638,13 +638,19 @@ public class SweepTest {
     }
 
     /** When always offers something: the viewfinder, Line it up, the other side, or says it never lines up. */
-    private void assertWhenHasAWayOn(String where) {
+    private void assertWhenHasAWayOn(String where) throws InterruptedException {
+        // 6.31: the answer is worked out off the main thread; in the full suite it can start after "Working it out" was looked for
+        waitUntil(this::whenHasAWayOn, 15000);
+        assertTrue(where + ": When offers no way on and does not say why", whenHasAWayOn());
+    }
+
+    private boolean whenHasAWayOn() {
         boolean see = seeItOrNull() != null && seeItOrNull().isEnabled();
         boolean fix = findOrNull("Line it up") != null;
         boolean other = findOrNull("Show Behind you") != null || findOrNull("Show At the far end") != null;
         boolean never = walk(root(), "Never", true, false) != null || walk(root(), "never", true, false) != null
                 || walk(root(), "No time", true, false) != null;
-        assertTrue(where + ": When offers no way on and does not say why", see || fix || other || never);
+        return see || fix || other || never;
     }
 
     @Test public void polarNightTromso() throws Exception {

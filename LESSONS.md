@@ -562,3 +562,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   SunWhere 6.29.0) `LandscapeTest.yourShotAndTheViewfinder` looked for the soonest's key right after opening the step; alone
   it passed, after the other classes the workers were busy and it failed for weeks, read as a broken screen. Poll for it
   (sleep and idle) as the other tests' `waitFor` helpers do. → DevStore
+- **A gesture on a view that holds a scroller reads the touches before the scroller takes them.** (2026-12-20, SunWhere
+  6.31.0) The double tap that likes a guide sat in `onTouchEvent` of the cover's frame; once the cover held a sideways photo
+  pager, the pager took every touch and the double tap never came. Feed the detector in `dispatchTouchEvent` and pass the
+  event on. → DevStore
+- **A page's cursor is the last item's time and its id.** (2026-12-20, SunWhere server 0.9) Paging by `updated < before`
+  alone skips the guides changed in the same second as the last one shown; the next page asks `updated < t OR (updated = t
+  AND id > last id)`, ordered by both. → DevStore

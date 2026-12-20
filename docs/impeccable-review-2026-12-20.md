@@ -49,15 +49,17 @@ The full critique is in `docs/design-critique-2026-12-20.md` (P0 to P3 and the s
     Block. Follow and the rest no longer say "Following @x." in the bar: the key says it.
   - A shared guide's shot never says "177° off the line".
 
+## Not done in 6.30, done in 6.31.0 (owner: "Do the not done, show photos first when a guide has them, and do the alternative for point 1")
+
+- S-7: People's pages in a title row at the top (your picture opens You, Friends a row on it), the default; Settings, Sharing
+  online, People's pages: At the foot brings the bar back to compare.
+- S-1: a guide with its own photos opens on them (swiped, dots); the drawn cover stays for one with none.
+- S-4 Save the guide as a trip; S-8 Guides · Photos · Map on a profile; S-12 a handle at sign-up, checked as typed;
+  S-14 Light this week; S-15 grey posts while the feed comes and pull to refresh; the feed in pages of 20 (server 0.9).
+- P0-2 a sheet's half stop is at most 62% of the screen; P1-5 When's side switch above its two tabs; P1-6 the viewfinder's
+  band in two lines in its own ink, the lens a pill over the picture, the top bar's keys in five equal slots: the picture is
+  about half the screen upright.
+
 ## Not done (for later, or the owner's call)
 
-- S-1 photo-first posts: kept the drawn covers, the owner's own choice in 5.24 ("the cover is the drawn one").
-- S-4 "Save the guide" into a trip, S-8 profile tabs (Photos, Map), S-12 a handle on sign-up, S-14 "light this week", S-15
-  skeletons and pull to refresh, paging the feed.
-- P0-2 a larger map at the sheet's half stop, P1-5 the two stacked switches on When, P1-6 the viewfinder's picture share.
-
-## Questions for the owner
-
-1. People's own Feed / Friends / Me bar at the foot (5.24, 5.25) costs about 64 dp over the app's tabs. Keep it, or move
-   to a title row with your picture (your profile) and Friends as a part of it (critique S-7)?
-2. Posts lead with the drawn cover. Would you like the guide's own result photos first when it has them (S-1)?
+- Changing a handle from the profile page; the Camera layout of the viewfinder kept as it was.

@@ -691,11 +691,27 @@ final class Store {
 
     /** Guides for the feed: public ones of people I follow, public and friends-level ones of my friends. Newest first. */
     List<Guide> feed(String me, int limit) {
-        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.hidden=0 AND a.banned=0 AND g.owner<>?1 AND ("
+        return feed(me, Long.MAX_VALUE, "", limit);
+    }
+
+    /**
+     * 0.9: a page of the feed, newest first: the guides after the one last shown ({@code before}, its updated in seconds,
+     * and {@code after}, its id: guides changed in the same second go by id).
+     */
+    List<Guide> feed(String me, long before, String after, int limit) {
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.hidden=0 AND a.banned=0 AND g.owner<>?1"
+                + " AND (g.updated<?2 OR (g.updated=?2 AND g.id>?3)) AND ("
                 + "(g.level='public' AND g.owner IN (SELECT followee FROM follow WHERE follower=?1))"
                 + " OR (g.level IN ('public','friends') AND g.owner IN (SELECT CASE WHEN a=?1 THEN b ELSE a END FROM friend WHERE state='accepted' AND (a=?1 OR b=?1)))"
                 + ") AND g.owner NOT IN (SELECT blocked FROM block WHERE blocker=?1) AND g.owner NOT IN (SELECT blocker FROM block WHERE blocked=?1)"
-                + " ORDER BY g.updated DESC, g.id LIMIT " + limit, me);
+                + " ORDER BY g.updated DESC, g.id LIMIT " + limit, me, before, after);
+    }
+
+    /** 0.9: Explore, a page: everyone's public guides after the one last shown (as {@link #feed}), newest first. */
+    List<Guide> explore(long holdUntilCreatedBefore, long before, String after, int limit) {
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?1"
+                + " AND (g.updated<?2 OR (g.updated=?2 AND g.id>?3)) ORDER BY g.updated DESC, g.id LIMIT " + limit,
+                holdUntilCreatedBefore, before, after);
     }
 
     /** Bans or unbans by handle; false when there is no such account. */

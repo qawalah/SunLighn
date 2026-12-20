@@ -727,7 +727,7 @@ final class Trip extends FrameLayout {
         prefs.edit().putBoolean("shots_v3", true).apply();
     }
 
-    private static Calendar midnight(long ms) {
+    static Calendar midnight(long ms) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(ms);
         c.set(Calendar.HOUR_OF_DAY, 0);

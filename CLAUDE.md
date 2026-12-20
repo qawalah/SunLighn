@@ -203,6 +203,10 @@ are never in one list. Saved and Settings are on Home.
 - `Social.java` (3.36) the phone's side of the server: account, outbox, publish, offline first (`SocialTest`); since 5.18
   the saved shots and trips ride along (`SavedSync.java`). Since 5.17
   Claude is asked through the server too when no key of your own is kept (`Covers.key`, `Covers.client`).
+- `PeopleScreen.java` (3.36, a social app since 5.19) **People**: the feed (Following / Explore, pages of 20, Light this week),
+  a guide (its photos first, its shots, comments, Save the guide as a trip), a person's page and yours (Guides · Photos · Map),
+  Friends, Activity; its own pages in a title row at the top (6.31) or in a bar at the foot (Settings, People's pages).
+  `HandleField.java` (6.31) the handle at sign-up, checked as it is typed.
 - `server/` (2026-11-26) the SunWhere server: Javalin + SQLite, one Docker image for Fly.io or any machine; own Gradle build, own
   tests (`ServerTest`), `server/README.md` has the settings, the deploy steps and the API.
 - `Photos.java` + `ShareCard.java` (3.35) result photos (up to three a shot, cleaned of EXIF, scaled to 1600 px, kept in
@@ -317,7 +321,7 @@ this table and add its row. A "words only" in the last column is a gap.
 | Viewfinder | Back, Help (its guide), Sun / Moon / Both (4.10; one key that cycles, 5.14: in AR as in the drawn sky; remembered), Save (Answer band: the main key, the middle of the foot row since 6.2; Height in the top bar), the bell; the band, or in the Camera layout the "Lined up" words (to the moment); ‹ Last / Next › lined up, the last and the next lined-up moment (6.22; keys with their words since 6.24); the shutter, Take the shot (Camera layout: saves the shot), Now (band) | lens, time (the scale, the day row), the framing (drag sideways turns, up and down tilts, 6.5), height, turn, Move (joystick: walk), AR (with the camera), Calibrate the compass (sun, moon or landmark; from where I am or the shot's spot); the layout in Settings | the scene, live as you walk; the real sky in AR; the band and the time on screen |
 | Saved | (5.0: Remove and Delete trip at once, Undo in the bar) a trip's row in Shots (its book, 4.30; its shots listed under it since 6.25), open a shot, the bell, Reschedule (in a shot's ⋯ since 5.22: another day, the picture kept, 4.4), Open a file, Send as file (3.28), City covers (3.31: asks for the key); Trip (a picture guide, 4.17): a shot's card (Your shot, 4.17.1), Share (a picture or a file, the trip's own shots), Change the plan (the AI planner on its days), a shot's Edit (4.21: the pencil beside its bell; Save to the trip keeps it in the trip), To plan's Plan it (4.27: Find the spot on a landmark the planner could not place; the shot saved takes its place), a number on the trip's map (its first moment, 4.3) | rename (hold), remove (Undo); Trip: which trip, New trip…, its days (first, then last day), Rename or Delete (4.12); City covers in Settings (3.30); move and zoom the trip's map | the list under city headings (3.29), each a cover once made (3.30); a file's shots offered to save; the trip's places on a map, numbered as the list (4.3) |
 | A person's page (People, 5.10) | Follow, Ask to be friends (or Accept), open a guide, Block; Back to the list | follow / unfollow, ask / cancel, unfriend | the keys turn to Following, Asked, Friends; the bar says it; their guides |
-| People (5.24) | Feed, Friends, Me (a tab bar at the foot, 5.25); the bell (Activity, 6.30); search a name or handle as you type (Feed and Friends); Following / Explore (6.30); a post's heart, comments, Share, ⋯ (Copy the link, Report, Block); double tap a cover to like; open a guide: a shot's card or row opens it; its comments and the box to write one; signed out: Make an account, I have an account, Explore | your picture (a tap on your disc), List / Pictures on a guide's shots, likes, comments (yours taken down by a hold), the relation's menu | the part lit (its accent line); the heart filled at the tap; a comment in the list at once; the dot on the bell and the People tab; a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list |
+| People (5.24) | (6.31, the default) the feed under a title row: search, the bell and your picture (You: your profile, Friends in a row on it); Settings' People's pages: At the foot gives 5.25's Feed, Friends, Me bar; Save the guide as a trip (6.31); the next page as you scroll, pull down to refresh; Light this week's tiles open their guide; a profile's Guides · Photos · Map (6.31); the bell (Activity, 6.30); search a name or handle as you type (Feed and Friends); Following / Explore (6.30); a post's heart, comments, Share, ⋯ (Copy the link, Report, Block); double tap a cover to like; open a guide: a shot's card or row opens it; its comments and the box to write one; signed out: Make an account, I have an account, Explore | your picture (a tap on your disc), List / Pictures on a guide's shots, likes, comments (yours taken down by a hold), the relation's menu | the part lit (its accent line); the heart filled at the tap; a comment in the list at once; the dot on the bell and the People tab; a held photo replaced by another; your picture on your profile; the shots as cards with photos (yours marked as yours, the landmark's with its source) or as a list; a guide with photos opens on them, swiped (6.31); grey posts breathing while the feed comes; "Saved N shots to a new trip" with Open |
 
 ## Choices have "Any", results are grouped by type (owner, 2026-11-15; keep it so)
 Where a choice narrows the answer (Light, How full, ...), it offers **Any** unless Any means nothing (Where the sun
@@ -331,10 +335,13 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 ## Controls (one shape, one meaning; keep it so)
 | Shape | Means | Where |
 |---|---|---|
-| Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip |
+| Words with a line under one (`Ui.tabs`) | Switches what is shown below | Shots, Trip; a profile's Guides · Photos · Map (6.31) |
 | A round key on the map's side (outlined, 6.23.4; a second column when the map is short) | Changes the map, not the answer | Map look (layers), Go to my location (6.17: on a point step it asks to place the pin there), 3D map (cube: tilts it and stands the buildings up; again, flat and north up), North up (3.20: its needle points to north; only where the map turns; 6.17: again, back to the way it was turned), Edit buildings (6.23: a pencil; the mode in which a tap sets a building's height or draws one) |
 | Big tabs: equal parts, an icon over each name (`Ui.bigTabs`, 3.8) | Switches what the sheet shows below | All times, Day chart (When) |
-| A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me |
+| A tab bar of its own at the foot, drawn as the app's tabs (5.25) | Switches a tab's own pages | People: Feed, Friends, Me (only with People's pages At the foot, 6.31) |
+| A title row with your picture at its end (6.31) | People's own pages: your picture opens You, Friends is a row on You, the magnifier opens the search | People (the default) |
+| Photos side by side, dots under them (6.31) | A guide's own photos, swiped; the drawn cover when it has none | People's posts and an open guide |
+| Pull the page down past its top (6.31) | Gets it again (the sun turns while it does) | People's feed |
 | Two or three parts in one track (`Ui.segmented`, one line each; Pocket map since 6.28: words over a rule, the chosen one over an accent bar, as Home's Sun \| Moon) | An either/or setting; with none raised, keys that put something in place and stay lit while it is there | Right behind it / Beside it (Find the spot, 6.12); Design (Settings: Pocket map / Readout / Almanac, 4.13, 4.31); Screen (Settings: Turns / Upright, 5.1); Sun / Moon on Home (with their icons); Behind subject / Behind you; On foot / Drone; Buildings (Settings: Count them / Leave out); 3D map (Settings: On / Off); Where the sun sits in Build the shot (Horizon / Middle / On top, none lit once dragged) |
 | Dropdown (`Ui.dropdown`, opens `PickSheet`) | Pick one from a list | Light, How full, Look in, When; Theme, Accent, Map, Viewfinder; Sun / Moon in the step bar |
 | A row of thumbnails: a square picture, its name under it, the chosen one ringed in the accent (4.11) | Pick a look by how it looks | Map look: Style and Colours |
@@ -397,7 +404,8 @@ other end.
 | Welcome (6.9) | Leaves the app; from the account's form or Your gear, Welcome (what was set up kept) |
 | Turning the phone (5.1), or resizing its window (split screen, a fold, 5.1.2) | Nothing: the same screen, laid out for its shape; Back does what it did |
 | People, an open guide (5.4) | Back to the list it was opened from; the tab stays |
-| People, a search (5.24) | Clears it: the page it was typed on |
+| People, a search (5.24) | Clears it: the page it was typed on (6.31, at the top: the search box closes) |
+| People at the top (6.31) | Friends → You → the feed; then Home |
 | People, Activity (6.30) | The page it was opened over (a guide or person opened from it closes onto it first) |
 | People, a person's page (5.10) | Back to the list it was opened from (a guide opened from it closes onto it first); the tab stays |
 | A tab (4.1) | Saved, People and Settings open over Home, so Back comes Home (their pages have a title only, no Back or close key, 4.13); Now's Back is Home as before; pressing Plan closes whatever is over Home |
@@ -408,6 +416,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.31.0: **Save the guide as a trip** (one shot: **Save the shot to a trip**) = an open guide's key that makes a trip
+of its shots; **Light this week** = the feed's strip of the guides' next moments; **People's pages** = the setting (At the top / At
+the foot); **Handle** = the sign-up field; **You** = your own page in People at the top (was Me).
 Added in 6.30.0: **Explore** = Feed's other part (everyone's newest public guides); **Activity** = the bell's page; **Comments**
 = a guide's conversation; **Plan a shot** = Saved's empty Shots key; **No shots yet** = its title; **Report this guide** = a
 post's ⋯ item.
@@ -872,6 +883,35 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.31.0 and the server 0.9 (2026-12-20)
+Owner, of 6.30's two questions and its not-done list: "Do the not done, show photos first when a guide has them, and do the
+alternative for point 1 for me to see it". Claude's calls (not yet confirmed):
+- **People at the top** (critique S-7, the alternative asked for, made the default to be seen): no second tab bar at the foot;
+  the feed has a title row with a search key, the bell and your picture; your picture opens **You** (your profile), which holds
+  **Friends** as a row ("1 request · 2 friends", a count in the accent while someone asks). Back: Friends → You → the feed.
+  Settings, Sharing online, **People's pages: At the top / At the foot** (`people_top`) gives 5.25's bar back to compare.
+- **Photos first** (S-1): a guide with photos of its own opens on them (4:5, at most 62% of the screen; swiped, dots, "Your
+  photo" / "Photo by @omar", the subject and time on it); the drawn cover stays for a guide with none. A double tap still likes.
+- **Save the guide as a trip** (S-4): an open guide's key; its shots go into a new trip (at most 14 days), each still to come
+  as it is, a past one on its next day with the same picture (`Reschedule`); "Saved N shots to a new trip" with **Open**.
+- **A profile's Guides · Photos · Map** (S-8): the guides' grid, their photos three to a row, and a map of every place to stand
+  (a number opens its guide). The banner is the most liked guide's photo when it has one.
+- **A handle at sign-up** (S-12, Welcome and Settings): filled from the name until typed; said free, taken or kept for the
+  app as it is typed (server 0.9 `GET /api/handles/{h}`), "Checked when the account is made" offline.
+- **The feed** (S-14, S-15, paging): grey posts that breathe while it comes; pages of 20 as you scroll (server 0.9: `before`,
+  `after`), then "You are up to date." / "That is every public guide."; pull down to refresh; **Light this week**: each guide
+  shot's next moment in the coming seven days as tiles. Explore leads with the cities; Following shows them only when quiet.
+- **The map at the half stop** (P0-2): a sheet's half height is at most 62% of the screen (66% with a half mark), so the map
+  keeps room over it.
+- **When's switch** (P1-5): At the far end / Behind you sits above All times / Day chart under "Where the sun is", not inside
+  All times under Sun height.
+- **The viewfinder's picture** (P1-6): the band is two lines in its own ink (how far from lined up and the day; the light,
+  height, way and distance), the time at 26 sp; the line under the picture went into it; the lens is a pill over the picture's
+  lower left corner; the top bar's five keys are equal slots. The picture is about half the screen upright (was a third).
+- **Redeploy the server** for 0.9 (or add `FLY_API_TOKEN` to the repository's secrets so the workflow deploys it): until then
+  the feed shows its first page only (an older server ignores `before`) and the handle is checked when the account is made.
+- Not done: a handle's change from the profile page, the Camera layout's own changes.
 
 ## Decisions for 6.30.0 and the server 0.8 (2026-12-20)
 Owner, with five phone screenshots: "some of the buttons don't look great; when in map editing mode, make it a full screen

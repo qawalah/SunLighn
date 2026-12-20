@@ -343,6 +343,14 @@ final class SettingsSheet extends FrameLayout {
                 + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password. "
                 + "Signed in, your saved shots and trips are kept in your account too, and come to any phone you sign in on (not the photos or reminders)."));
         card.addView(who, full(10));
+        // 6.31 (owner, of critique S-7: "do the alternative for me to see it"): People's own pages at the top (a title row
+        // with search, the bell and your picture; Friends inside your profile) or at the foot (5.25's Feed, Friends, Me)
+        boolean top = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("people_top", true);
+        named("People's pages", "At the top: People's title row has search, the bell and your picture, which opens your "
+                + "profile; Friends is inside your profile, and the foot is the app's tabs alone. At the foot: Feed, Friends "
+                + "and Me in a bar of their own over the app's tabs.",
+                Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
+                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
         if (Social.signedIn(c)) {
             card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots and trips are kept in your account too (not photos)"), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
@@ -419,6 +427,11 @@ final class SettingsSheet extends FrameLayout {
         name.setSingleLine(true);
         name.setHint("Your name (shown on your guides)");
         w.addView(name);
+        HandleField handle = recover ? null : new HandleField(c, p, name);   // 6.31 (critique S-12): checked as typed
+        if (handle != null) {
+            handle.field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+            w.addView(handle.view);
+        }
         android.widget.EditText code = new android.widget.EditText(c);
         Ui.ink(code, p);
         code.setSingleLine(true);
@@ -436,7 +449,7 @@ final class SettingsSheet extends FrameLayout {
         problem.setPadding(0, Ui.dp(c, 8), 0, 0);
         w.addView(problem);
         android.app.AlertDialog dlg = dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
-                .setMessage(recover ? null : "A name and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
+                .setMessage(recover ? null : "A name, a handle and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
                 .setView(w)
                 .setPositiveButton(recover ? "Sign in" : "Make my account", null)
                 .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
@@ -466,6 +479,10 @@ final class SettingsSheet extends FrameLayout {
                 say.accept("A name is 2 to 30 letters, digits, spaces, dots or dashes.");
                 return;
             }
+            if (handle != null && !HandleField.problem(handle.handle()).isEmpty()) {
+                say.accept("A handle: " + HandleField.problem(handle.handle()));
+                return;
+            }
             String pw = code.getText().toString();
             if (!recover && pw.length() < 8) {
                 say.accept("A password is 8 or more characters.");
@@ -487,7 +504,7 @@ final class SettingsSheet extends FrameLayout {
                 if (c instanceof MainActivity) ((MainActivity) c).syncSaved();
             });
             if (recover) Social.recover(c, n, pw, done);
-            else Social.signUp(c, n, pw, mail.getText().toString(), done);
+            else Social.signUp(c, n, handle == null ? "" : handle.handle(), pw, mail.getText().toString(), done);
         };
         go.setOnClickListener(v -> {
             if (!recover && mail.getText().toString().trim().isEmpty() && Social.validName(name.getText().toString().trim())

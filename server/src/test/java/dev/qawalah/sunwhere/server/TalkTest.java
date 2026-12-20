@@ -129,4 +129,31 @@ class TalkTest {
         assertEquals(1, found.size(), found.toString());
         assertEquals("aya", found.get(0).get("handle").asText());
     }
+
+    /** 0.9: the feed and Explore come in pages of 20, the next asked by the last one shown; a handle is checked as typed. */
+    @Test
+    void pagesAndHandles() throws Exception {
+        String o = account("owner"), a = account("aya");
+        assertEquals(204, call("POST", "/api/people/owner/follow", a, null).status());
+        for (int i = 0; i < 25; i++) assertEquals(200, call("PUT", "/api/guides/guide-" + (1000 + i), o, guide("public")).status() / 100 * 100 == 200 ? 200 : 0);
+        for (String path : new String[]{"/api/explore", "/api/feed"}) {
+            JsonNode first = call("GET", path, a, null).j();
+            assertEquals(20, first.size(), path);
+            JsonNode last = first.get(19);
+            JsonNode next = call("GET", path + "?before=" + last.get("updated").asLong() + "&after=" + last.get("id").asText(), a, null).j();
+            assertEquals(5, next.size(), path);
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (JsonNode g : first) ids.add(g.get("id").asText());
+            for (JsonNode g : next) assertTrue(ids.add(g.get("id").asText()), "no guide twice: " + path);
+            assertEquals(0, call("GET", path + "?before=1", a, null).j().size());
+        }
+        assertEquals(400, call("GET", "/api/feed?before=soon", a, null).status());
+        JsonNode taken = call("GET", "/api/handles/Owner", null, null).j();
+        assertFalse(taken.get("free").asBoolean());
+        assertEquals("taken", taken.get("reason").asText());
+        assertTrue(call("GET", "/api/handles/sara_k", null, null).j().get("free").asBoolean());
+        JsonNode bad = call("GET", "/api/handles/ab", null, null).j();
+        assertFalse(bad.get("free").asBoolean());
+        assertFalse(bad.get("reason").asText().isEmpty());
+    }
 }

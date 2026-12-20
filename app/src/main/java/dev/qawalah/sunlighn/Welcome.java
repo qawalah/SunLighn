@@ -67,7 +67,7 @@ final class Welcome extends FrameLayout {
     private int step;
     private int insetTop, insetBottom;
     /** What was typed in the form, kept when it is rebuilt (a turn of the phone, a failed try). */
-    private String typedName = "", typedMail = "";
+    private String typedName = "", typedMail = "", typedHandle = "";
 
     Welcome(Context c, Ui.Palette p, Host host) {
         super(c);
@@ -239,6 +239,12 @@ final class Welcome extends FrameLayout {
         name.setText(typedName);
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         add(name, 12);
+        HandleField handle = signIn ? null : new HandleField(c, p, name);    // 6.31 (critique S-12): the handle, checked as typed
+        if (handle != null) {
+            handle.field.setText(typedHandle.isEmpty() ? HandleField.suggest(typedName) : typedHandle);
+            handle.field.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            add(handle.view, 8);
+        }
         EditText pw = field(signIn ? "Your password" : "Choose a password (8 or more characters)");
         pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pw.setTypeface(Ui.font(c, 400));                        // a password field falls back to monospace
@@ -266,8 +272,13 @@ final class Welcome extends FrameLayout {
             String n = name.getText().toString().trim();
             typedName = n;
             typedMail = mail.getText().toString().trim();
+            if (handle != null) typedHandle = handle.handle();
             if (!Social.validName(n.startsWith("@") ? n.substring(1) : n)) {
                 say.accept("A name is 2 to 30 letters, digits, spaces, dots or dashes.");
+                return;
+            }
+            if (handle != null && !HandleField.problem(handle.handle()).isEmpty()) {
+                say.accept("A handle: " + HandleField.problem(handle.handle()));
                 return;
             }
             String word = pw.getText().toString();
@@ -291,12 +302,13 @@ final class Welcome extends FrameLayout {
                 }
                 typedName = "";
                 typedMail = "";
+                typedHandle = "";
                 host.accountReady();
                 go(GEAR);
                 if (recovery != null) SettingsSheet.recoveryCode(getContext(), p, recovery);
             });
             if (signIn) Social.recover(c, n.startsWith("@") ? n.substring(1) : n, word, done);
-            else Social.signUp(c, n, word, typedMail, done);
+            else Social.signUp(c, n, typedHandle, word, typedMail, done);
         };
         go.setOnClickListener(v -> {
             if (!signIn && mail.getText().toString().trim().isEmpty() && Social.validName(name.getText().toString().trim())

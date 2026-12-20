@@ -192,13 +192,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // The top keys: Back, then the shot's own (Remind me, Share, Save), each an icon with its name under it.
         topBar = new LinearLayout(c);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setTag("weighted");   // 6.31 (critique P1-6): five equal slots, no gap in the middle
         Ui.IconButton close = key(topBar, Ui.Icon.BACK, "Back", "Back");
         close.setOnClickListener(v -> host.closeFrame());
         // 3.20 (owner: a guide to the viewfinder): Help beside Back opens it again
         key(topBar, Ui.Icon.HELP, "Help", "Help: how the viewfinder works").setOnClickListener(v -> host.showFrameGuide());
         // 6.26 (owner): Turn (landscape / portrait) lives up here; Height moved down to the foot row
         Ui.IconButton turn = key(topBar, Ui.Icon.ROTATE, "Turn", "Turn the camera: landscape or portrait");
-        topBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         bell = key(topBar, Ui.Icon.BELL, "Remind me", "Remind me: keep this shot and remind me 30 minutes before");
         bell.setOnClickListener(v -> host.planShoot(cursorMs, this::update));
         Ui.IconButton share = key(topBar, Ui.Icon.SHARE, "Share", "Share this moment");
@@ -321,7 +321,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         topBar.setBackgroundColor(CASE);
         column.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
 
-        int ink = line.moon ? INK_MOON : INK_SUN, ink2 = line.moon ? 0xD9FFFFFF : 0xFF3A2410;
+        int ink = line.moon ? INK_MOON : INK_SUN;
         band = new LinearLayout(c);
         band.setOrientation(LinearLayout.VERTICAL);
         band.setBackgroundColor(line.moon ? BAND_MOON : BAND_SUN);
@@ -329,7 +329,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // The time on the left; beside it three short lines: lined up and the day, the light and how soon, the numbers.
         band.setOrientation(LinearLayout.HORIZONTAL);
         band.setGravity(Gravity.CENTER_VERTICAL);
-        band.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
+        band.setPadding(Ui.dp(c, 16), Ui.dp(c, 6), Ui.dp(c, 16), Ui.dp(c, 6));
         band.setClickable(true);
         band.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
         // 6.15 (first-use review: a tap on the band did nothing in a view with no subject): it always answers
@@ -339,7 +339,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             if (t > 0) jump(t);
             else host.say("The " + (focusMoon() ? "moon" : "sun") + " does not line up here in these days.");
         });
-        bandTime = Ui.text(c, "", 30, 700, ink);
+        bandTime = Ui.text(c, "", 26, 700, ink);
         Ui.figures(c, bandTime, 500);
         bandTime.setLetterSpacing(-0.02f);
         bandTime.setFontFeatureSettings("tnum");
@@ -349,10 +349,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout right = new LinearLayout(c);
         right.setOrientation(LinearLayout.VERTICAL);
         bandLabel = Ui.text(c, "", 13, 700, ink);
-        bandLight = Ui.text(c, "", 12.5f, 500, ink2);
+        // 6.31 (critique P1-6): two lines in the band's own ink at full strength (the brown third line went: brown
+        // on orange read poorly); the light joins the numbers
+        bandLight = Ui.text(c, "", 12.5f, 500, ink);
+        bandLight.setVisibility(GONE);
         bandNums = Ui.text(c, "", 12.5f, 500, ink);
         bandNums.setFontFeatureSettings("tnum");
-        for (TextView t : new TextView[]{bandLabel, bandLight, bandNums}) {
+        for (TextView t : new TextView[]{bandLabel, bandNums}) {
             t.setMaxLines(1);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             if (android.os.Build.VERSION.SDK_INT >= 26) {   // a long line gets smaller before it is cut
@@ -384,6 +387,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         wl.leftMargin = wl.rightMargin = s12;
         wl.topMargin = Ui.dp(c, 6);
         panel.addView(nowLine, wl);
+        nowLine.setVisibility(GONE);   // 6.31: what it said is the band's first line now; the picture takes its room
         LinearLayout nowRow = new LinearLayout(c);
         nowRow.setGravity(Gravity.CENTER_VERTICAL);
         View last = lineKey(c, false, true), next = lineKey(c, true, true);
@@ -412,35 +416,41 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         cl.leftMargin = cl.rightMargin = s12;
         panel.addView(card, cl);
         // The lens: − 35 mm +.
+        // 6.31 (critique P1-6: the picture had a third of the screen): the lens is a pill over the picture's lower left
+        // corner, not a row of its own under the scale
         LinearLayout lens = new LinearLayout(c);
-        lens.setGravity(Gravity.CENTER);
+        lens.setGravity(Gravity.CENTER_VERTICAL);
+        lens.setBackground(Ui.shape(c, 0xB30D1420, 0, 99, false));
+        lens.setPadding(Ui.dp(c, 2), Ui.dp(c, 2), Ui.dp(c, 2), Ui.dp(c, 2));
         Ui.IconButton wider = new Ui.IconButton(c, p, Ui.Icon.MINUS, "Wider lens").size(44);
         Ui.IconButton longer = new Ui.IconButton(c, p, Ui.Icon.PLUS, "Longer lens").size(44);
         for (Ui.IconButton b : new Ui.IconButton[]{wider, longer}) {
-            b.setBackground(Ui.shape(c, KEY_FILL, 0, 99, false));
-            b.tint(TEXT);
+            b.bare();
+            b.tint(0xFFF5F2EC);
         }
         wider.setOnClickListener(v -> stepLens(-1));
         longer.setOnClickListener(v -> stepLens(1));
         LinearLayout mid = new LinearLayout(c);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        lensLabel = Ui.text(c, "", 18, 600, TEXT);
+        lensLabel = Ui.text(c, "", 15, 600, 0xFFF5F2EC);
         lensLabel.setGravity(Gravity.CENTER);
-        lensKind = Ui.text(c, "", 11, 400, MUTED);
+        lensKind = Ui.text(c, "", 10.5f, 400, 0xFFC9CED6);
         lensKind.setSingleLine(true);               // 4.15 (Ali: it wrapped onto two lines)
         lensKind.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lensKind.setGravity(Gravity.CENTER);
         mid.addView(lensLabel);
         mid.addView(lensKind);
         lens.addView(wider);
-        lens.addView(mid, new LinearLayout.LayoutParams(Ui.dp(c, 120), -2));
+        lens.addView(mid, new LinearLayout.LayoutParams(Ui.dp(c, 96), -2));
         lens.addView(longer);
         lensBar = lens;
-        panel.addView(lens, pad(10));
+        LayoutParams ll = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        ll.leftMargin = ll.bottomMargin = Ui.dp(c, 8);
+        sceneBox.addView(lens, ll);
         panel.addView(calibrate, pad(8));
         panel.addView(hint, pad(6));
-        panel.addView(keys, pad(8));
+        panel.addView(keys, pad(4));
         column.addView(panel, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -948,10 +958,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // Now (3.24): no line, so no moment to name; the band says the time on screen and the body then
             String litWords = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
             if (layout == Ui.VF_BAND) {
-                bandLabel.setText((line.roam ? "From your spot · " : "Now here · ") + Fmt.day(c, cursorMs, line.tz));
+                bandLabel.setText((line.roam ? "From your spot · " : "Now here · ") + Fmt.dayShort(c, cursorMs, line.tz));
                 bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
                 bandLight.setText(light + litWords);
-                bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]));
+                bandNums.setText(light + litWords + " · " + up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]));
                 nowLine.setText(Fmt.time(c, cursorMs, line.tz) + " · " + light);
                 lensLabel.setText(Math.round(focal) + " mm");
                 lensKind.setText((focal < 30 ? "wide" : focal < 70 ? "normal" : "long") + " · " + Spots.phoneZoom(focal) + " phone");
@@ -973,10 +983,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // light and the body then; the line under the picture says only how far that is from lined up (no clock
             // time). A tap on the band still goes to the lined-up moment.
             String litNow = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
-            bandLabel.setText((at ? "Lined up · " : "") + Fmt.day(c, cursorMs, line.tz));
+            String rel = at ? "Lined up" : hit < 0 ? "Not lined up these days"
+                    : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up");
+            bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             bandLight.setText(light + litNow);
-            bandNums.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
+            bandNums.setText(light + litNow + " · " + up(here[1]) + " · " + Astro.compass(here[0]) + " · " + stand);
             nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
                     + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")"));
