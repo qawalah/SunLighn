@@ -2222,6 +2222,21 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
             waitFor("@sara");                                            // Back: Friends onto your profile
+            // 6.32: Edit profile's handle is checked as typed and says it is yours
+            click(byDescription("Edit your profile"));
+            idle();
+            android.app.AlertDialog ed = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            View ew = ed.getWindow().getDecorView();
+            assertNotNull(walk(ew, "Your handle. It can change once in 30 days.", false, false));
+            android.widget.EditText hf = null;
+            for (View v : all(ew)) if (v instanceof android.widget.EditText && "sara".equals(((android.widget.EditText) v).getText().toString())) hf = (android.widget.EditText) v;
+            assertNotNull("the handle field holds the handle", hf);
+            hf.setText("s");
+            idle();
+            assertNotNull(walk(ew, "At least 3 characters.", false, false));
+            shot("28e-people-edit-profile");
+            ed.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+            idle();
             act.onBackPressed();
             idle();
             waitFor("Khobar at sunset");                                 // and your profile onto the feed
@@ -2231,6 +2246,38 @@ public class ScreensTest {
             idle();
             assertNull("Back closes the search", firstField(root()));
             assertNotNull(ofType(root(), PeopleScreen.class));
+        } finally {
+            srv.stop();
+        }
+    }
+
+    /** 6.32: a handle changed less than 30 days ago is shut in Edit profile, and says when it may change again. */
+    @Test public void editProfileSaysWhenTheHandleMayChange() throws Exception {
+        offline();
+        StubServer srv = new StubServer();
+        try {
+            long next = System.currentTimeMillis() / 1000L + 10 * 86400L;
+            srv.on("GET /api/me", 200, "{\"id\":\"1\",\"name\":\"Sara\",\"handle\":\"sara\",\"bio\":\"\",\"handleNext\":" + next + "}")
+                    .on("GET /api/people/sara", 200, "{\"handle\":\"sara\",\"name\":\"Sara\",\"stats\":{}}")
+                    .on("GET /api/me/guides", 200, "[]")
+                    .on("GET /api/me/network", 200, "{\"followers\":[],\"following\":[],\"friends\":[],\"requests_in\":[],\"requests_out\":[],\"blocked\":[]}")
+                    .on("GET /api/feed", 200, "[]")
+                    .on("GET /api/cities", 200, "[]")
+                    .on("GET /api/me/activity", 200, "{\"unread\":0,\"items\":[]}");
+            signedInAs("Sara", srv.url());
+            prefs().edit().putString("social_handle", "sara").putBoolean("people_explore", false).remove("people_top").commit();
+            goHome();
+            click(byDescription("People"));
+            idle();
+            click(byDescription("Your profile, your friends and your gear"));
+            waitFor("@sara");
+            click(byDescription("Edit your profile"));
+            idle();
+            android.app.AlertDialog ed = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            View ew = ed.getWindow().getDecorView();
+            assertNotNull("says when", walk(ew, "You can change it again on ", true, false));
+            for (View v : all(ew)) if (v instanceof android.widget.EditText && "sara".equals(((android.widget.EditText) v).getText().toString()))
+                assertFalse("the handle is shut", v.isEnabled());
         } finally {
             srv.stop();
         }

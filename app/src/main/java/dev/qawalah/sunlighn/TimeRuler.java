@@ -19,7 +19,8 @@ import java.util.TimeZone;
 /**
  * A ruler of time. The chosen moment stays under the mark in the middle and the ruler slides beneath it: drag or
  * fling. A strip shows the light (night, twilight, blue hour, golden hour, day) and small marks show the moments
- * worth stopping at (the sun or moon on your line, sunrise, sunset); the ruler settles on a mark that is near.
+ * worth stopping at (the sun or moon on your line, sunrise, sunset); the phone buzzes as the time passes one (6.32: no
+ * snapping).
  */
 final class TimeRuler extends View {
     interface Listener { void onTime(long ms); }
@@ -152,16 +153,23 @@ final class TimeRuler extends View {
         move(timeMs - (long) (dx / pxPerMs));
     }
 
-    /** Lets go after a drag that came from elsewhere: settle on a mark if one is near. */
-    void settle() {
-        Mark m = near(14 * k);
-        if (m != null) move(m.timeMs);
-    }
+    /**
+     * Lets go after a drag. 6.32 (owner: "the seek bar snaps to sunset sometimes, making it difficult to adjust near
+     * the snapping point: remove snapping to events, let it vibrate only"): the time stays where the finger left it.
+     */
+    void settle() { }
 
     private void move(long ms) {
+        long was = timeMs;
         timeMs = ms;
         Mark m = near(3 * k);
-        if (m != null && m != under) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        // a buzz when the time crosses a mark (or lands on one), however fast the drag
+        boolean crossed = false;
+        for (Mark x : marks) {
+            if ((x.timeMs > Math.min(was, ms) && x.timeMs <= Math.max(was, ms)) && x != under) { crossed = true; break; }
+        }
+        if ((crossed || (m != null && m != under)) && was != ms)
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         under = m;
         invalidate();
         if (listener != null) listener.onTime(timeMs);

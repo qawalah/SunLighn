@@ -16,7 +16,8 @@ final class Flow {
     /** 6.3: Describe it: the shot said in words, then the days found (or Find the spot's Where to stand), then Your shot. */
     static final int AI = 9;
     private static final int OLD_STAND = 2;
-    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9, ASK = 10, DESCRIBE = 11, FOUND = 12;
+    static final int YOU = 0, SUBJECT = 1, WHEN = 2, COMPOSE = 5, SHOT = 6, SPOTS = 7, HERE = 8, SUN = 9, ASK = 10, DESCRIBE = 11, FOUND = 12,
+            LOOK = 13;   // 6.32: Where I'll stand's second step: a subject to look at, or look freely
 
     private static final int[][] STEPS = {
             {},
@@ -27,12 +28,13 @@ final class Flow {
             {HERE},                          // 3.24: Now, one screen
             {},                              // 4.2: the AI planner, its own screen
             {ASK},                           // 6.1: What do you have in mind?
-            {YOU},                           // 6.1: Where I'll stand: the spot; Next opens the viewfinder there
+            {YOU, LOOK},                     // 6.1: Where I'll stand: the spot; 6.32 (owner: "split where I stand first, then
+                                             // an option to choose a subject or look freely"): then what to look at
             {DESCRIBE, FOUND, SHOT},         // 6.3: Describe it
     };
     private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
-            "Shot planner", "Describe it", "The days"};   // 6.10: the question is the sheet's own heading; the bar names the path
+            "Shot planner", "Describe it", "The days", "What to look at"};   // 6.10: the question is the sheet's own heading; the bar names the path
     // 6.25 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
     // Continue and in the guides): each path is called by the answer that opens it on the Shot planner's question
     private static final String[] TOOLS = {"Home", "A street", "", "Compose it yourself", "A subject", "Now", "Trip planner",

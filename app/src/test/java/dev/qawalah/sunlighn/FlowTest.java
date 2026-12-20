@@ -208,12 +208,15 @@ public class FlowTest {
         assertEquals(Flow.HOME, g.tool);
     }
 
-    @Test public void whereIllStandIsOneStep() {
+    @Test public void whereIllStandIsTwoSteps() {
         Flow f = new Flow();
         f.start(Flow.ONE);
         f.branch(Flow.STAND, Flow.YOU);
-        assertEquals("2 of 2 · Where you stand", f.bar());
+        assertEquals("2 of 3 · Where you stand", f.bar());
         assertEquals(Flow.STAND, Flow.decode(f.encode()).tool);
+        assertTrue(f.next());                         // 6.32: then what to look at
+        assertEquals("3 of 3 · What to look at", f.bar());
+        f.back();
         f.back();
         assertEquals(Flow.ASK, f.current());
     }

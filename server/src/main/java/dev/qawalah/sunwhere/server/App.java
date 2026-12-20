@@ -410,6 +410,8 @@ public final class App {
         m.put("handle", a.handle);
         m.put("bio", a.bio);
         m.put("avatar", a.avatar);
+        // 0.10 (app 6.32): when the handle may change again (seconds; 0 = now): the profile page says it
+        m.put("handleNext", a.handleChanged > 0 ? a.handleChanged + Store.HANDLE_DAYS * 86400L : 0);
         return m;
     }
 

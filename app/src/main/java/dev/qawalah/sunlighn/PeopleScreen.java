@@ -1279,20 +1279,25 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout w = new LinearLayout(c);
         w.setOrientation(LinearLayout.VERTICAL);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
-        EditText handle = field(c, "Handle, like sara_k", me.optString("handle"));
+        // 6.32: the handle is checked as it is typed, as at sign-up, and says when it may change again
+        HandleField handle = new HandleField(c, p, null).yours(me.optString("handle"), me.optLong("handleNext"));
         EditText name = field(c, "Name", me.optString("name"));
         EditText bio = field(c, "A line about you (160 characters)", me.optString("bio"));
         bio.setSingleLine(false);
-        w.addView(handle);
         w.addView(name);
+        w.addView(handle.view);
         w.addView(bio);
         new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                 : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Your profile")
-                .setMessage("A handle is 3 to 20 lowercase letters, digits or underscores. It can change once in 30 days.")
                 .setView(w)
                 .setPositiveButton("Save", (d, i) -> {
-                    String h = handle.getText().toString().trim().toLowerCase(Locale.ROOT);
+                    String h = handle.handle();
+                    String wrong = HandleField.problem(h);
+                    if (h.isEmpty() || !wrong.isEmpty()) {
+                        host.say(h.isEmpty() ? "A handle cannot be empty: nothing saved." : wrong + " Nothing saved.");
+                        return;
+                    }
                     Social.saveProfile(c, h.equals(me.optString("handle")) ? null : h, name.getText().toString().trim(),
                             bio.getText().toString().trim(), then("Profile saved."));
                 })

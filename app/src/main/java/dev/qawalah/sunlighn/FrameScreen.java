@@ -150,11 +150,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
         view = new FrameView(c);
         view.setOnly(line.moon);
-        // 5.14 (owner: "that button should be a toggle: sun, moon, both"): which bodies show; kept for shots as the
-        // shot's own, the other, or both (vf_show: 0, 1, 2; 4.10's vf_both read once)
-        android.content.SharedPreferences vp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
-        int rel = line.both != null ? (line.both ? 2 : 0)
-                : vp.getInt("vf_show", vp.getBoolean("vf_both", false) ? 2 : 0);
+        // 5.14 (owner: "that button should be a toggle: sun, moon, both"): which bodies show. 6.32 (owner: "I was
+        // planning a sun shot and the viewfinder opened in moon mode"): every viewfinder opens on the shot's own body
+        // (Both for a sun-and-moon shot, Now's choice from Now); the key's choice is no longer carried to the next shot
+        int rel = line.both != null && line.both ? 2 : 0;
         showing = rel == 2 ? -1 : rel == 1 ? (line.moon ? 0 : 1) : (line.moon ? 1 : 0);
         view.setShowing(showing);
         view.setListener(new FrameView.Listener() {
@@ -260,10 +259,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             showing = showing == 0 ? 1 : showing == 1 ? -1 : 0;     // Sun, Moon, Both
             view.setShowing(showing);
             paintBody();                              // 6.22: the words, the band and Save follow the body shown
-            if (line.both == null) {
-                int r = showing == -1 ? 2 : (showing == 1) == line.moon ? 0 : 1;
-                getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("vf_show", r).apply();
-            }
             sayBoth.run();
         });
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
@@ -285,7 +280,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // 6.1: Where I'll stand's day row; 6.2.1 (owner: "in all"): with its play keys, in every viewfinder
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.leftMargin = dl.rightMargin = Ui.dp(c, 12);
-        panel.addView(dayRow(c), 0, dl);
+        // 6.32: under the lens row in the Answer band (the lens right under the picture)
+        panel.addView(dayRow(c), layout == Ui.VF_BAND && lensBar != null && lensBar.getParent() == panel ? 1 : 0, dl);
 
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
         if (topBlock != null) topBlock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
@@ -416,12 +412,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         cl.leftMargin = cl.rightMargin = s12;
         panel.addView(card, cl);
         // The lens: − 35 mm +.
-        // 6.31 (critique P1-6: the picture had a third of the screen): the lens is a pill over the picture's lower left
-        // corner, not a row of its own under the scale
+        // 6.31 put it as a pill over the picture's lower left corner; 6.32 (owner: "the focal length location is not
+        // good": it covered the frame's corner and the subject's label): a slim row of its own, centred, right under the
+        // picture, on the case and not on the scene
         LinearLayout lens = new LinearLayout(c);
         lens.setGravity(Gravity.CENTER_VERTICAL);
-        lens.setBackground(Ui.shape(c, 0xB30D1420, 0, 99, false));
-        lens.setPadding(Ui.dp(c, 2), Ui.dp(c, 2), Ui.dp(c, 2), Ui.dp(c, 2));
         Ui.IconButton wider = new Ui.IconButton(c, p, Ui.Icon.MINUS, "Wider lens").size(44);
         Ui.IconButton longer = new Ui.IconButton(c, p, Ui.Icon.PLUS, "Longer lens").size(44);
         for (Ui.IconButton b : new Ui.IconButton[]{wider, longer}) {
@@ -442,12 +437,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         mid.addView(lensLabel);
         mid.addView(lensKind);
         lens.addView(wider);
-        lens.addView(mid, new LinearLayout.LayoutParams(Ui.dp(c, 96), -2));
+        lens.addView(mid, new LinearLayout.LayoutParams(Ui.dp(c, 150), -2));
         lens.addView(longer);
         lensBar = lens;
-        LayoutParams ll = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        ll.leftMargin = ll.bottomMargin = Ui.dp(c, 8);
-        sceneBox.addView(lens, ll);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+        ll.gravity = Gravity.CENTER_HORIZONTAL;
+        panel.addView(lens, 0, ll);
         panel.addView(calibrate, pad(8));
         panel.addView(hint, pad(6));
         panel.addView(keys, pad(4));
@@ -491,12 +486,16 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(headline);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
-        sl.leftMargin = Ui.dp(c, 12);
-        head.addView(status, sl);
+        head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         head.addView(lineKey(c, false, false));      // 6.22: the last and the next lined-up moment
         head.addView(lineKey(c, true, false));
         words.addView(head);
+        // 6.32 (the owner's "Camera layout" after 6.31's critique fixes): how far from lined up has a line of its own under
+        // the time; squeezed between the time and the two keys it was cut ("62 min a…")
+        status.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 2));
+        status.setMinHeight(Ui.dp(c, 32));
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        words.addView(status, new LinearLayout.LayoutParams(-1, -2));
         words.addView(dayLine);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
         rl.topMargin = Ui.dp(c, 1);
@@ -2100,12 +2099,41 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         walkWords.setText(Fmt.distance(distance()) + " " + Astro.compass(back) + " of the subject");
     }
 
+    /**
+     * 6.32 (owner: "the popup is annoying, preventing me from pressing Done"): where the bar that says what happened may
+     * lie on the viewfinder, in this screen's coordinates: {left, top, right}. It is the top of the picture, under the
+     * band (or the words over the sky), so it never covers a key, the walking panel or the scale.
+     */
+    int[] messageArea() {
+        int[] r = rectIn(sceneBox);
+        int top = r[1];
+        View over = layout == Ui.VF_BAND ? band : topBlock;
+        if (over != null && over.getVisibility() == VISIBLE && over.getHeight() > 0) {
+            int[] o = rectIn(over);
+            if (o[0] < r[2] && o[2] > r[0]) top = Math.max(top, o[3]);   // under it when it stands over the picture
+        }
+        if (layout == Ui.VF_BAND && topBar.getHeight() > 0) top = Math.max(top, rectIn(topBar)[3]);
+        return new int[]{r[0], top + Ui.dp(getContext(), 44), r[2]};   // past the compass along the picture's top
+    }
+
+    private int[] rectIn(View v) {
+        int x = 0, y = 0;
+        View at = v;
+        while (at != null && at != this) {
+            x += at.getLeft() - (at.getParent() instanceof View ? ((View) at.getParent()).getScrollX() : 0);
+            y += at.getTop() - (at.getParent() instanceof View ? ((View) at.getParent()).getScrollY() : 0);
+            at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        }
+        return new int[]{x, y, x + v.getWidth(), y + v.getHeight()};
+    }
+
     /** One step of walking: forward (towards the subject) and to the right, in metres. The scene follows at once. */
     private void walk(double forward, double right) {
         double az = shownAz;                    // 6.19: up on the stick is up on the small map: the way you look
         double[] a = Astro.destination(line.youLat, line.youLon, az, forward);
         double[] b = Astro.destination(a[0], a[1], az + 90, right);
-        if (!line.free && Astro.distance(b[0], b[1], line.subLat, line.subLon) < 15) return;   // never onto the subject
+        // 6.32 (owner: "I wanted to get closer to my subject but I couldn't"): a metre from it, not 15
+        if (!line.free && Astro.distance(b[0], b[1], line.subLat, line.subLon) < 1) return;   // never onto the subject
         line.youLat = b[0];
         line.youLon = b[1];
         if (line.free) {                        // no subject: the point it looks at walks with you
@@ -2168,10 +2196,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 paint.setColor(0xFF1C1B19);
                 c.drawCircle(b.x, b.y, 5 * k, paint);
             }
-            // and you the pin on its blue halo, as on the main map (6.19.2)
-            float u = 1.3f * k;
-            Ui.drawPinHalo(c, a.x, a.y, u, 0xFF1F5FD1, 1f);
-            Ui.drawPin(c, a.x, a.y, u, 0f, 1f);
+            // and you: 6.32 (owner: "the location pin doesn't look good"; the pin turned with the map and read as a
+            // tipped teardrop) a round "you are here" mark that no turn changes, the wedge saying where you look
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x401F5FD1);
+            c.drawCircle(a.x, a.y, 16 * k, paint);              // the halo
+            paint.setColor(0x55000000);
+            c.drawCircle(a.x, a.y + 1 * k, 9 * k, paint);       // a small shadow
+            paint.setColor(0xFFFFFFFF);
+            c.drawCircle(a.x, a.y, 9 * k, paint);
+            paint.setColor(0xFF1F5FD1);
+            c.drawCircle(a.x, a.y, 6.5f * k, paint);
         }
     }
 
@@ -2195,7 +2230,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         private final Runnable step = new Runnable() {
             @Override public void run() {
                 if (!down) return;
-                double speed = Math.max(10, Math.min(400, distance() * 0.2));   // metres a second at full push
+                // metres a second at full push; 6.32: slower near the subject (1.5 m/s at a few metres), so the last
+                // steps can be placed
+                double d = distance();
+                double speed = Math.max(Math.min(10, Math.max(1.5, d * 0.3)), Math.min(400, d * 0.2));
                 walk(-dy * speed * 0.05, dx * speed * 0.05);
                 postDelayed(this, 50);
             }

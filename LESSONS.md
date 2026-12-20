@@ -569,3 +569,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A page's cursor is the last item's time and its id.** (2026-12-20, SunWhere server 0.9) Paging by `updated < before`
   alone skips the guides changed in the same second as the last one shown; the next page asks `updated < t OR (updated = t
   AND id > last id)`, ordered by both. → DevStore
+- **A snapshot for a colour change is taken of the screen as it is at the change's end.** (2026-12-20, SunWhere 6.32.0) Home's
+  Sun / Moon switch played its own motion, reset its morph to the start, then asked for the change; the picture of "before"
+  was the switch put back, so the old look flashed before the new colours opened. Reset after the picture is taken, and fade
+  the picture rather than open a second motion over one already played. → DevStore
+- **A choice the user makes for one item is not remembered for the next.** (2026-12-20, SunWhere 6.32.0) The viewfinder kept
+  the Sun / Moon / Both key's last choice for every shot; the owner opened a sun shot and saw the moon. A view opens on what
+  the item is; a choice made inside it stays inside it. → DevStore
+- **Transient messages never lie over a screen's keys.** (2026-12-20, SunWhere 6.32.0) The bar at the screen's foot covered
+  the viewfinder's walking panel and its Done. Place it per screen by where the keys are (over a picture's top when keys run
+  along the foot). → DevStore

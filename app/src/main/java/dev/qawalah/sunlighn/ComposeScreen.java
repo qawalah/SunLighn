@@ -704,6 +704,17 @@ final class ComposeScreen extends FrameLayout {
 
     // ---- where the distance slider gives a result (3.19.7) ----
 
+    /** 6.32: the bar that says what happened lies here, under the top keys over the picture (y, this screen's). */
+    int messageTop() {
+        return topBar.getTop() + topBar.getHeight() + Ui.dp(getContext(), 8);
+    }
+
+    /** 6.32: and as wide as the picture (left, right): beside the panel when on its side. */
+    int[] messageSides() {
+        View a = sceneArea != null && sceneArea.getParent() != null ? sceneArea : view;
+        return new int[]{a.getLeft(), a.getLeft() + a.getWidth()};
+    }
+
     private static final double DIST_CHECKED = 3000;   // the ground is read from map pictures: not asked of far spots
 
     private void distChanged() {

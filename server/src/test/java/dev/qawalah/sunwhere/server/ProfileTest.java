@@ -82,6 +82,7 @@ class ProfileTest {
     @Test
     void handleRules() throws Exception {
         String a = account("Aya", "aya_1"), b = account("Bader", "bader");
+        assertEquals(0, call("GET", "/api/me", b, null).j().get("handleNext").asLong(), "a new account may change it now");
         assertEquals(409, call("PUT", "/api/me/profile", b, Map.of("handle", "aya_1")).status());
         assertEquals(400, call("PUT", "/api/me/profile", b, Map.of("handle", "admin")).status());
         assertEquals(400, call("PUT", "/api/me/profile", b, Map.of("handle", "Ab")).status());
@@ -92,6 +93,8 @@ class ProfileTest {
         R me = call("GET", "/api/me", b, null);
         assertEquals("bader_2", me.j().get("handle").asText());
         assertEquals("Sunsets in the Gulf", me.j().get("bio").asText());
+        long next = me.j().get("handleNext").asLong();
+        assertTrue(next > System.currentTimeMillis() / 1000 + 29L * 86400L, "the next change is 30 days on: " + next);
         assertEquals(429, call("PUT", "/api/me/profile", b, Map.of("handle", "bader_3")).status(), "once in 30 days");
         assertEquals(200, call("PUT", "/api/me/profile", b, Map.of("handle", "bader_2", "bio", "Changed bio")).status(), "the same handle is no change");
         assertNotNull(a);

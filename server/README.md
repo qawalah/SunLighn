@@ -118,6 +118,9 @@ kept and given back with the guide.
 
 A guide's description carries `comments` (how many).
 
+0.10 (app 6.32): `GET /api/me` also says `handleNext`, when the handle may change again (Unix seconds; 0 = now), so Edit
+profile can say the day.
+
 0.9 (app 6.31): pages and handles.
 
 | | |

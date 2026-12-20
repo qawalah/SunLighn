@@ -304,7 +304,7 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 which(5),
                 new Page("Look from your spot", Ui.Icon.LOCATE, A_SWIPE,
-                        "Put your spot on the map. Next opens the view from there.",
+                        "Put your spot on the map. Then a subject, or look freely.",
                         Ui.Icon.ROTATE, "Drag sideways to turn.",
                         Ui.Icon.CLOCK, "Play the hours, or fast forward.",
                         Ui.Icon.MOVE, "Move walks you elsewhere.",

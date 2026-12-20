@@ -98,8 +98,13 @@ final class Tour extends FrameLayout {
                         () -> h.tool() == Flow.ONE, () -> h.tool() == Flow.STAND, "Where I'll stand"));
                 s.add(new Step("Tap the map where you will stand. Far out, the first tap zooms in.",
                         () -> h.tool() == Flow.STAND && !h.frameOpen() && !h.hasYou(), h::hasYou));
-                s.add(new Step("Tap Next to look from there.",
-                        () -> h.tool() == Flow.STAND && !h.frameOpen() && h.hasYou(), h::frameOpen, "Next"));
+                s.add(new Step("Tap Next: then choose what to look at.",
+                        () -> h.tool() == Flow.STAND && h.step() == Flow.YOU && !h.frameOpen() && h.hasYou(),
+                        () -> h.step() == Flow.LOOK, "Next"));
+                // 6.32: the second step, a subject or none
+                s.add(new Step("Tap Look freely to look round from your spot. (A subject lines the sun up with it.)",
+                        () -> h.tool() == Flow.STAND && h.step() == Flow.LOOK && !h.frameOpen(), h::frameOpen,
+                        "Look freely", "Next"));
                 s.add(new Step("Drag sideways on the picture to turn. Tap ▶ to play the hours, ▶▶ to run the days.",
                         () -> h.frameOpen() && h.saves() == base, () -> false,
                         "Play the hours", "Stop the hours").manual());

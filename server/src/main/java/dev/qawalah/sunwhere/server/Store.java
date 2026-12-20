@@ -321,6 +321,9 @@ final class Store {
         }
     }
 
+    /** A handle changes at most once in this many days (the first change after sign-up is free). */
+    static final long HANDLE_DAYS = 30;
+
     /** Changes the handle, name and bio (null = leave) all or nothing. Throws ApiError with the reason. */
     void setProfile(Account me, String handle, String name, String bio) {
         long now = now();
@@ -335,7 +338,7 @@ final class Store {
                         p.setString(1, handle);
                         p.setLong(2, now);
                         p.setString(3, me.id);
-                        p.setLong(4, now - 30L * 86400L);
+                        p.setLong(4, now - HANDLE_DAYS * 86400L);
                         changed = p.executeUpdate();
                     } catch (SQLException e) {
                         if (e.getMessage() != null && e.getMessage().contains("UNIQUE")) throw new ApiError(409, "That handle is taken.");

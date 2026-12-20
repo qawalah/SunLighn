@@ -435,8 +435,10 @@ final class HomeScreen extends FrameLayout {
         a.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator x) {
                 changing = false;
-                morph = 0f;
+                // 6.32 (owner: "it still flicks at the end"): the picture of the screen the colours fade from is taken
+                // as the change ended, not with the switch put back to where it started
                 host.setMoon(toMoon);
+                morph = 0f;
             }
         });
         a.start();

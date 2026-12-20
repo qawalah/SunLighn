@@ -1163,9 +1163,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (covered()) return;
         Point t = map.toPixels(pt);
         int st = flow.current();
-        if (st == Flow.YOU && flow.tool == Flow.STAND && pickLook) {
-            pickLook = false;                      // 6.21: the tap is the subject to look at, not where you stand
-            place(0, pt);
+        if (st == Flow.LOOK) {
+            place(0, pt);                          // 6.32: Where I'll stand's second step: the tap is what you look at
         } else if (st == Flow.YOU) {
             place(1, pt);
         } else if (st == Flow.SUBJECT) {
@@ -1194,7 +1193,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     private boolean zoomFirst(GeoPoint g) {
         int st = flow.current();
-        if (st != Flow.YOU && st != Flow.SUBJECT && st != Flow.HERE) return false;
+        if (st != Flow.YOU && st != Flow.SUBJECT && st != Flow.HERE && st != Flow.LOOK) return false;
         if (map.zoom() >= 11 || covered()) return false;
         map.animateTo(g, Math.max(map.zoom() + 5, 14));
         say("Zoomed in. Now tap the exact spot.");
@@ -1205,12 +1204,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void onMapHold(GeoPoint pt) {
         if (covered()) return;
         map.view().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (flow.tool == Flow.STAND && flow.current() == Flow.YOU && you != null && !pickLook) {
-            // 6.21 (owner: "let Where I'll stand select a subject"): a hold asks which this place is
-            PickSheet.open(this, p, "This place is\u2026", new String[]{"Where I'll stand", "My subject"},
-                    new String[]{"Your spot moves here.", "The view turns to it; Next shows when the " + (flow.moon ? "moon" : "sun") + " lines up."},
-                    null, new Ui.Icon[]{Ui.Icon.LOCATE, Ui.Icon.VIEWFINDER}, new int[]{p.accent, p.accent}, -1,
-                    i -> place(i == 0 ? 1 : 0, pt));
+        if (flow.current() == Flow.LOOK) {          // 6.32: on What to look at, a hold puts the subject there
+            place(0, pt);
             return;
         }
         if (you != null && subject != null && flow.current() != Flow.YOU && flow.current() != Flow.SUBJECT) {
@@ -2194,7 +2189,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         snack.setVisibility(View.VISIBLE);
         if (arriving && Reveal.motion(this)) {    // 6.30: it rises into place, 220 ms
             snack.setAlpha(0f);
-            snack.setTranslationY(Ui.dp(this, 12));
+            placeSnack();
+            snack.setTranslationY(Ui.dp(this, snackAtTop ? -12 : 12));   // 6.32: from the top it comes down
             snack.animate().alpha(1f).translationY(0).setDuration(220).setInterpolator(Ui.EASE_OUT).start();
         } else {
             snack.setAlpha(1f);
@@ -2268,17 +2264,38 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void slideSheet() {
         int pos = flow.position(), tool = flow.tool;
-        boolean same = tool == lastStepTool;
-        int dir = !same || lastStepPos < 0 ? 0 : Integer.compare(pos, lastStepPos);
+        boolean fromHome = lastStepTool == Flow.HOME || lastStepTool < 0;
+        // 6.32 (owner: "when choosing a mode it doesn't animate at all, revise all to and from"): a path taken from the
+        // Shot planner's question, or back to it, slides as a step does (the count runs on through the branches, 6.25);
+        // a mode entered from Home rises in under its step bar
+        int dir = fromHome ? 0 : lastStepPos < 0 ? 1 : Integer.compare(pos, lastStepPos);
+        if (!fromHome && dir == 0 && tool != lastStepTool) dir = 1;
         lastStepPos = pos;
         lastStepTool = tool;
-        if (dir == 0 || sheet == null || !Reveal.motion(this) || frame != null) return;
-        float dx = Ui.dp(this, 28) * dir;
+        if (sheet == null || !Reveal.motion(this) || frame != null) return;
+        if (fromHome) {
+            float dy = Ui.dp(this, 64);
+            for (View v : new View[]{sheet}) {
+                v.animate().cancel();
+                v.setTranslationY(dy);
+                v.setAlpha(0f);
+                v.animate().translationY(0).alpha(1f).setDuration(320).setInterpolator(Ui.EASE_OUT).start();
+            }
+            if (topBar != null) {
+                topBar.animate().cancel();
+                topBar.setTranslationY(-Ui.dp(this, 16));
+                topBar.setAlpha(0f);
+                topBar.animate().translationY(0).alpha(1f).setDuration(280).setStartDelay(40).setInterpolator(Ui.EASE_OUT).start();
+            }
+            return;
+        }
+        if (dir == 0) return;
+        float dx = Ui.dp(this, 40) * dir;
         for (View v : new View[]{sheet.head, sheet.body}) {
             v.animate().cancel();
             v.setTranslationX(dx);
             v.setAlpha(0f);
-            v.animate().translationX(0).alpha(1f).setDuration(220).setInterpolator(Ui.EASE_OUT).start();
+            v.animate().translationX(0).alpha(1f).setDuration(260).setInterpolator(Ui.EASE_OUT).start();
         }
     }
 
@@ -2288,10 +2305,37 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return p.night ? 0xFFE8EEFC : 0xFF0F172A;
     }
 
+    private boolean snackAtTop;                  // 6.32: the bar lies at the top of a picture (the viewfinder, Compose)
+
     private void placeSnack() {
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
+        // 6.32 (owner: "the popup is annoying, preventing me from pressing Done; multiple popups locations are not good,
+        // revise them all"): one rule, the bar never covers a key. Over the map it stands above the sheet; on a page,
+        // above the tabs; on the viewfinder and Compose it yourself, whose keys run along their foot, at the top of the
+        // picture, under the band or the top keys
+        int[] top = null;
+        if (frame != null && frame.getWidth() > 0 && tutorial == null) {
+            int[] a = frame.messageArea();
+            top = new int[]{frame.getLeft() + a[0], frame.getTop() + a[1], frame.getLeft() + a[2]};
+        } else if (compose != null && frame == null && compose.getWidth() > 0 && tutorial == null) {
+            int[] sides = compose.messageSides();
+            top = new int[]{compose.getLeft() + sides[0], compose.getTop() + compose.messageTop(), compose.getLeft() + sides[1]};
+        }
+        snackAtTop = top != null;
+        if (top != null) {
+            int m = Ui.dp(this, 12);
+            int w = Math.min(top[2] - top[0] - 2 * m, Ui.dp(this, 560));
+            l.width = w;
+            l.gravity = Gravity.TOP | Gravity.START;
+            l.setMargins(top[0] + (top[2] - top[0] - w) / 2, top[1], 0, 0);
+            l.setMarginStart(l.leftMargin);
+            l.setMarginEnd(0);
+            snack.setLayoutParams(l);
+            return;
+        }
+        if ((l.gravity & Gravity.TOP) == Gravity.TOP) { l.topMargin = 0; l.gravity = Gravity.BOTTOM; l.width = -2; }
         if (editing && editFoot != null) {
             // 6.30: the edit screen: just over its foot, across the screen
             int bottom = editFootH() + Ui.dp(this, 12);
@@ -4980,7 +5024,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     @Override public void setMoon(boolean moon) {
         if (flow.moon == moon) return;
-        Reveal.play(root, touchX, touchY, () -> {
+        Runnable change = () -> {
             flow.moon = moon;
             prefs.edit().putBoolean("moon", moon).apply();
             p.setMoon(moon);
@@ -4996,7 +5040,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 updateStepBar();
                 refresh();
             }
-        });
+        };
+        // 6.32: Home's switch has played its own change, so the new colours fade in; elsewhere they open from the finger
+        if (home != null && home.getVisibility() == View.VISIBLE) Reveal.fade(root, change);
+        else Reveal.play(root, touchX, touchY, change);
     }
 
     /** The colours in use (the tests read the accent). */
@@ -5322,6 +5369,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case Flow.COMPOSE: case Flow.SUN: return subject != null;
             case Flow.SPOTS: return subject != null && !findTooHigh();   // B-02: no spots for a picture that cannot be
             case Flow.FOUND: return aiFound != null;                       // 6.3: the days, once worked out
+            case Flow.LOOK: return you != null;                            // 6.32
             default: return true;
         }
     }
@@ -5423,9 +5471,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private void nextStep() {
-        if (flow.tool == Flow.STAND) {             // 6.1: the spot is the whole step; the view opens from it
+        if (flow.tool == Flow.STAND) {             // 6.1: the view opens from the spot; 6.32: after what to look at
             if (you == null) say("Put where you will stand on the map first.");
-            else showStandFrame();
+            else if (flow.current() == Flow.YOU) {
+                flow.next();
+                enterStep();
+            } else showStandFrame();
             return;
         }
         if (!ready(flow.steps(flow.tool).length > flow.step + 1 ? Flow.steps(flow.tool)[flow.step + 1] : -1)) {
@@ -7014,8 +7065,107 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             case Flow.ASK: renderAsk(); break;
             case Flow.DESCRIBE: renderDescribe(); break;
             case Flow.FOUND: renderFound(); break;
+            case Flow.LOOK: renderLook(); break;
             default: break;
         }
+    }
+
+    /**
+     * 6.32 (owner: "for Where I'll stand, split where I stand first, then an option to choose a subject or look freely"):
+     * the second step. A subject (tapped on the map, held, or searched for) turns the view to it and gives its lined-up
+     * moments; Look freely opens the view from the spot with nothing to line up.
+     */
+    private void renderLook() {
+        sheet.setPullable(false);
+        sheet.setHalfShare(0.47f);
+        if (!(standTarget() && subject != null)) subject = null;   // a view saved earlier is no subject
+        boolean has = subject != null;
+        sheet.head.addView(Ui.bookTitle(this, p, "What will you look at?", "look"));
+        sheet.head.addView(note(Ui.Icon.INFO, has ? "Drag it to move it. Next turns the view to it."
+                : "A subject to line up with, or look round freely."), top(6));
+        String b = flow.moon ? "moon" : "sun";
+        Object[][] rows = {
+                {Ui.Icon.TOOL_FIND, has ? "Look at: " + (subjectName != null ? subjectName : "your subject") : "A subject",
+                        has ? "Tap to choose another." : "Tap it on the map, or search for it. The " + b + " lines up with it.",
+                        "subject"},
+                {Ui.Icon.VIEWFINDER, "Look freely", "Turn and look round from your spot.", "free"},
+        };
+        for (Object[] r : rows) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            row.setMinimumHeight(Ui.dp(this, 56));
+            row.setClickable(true);
+            row.setContentDescription((String) r[1]);
+            Ui.asButton(row);
+            android.widget.ImageView ic = new android.widget.ImageView(this);
+            ic.setImageDrawable(Ui.icon(this, (Ui.Icon) r[0], p.accent));
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView name = Ui.text(this, (String) r[1], 17, 600, p.text);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(name);
+            TextView line = Ui.text(this, (String) r[2], 13.5f, 400, p.muted);
+            line.setMaxLines(2);
+            words.addView(line);
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+            wl.setMarginStart(Ui.dp(this, 14));
+            row.addView(words, wl);
+            if ("subject".equals(r[3])) {
+                row.setOnClickListener(v -> PickSheet.open(this, p, has ? "Another subject" : "A subject to look at",
+                        new String[]{"Tap it on the map", "Search for it"},
+                        new String[]{"Your next tap on the map is the subject.", "A name, an address or a Google Maps link."},
+                        null, new Ui.Icon[]{Ui.Icon.LOCATE, Ui.Icon.SEARCH}, new int[]{p.accent, p.accent}, -1, i -> {
+                            if (i == 1) {
+                                showSearch(true);
+                                return;
+                            }
+                            sheet.setStop(Sheet.PEEK, true);   // the map in sight for the tap
+                            say("Tap your subject on the map.");
+                        }));
+                if (has) {
+                    Ui.IconButton clear = new Ui.IconButton(this, p, Ui.Icon.CLOSE, "Look at nothing").small();
+                    clear.setOnClickListener(v -> {
+                        subject = null;
+                        subjectName = null;
+                        setStandTarget(false);
+                        mapLineId = MAP_LINE;
+                        saveState();
+                        refresh();
+                    });
+                    row.addView(clear, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+                } else {
+                    android.widget.ImageView chev = new android.widget.ImageView(this);
+                    chev.setImageDrawable(Ui.icon(this, Ui.Icon.CHEV_RIGHT, p.muted));
+                    row.addView(chev, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+                }
+            } else {
+                row.setOnClickListener(v -> {
+                    subject = null;                    // looking freely: nothing to line up with
+                    subjectName = null;
+                    setStandTarget(false);
+                    mapLineId = MAP_LINE;
+                    saveState();
+                    showStandFrame();
+                });
+                android.widget.ImageView chev = new android.widget.ImageView(this);
+                chev.setImageDrawable(Ui.icon(this, Ui.Icon.CHEV_RIGHT, p.muted));
+                row.addView(chev, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+            }
+            View rule = new View(this);
+            rule.setBackgroundColor(p.line);
+            sheet.head.addView(rule, top(8));
+            rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
+            sheet.head.addView(row);
+        }
+        if (has) {
+            TextView next = Ui.button(this, p, "Next", true);
+            next.setOnClickListener(v -> nextStep());
+            sheet.head.addView(next, top(12));
+        }
+        sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), insetBottom + Ui.dp(this, 8));
     }
 
     /** The steps that place a point: one question, how to answer it, and Next once it is answered. */
@@ -7063,16 +7213,38 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String how = youStep ? (line ? "Tap where you will stand on the street. Use your location if you are there, looking to its far end."
                 : "Tap where you will stand. Use your location if you are there.")
                 : line ? "Tap the street's far end, or search. It is the end you want the sun or the moon in line with."
-                : "Tap it on the map, or search. A building, a peak, a tree: that is your subject.";
+                : "A building, a peak, a tree: tap it on the map, or search for it.";
         if (flow.tool == Flow.STAND) how = "Tap where you will stand, or search, or use your location.";   // 6.1
         if (flow.tool != Flow.STAND) pickLook = false;
         if (flow.tool == Flow.STAND && !(standTarget() && subject != null)) subject = null;   // a view saved earlier is no subject
-        if (pt != null) how = (flow.tool == Flow.STAND ? "Next: look around from here, any day of the year."
+        if (pt != null) how = (flow.tool == Flow.STAND ? "Next: what you will look at."
                 : youStep ? "Next shows when the " + b + " lines up."
                 : line ? "Next: where you stand." : flow.tool == Flow.BUILD
                 ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".") + " Drag the pin to move it.";
         if (pickLook) how = "Tap your subject on the map: what you want to look at.";   // 6.21
         sheet.head.addView(note(pt != null ? Ui.Icon.MOVE : Ui.Icon.INFO, how), top(6));
+        if (!youStep && !line && flow.tool != Flow.STAND) {
+            // 6.32 (owner: "when choosing a subject, make it similar to Where I'll stand for the choosing subject
+            // options, to search for it or pin in map"): the same key and the same two ways
+            boolean has = subject != null;
+            TextView pick = Ui.button(this, p, has ? "Subject: " + (subjectName != null ? subjectName : "on the map")
+                    : "Choose your subject", !has);
+            pick.setSingleLine(true);
+            pick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pick.setContentDescription(has ? "Change your subject" : "Choose your subject");
+            pick.setOnClickListener(v -> PickSheet.open(this, p, has ? "Another subject" : "Your subject",
+                    new String[]{"Tap it on the map", "Search for it"},
+                    new String[]{"Your next tap on the map is the subject.", "A name, an address or a Google Maps link."},
+                    null, new Ui.Icon[]{Ui.Icon.LOCATE, Ui.Icon.SEARCH}, new int[]{p.accent, p.accent}, -1, i -> {
+                        if (i == 1) {
+                            showSearch();
+                            return;
+                        }
+                        sheet.setStop(Sheet.PEEK, true);       // the map in sight for the tap
+                        say("Tap your subject on the map.");
+                    }));
+            sheet.head.addView(pick, top(12));
+        }
         if (p.pocketLike() && (you != null || subject != null)) {
             // Pocket map (3.7): the map key names what is on the map.
             LinearLayout key = Ui.mapKey(this, p);
@@ -7130,53 +7302,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 locate(true);
             });
             actions.addView(here, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
-        if (flow.tool == Flow.STAND) {
-            // 6.19 (owner: "add in where I stand a possibility to search for subject"): something to look at, optional
-            LinearLayout look = new LinearLayout(this);
-            look.setGravity(Gravity.CENTER_VERTICAL);
-            boolean has = subject != null;
-            // 6.21 (owner: "let Where I'll stand select a subject"): tap it on the map, or search for it
-            TextView pick = Ui.button(this, p, pickLook ? "Cancel: tap the map for your subject"
-                    : has ? "Look at: " + (subjectName != null ? subjectName : "your subject")
-                    : "Choose a subject to look at", pickLook);
-            pick.setSingleLine(true);
-            pick.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            pick.setOnClickListener(v -> {
-                if (pickLook) {
-                    pickLook = false;
-                    buildSheet();
-                    return;
-                }
-                PickSheet.open(this, p, has ? "Another subject" : "A subject to look at",
-                        new String[]{"Tap it on the map", "Search for it"},
-                        new String[]{"Your next tap on the map is the subject.", "A name, an address or a Google Maps link."},
-                        null, new Ui.Icon[]{Ui.Icon.LOCATE, Ui.Icon.SEARCH}, new int[]{p.accent, p.accent}, -1, i -> {
-                            if (i == 1) {
-                                showSearch(true);
-                                return;
-                            }
-                            pickLook = true;
-                            buildSheet();
-                            say("Tap your subject on the map.");
-                        });
-            });
-            look.addView(pick, new LinearLayout.LayoutParams(0, -2, 1f));
-            if (has) {
-                Ui.IconButton clear = new Ui.IconButton(this, p, Ui.Icon.CLOSE, "Look at nothing").small();
-                clear.setOnClickListener(v -> {
-                    subject = null;
-                    subjectName = null;
-                    setStandTarget(false);
-                    mapLineId = MAP_LINE;
-                    saveState();
-                    refresh();
-                });
-                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
-                cl.setMarginStart(Ui.dp(this, 4));
-                look.addView(clear, cl);
-            }
-            sheet.head.addView(look, top(12));
         }
         if (pt != null) sheet.head.addView(spotKey(pt), top(10));   // 6.20: keep this point as a spot of your own
         TextView next = Ui.button(this, p, "Next", true);

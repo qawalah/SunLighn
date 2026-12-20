@@ -29,6 +29,8 @@ final class HandleField {
     private boolean typed;           // typed in itself: the name no longer fills it
     private boolean filling;
     private String asked = "";
+    private String own = "";         // 6.32: on the profile, the handle the account has now
+    private boolean locked;
 
     HandleField(Context c, Ui.Palette p, EditText name) {
         this.p = p;
@@ -67,6 +69,28 @@ final class HandleField {
         });
     }
 
+    /**
+     * 6.32 (the profile's Edit profile): the field holds the account's handle; it says so rather than "taken", and while
+     * the handle may not change yet (once in 30 days, server 0.10's handleNext, in seconds) it is shut and says when.
+     */
+    HandleField yours(String handle, long nextSec) {
+        own = clean(handle == null ? "" : handle);
+        typed = true;
+        filling = true;
+        field.setText(own);
+        filling = false;
+        locked = nextSec * 1000L > System.currentTimeMillis();
+        field.setEnabled(!locked);
+        if (locked) {
+            field.setAlpha(0.6f);
+            say("You can change it again on " + Fmt.dayShort(field.getContext(), nextSec * 1000L, java.util.TimeZone.getDefault())
+                    + ". It changes once in 30 days.", false);
+        } else {
+            say("Your handle. It can change once in 30 days.", false);
+        }
+        return this;
+    }
+
     /** The handle as the server takes it: lowercase, no "@". */
     String handle() { return clean(field.getText().toString()); }
 
@@ -92,6 +116,11 @@ final class HandleField {
     private void check() {
         if (pending != null) later.removeCallbacks(pending);
         String h = handle();
+        if (locked) return;
+        if (!own.isEmpty() && h.equals(own)) {
+            say("Your handle. It can change once in 30 days.", false);
+            return;
+        }
         if (h.isEmpty()) {
             line.setVisibility(View.GONE);
             return;
@@ -107,7 +136,7 @@ final class HandleField {
             Social.handleFree(field.getContext(), h, (error, json, cached) -> {
                 if (!h.equals(asked) || !h.equals(handle())) return;
                 if (cached || error != null || !(json instanceof JSONObject)) {
-                    say("Checked when the account is made.", false);
+                    say(own.isEmpty() ? "Checked when the account is made." : "Checked when you save.", false);
                     return;
                 }
                 JSONObject o = (JSONObject) json;

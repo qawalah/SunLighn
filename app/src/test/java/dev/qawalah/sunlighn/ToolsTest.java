@@ -116,10 +116,20 @@ public class ToolsTest {
         back();
         assertNotNull("back on the question", byDescription("A street"));
         click(byDescription("Where I'll stand"));
-        assertEquals("Step 2 of 2 · Where you stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 3 · Where you stand", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
+        // 6.32 (owner): then what to look at: a subject, or look freely
+        assertEquals("Step 3 of 3 · What to look at", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull(byDescription("A subject"));
+        act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));   // a tap here is the subject
+        idle();
+        assertNotNull("looking at it", byDescription("Look at nothing"));
+        shot("43a-path-stand-look");
+        click(byDescription("Look at nothing"));
+        idle();
+        click(byDescription("Look freely"));
         FrameScreen frame = (FrameScreen) ofType(root(), FrameScreen.class);
         assertNotNull("the viewfinder from your spot", frame);
         assertNotNull("a day row", byDescription("Pick a day of the year"));
@@ -138,6 +148,8 @@ public class ToolsTest {
         shot("43b-path-stand");
         back();
         assertNull(ofType(root(), FrameScreen.class));
+        assertNotNull("back on What to look at", byDescription("Look freely"));
+        back();
         back();
         assertNotNull("back on the question", byDescription("Where I'll stand"));
         back();
@@ -512,8 +524,11 @@ public class ToolsTest {
         assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap the map where you will stand"));
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         tick(tour);
-        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Next to look from there"));
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Next: then choose"));
         click(find("Next"));
+        tick(tour);
+        assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap Look freely"));
+        click(byDescription("Look freely"));
         tick(tour);
         assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Drag sideways"));
         shot("60c-tour-viewfinder");

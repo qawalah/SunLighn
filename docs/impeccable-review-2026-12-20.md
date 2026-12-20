@@ -60,6 +60,14 @@ The full critique is in `docs/design-critique-2026-12-20.md` (P0 to P3 and the s
   band in two lines in its own ink, the lens a pill over the picture, the top bar's keys in five equal slots: the picture is
   about half the screen upright.
 
+## Done in 6.32.0
+
+- Changing a handle from the profile page (checked as typed; shut, with the day it may change again, within 30 days).
+- The Camera layout: its status on a line of its own.
+- With the owner's phone screenshots: the bar never over a key, walking to a metre from the subject, a round You on the walk
+  map, the lens as its own row, each shot opening on its own body, no snapping on the time scale (a buzz instead), modes that
+  move as they are chosen and left, Home's Sun / Moon without the flick, Choose your subject on Your subject.
+
 ## Not done (for later, or the owner's call)
 
-- Changing a handle from the profile page; the Camera layout of the viewfinder kept as it was.
+- Nothing left from this review.

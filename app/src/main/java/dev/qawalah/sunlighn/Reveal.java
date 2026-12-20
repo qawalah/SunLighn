@@ -40,6 +40,34 @@ final class Reveal {
         if (before != null) cover(root, before, x, y, 0);
     }
 
+    /**
+     * 6.32: runs {@code change} now and fades the old screen out over the new one (Home's Sun / Moon switch, which has
+     * already played its own motion: a circle after it read as a second, abrupt change).
+     */
+    static void fade(FrameLayout root, Runnable change) {
+        Bitmap before = snapshot(root);
+        change.run();
+        if (before == null) return;
+        covers++;
+        Cover v = new Cover(root.getContext(), before, 0, 0);
+        root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        ValueAnimator a = ValueAnimator.ofFloat(1f, 0f);
+        a.setDuration(420);
+        a.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        a.addUpdateListener(an -> v.setAlpha((float) an.getAnimatedValue()));
+        a.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator an) {
+                RUNNING.remove(a);
+                ViewGroup parent = (ViewGroup) v.getParent();
+                if (parent != null) parent.removeView(v);
+                v.before = null;
+                before.recycle();
+            }
+        });
+        RUNNING.add(a);
+        a.start();
+    }
+
     /** Before the screen restarts (a theme change): keep a picture to reveal from once it is built again. */
     static void keep(View root, float x, float y) {
         pending = snapshot(root);
