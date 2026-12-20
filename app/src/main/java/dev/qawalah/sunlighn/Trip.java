@@ -236,7 +236,7 @@ final class Trip extends FrameLayout {
     }
 
     /** 5.1.4: the shelf's covers in a grid from this much room (a tablet on its side). */
-    static final int GRID_DP = 840;
+    static final int GRID_DP = 640;
     /** The widest the shelf grows as a grid. */
     static final int GRID_MAX_DP = 1040;
     /** The share of the page one cover takes (its title's room follows it). */
@@ -924,7 +924,10 @@ final class Trip extends FrameLayout {
                 body.addView(w, wl);
                 TextView plan = Ui.button(c, p, "Plan a shot", true);
                 plan.setOnClickListener(v -> host.planShot());
-                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+                // 6.34 (tablet and landscape audit: a key 700 dp wide): a key's own width on a wide window
+                boolean wideKey = Ui.wide(c);
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(wideKey ? Ui.dp(c, 320) : -1, -2);
+                pl.gravity = Gravity.CENTER_HORIZONTAL;
                 pl.topMargin = Ui.dp(c, 16);
                 body.addView(plan, pl);
             }
@@ -975,7 +978,9 @@ final class Trip extends FrameLayout {
         TextView add = Ui.button(c, p, "New trip…", false);
         add.setContentDescription("Make a new trip");
         add.setOnClickListener(v -> askName(null));
-        body.addView(add, rowParams());
+        LinearLayout.LayoutParams al = rowParams();
+        if (Ui.wide(c)) al.width = Ui.dp(c, 320);       // 6.34: a key's own width, not the shelf's
+        body.addView(add, al);
     }
 
     private int shotsIn(TripDef t) {

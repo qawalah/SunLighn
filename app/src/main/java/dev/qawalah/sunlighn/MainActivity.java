@@ -755,10 +755,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (wide) {
             int top = insetTop + s + (topBar.getHeight() > 0 ? topBar.getHeight() : Ui.dp(this, 105)) + Ui.dp(this, 8);
             sheet.setSide(true);
-            if (sl.width != panelW() - 2 * s || sl.height != -1 || sl.topMargin != top || sl.leftMargin != rail + s
+            if (sl.width != panelW() - 2 * s || sl.height != -2 || sl.topMargin != top || sl.leftMargin != rail + s
                     || sl.bottomMargin != insetBottom + s) {
                 sl.width = panelW() - 2 * s;
-                sl.height = -1;
+                sl.height = -2;                      // 6.34: as tall as it holds (Sheet.setSide)
                 sl.gravity = Gravity.TOP | Gravity.START;
                 sl.setMargins(rail + s, top, 0, insetBottom + s);
                 sl.setMarginStart(rail + s);
@@ -1344,6 +1344,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private int editFootH() {
+        if (editFoot != null && editFoot.getVisibility() == View.GONE) return insetBottom;   // 6.34: its keys are in the head
         return editFoot == null ? 0 : editFoot.getHeight() > 0 ? editFoot.getHeight() : insetBottom + Ui.dp(this, 76);
     }
 
@@ -1369,15 +1370,25 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             });
         }
         int pad = Ui.dp(this, 16);
-        editCard.setPadding(pad, insetTop + Ui.dp(this, 10), pad, Ui.dp(this, 14));
+        // 6.34 (landscape audit: on a phone on its side the head and the foot took half the height and left the map a
+        // strip): in a short window the keys join the head, one row over the map, and the foot goes
+        boolean compact = Ui.windowDp(this)[1] < 480;
+        editFoot.setVisibility(compact ? View.GONE : View.VISIBLE);
+        editCard.setPadding(pad + insetLeft, insetTop + Ui.dp(this, compact ? 6 : 10), pad + insetRight, Ui.dp(this, compact ? 8 : 14));
         editFoot.setPadding(pad, Ui.dp(this, 12), pad, insetBottom + Ui.dp(this, 12));
         editCard.removeAllViews();
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(this, drawing != null ? "Draw a building" : "Edit buildings", 20, 700, p.text);
+        TextView title = Ui.text(this, drawing != null ? "Draw a building" : "Edit buildings", compact ? 18 : 20, 700, p.text);
         title.setSingleLine(true);
         Ui.asHeading(title);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(title);
+        head.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout keysInHead = new LinearLayout(this);
+        keysInHead.setGravity(Gravity.CENTER_VERTICAL);
+        if (compact) head.addView(keysInHead);
         Ui.IconButton close = new Ui.IconButton(this, p, Ui.Icon.CLOSE, drawing != null ? "Cancel drawing" : "Done editing").small();
         close.setOnClickListener(v -> {
             if (drawing != null) {
@@ -1386,27 +1397,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 map.redraw();
             } else stopEditing();
         });
-        head.addView(close);
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-2, -2);
+        xl.setMarginStart(Ui.dp(this, compact ? 6 : 0));
+        head.addView(close, xl);
         editCard.addView(head);
-        String words;
-        if (drawing == null) words = "Tap a building to set its true height, or hide it. Yours are amber.";
-        else if (drawing.isEmpty()) words = "Tap the building's corners on the map, one after another.";
-        else words = drawing.size() + (drawing.size() == 1 ? " corner" : " corners")
+        String said;
+        if (drawing == null) said = "Tap a building to set its true height, or hide it. Yours are amber.";
+        else if (drawing.isEmpty()) said = "Tap the building's corners on the map, one after another.";
+        else said = drawing.size() + (drawing.size() == 1 ? " corner" : " corners")
                 + (drawing.size() < 3 ? ": tap the next corner." : ". Tap more, or Finish.");
-        TextView line = Ui.text(this, words, 14, 400, p.muted);
-        editCard.addView(line, top(2));
+        TextView line = Ui.text(this, said, compact ? 13 : 14, 400, p.muted);
+        if (compact) {
+            line.setSingleLine(true);
+            line.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(line, top(1));
+        } else editCard.addView(line, top(2));
         editFoot.removeAllViews();
-        LinearLayout keys = editFoot;
+        LinearLayout keys = compact ? keysInHead : editFoot;
         if (drawing == null) {
             TextView done = Ui.button(this, p, "Done", false);
             done.setOnClickListener(v -> stopEditing());
-            keys.addView(done, new LinearLayout.LayoutParams(0, -2, 1f));
+            keys.addView(done, compact ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1f));
             TextView draw = Ui.button(this, p, "Draw a building", true);
             draw.setOnClickListener(v -> {
                 drawing = new ArrayList<>();
                 paintEditCard();
             });
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1.4f);
+            LinearLayout.LayoutParams dl = compact ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1.4f);
             dl.setMarginStart(Ui.dp(this, 10));
             keys.addView(draw, dl);
         } else {
@@ -1419,7 +1436,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 paintEditCard();
                 map.redraw();
             });
-            keys.addView(undo, new LinearLayout.LayoutParams(0, -2, 1f));
+            keys.addView(undo, compact ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1f));
             TextView finish = Ui.button(this, p, "Finish", true);
             boolean ready = drawing.size() >= 3;
             finish.setAlpha(ready ? 1f : 0.45f);
@@ -1430,7 +1447,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 }
                 finishDrawing();
             });
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1.4f);
+            LinearLayout.LayoutParams fl = compact ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1.4f);
             fl.setMarginStart(Ui.dp(this, 10));
             keys.addView(finish, fl);
         }
@@ -2823,6 +2840,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         double span = Math.max(Math.max(maxLat - minLat, (maxLon - minLon) * Math.cos(Math.toRadians(minLat))), 0.0008);
         // The map ends above the sheet (3.8), so only a little room to the south; more to the north clears the bar.
+        // 6.34 (tablet and landscape audit: beside the side panel the subject sat at the map's foot and the sun's badge on
+        // the scale): with the panel beside the map nothing covers its top or foot, so the room is even all round
+        if (Ui.wide(this)) {
+            double m = span * 0.5;
+            map.fit(maxLat + m, maxLon + m, minLat - m, minLon - m, Ui.dp(this, 56));
+            return;
+        }
         map.fit(maxLat + span * 0.55, maxLon + span * 0.25, minLat - span * 0.3, minLon - span * 0.25, Ui.dp(this, 40));
     }
 
@@ -8791,7 +8815,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         TextView cam = Ui.button(this, p, "Look through the camera", true);
         cam.setContentDescription("Look through the camera: the " + bn + "'s path over what you see");
         cam.setOnClickListener(v -> showNowFrame());
-        sheet.head.addView(cam, top(12));
+        // 6.34 (landscape audit: on a phone on its side the day chart, Now's own control, was under the fold): in a short
+        // side panel the day and its chart come first, the camera under them
+        boolean camLast = wide && Ui.windowDp(this)[1] < 480;
+        if (!camLast) sheet.head.addView(cam, top(12));
         updateNowRead();
         nowFollow = isNow ? cursorMs : Long.MIN_VALUE;
         if (isNow) root.postDelayed(nowTick, 30000);
@@ -8833,6 +8860,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             map.redraw();
         });
         sb.addView(chart, top(6));
+        if (camLast) sb.addView(cam, top(10));
         // 5.26 (owner: "Pull up for the day is not correct here"): the notes went behind the day row's ?, so the sheet's
         // half height holds the whole day and says nothing about pulling (4.10's half stop under the chart went with them)
         View end = new View(this);
@@ -9611,7 +9639,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             float edge = 34 * k;
             float left = edge, right = mv.view().getWidth() - edge, topY = (topBar != null ? topBar.getBottom() : 0) + edge + 20 * k;
             // 5.1.6 (critique: the badge sat on the credit and scale at the map's foot): it stops above them
-            float bottom = mv.view().getHeight() - 50 * k - edge;
+            // 6.34 (tablet and landscape audit: on a map beside the side panel "Sun 3:45 PM" sat on the scale's "km"): the
+            // scale is drawn 52 dp up from the map's foot and stands about 24 dp tall, so the badge's ring (19 dp) stops
+            // a little above its top
+            float bottom = mv.view().getHeight() - 100 * k;
             float reach = Float.MAX_VALUE;
             if (vx > 1e-3f) reach = Math.min(reach, (right - sx) / vx);
             if (vx < -1e-3f) reach = Math.min(reach, (left - sx) / vx);

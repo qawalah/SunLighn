@@ -124,7 +124,10 @@ final class DayChart extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(132 * k));
+        // 6.34 (tablet audit: the chart stopped at the horizon): it draws the plot (34 + 112), the light strip (6 + 10) and
+        // the hours under it (16 and their text's foot), so it asks for all of that; it asked for 132 dp and the strip and
+        // the hours were cut off on every screen (the owner's "the graph is squeezed")
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(178 * k + sp(11f) * 0.3f + 4 * k));
     }
 
     private float x(long t) { return left + (right - left) * (t - start) / (float) (end - start); }

@@ -408,6 +408,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         card.setBackground(Ui.shape(c, CARD, 0, 10, false));
         card.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), 0);
         card.addView(ruler, new LayoutParams(-1, -2));
+        rulerCard = card;
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.leftMargin = cl.rightMargin = s12;
         panel.addView(card, cl);
@@ -581,6 +582,14 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private LinearLayout sideCol;
     /** The side column (wide): the words and scales scroll, the keys stay at its foot, always in reach. */
     private LinearLayout sideBox;
+    /**
+     * 6.34 (tablet and landscape audit: on a phone on its side the time scale was a sliver under the keys, and the Camera
+     * layout's lens scale and time were not on the screen at all): in a short side column they go under the picture, in
+     * the picture's own part of the screen, where a horizontal scale has the room it needs.
+     */
+    private LinearLayout leftPane, footBox;
+    private View rulerCard;
+    private boolean footed;
     private LinearLayout keysRow;
     private boolean wide;
 
@@ -589,6 +598,48 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         Context c = getContext();
         int w = getWidth() > 0 ? getWidth() : c.getResources().getDisplayMetrics().widthPixels;
         return Math.max(Math.min(Ui.dp(c, 340), w / 2), Math.min(Ui.dp(c, 420), Math.round(w * 0.42f)));
+    }
+
+    /** 6.34: the picture over a strip that holds the scales (a short side column), in the picture's part of the screen. */
+    private View foot(Context c, int color, View... under) {
+        if (leftPane == null) {
+            leftPane = new LinearLayout(c);
+            leftPane.setOrientation(LinearLayout.VERTICAL);
+            footBox = new LinearLayout(c);
+            footBox.setOrientation(LinearLayout.VERTICAL);
+        }
+        detach(leftPane);
+        leftPane.removeAllViews();
+        footBox.removeAllViews();
+        detach(sceneBox);
+        leftPane.addView(sceneBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+        footBox.setBackgroundColor(color);
+        footBox.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), insetBottom + Ui.dp(c, 4));
+        for (View v : under) {
+            if (v == null) continue;
+            detach(v);
+            footBox.addView(v, new LinearLayout.LayoutParams(-1, -2));
+        }
+        leftPane.addView(footBox, new LinearLayout.LayoutParams(-1, -2));
+        return leftPane;
+    }
+
+    /** 6.34: the scales back in the panel, where they were built (before the compass's setting). */
+    private void unfoot() {
+        if (leftPane == null) return;
+        detach(leftPane);
+        leftPane.removeAllViews();
+        footBox.removeAllViews();
+        View[] back = layout == Ui.VF_BAND ? new View[]{rulerCard} : new View[]{lensScale, ruler};
+        for (View v : back) {
+            if (v == null || v.getParent() == panel) continue;
+            detach(v);
+            int at = panel.indexOfChild(calibrate);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            if (v == rulerCard) lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 12);
+            else if (v == ruler) lp.topMargin = Ui.dp(getContext(), 6);
+            panel.addView(v, at < 0 ? panel.getChildCount() : at, lp);
+        }
     }
 
     private static void detach(View v) {
@@ -620,6 +671,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // tall window the keys follow the lens; only a short one (a phone on its side) pins them to the foot
         boolean keysFollow = wide && Ui.windowDp(c)[1] >= TALL_SIDE_DP;
         keysFollowing = keysFollow;
+        footed = wide && !keysFollow;
+        unfoot();
         LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2);
         kl.topMargin = Ui.dp(c, keysFollow ? 16 : 4);
         kl.bottomMargin = insetBottom + Ui.dp(c, 6);
@@ -634,7 +687,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             column.removeAllViews();
             if (wide) {
                 column.setOrientation(LinearLayout.HORIZONTAL);
-                column.addView(sceneBox, new LinearLayout.LayoutParams(0, -1, 1f));
+                if (footed) column.addView(foot(c, CASE, rulerCard), new LinearLayout.LayoutParams(0, -1, 1f));
+                else column.addView(sceneBox, new LinearLayout.LayoutParams(0, -1, 1f));
                 sideCol.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
                 sideCol.addView(band, new LinearLayout.LayoutParams(-1, -2));
                 sideCol.addView(panel, new LinearLayout.LayoutParams(-1, -2));
@@ -663,7 +717,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             if (wide) {
                 LayoutParams sl = new LayoutParams(-1, -1);
                 sl.rightMargin = sw;
-                addView(sceneBox, 0, sl);
+                addView(footed ? foot(c, 0xFF05070D, lensScale, ruler) : sceneBox, 0, sl);
                 topBlock.setBackground(null);
                 panel.setBackground(null);
                 sideCol.addView(topBlock, new LinearLayout.LayoutParams(-1, -2));
@@ -718,7 +772,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void place() {
         if (walkPanel != null) return;               // walking: the map and the stick hold the lower part
         if (wide) {                                  // 5.1: the picture has its own part of the screen, its whole height
-            view.setInsets(insetTop, insetBottom);
+            view.setInsets(insetTop, footed ? 0 : insetBottom);   // 6.34: the strip under it keeps the navigation bar's room
+            if (footBox != null) footBox.setPadding(footBox.getPaddingLeft(), footBox.getPaddingTop(), footBox.getPaddingRight(),
+                    insetBottom + Ui.dp(getContext(), 4));
             return;
         }
         if (layout == Ui.VF_BAND) {

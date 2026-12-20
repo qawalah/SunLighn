@@ -43,7 +43,7 @@ final class SettingsSheet extends FrameLayout {
     /** The column the next card goes into (the page itself, with one column). */
     private LinearLayout target;
     /** Two columns from this much room beside the rail. */
-    static final int TWO_COLUMNS_DP = 840;
+    static final int TWO_COLUMNS_DP = 640;
     /** The widest the page grows with two columns. */
     static final int TWO_MAX_DP = 1040;
 

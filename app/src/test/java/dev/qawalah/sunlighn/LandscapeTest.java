@@ -145,7 +145,11 @@ public class LandscapeTest {
         assertNotNull(frame);
         FrameView scene = (FrameView) ofType(frame, FrameView.class);
         assertTrue("the picture takes most of the width", scene.getWidth() > root().getWidth() / 2);
-        assertTrue("the picture runs the screen's height", scene.getHeight() > root().getHeight() * 0.9);
+        // 6.34 (audit): the time scale sits under the picture on a phone on its side, so the picture takes most of the height
+        assertTrue("the picture runs most of the screen's height", scene.getHeight() > root().getHeight() * 0.6);
+        View ruler = ofType(frame, TimeRuler.class);
+        assertTrue("the time scale under the picture", ruler != null && at(ruler)[1] >= at(scene)[1] + scene.getHeight() - 2
+                && ruler.getWidth() > scene.getWidth() / 2);
         View back = byDescription("Back");
         assertTrue("the keys sit beside the picture", at(back)[0] >= at(scene)[0] + scene.getWidth() - 2);
         shot("L03-viewfinder-band");
@@ -194,7 +198,9 @@ public class LandscapeTest {
         View page = ofType(root(), SettingsSheet.class);
         View title = walk(page, "Settings", false);      // the page's title, not the tab's name
         assertNotNull(title);
-        assertTrue("Settings is centred", at(title)[0] > Ui.dp(act, TabBar.RAIL_DP) + Ui.dp(act, 24));
+        assertTrue("Settings beside the rail", at(title)[0] >= Ui.dp(act, TabBar.RAIL_DP));
+        // 6.34 (audit: one column stretched 700 dp across): two columns on a phone on its side
+        assertTrue("Claude beside Look", at(topmostText(page, "Claude"))[0] > at(topmostText(page, "Look"))[0] + root().getWidth() / 4);
         assertNotNull(find("Screen"));
         // 5.1.1 (owner: the ? keys badly aligned, even upright): each ? right after its setting's name
         View theme = walk(page, "Theme", false);
@@ -401,6 +407,21 @@ public class LandscapeTest {
             }
         }
         return null;
+    }
+
+    private static View topmostText(View v, String s) {
+        View best = null;
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(v);
+        while (!q.isEmpty()) {
+            View x = q.poll();
+            if (x.getVisibility() != View.VISIBLE) continue;
+            if (x instanceof android.widget.TextView && ((android.widget.TextView) x).getText().toString().equals(s)
+                    && (best == null || at(x)[1] < at(best)[1])) best = x;
+            if (x instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) x).getChildCount(); i++)
+                q.add(((android.view.ViewGroup) x).getChildAt(i));
+        }
+        return best;
     }
 
     private static View ofType(View v, Class<?> type) {

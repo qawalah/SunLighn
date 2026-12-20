@@ -62,14 +62,18 @@ final class Sheet extends LinearLayout {
         grabZone.setLayoutParams(gl);
         LayoutParams sl = (LayoutParams) scroll.getLayoutParams();
         if (on) {
-            sl.height = 0;
-            sl.weight = 1f;
+            // 6.34 (tablet audit: Now's "Where are you?" was a short card in a box down the whole screen): the panel is as
+            // tall as what it holds, up to the room it has; when it holds more, its foot fades, so it says it scrolls
+            sl.height = -2;
+            sl.weight = 0;
             more.setVisibility(GONE);
         } else if (!pullable) {
             sl.height = -2;
             sl.weight = 0;
         }
         scroll.setLayoutParams(sl);
+        scroll.setVerticalFadingEdgeEnabled(on);
+        scroll.setFadingEdgeLength(Ui.dp(getContext(), 32));
         if (!on && pullable) post(() -> setStop(stop, false));
         headChanged();
     }

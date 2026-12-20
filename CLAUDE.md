@@ -281,7 +281,8 @@ stand there, numbered from 1 in the list's order, joined by a dashed line, each 
 since 4.11: each look a tile of the map where it is, each colour that tile graded its way)
   or in Settings, and remembered. All but Satellite need no key. The credit text on the map is required by their licences: keep it, update it per style.
 - `app/src/test/.../ScreensTest.java` presses through the real screens (Robolectric, at a phone's density) and saves
-  pictures in `app/build/screens/`. Extend it when a screen changes, and look at the pictures.
+  pictures in `app/build/screens/`. Extend it when a screen changes, and look at the pictures. `LandscapeTest`, `TabletTest` and
+  `WideAuditTest` (6.34: the main path on a phone on its side, an upright tablet, a tablet on its side) do the same for wide windows.
 - `app/src/test/.../AliDriver.java` a remote control for a tester agent ("Ali", a Haiku model playing a first-time
   user): runs the real app in Robolectric with the real network (map tiles, search, heights) and answers each
   command (tap, hold, swipe, scroll, pinch, type, back, allow/deny, wait, reopen, dark) with a picture and the list
@@ -889,6 +890,32 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.34.0 (2026-12-20)
+Owner: "Now audit and critique the tablet version and landscape version, do your best". Audited from the screen tests'
+pictures in every window class (phone on its side, upright tablet, tablet on its side, split screen; a new
+`WideAuditTest` walks the main path in three of them, W*, U*, X* pictures), then fixed; report in
+`docs/tablet-landscape-audit-2026-12-20.md`. Claude's calls (not yet confirmed):
+- **The day chart asks for the height it draws** (`DayChart.onMeasure`: about 184 dp, was 132): its light strip and hours
+  were cut on every screen (likely the owner's "the graph is squeezed" on Now).
+- **On a phone on its side the viewfinder's scales sit under the picture** (`FrameScreen.foot`, `footed`): the Answer
+  band's time scale and the Camera layout's lens scale and time slider were a sliver (or nothing) under the keys pinned
+  at the column's foot; the picture keeps the rest of the height, the column keeps the band, the day row and the keys.
+  A tall side column (a tablet) is as before.
+- **Edit buildings on a short window** (under 480 dp tall): one head row with the title, its line, Done and Draw a
+  building (Undo corner and Finish while drawing) and ✕; no foot. Head and foot took half a phone on its side.
+- **The side panel is as tall as what it holds** (`Sheet.setSide`), its foot fading when it scrolls (a full-height card
+  with an empty half read as broken). On a short window Now's Look through the camera comes after the chart.
+- **Wide Home uses the phone's picture cards** (6.17), side by side across the page (150 dp pictures on a tablet, 92 on a
+  phone on its side; the examples only on a tablet), then Continue and How it works / Take the tour; the tagline is one
+  sentence that wraps where it must. 5.1.1's two columns of thin rows left one column and half an upright tablet empty.
+  **The disc lies in the window's corner** (it sat at the centred page's corner, mid-screen on a tablet on its side).
+- **Settings in two columns and Saved's shelf as a grid from 640 dp** beside the rail (was 840): a phone on its side and
+  an upright tablet too (one column 700 dp wide). Saved's single keys (Plan a shot, New trip…) keep 320 dp on a wide window.
+- **The map beside the side panel is fitted with even room all round** (the portrait fit leaves the south short for the
+  sheet), and the sun's badge stops above the scale (it sat on "km").
+- Not done (in the report): split screen's Home disc, the band's second line cut on a phone on its side, the bars over
+  the map's foot in the side layout, an upright tablet viewfinder's dimmed bands. Not seen on a real tablet.
 
 ## Decisions for 6.33.0 (2026-12-20)
 Owner, with three screenshots of How you want it (at its small height with "Pull up for every choice"; the four pictures

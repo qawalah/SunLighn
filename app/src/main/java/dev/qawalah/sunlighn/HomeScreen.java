@@ -243,6 +243,7 @@ final class HomeScreen extends FrameLayout {
             cover = Ui.text(c, "", 16, 500, p.text);
             cover.setText(coverWords(c));
             cover.setLetterSpacing(-0.02f);
+            cover.setLineSpacing(0, 0.9f);        // 6.34: the coloured words' height opened a gap between the lines
         } else {
             cover = Ui.text(c, "Get the " + body() + " exactly where you want it in your photo.", 14, 400, p.muted);
         }
@@ -253,38 +254,32 @@ final class HomeScreen extends FrameLayout {
         pl.setMarginStart(Ui.dp(c, 16));
         row.addView(bodyPicker(), pl);         // the small bodies (compact): the masthead stays low
         mast.addView(row, new FrameLayout.LayoutParams(-1, -2));
-        if (pocket) mast.addView(disc, new FrameLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 96), Gravity.TOP | Gravity.END));
+        // 6.34 (audit: on a tablet on its side the disc stood in the middle of the screen, at the centred page's
+        // corner): it lies in the window's own corner, over the page, as on the phone
+        if (disc.getParent() != null) ((android.view.ViewGroup) disc.getParent()).removeView(disc);
+        if (pocket) addView(disc, new LayoutParams(Ui.dp(c, 96), Ui.dp(c, 96), Gravity.TOP | Gravity.END));
 
         // the contents
         content.setPadding(pad, 0, pad, insetBottom + Ui.dp(c, 20));
         View rule = new View(c);
         rule.setBackgroundColor(pocket ? p.text : p.line);
         content.addView(rule, new LinearLayout.LayoutParams(-1, pocket ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1))));
-        LinearLayout cols = new LinearLayout(c);
-        LinearLayout left = new LinearLayout(c), right = new LinearLayout(c);
-        left.setOrientation(LinearLayout.VERTICAL);
-        right.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, -2, 1f);
-        ll.setMarginEnd(Ui.dp(c, 16));
-        cols.addView(left, ll);
-        View gutter = new View(c);
-        gutter.setBackgroundColor(p.line);
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Math.max(1, Ui.dp(c, 1)), -1);
-        cols.addView(gutter, gl);
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
-        rl.setMarginStart(Ui.dp(c, 16));
-        cols.addView(right, rl);
-        content.addView(cols, new LinearLayout.LayoutParams(-1, -2));
-
-        // 6.0: the AI planner on the left, Plan one shot on the right, Continue and How it works under it
-        target = left;
-        headTool = true;
-        addTool(Flow.PLAN, Ui.Icon.TOOL_PLAN, "A city and your days: a plan of shots.", 6);
-        target = right;
-        addTool(Flow.ONE, Ui.Icon.TOOL_FIND, "One shot: where to stand, and when.", 6);
-        headTool = false;
+        // 6.34 (tablet and landscape audit: the two ways in were thin rows in two columns, the left one empty under the
+        // Trip planner and half of an upright tablet's Home blank): the picture cards of the phone (6.17), side by side
+        // across the page, taller where there is the height; then Continue, How it works and Take the tour under them
+        target = content;
+        tall = Ui.windowDp(c)[1] >= TALL_DP;
+        artDp = tall ? 150 : 92;
+        LinearLayout pair = new LinearLayout(c);
+        LinearLayout.LayoutParams prl = new LinearLayout.LayoutParams(-1, -2);
+        prl.topMargin = Ui.dp(c, 16);
+        content.addView(pair, prl);
+        // the examples (6.15) only where there is the height: on a phone on its side they pushed How it works off
+        addModeCard(pair, Flow.PLAN, "A city and your days: a plan of shots." + (tall ? " Like 3 days in Rome." : ""), false);
+        addModeCard(pair, Flow.ONE, "One shot: where to stand, and when." + (tall ? " Like sunset behind Big Ben." : ""), true);
+        artDp = 0;
         addContinue(true);
-        right.addView(links(true, true));
+        content.addView(links(true, true));
         target = content;
         wideOneLine = false;
         if (tall) {
@@ -301,6 +296,9 @@ final class HomeScreen extends FrameLayout {
             content.addView(new TodayPanel(c, p, () -> host.startTool(Flow.NOW)), tl);
         }
     }
+
+    /** 6.34: the picture's height on a wide Home's mode cards (0: the phone's). */
+    private int artDp;
 
     /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */
     private boolean wideOneLine;
@@ -378,7 +376,7 @@ final class HomeScreen extends FrameLayout {
         key(b, body(), c);
         b.append(" exactly ");
         key(b, "where", c);
-        b.append("\nyou want it in your photo.");
+        b.append(wide ? " you want it in your photo." : "\nyou want it in your photo.");
         return b;
     }
 
@@ -614,7 +612,8 @@ final class HomeScreen extends FrameLayout {
         int pad = Ui.dp(c, 10);
         card.setPadding(pad, pad, pad, Ui.dp(c, 12));
         card.setClickable(true);
-        card.addView(new ModeArt(c, tool == Flow.PLAN), new LinearLayout.LayoutParams(-1, Ui.dp(c, tight ? 84 : 112)));
+        int art = artDp > 0 ? artDp : tight ? 84 : 112;
+        card.addView(new ModeArt(c, tool == Flow.PLAN), new LinearLayout.LayoutParams(-1, Ui.dp(c, art)));
         TextView name = Ui.text(c, Flow.toolName(tool), 20, 700, p.text);
         name.setLetterSpacing(-0.01f);
         name.setSingleLine(true);

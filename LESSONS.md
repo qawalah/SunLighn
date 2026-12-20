@@ -11,6 +11,16 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A view asks for the height it draws.** The day chart measured 132 dp and drew about 184 (the plot, the light strip, the
+  hours under it): on every screen its foot was cut, which the owner read as "the graph is squeezed", and three releases
+  moved the sheet round it instead of looking at the view's own `onMeasure`. When a drawing looks cut, compare what
+  `onMeasure` asks for with the lowest thing `onDraw` paints first. (2026-12-20) → DevStore
+- **Every screen is checked in every window class it can open in.** Phone upright, phone on its side, upright tablet,
+  tablet on its side, split screen: the tests walked the phone and a few wide screens, so the viewfinder's time scale
+  on a phone on its side was a sliver under its keys, Edit buildings' head and foot took half that window, and Home on a
+  tablet left half its page empty, all unseen. A test that walks the main path in each class and saves the pictures
+  (`WideAuditTest`) is the cheap guard. (2026-12-20) → DevStore
+
 - **A hint never takes the room of what it hints at.** Now's "Pull up for the whole day" stood over its own chart, and the
   half height's cap (66%, set for map steps) cut the chart under it: the owner saw a cut graph and a useless key. A step whose
   half height already holds what matters has no hint, and its half height is its content's. (2026-12-20) → DevStore
