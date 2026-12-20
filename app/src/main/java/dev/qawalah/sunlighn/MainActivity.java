@@ -3133,6 +3133,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 subject.getLatitude(), subject.getLongitude());
     }
 
+    /** A building so close and so high that the line runs into it, rather than past it (6.36). */
+    private static boolean nextToBuilding(Buildings.Hit b) {
+        return b != null && b.dist < 30 && b.alt > 20;
+    }
+
     /** How high the buildings this way stand from your eye, degrees; -90 when none hides anything. */
     private double buildingsUp() {
         Buildings.Hit b = building();
@@ -3166,6 +3171,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String deg = String.format(Locale.US, "%.1f°", hides);
         if (houses >= landUp && houses >= groundUp) {
             Buildings.Hit b = building();
+            // 6.36 (Ali, 6.35: You 86 m off the street, "a building 4 m this way … hides the sun below 73.0°"): a wall right
+            // beside you is not a height to read; it says the line runs through a building, and what to do
+            if (nextToBuilding(b)) return "You stand right by a building (" + Fmt.distance(b.dist) + " away, "
+                    + (b.guessed ? "about " : "") + Fmt.height(b.height) + " tall) that hides the " + bn + ". Stand out "
+                    + (mode == 0 ? "on the street, with a clear view down it to the far end." : "where nothing tall is close behind you.");
             return "A building " + Fmt.distance(b.dist) + " this way, " + (b.guessed ? "about " : "") + Fmt.height(b.height)
                     + " tall, hides the " + bn + " below " + deg + (b.guessed ? " (its height is a guess)" : "")
                     + ": those times are left out.";
@@ -3302,8 +3312,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // Name that, and do not send the photographer to the other side, which may be just as blocked.
             headline = "Hidden from here";
             String why = hidesWords(bodyName).replace(": those times are left out.", ".");
-            sub = (why.isEmpty() ? "The " + bodyName + " lines up here only while something hides it." : why)
-                    + " Move along the street, or away from what hides it.";
+            sub = why.isEmpty() ? "The " + bodyName + " lines up here only while something hides it."
+                    : nextToBuilding(building()) ? why : why + " Move along the street, or away from what hides it.";
             badge = badge(firstMoon, false, 1, 0);
         } else {
             // 6.16 (first-use review: "Never lines up here … It is behind you" read as a dead end to two testers): when the
@@ -3584,9 +3594,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 .color(p.bad), top(6));
         addAlongStreet(bn);
         String hidden = hidesWords(bn);
-        if (!hidden.isEmpty()) body.addView(note(hidesIcon(hidden), hidden), top(6));
+        // 6.36 (Ali, 6.35: the same building said three times): while every time is hidden the head says what hides it
+        boolean headSaysIt = fnd != null && fnd.hidden && real.isEmpty();
+        if (!hidden.isEmpty() && !headSaysIt) body.addView(note(hidesIcon(hidden), hidden), top(6));
         String houses = buildingsWords(bn);
-        if (!houses.isEmpty() && !hidden.startsWith("A building")) body.addView(note(Ui.Icon.CUBE, houses), top(6));
+        if (!houses.isEmpty() && hidesIcon(hidden) != Ui.Icon.CUBE) body.addView(note(Ui.Icon.CUBE, houses), top(6));
         String cover = coverWords();
         if (!cover.isEmpty()) body.addView(note(Ui.Icon.WARNING, cover).color(p.bad).size(13, 600), top(6));
         body.addView(fromRow(), top(10));
@@ -3649,8 +3661,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             final double[] go = fix.go;
             final Astro.Hit h = fix.hit;
             final double s0 = fix.s0;
-            body.addView(note(Ui.Icon.CUBE, "Standing " + Fmt.distance(Math.max(0, length - s0)) + " from the far end (you are "
-                    + Fmt.distance(length) + " from it), the " + bn + " clears the buildings: "
+            // 6.36 (Ali, 6.35: "Standing 306 m from the far end (you are 86 m from it)" left the sum to the reader): the move
+            double there = Math.max(0, length - s0), step = Math.abs(there - length);
+            String move0 = there > length ? "Step back " + Fmt.distance(step) + " along the street, away from the far end,"
+                    : "Walk " + Fmt.distance(step) + " along the street towards the far end,";
+            body.addView(note(Ui.Icon.CUBE, move0 + " and the " + bn + " clears the buildings: "
                     + Fmt.when(this, h.timeMs, tz) + ", " + String.format(Locale.US, "%.1f°\u00A0up", h.alt) + ".").color(p.text), top(8));
             TextView move = Ui.button(this, p, "Move along the street", true);
             move.setContentDescription("Move along the street to where the " + bn + " clears the buildings");
@@ -3742,7 +3757,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** The icon for what hides a low body: a building, or the land (the subject's ground or the hills). */
     private static Ui.Icon hidesIcon(String words) {
-        return words.startsWith("A building") ? Ui.Icon.CUBE : Ui.Icon.HILL;
+        return words.startsWith("A building") || words.startsWith("You stand right by") ? Ui.Icon.CUBE : Ui.Icon.HILL;
     }
 
     /** Which day the search starts from: now, or a day you pick ("when does it line up in June?"). */
@@ -3793,7 +3808,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         String bn = moon ? "moon" : "sun";
         if (f.next == null) {
-            if (f.hidden) addLine("It lines up only while hidden. " + hidesWords(bn)
+            if (f.hidden) addLine("Every time it lines up here is hidden from where you stand (said above)."
                     + (buildingsUp() > -90 ? " To ignore buildings: Settings, Buildings." : ""));
             else addNever(name, moon ? nearMoon : nearSun, moon);
             return;

@@ -82,6 +82,16 @@ final class Trip extends FrameLayout {
         }
 
         /**
+         * A reminder's title words (6.36, Ali's run: "Sun behind subject at 1:39 PM" named no place): the body and, when
+         * the shot is on its line behind the subject, the subject by its name ("Sun behind Eiffel Tower").
+         */
+        String remindWhere() {
+            String w = whereAt();
+            if (mode == 0 && w.equals(where()) && subjectName != null && !subjectName.isEmpty()) w = "behind " + subjectName;
+            return (moon ? "Moon " : "Sun ") + w;
+        }
+
+        /**
          * Where the body is at the shot's moment (3.25, phase 3 B-15): on the line, or how far off it (a time moved in the
          * viewfinder). Build the shot frames the body off the line on purpose, so its shots keep the plain words.
          */
@@ -874,38 +884,58 @@ final class Trip extends FrameLayout {
             }
             // 4.30 (owner: "go ahead … all recommendations"): a trip's shots live in its book; here each trip is one row that
             // opens it, and the list below holds only the shots of no trip
+            // 6.36 (Ali, 6.35: Paris under "In your trips" and again under "Shots by themselves"): one heading a city; under
+            // it its trips (each a row that opens its book, its shots folded under it, 6.30), then its shots of no trip
             List<TripDef> order = new ArrayList<>(trips);
             order.sort((a, b) -> Long.compare(a.start, b.start));
-            boolean anyTrip = false;
+            java.util.LinkedHashMap<String, List<TripDef>> cityTrips = new java.util.LinkedHashMap<>();
+            java.util.Map<String, List<Line>> tripShots = new java.util.HashMap<>();
+            java.util.LinkedHashMap<String, Line> cityFirst = new java.util.LinkedHashMap<>();
             for (TripDef t : order) {
-                int n = 0;
-                for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) n++;
-                if (n == 0) continue;
-                if (!anyTrip) dayHeading("In your trips");
-                anyTrip = true;
-                body.addView(tripRow(t, n), rowParams());
-                // 6.25 (review W2: a tester looked for a trip's shot here and found only its row): the trip's shots are
-                // listed under it too, soonest first; the row still opens the book. 6.30 (owner: "trip shots should be
-                // collapsed as default"): folded under the row until its ▾ opens them; kept per trip
-                if (!tripOpen(t.id)) continue;
                 List<Line> own = new ArrayList<>();
                 for (Line l : lines) if (!l.todo && t.id.equals(l.trip)) own.add(l);
+                if (own.isEmpty()) continue;
                 own.sort((x, y) -> Long.compare(x.timeMs <= 0 ? Long.MAX_VALUE : x.timeMs, y.timeMs <= 0 ? Long.MAX_VALUE : y.timeMs));
-                for (Line l : own) {
-                    View sr = shotRow(l);
-                    LinearLayout.LayoutParams sp = rowParams();
-                    sp.setMarginStart(sp.getMarginStart() + Ui.dp(getContext(), 16));
-                    body.addView(sr, sp);
-                }
+                tripShots.put(t.id, own);
+                String city = tripCityOf(own, t);
+                if (city.isEmpty()) city = shownName(t.name);
+                List<TripDef> g = cityTrips.get(city);
+                if (g == null) cityTrips.put(city, g = new ArrayList<>());
+                g.add(t);
+                if (!cityFirst.containsKey(city)) cityFirst.put(city, own.get(0));
             }
             List<Line> real = new ArrayList<>();
             for (Line l : lines) if (!l.todo && l.trip == null) real.add(l);   // 4.27: to plan lives in its trip; 4.30: so do its shots
-            if (anyTrip && !real.isEmpty()) dayHeading("Shots by themselves");
             java.util.LinkedHashMap<String, List<Line>> cities = byCity(real);
-            for (java.util.Map.Entry<String, List<Line>> e : cities.entrySet()) {
-                cityHeading(e.getKey(), e.getValue().size() == 1 ? "1 shot" : e.getValue().size() + " shots", e.getValue().get(0));
-                if (folded(e.getKey())) continue;          // 3.34: a city folds under its heading
-                for (Line l : e.getValue()) body.addView(shotRow(l), rowParams());
+            for (java.util.Map.Entry<String, List<Line>> e : cities.entrySet())
+                if (!cityFirst.containsKey(e.getKey())) cityFirst.put(e.getKey(), e.getValue().get(0));
+            for (java.util.Map.Entry<String, Line> e : cityFirst.entrySet()) {
+                String city = e.getKey();
+                List<TripDef> ts = cityTrips.get(city);
+                List<Line> loose = cities.get(city);
+                int count = loose == null ? 0 : loose.size();
+                if (ts != null) for (TripDef t : ts) count += tripShots.get(t.id).size();
+                cityHeading(city, count == 1 ? "1 shot" : count + " shots", e.getValue());
+                if (folded(city)) continue;                // 3.34: a city folds under its heading
+                if (ts != null) for (TripDef t : ts) {
+                    List<Line> own = tripShots.get(t.id);
+                    body.addView(tripRow(t, own.size()), rowParams());
+                    if (!tripOpen(t.id)) continue;
+                    for (Line l : own) {
+                        View sr = shotRow(l);
+                        LinearLayout.LayoutParams sp = rowParams();
+                        sp.setMarginStart(sp.getMarginStart() + Ui.dp(getContext(), 16));
+                        body.addView(sr, sp);
+                    }
+                }
+                if (loose == null) continue;
+                if (ts != null) {
+                    TextView by = Ui.text(c, loose.size() == 1 ? "Not in a trip" : "Not in a trip · " + loose.size(), 13, 600, p.muted);
+                    LinearLayout.LayoutParams bl = rowParams();
+                    bl.topMargin = Ui.dp(c, 12);
+                    body.addView(by, bl);
+                }
+                for (Line l : loose) body.addView(shotRow(l), rowParams());
             }
 
             // No "Save the line on the map" here: Saved opens from Home, where that line is not in sight, and Save
@@ -1933,7 +1963,7 @@ final class Trip extends FrameLayout {
             Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
                     on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
             bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, l.timeMs,
-                    (l.moon ? "Moon " : "Sun ") + l.whereAt() + " at " + Fmt.time(c, l.timeMs, zone(l)), l.name), l, this::render));
+                    l.remindWhere() + " at " + Fmt.time(c, l.timeMs, zone(l)), l.name), l, this::render));
             row.addView(bell);
         }
         // 5.22 (review: three keys squeezed the name and cut the time): the bell stays in sight; Reschedule (4.4: another
@@ -2744,7 +2774,7 @@ final class Trip extends FrameLayout {
         host.say("Moved to " + when + (walked >= 10 ? ". Where you stand moved " + Fmt.distance(walked) + "." : "."));
         if (hadReminder && m.timeMs > System.currentTimeMillis()) {      // the reminder goes with it
             String key = Reminders.key(m.id, m.moon, m.timeMs);
-            host.toggleReminder(new Reminders.Item(key, m.timeMs, (m.moon ? "Moon " : "Sun ") + m.whereAt() + " at "
+            host.toggleReminder(new Reminders.Item(key, m.timeMs, m.remindWhere() + " at "
                     + Fmt.time(c, m.timeMs, zone(m)), m.name), m, this::render);
         }
     }

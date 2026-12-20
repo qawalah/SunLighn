@@ -1693,8 +1693,8 @@ public class ScreensTest {
             idle();
             click(tab("Shots"));
             idle();
-            assertNotNull("the trip is a row in Shots", findOrNull("In your trips"));
-            assertNull("its shot is not repeated loose", findOrNull("Shots by themselves"));
+            assertNotNull("the trip is a row in Shots", describedFrom("Open the trip"));
+            assertNull("its shot is not repeated loose", findOrNull("Not in a trip"));
             shot("47-flow-shots");
         } finally {
             Planner.fake = null;

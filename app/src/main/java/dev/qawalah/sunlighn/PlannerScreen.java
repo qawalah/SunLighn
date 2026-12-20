@@ -1888,7 +1888,7 @@ final class PlannerScreen extends FrameLayout {
                 Reminders.remove(c, was);
                 if (m.timeMs > System.currentTimeMillis())
                     Reminders.add(c, new Reminders.Item(Reminders.key(m.id, m.moon, m.timeMs), m.timeMs,
-                            (m.moon ? "Moon " : "Sun ") + m.whereAt() + " at " + Fmt.time(c, m.timeMs, request.tz), m.name));
+                            m.remindWhere() + " at " + Fmt.time(c, m.timeMs, request.tz), m.name));
             }
             Trip.saveLines(c, all);
             prefs.edit().putString("plan_idea_" + o.id, Planner.keep(shot.idea, request.tz)).apply();
@@ -2015,7 +2015,7 @@ final class PlannerScreen extends FrameLayout {
                 Reminders.remove(c, was);
                 if (m.timeMs > System.currentTimeMillis())
                     Reminders.add(c, new Reminders.Item(Reminders.key(m.id, m.moon, m.timeMs), m.timeMs,
-                            (m.moon ? "Moon " : "Sun ") + m.whereAt() + " at " + Fmt.time(c, m.timeMs, request.tz), m.name));
+                            m.remindWhere() + " at " + Fmt.time(c, m.timeMs, request.tz), m.name));
             }
             ideas.putString("plan_idea_" + o.id, Planner.keep(s.idea, request.tz));
         }
@@ -2034,7 +2034,7 @@ final class PlannerScreen extends FrameLayout {
                 String key = Reminders.key(l.id, l.moon, l.timeMs);
                 if (!Reminders.has(c, key)) {
                     Reminders.add(c, new Reminders.Item(key, l.timeMs,
-                            (l.moon ? "Moon " : "Sun ") + l.whereAt() + " at " + Fmt.time(c, l.timeMs, request.tz), l.name));
+                            l.remindWhere() + " at " + Fmt.time(c, l.timeMs, request.tz), l.name));
                     Shoots.put(c, key, l.timeMs, l, s.lens, true);
                     reminded++;
                 }
