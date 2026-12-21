@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A key named Change goes to where the thing is changed, whichever way the step was reached.** Where to stand's Change
+  stepped back, which from Describe it meant the words, not the choices the user wanted to change; Ali (6.36.0) expected
+  How you want it. (2026-12-21) → DevStore
+- **One thing on the map is one search row.** "Oxford Street" came back as five rows, the map's stretches of one street,
+  told apart only by "1.7 km" to "2.7 km"; merge them before listing. (2026-12-21) → DevStore
 - **One rule for which day a moment falls on, used by every count and every list.** A trip's book headed its days by the
   place's calendar but counted its shots by the phone's: a 12:28 AM moon over Paris was Dec 28 in Paris and Dec 27 on a London
   phone, so "Save the trip · 11 shots" gave a book and a cover of 10 while Saved's Shots said 11. (2026-12-21) → DevStore

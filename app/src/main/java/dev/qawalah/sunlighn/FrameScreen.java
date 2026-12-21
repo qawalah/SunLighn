@@ -1088,7 +1088,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         boolean fm = focusMoon();                 // 6.22: the words are about the body shown (the moon shown alone: the moon)
         double[] here = fm ? m : s;
         double back = Astro.bearing(line.subLat, line.subLon, line.youLat, line.youLon);
-        String stand = "distance " + Fmt.distance(distance()) + " " + Astro.compass(back);   // 3.19.7: "stand 99 m back" was not clear
+        // 3.19.7: "stand 99 m back" was not clear; 6.37 (Ali: "16° up · W · distance 169 m E" read as a contradiction):
+        // the body's way is said "in the W", where you stand "you stand E of it"
+        String stand = "Distance " + Fmt.distance(distance()) + " · you stand " + Astro.compass(back) + " of it";
         if (line.free) {
             // Now (3.24): no line, so no moment to name; the band says the time on screen and the body then
             String litWords = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
@@ -1123,7 +1125,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             bandLight.setText(light + litNow);
-            bandNums.setText(light + litNow + " · " + up(here[1]) + (bandTwo ? "\n" : " · ") + Astro.compass(here[0]) + " · " + stand);
+            bandNums.setText(light + litNow + " · " + up(here[1]) + " in the " + Astro.compass(here[0]) + (bandTwo ? "\n" : " · ") + stand);
             nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
                     + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")"));
@@ -1138,7 +1140,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                     : "Not lined up these days");
             dayLine.setText(Fmt.day(c, cursorMs, line.tz) + " · " + light
                     + (fm ? " · " + Math.round(lit * 100) + "% lit" : ""));
-            read.setText(up(here[1]) + " · " + Math.round(here[0]) % 360 + "° " + Astro.compass(here[0]) + " · " + stand);
+            read.setText(up(here[1]) + " in the " + Astro.compass(here[0]) + " · " + stand);
             linedKey.setAt(at);
             lensScale.invalidate();
             lensScale.setContentDescription("Lens: " + Math.round(focal) + " mm. Tap a length.");

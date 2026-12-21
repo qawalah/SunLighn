@@ -3373,6 +3373,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(answerCard(first, firstMoon, b));
         }
         Astro.Near near = firstMoon ? nearMoon : nearSun;
+        String offWords = chart ? null : offStreet();     // 6.37: where you stand is on another street
+        if (offWords != null) sheet.head.addView(note(Ui.Icon.WARNING, offWords).color(p.bad), top(6));
         if (chart) {
             // the head is the one line above
         } else if (noneThatWay) {
@@ -6547,6 +6549,24 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
         });
         bar.addView(field, new LinearLayout.LayoutParams(0, -2, 1f));
+        // 6.37 (Ali, 6.36.0: retyped words were added to the old ones): a key that clears the words
+        Ui.IconButton wipe = new Ui.IconButton(this, p, Ui.Icon.CLOSE, "Clear the words").small();
+        wipe.setVisibility(field.getText().length() > 0 && !aiBusy ? View.VISIBLE : View.GONE);
+        wipe.setOnClickListener(v -> {
+            field.setText("");
+            field.requestFocus();
+            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                    getSystemService(INPUT_METHOD_SERVICE);
+            if (im != null) im.showSoftInput(field, 0);
+        });
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                wipe.setVisibility(e.length() > 0 && !aiBusy ? View.VISIBLE : View.GONE);
+            }
+        });
+        bar.addView(wipe);
         Ui.IconButton mic = new Ui.IconButton(this, p, Ui.Icon.MIC, "Speak the shot").small();
         mic.setOnClickListener(v -> listen(asking ? "Your answer" : "Say the shot you want", heard -> {
             if (heard == null || heard.trim().isEmpty()) return;
@@ -7266,6 +7286,39 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** The steps that place a point: one question, how to answer it, and Next once it is answered. */
+    /** 6.37: the street under a point, kept by ~11 m: "" asked and none named; absent, not known yet. */
+    private final java.util.HashMap<String, String> roads = new java.util.HashMap<>();
+    private final java.util.HashSet<String> roadsAsked = new java.util.HashSet<>();
+
+    private String roadAt(GeoPoint g) {
+        String k = String.format(Locale.US, "%.4f,%.4f", g.getLatitude(), g.getLongitude());
+        if (roads.containsKey(k)) return roads.get(k);
+        if (Heights.enabled && roadsAsked.add(k))          // a network lookup, off in the screen tests as the ground's
+            Places.road(g.getLatitude(), g.getLongitude(), r -> {
+                roads.put(k, r == null ? "" : r);
+                if (flow.tool == Flow.LINE && frame == null && !isFinishing()
+                        && (flow.current() == Flow.YOU || flow.current() == Flow.WHEN)) buildSheet();
+            });
+        return null;
+    }
+
+    /** For the tests: the street a point is on, as the map would say. */
+    void setRoad(GeoPoint g, String name) {
+        roads.put(String.format(Locale.US, "%.4f,%.4f", g.getLatitude(), g.getLongitude()), name);
+    }
+
+    /**
+     * 6.37 (Ali, 6.36.0: "Use my location" put You 2.1 km from Oxford Street, on another street, and nothing said so):
+     * on A street, when where you stand and the far end are on two streets, the words that say so; else null.
+     */
+    private String offStreet() {
+        if (flow.tool != Flow.LINE || you == null || subject == null) return null;
+        if (Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude()) < 120) return null;
+        String far = roadAt(subject), here = roadAt(you);
+        if (far == null || here == null || far.isEmpty() || here.isEmpty() || Places.sameRoad(far, here)) return null;
+        return "You are on " + here + ", not " + far + ". Stand on " + far + ", looking down it.";
+    }
+
     private void renderPlace(boolean youStep) {
         sheet.setPullable(false);
         sheet.setHalfShare(0.47f);
@@ -7320,6 +7373,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 ? "Next: place the " + b + " in the picture." : "Next: how you want the " + b + ".") + " Drag the pin to move it.";
         if (pickLook) how = "Tap your subject on the map: what you want to look at.";   // 6.21
         sheet.head.addView(note(pt != null ? Ui.Icon.MOVE : Ui.Icon.INFO, how), top(6));
+        String off = youStep ? offStreet() : null;
+        if (off != null) sheet.head.addView(note(Ui.Icon.WARNING, off).color(p.bad), top(4));
         if (!youStep && !line && flow.tool != Flow.STAND) {
             // 6.32 (owner: "when choosing a subject, make it similar to Where I'll stand for the choosing subject
             // options, to search for it or pin in map"): the same key and the same two ways
@@ -8448,7 +8503,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         TextView change = Ui.smallButton(this, p, "Change");
         change.setContentDescription("Change how you want the " + bodyWord());
         change.setOnClickListener(v -> {
-            flow.back();
+            if (!flow.reachBack(Flow.SUN)) flow.back();   // 6.37: from Describe it, How you want it (Back: the words)
+            hideSnack.run();                              // its sheet opens full: a bar left over would cover its head
             enterStep();
         });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);

@@ -33,6 +33,8 @@ final class Places {
         String type = "";     // "mall", "tower": the map's own word, shown on the row
         int order;            // 5.11: its place in the answers (Wikipedia's, then Nominatim's, then Photon's)
         boolean wiki;         // from Wikipedia: its city and country are taken from the map's places beside it
+        boolean road;         // 6.37: a street, road or path (the map's highway)
+        int parts = 1;        // 6.37: the map's stretches of one street, one row (Ali: "Oxford Street" five times)
         Place(String name, String detail, double lat, double lon) {
             this.name = name;
             this.detail = detail;
@@ -420,6 +422,8 @@ final class Places {
             pl.city = cleanCity(nz(first(pr, null, "city", "county", "state")));
             pl.country = pr.optString("country", "");
             pl.type = value;
+            pl.road = key.equals("highway");
+            if (pl.road) pl.type = "street";
             pl.kind = kindOf(key, value, null, 0);
             out.add(pl);
         }
@@ -432,6 +436,9 @@ final class Places {
      * 5.11: Nominatim's places, then Photon's, each place once (the same name within 300 m, or anything within 30 m;
      * Nominatim's kept, since it carries the height tag). Null only when neither search could be made.
      */
+    /** 6.37: stretches of a street with one name this close are one street. */
+    static final double ROAD_PARTS = 4000;
+
     @SafeVarargs
     static List<Place> merge(List<Place>... lists) {
         boolean any = false;
@@ -446,6 +453,12 @@ final class Places {
                 for (Place had : out) {
                     double d = Astro.distance(had.lat, had.lon, pl.lat, pl.lon);
                     boolean same = had.name.equalsIgnoreCase(pl.name);
+                    if (same && (had.road || had.wiki) && pl.road && d < ROAD_PARTS) {   // 6.37: another stretch of the street
+                        if (!had.road) { had.road = true; had.type = "street"; }
+                        else had.parts++;
+                        if (had.city.isEmpty()) had.city = pl.city;
+                        continue outer;
+                    }
                     if (d < 30 || (d < 300 && same) || (had.wiki && d < 150 && pl.kind >= 0)) {
                         if (had.height <= 0 && pl.height > 0) had.height = pl.height;     // the map's tag, on the famous name
                         if (had.kind < 0) had.kind = pl.kind;
@@ -595,6 +608,8 @@ final class Places {
                 pl.country = ad.optString("country", "");
             }
             pl.type = o.optString("type", "");
+            pl.road = o.optString("category", o.optString("class", "")).equals("highway");
+            if (pl.road) pl.type = "street";       // 6.37: "Primary", "Trunk" said nothing
             JSONObject x = o.optJSONObject("extratags");
             pl.height = x == null ? 0 : metres(x.optString("height", ""));
             pl.kind = kindOf(o.optString("category", o.optString("class", "")), o.optString("type", ""), x, pl.height);
@@ -712,5 +727,58 @@ final class Places {
             final String n = name, ci = answered && city == null ? "" : city;   // "": asked, and it names no city
             main.post(() -> cb.name(n, ci));
         }).start();
+    }
+
+    /**
+     * 6.37 (Ali, 6.36.0: "Use my location" put You 2.1 km off Oxford Street and nothing said so): the street a point is
+     * on, from Nominatim at street zoom; null when the answer names none.
+     */
+    static String roadName(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            if ("highway".equals(o.optString("category", o.optString("class", "")))) {
+                String n = o.optString("name", "");
+                if (!n.isEmpty()) return n;
+            }
+            JSONObject ad = o.optJSONObject("address");
+            String r = ad == null ? "" : ad.optString("road", "");
+            return r.isEmpty() ? null : r;
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    interface Road { void road(String nameOrNull); }
+
+    /** One request; answered on the main thread, null on any failure. */
+    static void road(double lat, double lon, Road cb) {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            String name = null;
+            try {
+                java.net.URL url = new java.net.URL(String.format(java.util.Locale.US,
+                        "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=en&lat=%.6f&lon=%.6f", lat, lon));
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection) url.openConnection();
+                con.setRequestProperty("User-Agent", USER_AGENT);
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                if (con.getResponseCode() == 200) name = roadName(read(con.getInputStream()));
+                con.disconnect();
+            } catch (java.io.IOException ignored) {
+            }
+            final String n = name;
+            main.post(() -> cb.road(n));
+        }).start();
+    }
+
+    /** 6.37: two street names are one street ("Oxford St" and "Oxford Street", accents and case aside). */
+    static boolean sameRoad(String a, String b) {
+        return roadKey(a).equals(roadKey(b));
+    }
+
+    private static String roadKey(String s) {
+        String f = " " + fold(s).replaceAll("[^\\p{L}0-9 ]", " ") + " ";
+        f = f.replace(" st ", " street ").replace(" rd ", " road ").replace(" ave ", " avenue ").replace(" blvd ", " boulevard ");
+        return f.replaceAll("\\s+", " ").trim();
     }
 }

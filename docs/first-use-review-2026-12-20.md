@@ -33,7 +33,7 @@ dates, the viewfinder in two commands. Worse: T8, mostly the driver (below). Sti
 | 4 | Search found nothing until the keyboard's Search (steps 14 to 17). | **As designed** (5.11: no search while typing, one request per press); the hint ends "then search". | None. |
 | 5 | Share's list was "one box"; the share sheet did not show. | **Driver.** It lists a dropdown's rows as one target and cannot show Android's share sheet. | None (driver). |
 | 6 | Saved: the trip under "In your trips", the single shot under "Shots by themselves" with a second "Paris" heading. | **As designed** (6.25 / 6.30), but it read as two homes again. | 6.36.0: one heading a city, its trips then "Not in a trip". |
-| 7 | The Paris plan took about 4 minutes; Save the trip set reminders unasked; the Louvre's photo was a chandelier room. | Wait: Claude through the server. Reminders: 5.0's call (owner). Photo: `Landmarks` (Wikimedia refuses this machine, so not checked here). | Open (photo, on the phone). |
+| 7 | The Paris plan took about 4 minutes; Save the trip set reminders unasked; the Louvre's photo was a chandelier room. | Wait: Claude through the server. Reminders: 5.0's call (owner). Photo: `Landmarks` (Wikimedia refuses this machine, so not checked here). | 6.37: no Commons photo of an inside (a room, chandeliers, a gallery) is taken for a landmark; look on the phone. |
 | 8 | Three Backs from When to find Home. | Home is in the three dots since 6.25; Ali did not look there. | None. |
 
 ## Open, proposed
@@ -72,9 +72,9 @@ Better: the street (done, 12 to 10: the other way said first), saving and findin
 | 1 | **"sunset behind Big Ben, sun on top of the tower" gave 12:56 PM, 14° up** (steps 8 to 10), then 3:11 PM at 10° after rewording (15 to 16). | **App bug.** 6.16's fit lifted the heights to where the phone's 72 mm frames Big Ben a third of the picture (4° to 20°), so "sunset" was lost; the bar that said why was replaced a moment later by "Moved 97 m along the line". | 6.36.1: a low sun asked is kept, you stand farther (940 m to 1.5 km), the bar says the tower is smaller; the words are said again with the next bar. `ToolsTest.describeItKeepsASunset`. |
 | 2 | **"Save the trip · 11 shots", the book and its cover 10, Shots 11** (61, 72, 74). | **App bug.** The book headed its days by Paris's calendar but kept and counted shots by the phone's: the 12:28 AM moon of Dec 28 in Paris is Dec 27 in London. | 6.36.1: a trip's own shot is on its days by its place's calendar, in the count, the cover and the book. |
 | 3 | Describe it's hint named Kingdom Centre and Al Faisaliah to someone in London. | **App words.** | 6.36.1: "Sunset behind Big Ben, any day this year" (6.13's one example). |
-| 4 | Retyped words were added to the old ones (13, 14). | Android's field puts the cursor at the end; there is no clear key. | Open (a ✕ in the field). |
-| 5 | Change on Where to stand went back to Describe it (12). | **As designed** (Back table, 6.3), but Ali wanted How you want it. | Open. |
-| 6 | "Oxford Street" five times in the search, 1.7 to 2.7 km (24). | The map's segments of one street; the rows say only district and distance. | Open. |
-| 7 | Your location put You 2.1 km NW of the far end, not on the street; "It lines up the other way" (29 to 34). | The answer is right; nothing says You is off the street. | Open (as 6.35's item 1). |
+| 4 | Retyped words were added to the old ones (13, 14). | Android's field puts the cursor at the end; there is no clear key. | 6.37: a ✕ in the field (Clear the words). |
+| 5 | Change on Where to stand went back to Describe it (12). | **As designed** (Back table, 6.3), but Ali wanted How you want it. | 6.37: Change opens How you want it, set as read; Back is the words. |
+| 6 | "Oxford Street" five times in the search, 1.7 to 2.7 km (24). | The map's segments of one street; the rows say only district and distance. | 6.37: one row a street ("Street"), its stretches within 4 km merged. |
+| 7 | Your location put You 2.1 km NW of the far end, not on the street; "It lines up the other way" (29 to 34). | The answer is right; nothing says You is off the street. | 6.37: "You are on Bayswater Road, not Oxford Street. Stand on Oxford Street, looking down it." |
 | 8 | Two moon shots at 12:28 and 12:50 AM in the Paris plan. | The planner's choice; the moon at night is a fair shot. | For the owner. |
-| 9 | A moon band said "16° up · W · distance 169 m E" (65). | The moon is W; you stand 169 m E of the subject. Reads as a contradiction. | Open (words). |
+| 9 | A moon band said "16° up · W · distance 169 m E" (65). | The moon is W; you stand 169 m E of the subject. Reads as a contradiction. | 6.37: "16° up in the W · Distance 169 m · you stand E of it". |

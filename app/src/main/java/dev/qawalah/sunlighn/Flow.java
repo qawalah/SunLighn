@@ -84,6 +84,23 @@ final class Flow {
         from.add(f);
     }
 
+    /**
+     * 6.37 (Ali, 6.36.0: Change on Where to stand opened from Describe it went back to the words): when this step is
+     * the branch's first, the branch now comes in at {@code stepId}, an earlier step of the same tool, and goes there;
+     * Back from it still returns to where the branch left. False when it is not a branch's first step.
+     */
+    boolean reachBack(int stepId) {
+        if (from.isEmpty() || step != from.get(from.size() - 1)[2]) return false;
+        int[] s = STEPS[tool];
+        for (int i = 0; i < step; i++)
+            if (s[i] == stepId) {
+                step = i;
+                from.get(from.size() - 1)[2] = i;
+                return true;
+            }
+        return false;
+    }
+
     /** 6.0: this tool was branched into from the one-shot path. */
     boolean branched() { return !from.isEmpty(); }
 

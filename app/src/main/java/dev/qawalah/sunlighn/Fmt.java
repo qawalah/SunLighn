@@ -177,6 +177,7 @@ final class Fmt {
     /** 5.0: a range of heights: "Low · 3° to 6°", "Low to medium · 3° to 15°", "Medium · 12°". */
     static String heights(double lo, double hi) {
         String a = heightWord(lo), b = heightWord(hi);
+        if (!a.equals(b) && a.equals("on the horizon")) a = "low";   // 6.37: "On the horizon to low" read as two places
         String word = a.equals(b) ? a : a + " to " + b;
         word = Character.toUpperCase(word.charAt(0)) + word.substring(1);
         long l = Math.round(lo), h = Math.round(hi);

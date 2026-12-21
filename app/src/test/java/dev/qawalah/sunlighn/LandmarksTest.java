@@ -21,6 +21,15 @@ import org.robolectric.annotation.Config;
 public class LandmarksTest {
     private static final double LAT = 21.4858, LON = 39.1925;        // Jeddah's old town
 
+    /** 6.37 (Ali, 6.36.0: the Louvre's card showed a room of chandeliers): an inside is not the landmark. */
+    @Test public void anInsideIsNotTheLandmark() {
+        assertTrue(Landmarks.indoors("Louvre_-_Napoleon_III_Apartments_chandelier.jpg"));
+        assertTrue(Landmarks.indoors("Salle des États, Louvre.jpg"));
+        assertTrue(Landmarks.indoors("Louvre Museum interior 2019.jpg"));
+        assertFalse(Landmarks.indoors("Louvre Pyramid at dusk.jpg"));
+        assertFalse(Landmarks.indoors("Royal Albert Hall, London.jpg"));
+    }
+
     @Test public void articleNearTheLandmarkGivesItsPhoto() throws Exception {
         JSONObject o = new JSONObject("{\"query\":{\"pages\":["
                 + "{\"index\":2,\"title\":\"Nasseef House\",\"pageimage\":\"Nasseef_House.jpg\",\"coordinates\":[{\"lat\":21.4835,\"lon\":39.1870}]},"

@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -521,7 +522,7 @@ final class Landmarks {
             JSONObject p = pages.optJSONObject(i);
             if (p == null) continue;
             String title = p.optString("title", "").replaceFirst("^File:", "");
-            if (!isPhoto(title) || !sharesWord(title, name, city) || skip.contains(title)) continue;
+            if (!isPhoto(title) || indoors(title) || !sharesWord(title, name, city) || skip.contains(title)) continue;
             double d = NEAR;                                   // a file with no place ranks after the placed ones
             JSONArray co = p.optJSONArray("coordinates");
             if (co != null && co.length() > 0) {
@@ -559,6 +560,19 @@ final class Landmarks {
     static boolean isPhoto(String file) {
         String f = file == null ? "" : file.toLowerCase(Locale.ROOT);
         return (f.endsWith(".jpg") || f.endsWith(".jpeg")) && !f.contains("map") && !f.contains("logo") && !f.contains("flag");
+    }
+
+    private static final Pattern INDOORS = Pattern.compile("(?i)\\b(interior|interieur|intérieur|inside|room|rooms|salle|salon|"
+            + "apartments?|appartements?|chandeliers?|ceiling|plafond|galler(y|ies)|galerie|painting|paintings|sculpture|"
+            + "statue|exhibits?|exhibition|collection|staircase|escalier|stairs|vitrine|artefacts?|artifacts?|detail|nave|"
+            + "altar|crypt)\\b");
+
+    /**
+     * 6.37 (Ali, 6.36.0: the Louvre's card showed a room of chandeliers): a Commons file named for an inside, a work of
+     * art or a detail is not the landmark seen from outside, where a shot of the sun or the moon is taken.
+     */
+    static boolean indoors(String file) {
+        return file != null && INDOORS.matcher(file.replace('_', ' ')).find();
     }
 
     /** Do the two share a word of four letters or more (not "the", "park", "tower" alone)? */

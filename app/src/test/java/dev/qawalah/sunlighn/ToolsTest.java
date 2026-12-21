@@ -780,9 +780,46 @@ public class ToolsTest {
             assertTrue("a sunset on top of Big Ben comes this year", !runs.isEmpty());
             for (Spots.Run r : runs) for (Spots.Spot sp : r.days) assertTrue("low: " + sp.alt, sp.alt <= 6.6);
             shot("45c-describe-sunset");
+            // 6.37 (Ali: Change went back to the words): Change opens How you want it, set as read; Back, the words
+            click(byDescription("Change how you want the sun"));
+            assertNotNull("How you want it", describedFrom("Step 3 of 5 · The sun"));
+            assertTrue("its choices kept", read().getFloat("find_hi", 99) <= 6.5f);
+            shot("45d-describe-change");
+            back();
+            assertNotNull("Back: the words", describedFrom("Step 2 of"));
+            android.widget.EditText words = (android.widget.EditText) byDescription("The shot in your words");
+            assertTrue("the words kept", words.getText().length() > 0);
+            click(byDescription("Clear the words"));       // 6.37 (Ali: retyped words were added to the old ones)
+            words = (android.widget.EditText) byDescription("The shot in your words");
+            assertEquals("cleared", 0, words.getText().length());
         } finally {
             OneShotClaude.fake = null;
         }
+    }
+
+    /**
+     * 6.37 (Ali, 6.36.0: "Use my location" put You 2.1 km away on another street, and nothing said so): A street says when
+     * where you stand and the far end are on two streets, on Where you stand and on When.
+     */
+    @Test public void aStreetSaysYouAreOffIt() throws Exception {
+        open(prefs().putString("you_lat", "" + YOU_LAT).putString("you_lon", "" + YOU_LON)
+                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("flow", "1,0,1"));
+        click(describedFrom("Continue"));
+        assertNull(walk(root(), "You are on Whitehall", true, false));
+        act.setRoad(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON), "Bridge Street");
+        act.setRoad(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON), "Whitehall Place");
+        java.lang.reflect.Method b = MainActivity.class.getDeclaredMethod("buildSheet");
+        b.setAccessible(true);
+        b.invoke(act);
+        idle();
+        assertNotNull("Where you stand says it", walk(root(), "You are on Whitehall Place, not Bridge Street", true, false));
+        shot("21b-street-off-it");
+        click(find("Next"));
+        assertNotNull("When says it too", walk(root(), "You are on Whitehall Place", true, false));
+        act.setRoad(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON), "Bridge St");
+        b.invoke(act);
+        idle();
+        assertNull("the same street, said another way", walk(root(), "You are on Whitehall", true, false));
     }
 
     // ---- helpers ----

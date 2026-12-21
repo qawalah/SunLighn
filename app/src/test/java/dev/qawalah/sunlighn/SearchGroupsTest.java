@@ -54,6 +54,37 @@ public class SearchGroupsTest {
         assertEquals(1, london);
     }
 
+    /** 6.37 (Ali, 6.36.0: "Oxford Street" five times, 1.7 to 2.7 km): the map's stretches of one street are one row. */
+    @Test public void aStreetsStretchesAreOneRow() {
+        List<Places.Place> nom = new ArrayList<>(), photon = new ArrayList<>();
+        double[][] at = {{51.5152, -0.1418}, {51.5149, -0.1470}, {51.5135, -0.1560}, {51.5160, -0.1330}};
+        for (double[] a : at) {
+            Places.Place pl = new Places.Place("Oxford Street", "Marylebone", a[0], a[1]);
+            pl.road = true;
+            pl.type = "street";
+            nom.add(pl);
+        }
+        Places.Place other = new Places.Place("Oxford Street", "Manchester", 53.4740, -2.2410);   // another city's
+        other.road = true;
+        photon.add(other);
+        List<Places.Place> all = Places.merge(nom, photon);
+        int london = 0;
+        for (Places.Place p : all) if (p.road && p.lat < 52) london++;
+        assertEquals("London's Oxford Street once", 1, london);
+        assertEquals(4, all.get(0).parts);
+        assertEquals("Manchester's stays its own row", 2, all.size());
+    }
+
+    /** 6.37: Nominatim's reverse answer names the street; two spellings of one street are one. */
+    @Test public void theStreetAPointIsOn() {
+        assertEquals("Bayswater Road", Places.roadName("{\"category\":\"building\",\"address\":{\"road\":\"Bayswater Road\"}}"));
+        assertEquals("Oxford Street", Places.roadName("{\"category\":\"highway\",\"name\":\"Oxford Street\",\"address\":{}}"));
+        assertNull(Places.roadName("{\"category\":\"natural\",\"address\":{}}"));
+        assertTrue(Places.sameRoad("Oxford St", "oxford street"));
+        assertTrue(!Places.sameRoad("Oxford Street", "Bayswater Road"));
+        assertTrue(!Places.sameRoad("Oxford Street", "Oxford Road"));
+    }
+
     @Test public void neitherSearchMadeIsNull() {
         assertNull(Places.merge(null, null, null));
         assertEquals(0, Places.merge(new ArrayList<>(), null).size());

@@ -305,15 +305,15 @@ this table and add its row. A "words only" in the last column is a gap.
 | The far end (Line up a street) | Next | tap, search, drag the pin | the pin "Far end"; "The far end is on the map. Next: where you stand." |
 | The Shot planner's question (6.1) | Describe it (6.3), A subject, A street, Where I'll stand (each opens its path; A picture went in 6.7); each row's book (its guide, 6.11; it glows until it is first pressed, 6.13); New here? Take the tour (6.11) | nothing: one tap each | the path's first step; the guide; the list of tours |
 | A tour (6.11) | press the ringed control (the app's own); Next on its card where nothing is pressed; ✕ ends it; Done at the end | anything the step offers: the tour follows | the ring moves to the next control and the card says the next step ("3 of 8") |
-| Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
+| Describe it (6.3) | Find it (or Go on, a question's answer) | the words (typed or spoken; ✕ clears them, 6.37), a question's answer | what it is doing, step by step; then the days, or Where to stand for one subject |
 | The days (Describe it, 6.3) | a run (Your shot at its first day), Change it by asking | pull the sheet | what was understood; the soonest on the map with both subjects; the runs by month |
 | Where I'll stand (6.1) | Next (What to look at, 6.32) | tap, search, drag the pin, my location | the sun's and moon's arcs round the spot on the map (6.2); "Next: what you will look at." |
 | What to look at (Where I'll stand's second step, 6.32) | A subject (Tap it on the map / Search for it; then Next opens the viewfinder turned to it), Look freely (the viewfinder with no subject) | a tap or a hold on the map is the subject; ✕ drops it; in the viewfinder: drag to turn, the day row (‹ › and any date; ▶ plays the hours, ▶▶ fast forwards a day a second, 6.4), the time scale, Move, Save (the main key at the foot, 6.2) | the sun's and moon's arcs round the spot on the map (6.2); the view from the spot at that day and time, moving as it plays |
 | Your subject (Find the spot, Build the shot) | Next | **Choose your subject** (6.32: Tap it on the map / Search for it, as Where I'll stand), tap, search (a name, an address or a Google Maps link, 6.18; Your spots first, 6.20), drag the pin, Save this spot (6.20), What is it? (kind and usual height, or Set the height…) | the pin; "Your subject: Big Ben."; the map key names the kind and height; What is it?'s chosen line says the height used and where it came from (5.13: "Tower · 205 m, on the map", a guess, as you set it) |
-| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18; Your spots first, 6.20), Save this spot (6.20) | the line; "Next shows when the sun lines up." |
+| Where you stand | Next (greyed until placed; the words say why) | my location, tap, drag, search (an address or a Google Maps link too, 6.18; Your spots first, 6.20), Save this spot (6.20) | the line; "Next shows when the sun lines up."; on A street, in red when you stand on another street than the far end (6.37) |
 | When | See it in the viewfinder, or tap another time (opens the viewfinder); Move along the street when hidden from here | All times / Day chart, At the far end / Behind you, Sun height (a range, two thumbs; Any height), date, Sun / Moon, drag a pin, drag the sun on its day path (the time), Swap the two ends (three dots), hold the map to add a building | the answer card and the line redraw; where along the street it clears the buildings; the sun and its time on the map; the map above the sheet |
 | How you want it (Find the spot) | (6.33: opens pulled up) Next, Compose it yourself (6.7: Build the shot's picture, Back returns here) | Days (5.12: next 2 or 6 weeks, the year, a trip, Pick the days…), a ready-made choice (5.0: four pictures, small scenes since 6.33), More choices (a row, 6.33) for, each a card with its icon (6.33): Behind subject / you, Where it sits on the subject (and Right behind it / Beside it, 6.12), Sun height, Distance (Auto / Fixed), Light, How full (Full since 6.12), Sky (the moon, 6.12), Lens, On foot / Drone, Sun / Moon: all open | the picture the choice makes; the one-line summary; the ring on the map at the distance |
-| Where to stand (Find the spot) | Next (Your shot; or tap the picture: the viewfinder), Compose it yourself (was Build the shot), Save, Remind me, Close (6.23.2), Change (back to How you want it); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; why the soonest was passed over (6.25); the picture from the spot; the runs by month |
+| Where to stand (Find the spot) | Next (Your shot; or tap the picture: the viewfinder), Compose it yourself (was Build the shot), Save, Remind me, Close (6.23.2), Change (back to How you want it; from Describe it too, 6.37); with a building in the way, Ignore this building (5.13, Undo; Count buildings in the way again) | pick a run (a row or a dot on the map), or tap anywhere on the map: that spot's own days (4.28), Sun / Moon | the dots on the map and the picked ones with Stand here; why the soonest was passed over (6.25); the picture from the spot; the runs by month |
 | Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Change the plan (asking), Change (the form), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); on the plan Sunset / Sunrise, Another day, Any date, Remove (4.4); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera; Now (a key at the day stepper's end, 5.26, 6.30) and its ? (how to use it); no "Pull up" line, the half height holds the whole chart (6.33) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
@@ -399,7 +399,7 @@ other end.
 | A tool, step 2 or later | The step before. Points and settings stay |
 | A tool, step 1 | Home |
 | A branch's first step (6.1: a path opened from Plan one shot's question; Where to stand's Build the shot) | The question (or the step it left), choices kept |
-| Describe it's days, Where to stand opened from Describe it (6.3) | Describe it, the words kept; Your shot: the days |
+| Describe it's days, Where to stand opened from Describe it (6.3) | Describe it, the words kept; Your shot: the days. Where to stand's Change (6.37) opens How you want it, set as read; Back from there: Describe it |
 | Where I'll stand's viewfinder (6.1) | What to look at (6.32; was its spot); Back again: its spot |
 | Close on Your shot (3.9) | Home: the tool is done; the shot stays as it is |
 | The three dots' Home (6.25) | Home from any step that has them; Continue comes back; Describe it's request is dropped |
@@ -419,6 +419,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.37.0: **Clear the words** = Describe it's ✕; **Street** = a search row that is a street (its stretches as one).
 Added in 6.36.0: **Not in a trip** = a city's shots in Saved that belong to no trip, under that city's trips ("In your trips" and
 "Shots by themselves" went).
 Added in 6.33.0: **More choices** / **Fewer choices** = a row with what it holds ("Where it sits, height, lens, distance,
@@ -892,6 +893,29 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.37.0 (2026-12-21)
+Owner: "Do the open ones and reduce confusion" (the open items of Ali's 6.36.0 run, `docs/first-use-review-2026-12-20.md`).
+Claude's calls (not yet confirmed):
+- **Describe it's field has a ✕** (Clear the words) while it holds words: retyped words were added to the old ones.
+- **Where to stand's Change opens How you want it** also when the step came from Describe it (`Flow.reachBack`: the branch
+  now comes in at How you want it, its choices as Claude read them); Back from there is Describe it, the words kept. It went
+  back to the words before (6.3's Back table), and Ali wanted the choices. The bar left from Describe it is put away, since
+  How you want it opens full and the bar lay over its head.
+- **One street, one search row** (`Places.merge`, `Place.road`, `parts`): the map's stretches of a street with one name within
+  4 km are one row, named "Street" (Nominatim's "Primary", "Trunk" said nothing). A street of the same name in another city
+  stays its own row.
+- **A street says when you stand on another street** (`offStreet`, `Places.road`: Nominatim's reverse at street zoom, once per
+  ~11 m, only with a network): on Where you stand and When, in red, "You are on Bayswater Road, not Oxford Street. Stand on
+  Oxford Street, looking down it." Two spellings of one street ("Oxford St") count as one; nothing is said within 120 m.
+- **The viewfinder's words for the body and for you** ("16° up · W · distance 169 m E" read as a contradiction): "16° up in
+  the W · Distance 169 m · you stand E of it" (the band and the Camera layout's line).
+- **A landmark's Commons photo is never an inside** (`Landmarks.indoors`: interior, room, salle, apartments, chandelier,
+  ceiling, gallery, painting, statue, exhibit, stairs, detail, nave…): the Louvre's card showed a room of chandeliers. Not
+  seen on the phone (Wikimedia still refuses this machine).
+- **Heights in words**: a range from the horizon reads "Low · 0° to 6°", "Low to medium" ("On the horizon to low" read as two
+  places).
+- Left for the owner: night moon shots in a plan (two Paris moon shots after midnight).
 
 ## Decisions for 6.36.1 (2026-12-21)
 Owner: "which version to include, then Run Ali again on 6.36.0 and compare, make the artifact possible to choose". Ali ran the
