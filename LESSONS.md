@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A test driver that copies the phone must also copy what the phone does after the app closes.** Back on Home closed the
+  app, but Robolectric kept the closed screen. Every later Back then read "the app closed", and the location answer was
+  dropped (the app ignores a closing screen). Ali scored two tasks hard for a bug that was only in the driver. Check a tester's
+  worst findings against the driver before fixing the app. (2026-12-21) → DevStore
 - **Read a map building's base as well as its top.** OpenFreeMap tiles give `render_min_height` for a part that starts
   above the ground (a bridge deck, a big wheel's capsules, an overhang). The app read only the top, so the London Eye's
   capsules, 131 to 136 m up, were walls from the ground to 136 m. It told Ali that the Eye hid Big Ben's sunset from where

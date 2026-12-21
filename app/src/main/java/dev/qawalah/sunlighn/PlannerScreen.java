@@ -1152,7 +1152,12 @@ final class PlannerScreen extends FrameLayout {
         String[] heads = {"Tomorrow", "This weekend", "Next week", "In two weeks"};
         String[] names = new String[days.length + 1];
         for (int i = 0; i < days.length; i++)
-            names[i] = heads[i] + " · " + Fmt.dayShort(getContext(), days[i], tz);
+        {
+            String d = Fmt.weekday(getContext(), days[i], tz);
+            String when = (d.isEmpty() ? "" : d.substring(0, Math.min(3, d.length())) + ", ") + Fmt.dayShort(getContext(), days[i], tz);
+            // "Tomorrow · Tomorrow" (Ali, round 3): a near day says its name once
+            names[i] = when.equals(heads[i]) ? heads[i] : heads[i] + " · " + when;
+        }
         names[days.length] = "Pick a date…";
         PickSheet.open((android.app.Activity) getContext(), p, "First day", names, null, -1, which -> {
             if (which < 0) return;

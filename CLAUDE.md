@@ -375,7 +375,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 **No pills** (owner, 2026-11-15): a pick from a list is always a dropdown; `NoPillsTest` keeps `Ui.chip` out.
 
 Map touches: on a step that asks for a point (Where you stand, Your subject) a **tap** places or moves that
-point, and so does a press and hold. On other steps a tap moves nothing. **Drag** a point to move it (it rides above the finger). **Press and
+point, and so does a press and hold. A tap that lands on a pin is a tap too (6.38): only a drag moves a pin. On other steps a tap moves nothing. **Drag** a point to move it (it rides above the finger). **Press and
 hold** the map (past the point steps) to be asked which point moves there. Tap the sun badge at the end of the line to send it to the
 other end.
 
@@ -419,8 +419,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
-Added in 6.38.0: **One day only** = a run of one day on Where to stand (was "Only"); **Sooner times are hidden** = a street's
-head when its soonest is weeks away behind a building.
+Added in 6.38.0: **Lines up on one day** = a run of one day on Where to stand (was "Only"); **Sooner times are hidden** = a
+street's head when its soonest is weeks away behind a building; **This weekend**, **Next week**, **In two weeks** = the Trip
+planner's first days.
 Added in 6.37.0: **Clear the words** = Describe it's ✕; **Street** = a search row that is a street (its stretches as one).
 Added in 6.36.0: **Not in a trip** = a city's shots in Saved that belong to no trip, under that city's trips ("In your trips" and
 "Shots by themselves" went).
@@ -926,6 +927,28 @@ confirmed):
   ("Sun 6:45 AM" lay over the far end's name).
 - **Going Home**: the third Back in a row within four seconds inside a path says, once, "Going Home? It is also under ⋯ on
   every step." with Home.
+- **A street picked in the search keeps its name** for the far end (`setRoad`): the map named the point Regent Street (a
+  junction on Oxford Street), and When said "You are on Great Marlborough Street, not Regent Street".
+- **"It lines up the other way" says it plainly**: "From here the sun is never at the far end. It can be behind you: Show
+  Behind you finds when." ("Never at Oxford Street" read as never on Oxford Street.)
+- **How you want it's summary names the side of the day first** ("Sunset · on the horizon behind the subject · Distance …"):
+  Sunset behind read as no sunset at all.
+- **Where to stand**: "Lines up on one day: Saturday, Jan 23" (was One day only); "The spot for the soonest, Dec 23 · 6:06
+  AM, is on water: this is the first day with a spot you can stand at."
+- **Describe it's ✕ keeps its place while empty** (Find it moved from under the finger as it came).
+- **The Trip planner's first day opens a list**: Tomorrow, This weekend, Next week, In two weeks (each with its day), then
+  Pick a date…. Its note for ideas widened says their cards say where to stand.
+- **AliDriver reopens the app after Back closes it on Home**: Robolectric kept the closed screen, so every later Back read "the
+  app closed" and Now's location was dropped (the app does nothing for a closing screen). Ali's two worst round-2 findings
+  were this, not the app.
+- **A pin moves only when dragged** (past the phone's touch slop): a tap beside the far end on "Where will you stand?" moved
+  the far end (a finger landing on a pin was the pin's, and the smallest move took it). A tap on a pin now places the step's
+  point, as a tap anywhere else.
+- **"A moon shot, from your words." stays on Where to stand** as a note while that body is shown (Ali waited, and the bar
+  had gone).
+- **When's soonest line is short** ("Soonest · Sat, Apr 10"): the full weekday ran into the Viewfinder key. A label on the map
+  keeps off the subject's dot as well as off other labels.
+- Kept as designed: saving a trip sets its reminders (5.0, with No reminders in the bar).
 
 ## Decisions for 6.37.0 (2026-12-21)
 Owner: "Do the open ones and reduce confusion" (the open items of Ali's 6.36.0 run, `docs/first-use-review-2026-12-20.md`).

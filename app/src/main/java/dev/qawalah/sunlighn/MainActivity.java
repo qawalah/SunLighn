@@ -3494,11 +3494,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout label = new LinearLayout(this);
         label.setGravity(Gravity.CENTER_VERTICAL);
         label.addView(new Ui.GlyphView(this, moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN, moon ? p.violet : p.amber, 18));
-        TextView lt = Ui.text(this, "Soonest · " + Fmt.day(this, first.timeMs, tz), 13, 600, p.muted);
+        // 6.38 (Ali, round 3: "Soonest · Saturday, Apr 10" ran into the Viewfinder key): the weekday short here
+        String sw = Fmt.weekday(this, first.timeMs, tz);
+        TextView lt = Ui.text(this, "Soonest · " + (sw.isEmpty() ? "" : sw.substring(0, Math.min(3, sw.length())) + ", ")
+                + Fmt.dayShort(this, first.timeMs, tz), 13, 600, p.muted);
         lt.setSingleLine(true);
         lt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ltl = new LinearLayout.LayoutParams(0, -2, 1f);
         ltl.setMarginStart(Ui.dp(this, 8));
+        ltl.setMarginEnd(Ui.dp(this, 8));
         label.addView(lt, ltl);
         TextView see = Ui.smallMain(this, p, "Viewfinder");
         see.setContentDescription("See the soonest in the viewfinder");
@@ -5071,7 +5075,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return tool + ", " + what + step;
     }
 
+    private String wordsBody;          // 6.38: "A moon shot, from your words." while Describe it's body is shown
+    private boolean wordsMoon;
+
     @Override public void startTool(int tool) {
+        wordsBody = null;
         // A tool started from Home starts clean: no old pin where a point is to be picked (owner, 3.4). The bar
         // offering the last points went in 3.8 (owner: "so annoying"); Continue keeps everything as it was.
         if (tool == Flow.NOW) {                    // 3.24: Now touches no tool's points
@@ -6138,6 +6146,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * the points and choices stay, as Close leaves them.
      */
     private void goHome() {
+        wordsBody = null;
         if (aiBusy) stopDescribe();
         setFromPeople(false);
         setFromTodo(null);
@@ -6866,6 +6875,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         heightFrom = "map".equals(t.heightFrom) ? H_MAP : H_KIND;
         // 6.38 (Ali: the Sun / Moon key "turned to Moon by itself"): the switch is said, with what was read
         String switched = flow.moon != w.moon ? (w.moon ? "A moon shot, from your words." : "A sun shot, from your words.") : "";
+        // 6.38 (Ali, round 3: he waited, and the bar that said it had gone): kept on Where to stand while it holds
+        wordsBody = switched.isEmpty() ? null : switched;
+        wordsMoon = w.moon;
         flow.moon = w.moon;
         findBehind = w.behindYou ? 1 : 0;
         findSits = w.sits == Spots.HEIGHT ? Spots.HORIZON : w.sits;
@@ -8471,6 +8483,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             days.setSingleLine(true);
             days.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sheet.head.addView(days, top(4));
+            if (wordsBody != null && flow.moon == wordsMoon && flow.branched())
+                sheet.head.addView(note(flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, wordsBody), top(4));
             if (findSkipped != null && findSkipped != r && findRuns.contains(findSkipped))
                 sheet.head.addView(note(Ui.Icon.INFO, "The spot for the soonest, " + Fmt.whenShort(this, nextDay(findSkipped).timeMs, tz)
                         + ", is " + findSkippedWhy + ": this is the first day with a spot you can stand at."), top(4));
@@ -9550,6 +9564,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         private final Paint labelText = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path trail = new android.graphics.Path();
         private int drag;   // 0 none, 1 you, 2 subject, 3 the sun or moon on its day path (3.20)
+        // 6.38 (Ali, 6.37 round 3: a tap beside the far end, on "Where will you stand?", moved the far end): a pin moves
+        // only once the finger has really moved; a plain tap on it is a tap on the map
+        private float downX, downY;
+        private boolean dragMoved;
         private float badgeX = Float.NaN, badgeY;          // the sun at the end of the line, for taps
         private float dayX = Float.NaN, dayY;              // the body on its day path, for dragging (3.20)
         private long dragMs;                               // the time the dragged body stands at
@@ -9598,6 +9616,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         return true;
                     }
                     drag = db <= da ? 2 : 1;
+                    downX = e.getX();
+                    downY = e.getY();
+                    dragMoved = false;
                     backupYou = backupSubject = null;
                     dragBefore = new PinsBefore();
                     mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -9622,6 +9643,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         mv.redraw();
                         return true;
                     }
+                    if (!dragMoved) {
+                        float slop = android.view.ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+                        if (Math.hypot(e.getX() - downX, e.getY() - downY) < slop) return true;
+                        dragMoved = true;
+                    }
                     // the point rides above the finger, in sight
                     GeoPoint moved = mv.fromPixels(e.getX(), e.getY() - Ui.dp(MainActivity.this, 36));
                     if (drag == 1) you = moved; else { subject = moved; subjectName = null; }
@@ -9639,6 +9665,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     }
                     boolean wasYou = drag == 1;
                     drag = 0;
+                    if (!dragMoved) {                       // a tap, not a drag: the map's (it places the step's point)
+                        dragBefore = null;
+                        mv.redraw();
+                        if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                            GeoPoint g = mv.fromPixels(e.getX(), e.getY());
+                            if (g != null && !editing && !zoomFirst(g)) tapMap(g);
+                        }
+                        return true;
+                    }
                     if (wasYou) dropPin();
                     else lookUpHeight(subject);
                     mapLineId = MAP_LINE;
@@ -10248,6 +10283,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
         private void dot(Canvas c, Point pt, int color, float k, boolean grabbed) {
             float s = grabbed ? 1.3f : 1f;
+            placed.add(new RectF(pt.x - 12 * k, pt.y - 12 * k, pt.x + 12 * k, pt.y + 12 * k));   // 6.38: no label over it
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.withAlpha(color, grabbed ? 90 : 55));
             c.drawCircle(pt.x, pt.y, 20 * k * s, paint);   // soft halo

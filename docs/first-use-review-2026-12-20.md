@@ -128,3 +128,49 @@ about two minutes, was four), sharing and finding. 6.37's street merge worked ag
 | 8 | Describe it set the Sun / Moon key to Moon (49). | As designed: the words asked for the moon; the head says "Moon going up". | A bar: "Moon shot, from your words." |
 | 9 | "Only Friday, Jan 22" (49). | App words: a run of one day. | "One day: Friday, Jan 22". |
 | 10 | "Just on top · 0.6x on My phone", a 12:25 AM moon first in the plan (63). | Words; the hour is for the owner (night moon shots). | "Moon just on top · 0.6x zoom". |
+
+# Three rounds for 6.38.0 (2026-12-21)
+Owner: "Do the open ones and reduce confusion. Do 3 rounds, then release". Each round: fixes, then Ali (Haiku) blind on the
+same 8 tasks, fresh install, no guides, no account. Sums are complexity + difficulty + confusion per task (3 to 15).
+
+| Task | 6.37.0 | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|---|
+| T1 Big Ben sunset | 10 | 8 | 8 | 8 |
+| T2 Oxford Street | 8 | 8 | 11 | 12 |
+| T3 Describe it | 7 | 9 | 7 | 7 |
+| T4 Paris trip | 9 | 8 | 9 | 9 |
+| T5 Viewfinder | 6 | 6 | 9 | 5 |
+| T6 Save, remind, Saved | 7 | 9 | 7 | 7 |
+| T7 Now | 5 | 6 | 11 | 6 |
+| T8 Share | 6 | 8 | 5 | 7 |
+| **Sum** | **58** | **62** | **67** | **61** |
+
+The sums do not move with the fixes: Ali's scores vary by about 5 from run to run. What each run met is the better
+measure. Round 2's T5 and T7 were the driver's bug, not the app's (below). Round 2's and round 3's T2 were where Ali put
+himself (a side street, then a tap that moved the far end), and both of those are fixed.
+
+## Checked, and what was done
+| Round | What Ali met | Verdict | Done |
+|---|---|---|---|
+| 1 | "A building … hides the subject" near Big Ben | **App**: the London Eye's capsules (131 to 136 m up) were read as walls from the ground | Floating parts (`render_min_height`) hide only their band |
+| 1 | "Moved 96 m along the line" said on the step before | App | Said on Where to stand |
+| 1 | "Big Ben" gave Big Ben, New South Wales | App (no country) | The phone's country first |
+| 1 | The Saved tab did nothing over a book | App | Closes the book |
+| 1 | Soonest in 119 days, no reason | App words | "Sooner times are hidden: …" |
+| 1 | The band's "you stand WNW of it", "Monday, De…" cut | App words | "Distance 1.0 km"; "Mon, Dec 22" |
+| 1 | "Sun 6:45 AM" over "Oxford Street" | App | Labels step clear of each other |
+| 2 | **Back closed the app** from the viewfinder; **Now's location never came** | **Driver**: after Back on Home really closed the app (as designed), Robolectric kept the closed screen; every later Back read "closed" and the app ignored the location for a closing screen | The driver opens the app again after a close |
+| 2 | "You are on Great Marlborough Street, not Regent Street" for Oxford Street | App: the map names the search's point a junction | A street picked keeps its name |
+| 2 | "Never at Oxford Street. Turn round…" | App words | "From here the sun is never at the far end. It can be behind you: …" |
+| 2 | Sunset behind's summary had no sunset | App words | "Sunset · on the horizon behind the subject" |
+| 2 | Find it moved as the ✕ came | App | The ✕ keeps its place |
+| 2 | No "next week" for the trip | App | First day: Tomorrow, This weekend, Next week, In two weeks, Pick a date… |
+| 2 | "1 idea needed another height or distance than Claude first chose" | App words | "… worked only from another distance …: its card says where to stand." |
+| 3 | **A tap beside the far end moved it** on "Where will you stand?" | **App**: a finger on a pin took it at the smallest move | A pin moves only past the touch slop; a tap on it places the step's point |
+| 3 | The Sun / Moon key turned Moon with nothing said (he waited, the bar went) | App | A note on Where to stand |
+| 3 | "Tomorrow · Tomorrow" | App | Said once |
+| 3 | "Soonest · Saturday, Apr 10" into the Viewfinder key; "Sun 6:38 AM" over the far end's dot | App | "Sat, Apr 10"; labels keep off the subject's dot |
+
+Kept as designed: saving a trip sets its reminders (5.0; the bar has No reminders), Share ends in the phone's share sheet (no
+friends to pick in the app but People), the day chart and the ruler name the sky's light on a moon shot (the sky is what the
+light is).
