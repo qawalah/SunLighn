@@ -77,14 +77,14 @@ final class Tour extends FrameLayout {
             case STREET:
                 s.add(new Step("Tap A street: the " + b + " sits right down it on some days.",
                         () -> h.tool() == Flow.ONE, () -> h.tool() == Flow.LINE, "A street"));
-                s.add(new Step("Tap the far end of a street on the map, or search for it. Zoom in to find it.",
+                s.add(new Step("Tap Search a place and type your street's name. Its two ends go on the map.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.SUBJECT && !h.hasSubject(), h::hasSubject,
                         "Search a place"));
                 s.add(new Step("That is the far end. Tap Next.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.SUBJECT, () -> h.step() == Flow.YOU, "Next"));
                 s.add(new Step("Now tap where you will stand, further along the same street.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU && !h.hasYou(), h::hasYou));
-                s.add(new Step("Tap Next to see when the " + b + " lines up with your street.",
+                s.add(new Step("You stand at one end and look down it. Tap Next to see when the " + b + " is at the other.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU, () -> h.step() == Flow.WHEN, "Next"));
                 s.add(new Step("These are the days and times. Tap See it in the viewfinder, or Line it up if it never does.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.WHEN, h::frameOpen,

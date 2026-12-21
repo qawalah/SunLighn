@@ -15,7 +15,7 @@ final class OneShot {
     private OneShot() {}
 
     /** One subject (Find the spot), the body in the gap between two, the sun and the moon in one frame with a subject. */
-    static final int SUBJECT = 0, BETWEEN = 1, TOGETHER = 2;
+    static final int SUBJECT = 0, BETWEEN = 1, TOGETHER = 2, STREET = 3;
 
     /** The lens stops tried, full-frame mm. */
     static final double[] STOPS = {14, 16, 20, 24, 28, 35, 48, 50, 72, 85, 105, 120, 135, 200, 240, 300, 400};
@@ -48,6 +48,7 @@ final class OneShot {
         long from;                 // the first day looked at
         int days = 365;
         String said = "";          // one line: what Claude understood
+        double[] ends;             // 6.39, STREET: its two ends from the map (Street.ends), or null
 
         double maxDist() { return drone ? Spots.FARTHEST : Planner.ON_FOOT_MAX; }
 

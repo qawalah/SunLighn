@@ -124,7 +124,7 @@ final class SearchScreen extends FrameLayout {
         head.removeAllViews();
         // The search sets the point the step asks for; say which, so nobody has to choose.
         head.addView(Ui.text(getContext(), asYou ? "The place you pick is where you stand."
-                : farEnd ? "The place you pick is the far end of the street." : "The place you pick is your subject.", 14, 500, p.muted), new LinearLayout.LayoutParams(-1, -2));
+                : farEnd ? "Pick your street: both its ends go on the map." : "The place you pick is your subject.", 14, 500, p.muted), new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void note(String s) {
@@ -151,8 +151,10 @@ final class SearchScreen extends FrameLayout {
         final int g = ++generation;
         note("Searching…");
         double[] from = host.searchFrom(asYou);
+        Places.shapes = farEnd;                    // 6.39: a street comes with its line, so both its ends are known
         Places.search(q, from != null ? from : host.searchNear(), from != null, places -> {
             if (g != generation || getParent() == null) return;
+            if (farEnd && places != null) Places.streetsFirst(places, q);
             show(places);
         });
     }

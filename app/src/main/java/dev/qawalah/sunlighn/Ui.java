@@ -807,6 +807,36 @@ final class Ui {
         return pw;
     }
 
+    /** A row that opens or folds what it names (6.33, shared in 6.39): a gear, its name, what it holds, a chevron. */
+    static LinearLayout moreRow(Context c, Palette p, String title, String under, boolean open) {
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(c, 56));
+        row.setPadding(dp(c, 14), dp(c, 10), dp(c, 12), dp(c, 10));
+        row.setBackground(shape(c, open ? p.raised : p.bg, p.text, 16, false));
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(icon(c, Ui.Icon.SETTINGS, p.text));
+        row.addView(ic, new LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)));
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(text(c, title, 15, 700, p.text));
+        TextView sub = text(c, under, 12.5f, 400, p.muted);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(sub);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
+        wl.setMarginStart(dp(c, 12));
+        row.addView(words, wl);
+        android.widget.ImageView chev = new android.widget.ImageView(c);
+        chev.setImageDrawable(icon(c, Ui.Icon.CHEV_DOWN, p.text));
+        chev.setRotation(open ? 180 : 0);
+        row.addView(chev, new LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)));
+        row.setClickable(true);
+        pressable(row);
+        row.setContentDescription(title + ": " + under);
+        return row;
+    }
+
     static TextView smallButton(Context c, Palette p, String label) {
         TextView b = text(c, label, 13, 600, p.text);
         b.setGravity(android.view.Gravity.CENTER);
@@ -1352,7 +1382,7 @@ final class Ui {
         CHEV_LEFT(R.drawable.ic_prev), CHEV_RIGHT(R.drawable.ic_next), SETTINGS(R.drawable.ic_settings),
         CLOSE(R.drawable.ic_close), TRIP(R.drawable.ic_trip), BACK(R.drawable.ic_back), BELL(R.drawable.ic_bell),
         BELL_ON(R.drawable.ic_bell_on), SEARCH(R.drawable.ic_search), SAVED(R.drawable.ic_saved),
-        SHARE(R.drawable.ic_share), MORE(R.drawable.ic_more), ROTATE(R.drawable.ic_rotate), HEIGHT(R.drawable.ic_height), PLUS(R.drawable.ic_plus), MINUS(R.drawable.ic_minus), LIVE(R.drawable.ic_live), STACK(R.drawable.ic_layers),
+        SHARE(R.drawable.ic_share), HOME(R.drawable.ic_home), MORE(R.drawable.ic_more), ROTATE(R.drawable.ic_rotate), HEIGHT(R.drawable.ic_height), PLUS(R.drawable.ic_plus), MINUS(R.drawable.ic_minus), LIVE(R.drawable.ic_live), STACK(R.drawable.ic_layers),
         TRASH(R.drawable.ic_trash), EDIT(R.drawable.ic_edit), CLOUD(R.drawable.ic_cloud), CHEV_DOWN(R.drawable.ic_chevron_down), MOVE(R.drawable.ic_move),
         SUN(R.drawable.ic_sun), MOON(R.drawable.ic_moon), TOOL_LINE(R.drawable.ic_tool_line),
         TOOL_BUILD(R.drawable.ic_tool_build), TOOL_FIND(R.drawable.ic_tool_find), NOW(R.drawable.ic_now), DIRECTIONS(R.drawable.ic_directions), VIEWFINDER(R.drawable.ic_viewfinder),

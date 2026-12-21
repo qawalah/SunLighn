@@ -281,7 +281,7 @@ final class PlannerScreen extends FrameLayout {
                 voice ? "Read aloud: on. Press to turn it off" : "Read aloud: off. Press to turn it on");
         speaker.setOnClickListener(v -> {
             setVoice(!voice);
-            host.say(voice ? "Read aloud is on." : "Read aloud is off.");
+            host.say(voice ? "Read aloud is on. Press the speaker again to turn it off." : "Read aloud is off.");
         });
         head.addView(speaker);
         body.addView(head);
@@ -326,6 +326,9 @@ final class PlannerScreen extends FrameLayout {
         return f;
     }
 
+    /** 6.39: the form's Camera, light and plans are open. */
+    private boolean formMore;
+
     private void renderForm() {
         Context c = getContext();
         // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
@@ -364,101 +367,119 @@ final class PlannerScreen extends FrameLayout {
         when.addView(n, nl);
         add(when, 4);
 
-        // 4.8 (owner: "allow selection of multiple cameras"): every camera a row to tick; the plan uses what the ticked
-        // ones reach together, and each shot says which to take
-        label("Your cameras", 14);
-        List<Cameras.Camera> saved = Cameras.load(c);
-        // none saved yet: the phone most people have, said as a guess, until Edit says which (never saved unasked, so
-        // a profile's cameras are not overwritten before they come down)
-        boolean guess = saved.isEmpty();
-        List<Cameras.Camera> cams = guess ? java.util.Collections.singletonList(Cameras.usualPhone()) : saved;
-        List<Integer> chosen = guess ? java.util.Collections.singletonList(0) : Cameras.chosenSet(c, cams.size());
-        for (int i = 0; i < cams.size(); i++) {
-            final int idx = i;
-            Cameras.Camera cam = cams.get(i);
-            boolean on = chosen.contains(i);
-            LinearLayout row = new LinearLayout(c);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
-            row.setBackground(Ui.shape(c, on ? Ui.withAlpha(p.accent, 26) : p.panel, on ? p.accent : p.line, 14, false));
-            row.setClickable(true);
-            Ui.pressable(row);
-            FrameLayout box = new FrameLayout(c);
-            box.setBackground(Ui.shape(c, on ? p.accent : 0, on ? 0 : p.muted, 6, false));
-            if (on) {
-                android.widget.ImageView tick = new android.widget.ImageView(c);
-                tick.setImageDrawable(Ui.icon(c, Ui.Icon.CHECK, p.ink));
-                box.addView(tick, new FrameLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.CENTER));
-            }
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
-            bl.setMarginEnd(Ui.dp(c, 12));
-            row.addView(box, bl);
-            LinearLayout words = new LinearLayout(c);
-            words.setOrientation(LinearLayout.VERTICAL);
-            words.addView(Ui.text(c, cam.name, 15.5f, 700, p.text));
-            double[] r = cam.range();
-            String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
-                    : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
-            words.addView(Ui.text(c, cam.describe() + " · " + range + " full frame" + (guess ? " · a guess (Edit to set yours)" : ""),
-                    12.5f, false, p.muted));
-            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView edit = Ui.smallButton(c, p, "Edit");
-            edit.setContentDescription("Edit " + cam.name);
-            edit.setOnClickListener(v -> editCamera(guess ? -1 : idx));
-            row.addView(edit);
-            row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
-            row.setOnClickListener(v -> {
-                if (guess) {
-                    editCamera(-1);
-                    return;
+        label("How do you want the shots?", 14);
+        EditText wish = field("For example: silhouettes at sunset, nothing before 7 am…", wishes, true);
+        wish.addTextChangedListener(new Watch(s -> { wishes = s; saveForm(); }));
+        add(withMic(wish, "How do you want the shots?", true), 4);
+
+        // 6.39 (Ali: the form was the most of the Trip planner's steps): the city, the days and your words are the form; the
+        // cameras, sun or moon, on foot and your plans are one row that says what they are now, and opens
+        List<Cameras.Camera> mine = Cameras.load(c);
+        List<String> set = new ArrayList<>();
+        set.add(mine.isEmpty() ? Cameras.usualPhone().name : mine.size() == 1 ? mine.get(0).name
+                : Cameras.chosenSet(c, mine.size()).size() + " cameras");
+        set.add(bodies == 0 ? "sun" : bodies == 1 ? "moon" : "sun and moon");
+        set.add(drone ? "drone" : "on foot");
+        if (!plans.trim().isEmpty()) set.add("your plans");
+        LinearLayout more = Ui.moreRow(c, p, "Camera, light and plans", String.join(" · ", set), formMore);
+        more.setOnClickListener(v -> {
+            formMore = !formMore;
+            render();
+        });
+        add(more, 16);
+        if (formMore) {
+            // 4.8 (owner: "allow selection of multiple cameras"): every camera a row to tick; the plan uses what the ticked
+            // ones reach together, and each shot says which to take
+            label("Your cameras", 14);
+            List<Cameras.Camera> saved = Cameras.load(c);
+            // none saved yet: the phone most people have, said as a guess, until Edit says which (never saved unasked, so
+            // a profile's cameras are not overwritten before they come down)
+            boolean guess = saved.isEmpty();
+            List<Cameras.Camera> cams = guess ? java.util.Collections.singletonList(Cameras.usualPhone()) : saved;
+            List<Integer> chosen = guess ? java.util.Collections.singletonList(0) : Cameras.chosenSet(c, cams.size());
+            for (int i = 0; i < cams.size(); i++) {
+                final int idx = i;
+                Cameras.Camera cam = cams.get(i);
+                boolean on = chosen.contains(i);
+                LinearLayout row = new LinearLayout(c);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
+                row.setBackground(Ui.shape(c, on ? Ui.withAlpha(p.accent, 26) : p.panel, on ? p.accent : p.line, 14, false));
+                row.setClickable(true);
+                Ui.pressable(row);
+                FrameLayout box = new FrameLayout(c);
+                box.setBackground(Ui.shape(c, on ? p.accent : 0, on ? 0 : p.muted, 6, false));
+                if (on) {
+                    android.widget.ImageView tick = new android.widget.ImageView(c);
+                    tick.setImageDrawable(Ui.icon(c, Ui.Icon.CHECK, p.ink));
+                    box.addView(tick, new FrameLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.CENTER));
                 }
-                List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));
-                if (now.contains(idx)) {
-                    if (now.size() == 1) {
-                        host.say("Take at least one camera.");
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
+                bl.setMarginEnd(Ui.dp(c, 12));
+                row.addView(box, bl);
+                LinearLayout words = new LinearLayout(c);
+                words.setOrientation(LinearLayout.VERTICAL);
+                words.addView(Ui.text(c, cam.name, 15.5f, 700, p.text));
+                double[] r = cam.range();
+                String range = Math.round(r[0]) == Math.round(r[1]) ? Math.round(r[0]) + " mm"
+                        : Math.round(r[0]) + " to " + Math.round(r[1]) + " mm";
+                words.addView(Ui.text(c, cam.describe() + " · " + range + " full frame" + (guess ? " · a guess (Edit to set yours)" : ""),
+                        12.5f, false, p.muted));
+                row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView edit = Ui.smallButton(c, p, "Edit");
+                edit.setContentDescription("Edit " + cam.name);
+                edit.setOnClickListener(v -> editCamera(guess ? -1 : idx));
+                row.addView(edit);
+                row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
+                row.setOnClickListener(v -> {
+                    if (guess) {
+                        editCamera(-1);
                         return;
                     }
-                    now.remove(Integer.valueOf(idx));
-                } else now.add(idx);
-                java.util.Collections.sort(now);
-                Cameras.chooseSet(c, now);
-                render();
-            });
-            add(row, i == 0 ? 4 : 6);
+                    List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));
+                    if (now.contains(idx)) {
+                        if (now.size() == 1) {
+                            host.say("Take at least one camera.");
+                            return;
+                        }
+                        now.remove(Integer.valueOf(idx));
+                    } else now.add(idx);
+                    java.util.Collections.sort(now);
+                    Cameras.chooseSet(c, now);
+                    render();
+                });
+                add(row, i == 0 ? 4 : 6);
+            }
+            TextView addCam = Ui.smallButton(c, p, "Add a camera");
+            addCam.setOnClickListener(v -> editCamera(-1));
+            LinearLayout addRow = new LinearLayout(c);
+            addRow.addView(addCam);
+            add(addRow, 8);
+            if (!guess && chosen.size() > 1) {
+                double[] all = Cameras.range(pick(cams, chosen));
+                add(Ui.note(c, p, Ui.Icon.VIEWFINDER, "Together: " + Math.round(all[0]) + " to " + Math.round(all[1])
+                        + " mm full frame. Each shot says which camera to take."), 6);
+            }
+            if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too, for your other phones."), 4);
+
+            label("Sun or moon", 14);
+            add(Ui.segmented(c, p, new String[]{"Sun", "Moon", "Both"}, bodies, i -> {
+                bodies = i;
+                saveForm();
+            }), 4);
+            label("How you get there", 14);
+            add(Ui.segmented(c, p, new String[]{"On foot", "Drone"}, drone ? 1 : 0, i -> {
+                drone = i == 1;
+                saveForm();
+            }), 4);
+
+            // 4.5 (owner: "gets more information if the user has a plan already for the attractions")
+            label("Already planned? (optional)", 14);
+            EditText planned = field("For example: a museum on Tuesday morning, a tour on Wednesday at 5 pm…", plans, true);
+            planned.addTextChangedListener(new Watch(s -> { plans = s; saveForm(); }));
+            add(withMic(planned, "What have you planned already?", true), 4);
+            add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned. A planned place that can be photographed joins the plan on its day."), 6);
         }
-        TextView addCam = Ui.smallButton(c, p, "Add a camera");
-        addCam.setOnClickListener(v -> editCamera(-1));
-        LinearLayout addRow = new LinearLayout(c);
-        addRow.addView(addCam);
-        add(addRow, 8);
-        if (!guess && chosen.size() > 1) {
-            double[] all = Cameras.range(pick(cams, chosen));
-            add(Ui.note(c, p, Ui.Icon.VIEWFINDER, "Together: " + Math.round(all[0]) + " to " + Math.round(all[1])
-                    + " mm full frame. Each shot says which camera to take."), 6);
-        }
-        if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too, for your other phones."), 4);
-
-        label("Light", 14);
-        add(Ui.segmented(c, p, new String[]{"Sun", "Moon", "Both"}, bodies, i -> {
-            bodies = i;
-            saveForm();
-        }), 4);
-        add(Ui.segmented(c, p, new String[]{"On foot", "Drone"}, drone ? 1 : 0, i -> {
-            drone = i == 1;
-            saveForm();
-        }), 10);
-
-        label("How do you want the shots?", 14);
-        EditText words = field("For example: silhouettes at sunset, nothing before 7 am…", wishes, true);
-        words.addTextChangedListener(new Watch(s -> { wishes = s; saveForm(); }));
-        add(withMic(words, "How do you want the shots?", true), 4);
-
-        // 4.5 (owner: "gets more information if the user has a plan already for the attractions")
-        label("Already planned? (optional)", 14);
-        EditText planned = field("For example: a museum on Tuesday morning, a tour on Wednesday at 5 pm…", plans, true);
-        planned.addTextChangedListener(new Watch(s -> { plans = s; saveForm(); }));
-        add(withMic(planned, "What have you planned already?", true), 4);
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned. A planned place that can be photographed joins the plan on its day."), 6);
 
         if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, error), 12);
         TextView go = Ui.button(c, p, "Make the plan", true);
@@ -617,6 +638,7 @@ final class PlannerScreen extends FrameLayout {
         add(row, 6);
         // 6.16 (first-use review: Save the trip took 9 to 26 scrolls to reach): the main key also under the summary
         if (!plan.shots.isEmpty() || (!editing && !plan.leftOutIdeas.isEmpty())) add(saveKey(), 12);
+        if (!plan.shots.isEmpty()) add(remindTick(), 4);
         String zw = zoneWords();
         if (!zw.isEmpty()) add(Ui.note(c, p, Ui.Icon.CLOCK, zw), 8);
         Trip.TripDef again = editing ? replacing(c) : null;
@@ -678,6 +700,40 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
         dl.topMargin = Ui.dp(c, 14);
         body.addView(debug, dl);
+    }
+
+    /** 6.39: a saved trip's shots are reminded (5.0): kept as last ticked. */
+    private boolean remindAll() { return prefs.getBoolean("plan_remind", true); }
+
+    /**
+     * 6.39 (Ali, every run: "reminders set on shots I never set"): 5.0's reminders are said before Save the trip, as a box
+     * to tick (ticked at first), not after it in the bar.
+     */
+    private View remindTick() {
+        Context c = getContext();
+        boolean on = remindAll();
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(c, 48));
+        FrameLayout box = new FrameLayout(c);
+        box.setBackground(Ui.shape(c, on ? p.accent : 0, on ? 0 : p.muted, 6, false));
+        if (on) {
+            android.widget.ImageView tick = new android.widget.ImageView(c);
+            tick.setImageDrawable(Ui.icon(c, Ui.Icon.CHECK, p.ink));
+            box.addView(tick, new FrameLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.CENTER));
+        }
+        row.addView(box, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+        TextView t = Ui.text(c, "Remind me 30 minutes before each shot", 14, 500, p.text);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.setMarginStart(Ui.dp(c, 10));
+        row.addView(t, tl);
+        Ui.pressable(row);
+        row.setContentDescription("Remind me 30 minutes before each shot, " + (on ? "ticked" : "not ticked"));
+        row.setOnClickListener(v -> {
+            prefs.edit().putBoolean("plan_remind", !on).apply();
+            render();
+        });
+        return row;
     }
 
     /** 4.20: the plan laid bare: each shot's numbers, the app's working, the prompt and Claude's answer; and Ask Claude. */
@@ -824,24 +880,18 @@ final class PlannerScreen extends FrameLayout {
         // 4.30: the same words as Your shot and a trip's card (Fmt.shotLine), then how it is framed
         String detail = Fmt.shotLine(i.moon, sp.rises, sp.alt, sp.lit, sp.dist, "") + "\n" + sits + " · " + lens;
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
-        // 4.7 (owner: "the tower is much shorter than what the AI assumed"): the height, where it came from, and a key
-        LinearLayout hr = new LinearLayout(c);
-        hr.setGravity(Gravity.CENTER_VERTICAL);
-        String from = "map".equals(i.heightFrom) ? "from the map" : "you".equals(i.heightFrom) ? "as you set it"
-                : "claude".equals(i.heightFrom) ? "published, by Claude" : "Claude's estimate";
-        TextView ht = Ui.text(c, "Height " + Math.round(i.height) + " m · " + from, 13, "estimate".equals(i.heightFrom) ? 700 : 400,
-                "estimate".equals(i.heightFrom) ? p.bad : p.muted);
-        hr.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView hk = Ui.smallButton(c, p, "Height");
-        hk.setContentDescription("Set the height of " + i.name);
-        hk.setOnClickListener(v -> askHeight(shot));
-        hr.addView(hk);
-        LinearLayout.LayoutParams hl2 = new LinearLayout.LayoutParams(-1, -2);
-        hl2.topMargin = Ui.dp(c, 2);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
-        if (!i.street) card.addView(hr, hl2);
+        // 6.39: the height is said only when Claude guessed it (a tap sets it); Edit has it always
+        if (!i.street && "estimate".equals(i.heightFrom)) {
+            Ui.Note ht = Ui.note(c, p, Ui.Icon.HEIGHT, "Height " + Math.round(i.height) + " m is Claude's guess. Tap to set it.").color(p.bad);
+            ht.setContentDescription("Set the height of " + i.name);
+            ht.setOnClickListener(v -> askHeight(shot));
+            LinearLayout.LayoutParams hl2 = new LinearLayout.LayoutParams(-1, -2);
+            hl2.topMargin = Ui.dp(c, 4);
+            card.addView(ht, hl2);
+        }
         // 4.22: the forecast at the shot's hour (up to 16 days ahead), live
         Ui.Note sky = Weather.note(c, p, i.lat, i.lon, sp.timeMs, tz, i.moon, p.muted);
         LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
@@ -864,41 +914,45 @@ final class PlannerScreen extends FrameLayout {
             wl.topMargin = Ui.dp(c, 8);
             card.addView(why, wl);
         }
-        // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date
-        double[] cam = request.range();
-        // the sides named by the height, as everywhere (3.25, B-11): Sunset and Sunrise when low, else going down / up
-        String[] sideNames = !Fmt.low(sp.alt) ? new String[]{"Going down", "Going up"}
-                : i.moon ? new String[]{"Moonset", "Moonrise"} : new String[]{"Sunset", "Sunrise"};
-        LinearLayout sides = Ui.segmented(c, p, sideNames,
-                sp.rises ? 1 : 0, k -> {
-                    if ((k == 1) == shot.spot().rises) return;
-                    if (!Planner.switchSide(shot, k == 1, request.firstDay, request.days, cam)) {
-                        host.say("The " + (i.moon ? "moon" : "sun") + (k == 1 ? " going up" : " going down")
-                                + " never gives this shot of " + i.name + " on your days.");
-                        render();
-                        return;
-                    }
-                    rescheduled(shot);
-                });
-        LinearLayout.LayoutParams sl2 = new LinearLayout.LayoutParams(-1, -2);
-        sl2.topMargin = Ui.dp(c, 8);
-        sl2.setMarginEnd(Ui.dp(c, 4));
-        card.addView(sides, sl2);
-        String[] other = new String[shot.days.size() + 1];
-        for (int k = 0; k < shot.days.size(); k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
-        other[shot.days.size()] = "Any day of the trip…";   // 5.12: never a day off the trip
-        LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
-            if (k == shot.days.size()) {
-                pickAnyDate(shot, cam);
-                return;
-            }
-            Planner.pickDay(shot, k, cam);
-            rescheduled(shot);
-        });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = Ui.dp(c, 8);
-        pl.setMarginEnd(Ui.dp(c, 4));
-        card.addView(pick, pl);
+        // 6.39: the other side of the day, another day and the height are Edit's first choices (4.30); a street, which has
+        // no Edit, keeps them here
+        if (i.street) {
+            // 4.4 (owner: "reschedule a shot in the plan"): the other side of the day, another day of the trip, or any date
+            double[] cam = request.range();
+            // the sides named by the height, as everywhere (3.25, B-11): Sunset and Sunrise when low, else going down / up
+            String[] sideNames = !Fmt.low(sp.alt) ? new String[]{"Going down", "Going up"}
+                    : i.moon ? new String[]{"Moonset", "Moonrise"} : new String[]{"Sunset", "Sunrise"};
+            LinearLayout sides = Ui.segmented(c, p, sideNames,
+                    sp.rises ? 1 : 0, k -> {
+                        if ((k == 1) == shot.spot().rises) return;
+                        if (!Planner.switchSide(shot, k == 1, request.firstDay, request.days, cam)) {
+                            host.say("The " + (i.moon ? "moon" : "sun") + (k == 1 ? " going up" : " going down")
+                                    + " never gives this shot of " + i.name + " on your days.");
+                            render();
+                            return;
+                        }
+                        rescheduled(shot);
+                    });
+            LinearLayout.LayoutParams sl2 = new LinearLayout.LayoutParams(-1, -2);
+            sl2.topMargin = Ui.dp(c, 8);
+            sl2.setMarginEnd(Ui.dp(c, 4));
+            card.addView(sides, sl2);
+            String[] other = new String[shot.days.size() + 1];
+            for (int k = 0; k < shot.days.size(); k++) other[k] = Fmt.whenShort(c, shot.days.get(k).timeMs, tz);
+            other[shot.days.size()] = "Any day of the trip…";   // 5.12: never a day off the trip
+            LinearLayout pick = Ui.dropdown(c, p, "Another day", other, shot.pick, k -> {
+                if (k == shot.days.size()) {
+                    pickAnyDate(shot, cam);
+                    return;
+                }
+                Planner.pickDay(shot, k, cam);
+                rescheduled(shot);
+            });
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+            pl.topMargin = Ui.dp(c, 8);
+            pl.setMarginEnd(Ui.dp(c, 4));
+            card.addView(pick, pl);
+        }
         card.setContentDescription(i.name + ", " + Fmt.whenShort(c, sp.timeMs, tz));
         add(card, 10);
     }
@@ -2073,7 +2127,7 @@ final class PlannerScreen extends FrameLayout {
             Trip.Line l = Trip.addShot(c, made);
             ideas.putString("plan_idea_" + l.id, Planner.keep(s.idea, request.tz));
             // 5.0 (owner: "implement all": one tap fewer per shot): a saved trip's shots are reminded, 30 minutes before
-            if (l.timeMs > System.currentTimeMillis()) {
+            if (l.timeMs > System.currentTimeMillis() && remindAll()) {
                 String key = Reminders.key(l.id, l.moon, l.timeMs);
                 if (!Reminders.has(c, key)) {
                     Reminders.add(c, new Reminders.Item(key, l.timeMs,

@@ -839,7 +839,7 @@ final class Trip extends FrameLayout {
 
         if (tab == 0) {
             // 4.13 (audit: a paragraph before anything else): one short line, and only once there is something to tap
-            if (!lines.isEmpty()) caption("Tap a shot to open it. Hold to rename.");
+            // 6.39: no caption: a row opens, and its ⋯ has Rename (the words were the first thing on every visit)
             // The lines in this trip.
             if (removed != null) {
                 int n = removedReminders.size();
@@ -851,14 +851,7 @@ final class Trip extends FrameLayout {
                 row.addView(undo);
                 body.addView(row, rowParams());
             }
-            // 3.31 (owner: "I don't see the option"): covers are offered where they show, not only in Settings
-            if (!lines.isEmpty() && !Covers.on(c)) {
-                // 5.22: one quiet line, not a boxed row with a key; a tap asks for covers as the key did
-                Ui.Note n = Ui.note(c, p, Ui.Icon.PHOTO, "City covers: a skyline over each city, drawn by Claude ›");
-                n.setOnClickListener(v -> Covers.askKey(c, p, this::render));
-                n.setContentDescription("City covers: add a skyline over each city, drawn by Claude");
-                body.addView(n, rowParams());
-            } else if (Covers.on(c)) {
+            if (Covers.on(c)) {
                 // 3.32 (owner: "generate for old ones already created"): every city without a cover, at one press
                 java.util.LinkedHashMap<String, List<Line>> all = byCity(lines);
                 int real = 0, drawn = 0;
@@ -962,6 +955,15 @@ final class Trip extends FrameLayout {
                 body.addView(plan, pl);
             }
             body.addView(fileRow(true), rowParams());
+            // 6.39: under the shots, not over them
+            // 3.31 (owner: "I don't see the option"): covers are offered where they show, not only in Settings
+            if (!lines.isEmpty() && !Covers.on(c)) {
+                // 5.22: one quiet line, not a boxed row with a key; a tap asks for covers as the key did
+                Ui.Note n = Ui.note(c, p, Ui.Icon.PHOTO, "City covers: a skyline over each city, drawn by Claude ›");
+                n.setOnClickListener(v -> Covers.askKey(c, p, this::render));
+                n.setContentDescription("City covers: add a skyline over each city, drawn by Claude");
+                body.addView(n, rowParams());
+            }
 
             return;
         }
@@ -1552,7 +1554,8 @@ final class Trip extends FrameLayout {
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
             share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + shownName(cur.name),
-                    new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null, -1, i -> {
+                    new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null,
+                    new Ui.Icon[]{Ui.Icon.PHOTO, Ui.Icon.FILE, Ui.Icon.GLOBE}, null, -1, i -> {
                         if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
                         else if (i == 1) host.sendShots(tripLines());
                         else host.publishTrip(cur, tripLines(), dateRange(startDay, days));
@@ -1935,7 +1938,8 @@ final class Trip extends FrameLayout {
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title);
         String what = (l.timeMs > 0 ? (l.moon ? "Moon " : "Sun ") : "") + l.whereAt();
-        String when = l.timeMs > 0 ? Fmt.when(c, l.timeMs, zone(l)) : "Any time";
+        // 6.39 (Ali's list: "Monday, Dec 28 · 1…"): the time is never the part cut
+        String when = l.timeMs > 0 ? Fmt.whenShort(c, l.timeMs, zone(l)) : "Any time";
         // 5.22: the moment on its own line, what it is under it (the time was broken over two lines)
         TextView at = Ui.text(c, when, 13, 500, p.text);
         at.setSingleLine(true);

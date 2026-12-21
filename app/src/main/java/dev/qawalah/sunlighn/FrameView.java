@@ -710,9 +710,11 @@ final class FrameView extends View {
             drawGround(c, w, h, yH, sun);
             drawShadows(c);                       // on the ground, under everything that stands on it
             drawBuildings(c, true);               // beyond the subject: behind it
+            names.clear();
             if (!free && !hideSubject) drawSubject(c, yH);
             if (!free) drawExtras(c, yH);         // 6.3: the other subjects named in Describe it
             drawBuildings(c, false);              // between you and the subject: in front of it
+            for (Object[] o : names) label(c, (String) o[0], (Float) o[1], (Float) o[2], 0xF2FFFFFF, 12);
         } else if (!free) {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
         }
@@ -1137,6 +1139,9 @@ final class FrameView extends View {
         }
     }
 
+    /** The names under the subjects, {words, x, y}: written over the buildings in front. */
+    private final java.util.ArrayList<Object[]> names = new java.util.ArrayList<>();
+
     /** The subject, standing on the horizon in the direction of the line, drawn to scale when its height is known. */
     private void drawSubject(Canvas c, float yH) {
         if (Math.abs(FrameMath.diff(subjectAz, azCenter)) > 80) return;
@@ -1191,7 +1196,8 @@ final class FrameView extends View {
         // Its name sits under its feet, out of the sky where the sun and moon are.
         String label = labelOverride != null ? labelOverride
                 : subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
-        label(c, label, x, Math.min(getHeight() - bottomInset + 40 * k, y + 24 * k), 0xF2FFFFFF, 12);
+        // 6.39: written after the buildings between you and it, which cut its name
+        names.add(new Object[]{label, x, Math.min(getHeight() - bottomInset + 40 * k, y + 24 * k)});
     }
 
     /** The land rising from the horizon to the subject's foot: a soft hill as wide as it is gentle. */

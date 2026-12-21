@@ -265,6 +265,13 @@ final class Planner {
         String why = "", trace = "";
     }
 
+    /** Midnight to 5 in the morning, at the place. */
+    static boolean smallHours(long ms, TimeZone tz) {
+        Calendar k = Calendar.getInstance(tz);
+        k.setTimeInMillis(ms);
+        return k.get(Calendar.HOUR_OF_DAY) < 5;
+    }
+
     static Placed place(Idea i, double[] lens, long firstDay, int days, TimeZone tz, List<Long> taken, List<long[]> busy, Sight view) {
         Placed r = new Placed();
         Spots.Ask a = ask(i, lens);
@@ -285,6 +292,23 @@ final class Planner {
         if (i.light != Spots.RISES) all.addAll(findFor(i, a, false, firstDay, days, minLit));
         if (i.light != Spots.SETS) all.addAll(findFor(i, a, true, firstDay, days, minLit));
         all.sort((x, y) -> Long.compare(x.timeMs, y.timeMs));
+        // 6.39 (Ali: a trip from Monday opened with the moon at 12:29 AM, the night before he comes): a moon in the small
+        // hours is taken only when no other time works, and never before the first morning
+        if (i.moon && !i.street) {
+            List<Spots.Spot> late = new ArrayList<>();
+            for (Spots.Spot o : all) if (smallHours(o.timeMs, tz)) late.add(o);
+            List<Spots.Spot> awake = new ArrayList<>(all);
+            awake.removeAll(late);
+            if (!awake.isEmpty()) all = awake;
+            else {
+                String first = date(firstDay, tz);
+                all.removeIf(o -> date(o.timeMs, tz).equals(first));
+                if (all.isEmpty() && !late.isEmpty()) {
+                    r.why = "the moon stands that way only in the night before your first day";
+                    return r;
+                }
+            }
+        }
         if (all.isEmpty()) {
             r.why = i.street ? streetWhy(i, a.lo, a.hi, firstDay, days, tz)
                     : i.moon ? moonWhy(i, a, firstDay, days) : "the sun never stands that way on these days";

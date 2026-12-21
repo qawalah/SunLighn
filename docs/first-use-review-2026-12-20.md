@@ -174,3 +174,36 @@ himself (a side street, then a tap that moved the far end), and both of those ar
 Kept as designed: saving a trip sets its reminders (5.0; the bar has No reminders), Share ends in the phone's share sheet (no
 friends to pick in the app but People), the day chart and the ruler name the sky's light on a moon shot (the sky is what the
 light is).
+
+# Two rounds for 6.39.0 (2026-12-21)
+Owner: "Continue reducing the complexity, difficulty, and confusion, do two rounds". The same 8 tasks, blind, fresh install.
+
+| Task | 6.38.0 | Round 1 | Round 2 |
+|---|---|---|---|
+| T1 Big Ben sunset | 8 | 7 | 7 |
+| T2 Oxford Street | 12 | 8 | 13 |
+| T3 Describe it | 7 | 5 | 8 |
+| T4 Paris trip | 9 | 7 | 8 |
+| T5 Viewfinder | 5 | 7 | 8 |
+| T6 Save, remind, Saved | 7 | 6 | 6 |
+| T7 Now | 6 | 6 | 4 |
+| T8 Share | 7 | 12 | 5 |
+| **Sum** | **61** | **58** | **59** |
+| Commands | 68 | 90 | about 84 |
+
+No crash. The sums are level with every run since 6.35.0 (58 to 62, one 67): they do not show a gain. The street is still
+the hardest task, and its cause in round 2 was fixed after the run, so no run has measured that fix.
+
+| Round | What Ali met | Verdict | Done |
+|---|---|---|---|
+| 1 | Share: "Publish online" opened instead of a link | **Driver**: the system list was one target | The app's own list; the driver presses rows |
+| 1 | Five Backs home from When | App | A house on the masthead's disc |
+| 1 | "Two dates" on Where to stand; a cut line about a building | App words | One date in the head; Sun height folded |
+| 2 | "Never at the far end" for Oxford Street: You on Regent Street | **App**: the row picked was the street's article, with no line, so the ends were not set | The line is asked for after the pick; streets first in the search |
+| 2 | "Jan 23" over a list starting Dec 23 | App: round 1's shorter head had lost the reason | "First day with a spot on land: …"; the reason under the sooner row's date |
+| 2 | Allow in the bar, then Android asked | App | Android's question alone |
+| 2 | "A moon shot, from your words." over its own note | App | The note only |
+| 2 | "No answer from the map search" once | The map service (it refuses this computer at times) | - |
+| 2 | Read aloud pressed by accident | App words | The bar says how to turn it off |
+| 2 | Golden hour beside Sunset; the forecast on a plan | As designed | - |
+

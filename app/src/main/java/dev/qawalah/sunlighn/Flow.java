@@ -58,7 +58,7 @@ final class Flow {
 
     /** A step's name in a tool: Line up a street asks for a line, not a subject, so its first step is the far end (3.24). */
     static String title(int tool, int stepId) {
-        return tool == LINE && stepId == SUBJECT ? "The far end" : TITLES[stepId];
+        return tool == LINE && stepId == SUBJECT ? "The street" : TITLES[stepId];
     }
 
     static String toolName(int tool) { return TOOLS[tool]; }

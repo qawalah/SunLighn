@@ -26,7 +26,7 @@ import java.util.TimeZone;
 final class OneShotClaude {
     private OneShotClaude() {}
 
-    static final String[] MODES = {"subject", "between", "sun_and_moon"};
+    static final String[] MODES = {"subject", "between", "sun_and_moon", "street"};
     static final String[] SITS = {"horizon", "middle", "on_top", "any_height"};
     /** 6.12: the moon's lit share and the sky, as Spots.FULL_LIT and Spots.SKY_SUN. */
     static final String[] FULL = {"any", "half_or_more", "nearly_full", "full"};
@@ -62,7 +62,9 @@ final class OneShotClaude {
                 + "both, in subjects; sits is horizon or any_height, the body low (0 to 6 degrees) unless they say higher.\n"
                 + "- sun_and_moon: the sun and the moon both in the picture with a subject: body is the one behind the "
                 + "subject (the sun unless they say the moon), the other is anywhere in the frame; a lens range wide "
-                + "enough to hold both (start from their widest lens).\n");
+                + "enough to hold both (start from their widest lens).\n"
+                + "- street: the body straight down a street, avenue or bridge they name (at its end): one subject, the "
+                + "street, its name as the map writes it, coordinates on it. Only when they want it down the street itself.\n");
         b.append("Their words: ").append(words.trim()).append('\n');
         for (String[] qa : answers) b.append("You asked: ").append(qa[0]).append(" They answered: ").append(qa[1]).append('\n');
         b.append("\nFor each subject: a real thing they can see from outside, its exact coordinates (5 decimals), its kind "

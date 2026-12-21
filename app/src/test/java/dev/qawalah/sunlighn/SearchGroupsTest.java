@@ -135,4 +135,19 @@ public class SearchGroupsTest {
         assertEquals("Greater London, United Kingdom", Places.grouped(all, "Tower Bridge", london).keySet().iterator().next());
         assertEquals("Tower, Ireland", Places.grouped(all, "Tower Bridge").keySet().iterator().next());   // without the map, as before
     }
+
+    /** 6.39 (Ali: a street searched for listed Selfridges first): the streets of that name lead. */
+    @Test public void aStreetSearchPutsStreetsFirst() {
+        Places.Place shop = new Places.Place("Selfridges flagship store", "", 51.5144, -0.1528);
+        Places.Place other = new Places.Place("Carnaby Street", "", 51.5130, -0.1390);
+        other.road = true;
+        Places.Place it = new Places.Place("Oxford Street", "", 51.5152, -0.1420);
+        it.wiki = true;
+        it.type = "major street";
+        java.util.List<Places.Place> l = new java.util.ArrayList<>(java.util.Arrays.asList(shop, other, it));
+        Places.streetsFirst(l, "Oxford Street, London");
+        org.junit.Assert.assertSame(it, l.get(0));
+        org.junit.Assert.assertSame(other, l.get(1));
+        org.junit.Assert.assertEquals(0, it.order);
+    }
 }

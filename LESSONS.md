@@ -622,3 +622,17 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   Remind me checked `flow.step == Flow.SHOT`: `step` is the step's place in the path (3), `SHOT` its id (6), so for a month
   both keys went to Your shot and kept nothing; no test pressed them. Compare with `flow.current()`, and give every key a
   test that presses it and checks what it kept.
+- **A name search answers from several sources; every one must lead to the same next step.** (2026-12-21, SunWhere 6.39.0) A
+  street's two ends came from the map's row; the row picked was the same street's Wikipedia article, which has no line, so the
+  shortcut never ran and the tester was back at the hardest step. When a row lacks what the step needs, fetch it after the
+  pick. → DevStore
+- **Two dates on one screen need the reason on the first.** (2026-12-21, SunWhere 6.39.0) The answer named a later day than the
+  list's first, twice: once with the reason beside a second date, once with no reason. Say what the day is ("First day with a
+  spot on land") and keep the other date to its own row. → DevStore
+- **Ask for a permission once.** (2026-12-21, SunWhere 6.39.0) A tick, then a bar with Allow, then Android's own question: three
+  askings for one reminder. When a visible choice has given the reason, go straight to the system's question. → DevStore
+- **Use the app's own list, not a system box.** (2026-12-21, SunWhere 6.39.0) Share's system list had five long names and no
+  words on what each does; the app's list has an icon and a line for each. → DevStore
+- **A question keeps what it asks about.** (2026-12-21, SunWhere 6.39.0) "Save it anyway" read the screen's points when it was
+  answered; the screen had been rebuilt under the dialog and one was gone, so the app stopped. Hold the values when asking.
+  It showed as one flaky test under load: read a flaky failure's stack before calling it a race. → DevStore

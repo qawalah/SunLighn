@@ -35,6 +35,12 @@ final class Fmt {
     }
 
     /** "Today", "Tomorrow" or "Nov 22": where a line is short (the viewfinder's headline). */
+    /** "west", "north-east": the eight points in words, for a sentence (6.39). */
+    static String compassWord(double bearing) {
+        String[] n = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+        return n[(int) Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
+    }
+
     static String dayShort(Context c, long ms, TimeZone tz) {
         String near = near(ms, tz);
         return near != null ? near : format(c, far(ms) ? "MMMdy" : "MMMd", tz).format(new Date(ms));

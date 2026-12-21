@@ -12,6 +12,50 @@ import java.util.List;
 final class Street {
     private Street() {}
 
+    /** 6.39: how far a street's line may bend from straight, how long a straight stretch must be, and the longest used. */
+    static final double BEND = 12, SHORTEST = 80, LONGEST = 1200;
+
+    /**
+     * 6.39: the two ends of the longest straight stretch of a street through a point, from the map's own line for it
+     * ({lat, lon, lat, lon} a stretch, in any order): {west lat, lon, east lat, lon}, or null when the map gave none, or
+     * none straight. So a street picked by name needs no guess at where it points or where to stand on it.
+     */
+    static double[] ends(List<double[]> stretches, double lat, double lon) {
+        if (stretches == null || stretches.isEmpty()) return null;
+        double kx = 111320 * Math.cos(Math.toRadians(lat)), ky = 110540;
+        List<double[]> pts = new ArrayList<>();
+        for (double[] s : stretches) {
+            pts.add(new double[]{(s[1] - lon) * kx, (s[0] - lat) * ky});
+            pts.add(new double[]{(s[3] - lon) * kx, (s[2] - lat) * ky});
+        }
+        if (pts.size() > 240) pts = pts.subList(0, 240);
+        double best = SHORTEST;
+        double[] a = null, b = null;
+        for (int i = 0; i < pts.size(); i++) for (int j = i + 1; j < pts.size(); j++) {
+            double[] u = pts.get(i), v = pts.get(j);
+            double dx = v[0] - u[0], dy = v[1] - u[1], len = Math.hypot(dx, dy);
+            if (len <= best || len > LONGEST) continue;
+            dx /= len;
+            dy /= len;
+            // the point picked is on this stretch, and every corner of the street between its ends lies along it
+            double at = -u[0] * dx - u[1] * dy, off = Math.abs(u[0] * dy - u[1] * dx);
+            if (off > 2 * BEND || at < -BEND || at > len + BEND) continue;
+            boolean straight = true;
+            for (double[] q : pts) {
+                double t = (q[0] - u[0]) * dx + (q[1] - u[1]) * dy;
+                if (t < 0 || t > len) continue;
+                if (Math.abs((q[0] - u[0]) * dy - (q[1] - u[1]) * dx) > BEND) { straight = false; break; }
+            }
+            if (!straight) continue;
+            best = len;
+            a = u;
+            b = v;
+        }
+        if (a == null) return null;
+        if (a[0] > b[0]) { double[] t = a; a = b; b = t; }
+        return new double[]{lat + a[1] / ky, lon + a[0] / kx, lat + b[1] / ky, lon + b[0] / kx};
+    }
+
     /** How far behind you (away from the far end) the street is looked at, and how far apart the points are. */
     static final double BEHIND = 280, STEP = 20;
 

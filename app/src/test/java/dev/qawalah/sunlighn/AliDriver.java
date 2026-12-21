@@ -676,7 +676,9 @@ public class AliDriver {
         Rect r = new Rect(left, top, left + v.getWidth(), top + v.getHeight());
         Rect vis = new Rect(r);
         if (!vis.intersect(clip)) return;
-        boolean pressable = (v.isClickable() || v.isLongClickable()) && !(v instanceof MapView) && v != root
+        // a system list (a dialog's choices) is pressed row by row: as one thing, a tap fell on its middle row
+        boolean row = v.getParent() instanceof android.widget.ListView, list = v instanceof android.widget.ListView;
+        boolean pressable = !list && (row || v.isClickable() || v.isLongClickable()) && !(v instanceof MapView) && v != root
                 && !(v.getWidth() * (long) v.getHeight() > W * (long) H * 6 / 10 && v.getContentDescription() == null);
         if (pressable && seen(root, v, vis, ox - v.getLeft() - Math.round(v.getTranslationX()) + left - ox, 0)) {
             String label = labelOf(v);

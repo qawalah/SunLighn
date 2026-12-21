@@ -35,7 +35,7 @@ public class FlowTest {
     @Test public void titlesPerTool() {
         Flow f = new Flow();
         f.start(Flow.LINE);
-        assertEquals("1 of 4 · The far end", f.bar());
+        assertEquals("1 of 4 · The street", f.bar());
         f.start(Flow.FIND);
         assertEquals("1 of 4 · Your subject", f.bar());
         f.next();

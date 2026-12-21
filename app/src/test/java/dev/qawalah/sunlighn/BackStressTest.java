@@ -333,6 +333,7 @@ public class BackStressTest {
         click(byDescription("Edit Big Ben"));
         assertNull("the edit page starts from the saved shot, not the change", describedFrom(root(), "Silhouette, chosen"));
         back();
+        waitUntil(this::inBook, 15000);                 // as above: the book works its shots out off the main thread
         assertTrue(inBook());
         assertBackLeaves("book edit");
     }
@@ -346,6 +347,7 @@ public class BackStressTest {
         click(find("Save to the trip"));
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
+        waitUntil(this::inBook, 15000);
         assertTrue("Save to the trip: the book, not " + stepBar(), inBook());
         assertEquals("one shot", 1, Trip.loadLines(act).size());
         assertEquals("the same shot", id, Trip.loadLines(act).get(0).id);
@@ -358,6 +360,7 @@ public class BackStressTest {
         click(find("Change the plan"));
         assertTrue("the planner", inPlanner());
         back();
+        waitUntil(this::inBook, 15000);
         assertTrue("Back: the book", inBook());
         goHome();
         click(byDescription("Trip planner"));

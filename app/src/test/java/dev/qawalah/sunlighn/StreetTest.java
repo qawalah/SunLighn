@@ -1,6 +1,7 @@
 package dev.qawalah.sunlighn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -37,5 +38,18 @@ public class StreetTest {
         assertEquals("where you stand", Street.words(2));
         assertTrue(Street.words(120).endsWith("towards the far end"));
         assertTrue(Street.words(-40).endsWith("away from the far end"));
+    }
+
+    /** 6.39: a street from the map's stretches: the straight run through the point picked, its west end first. */
+    @Test public void endsOfAStreet() {
+        List<double[]> oxford = new java.util.ArrayList<>();      // west to east in four pieces, then a corner to the north
+        double[] lon = {-0.1480, -0.1460, -0.1440, -0.1420, -0.1405};
+        for (int i = 0; i < 4; i++) oxford.add(new double[]{51.5150 + i * 0.0001, lon[i], 51.5150 + (i + 1) * 0.0001, lon[i + 1]});
+        oxford.add(new double[]{51.5154, -0.1405, 51.5200, -0.1404});
+        double[] e = Street.ends(oxford, 51.5152, -0.1440);
+        assertNotNull(e);
+        assertEquals(-0.1480, e[1], 1e-6);
+        assertEquals(-0.1405, e[3], 1e-6);
+        assertNull(Street.ends(new java.util.ArrayList<>(), 51.5, -0.14));
     }
 }

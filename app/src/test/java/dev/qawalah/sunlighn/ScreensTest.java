@@ -354,6 +354,9 @@ public class ScreensTest {
         sheetTo(Sheet.FULL);
         assertNull("no pictures of a subject's top", findOrNull("On top"));
         assertNotNull(find("Any height"));
+        shot("31a-when-height-folded");
+        click(describedFrom("Sun height: "));                    // 6.39: a filter, folded under its row
+        idle();
         shot("31-line-up-any-height");
         // 3.19.4: the slider says what its ticks and red mean (the heights the sun really lines up at), never silent
         assertTrue("the slider explains its shading",
@@ -625,6 +628,10 @@ public class ScreensTest {
             fresh(YOU, SUB, "1,0,2");
             click(describedFrom("Continue"));
             waitForPrefix("Sun at Big Ben");
+            // 6.39: the head says it in a line; which building, and how high, is under Sun height
+            assertNotNull("When says a building hides them", walk(root(), "A building hides the sooner times", true, false));
+            click(describedFrom("Sun height: "));
+            idle();
             assertNotNull("When names the building", walk(root(), "120 m tall, hides the sun below", true, false));
             shot("40-when-a-building-hides-the-sun");
             useSoonest();
@@ -677,7 +684,7 @@ public class ScreensTest {
         fresh(null, null, null);
         startTool(Flow.LINE);
         assertTrue(stepBar().startsWith("Step 1 of 4"));
-        waitFor("Where does the street point?");             // 3.24: the far end of a street, not a subject
+        waitFor("Which street?");             // 3.24: the far end of a street, not a subject
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -876,7 +883,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertTrue(stepBar().startsWith("Step 1 of 4"));
-        assertNull(findOrNull("Where does the street point?"));
+        assertNull(findOrNull("Which street?"));
         assertNotNull(walk(root(), "The far end", true, false));      // 3.24: a street's far end, not a subject
         assertNotNull(walk(root(), "Next: where you stand", true, false));
     }
@@ -1025,7 +1032,7 @@ public class ScreensTest {
         assertNotNull(menu);
         shadowOf(menu).getOnMenuItemClickListener().onMenuItemClick(menu.getMenu().findItem(2));
         idle();
-        waitFor("Where does the street point?");         // 3.8: cleared, the line starts again from its far end (3.24)
+        waitFor("Which street?");         // 3.8: cleared, the line starts again from its far end (3.24)
         assertFalse(prefs().contains("you_lat"));
         click(find("Undo"));
         assertEquals(YOU_LAT, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
@@ -1251,15 +1258,14 @@ public class ScreensTest {
         useSoonest();
         click(byDescription("Save this shot"));
         waitForPrefix("Saved as Shot 1");
-        // 4.0: Publish is the fourth choice under Share (it was its own row)
+        // 4.0: Publish is under Share (it was its own row); 6.39: the third choice, the file last
         click(byDescription("Share: a link, a file, a picture, or publish online"));
-        android.app.AlertDialog menu = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
-        assertNotNull(menu);
-        menu.getListView().performItemClick(null, 3, 3);         // Publish online
+        idle();
+        shot("17e-share-list");
+        click(describedFrom("Publish online"));                  // 6.39: the app's own list
         idle();
         android.app.AlertDialog dlg = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
         assertNotNull(dlg);
-        assertTrue("the publish choices, not the share menu", menu != dlg);
         dlg.getListView().performItemClick(null, 2, 2);          // Link only
         idle();
         String id = Trip.loadLines(act).get(0).id;
@@ -1336,6 +1342,8 @@ public class ScreensTest {
         goHome();
         click(byDescription("Trip planner"));
         waitFor("Make the plan");
+        click(describedFrom("Camera, light and plans"));   // 6.39: folded under one row
+        idle();
         click(find("Add a camera"));
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertNotNull(d);
@@ -1372,6 +1380,8 @@ public class ScreensTest {
         idle();
         click(byDescription("Trip planner"));
         waitFor("Make the plan");
+        click(describedFrom("Camera, light and plans"));
+        idle();
         click(byDescription("A7C, not ticked. Press to tick it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
         assertNotNull(findOrNull("Together: 14 to 200 mm full frame. Each shot says which camera to take."));
@@ -1571,7 +1581,7 @@ public class ScreensTest {
             waitFor("Evenings only, or mornings too?");
             shot("42-planner-question");
             click(find("Go on"));
-            waitForPrefix("Save the trip");
+            waitFor("Debug the plan");                 // not "Save the trip": the working page's note says that too
             shot("43-planner-plan");
             // 4.20 (owner: "allow debugging in the AI planner"): the plan laid bare, and Back to the plan
             click(find("Debug the plan"));

@@ -112,7 +112,7 @@ public class ToolsTest {
         assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
         click(byDescription("A street"));
-        assertEquals("Step 2 of 5 · The far end", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 5 · The street", describedFrom("Step ").getContentDescription().toString());
         back();
         assertNotNull("back on the question", byDescription("A street"));
         click(byDescription("Where I'll stand"));
@@ -215,12 +215,76 @@ public class ToolsTest {
         return null;
     }
 
+    /** 6.39: a street picked by its name puts both its ends down, you at the east one looking west; one key turns you round. */
+    @Test public void aStreetByNameHasBothEnds() throws Exception {
+        open(prefs());
+        startTool(Flow.LINE);
+        Places.Place st = new Places.Place("Oxford Street", "London", 51.5152, -0.1440);
+        st.road = true;
+        st.stretches.add(new double[]{51.5150, -0.1500, 51.5152, -0.1440});
+        st.stretches.add(new double[]{51.5152, -0.1440, 51.5154, -0.1400});
+        act.placePicked(st, false);
+        idle();
+        assertEquals("Step 2 of 4 · Where you stand", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull(find("You look down Oxford Street"));
+        assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
+        assertEquals(-0.1500, Double.parseDouble(read().getString("subject_lon", "0")), 1e-6);
+        shot("41b-street-both-ends");
+        click(find("Turn round"));
+        idle();
+        assertEquals(-0.1500, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
+        click(find("Next"));
+        waitForPrefix("at Oxford Street");
+        shot("41c-street-when");
+    }
+
+    /** 6.39 (Ali, round 2): the street's article has no line, so the map is asked for it after the pick. */
+    @Test public void aStreetsArticleGetsItsEnds() throws Exception {
+        open(prefs());
+        startTool(Flow.LINE);
+        Places.Place line = new Places.Place("Oxford Street", "London", 51.5152, -0.1440);
+        line.road = true;
+        line.stretches.add(new double[]{51.5150, -0.1500, 51.5152, -0.1440});
+        line.stretches.add(new double[]{51.5152, -0.1440, 51.5154, -0.1400});
+        Places.lineForTest = new java.util.ArrayList<>(java.util.Collections.singletonList(line));
+        try {
+            Places.Place st = new Places.Place("Oxford Street", "", 51.5160, -0.1430);
+            st.wiki = true;
+            st.type = "major street";
+            act.placePicked(st, false);
+            waitForPrefix("You look down Oxford Street");
+            assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
+        } finally {
+            Places.lineForTest = null;
+        }
+    }
+
+    /** 6.39: a street in words: Describe it opens A street's When, both ends set. */
+    @Test public void describeItReadsAStreet() throws Exception {
+        OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"street\","
+                + "\"said\":\"The sun setting straight down Oxford Street.\",\"subjects\":["
+                + "{\"name\":\"Oxford Street\",\"lat\":51.5152,\"lon\":-0.1440,\"kind\":\"building\",\"height_m\":0,\"height_sure\":false,\"wiki\":\"\"}],"
+                + "\"body\":\"sun\",\"sits\":\"horizon\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":0,"
+                + "\"height_high\":6,\"lens_low_mm\":24,\"lens_high_mm\":200,\"from\":\"\",\"days\":365,\"drone\":false}";
+        try {
+            open(prefs());
+            click(byDescription("Shot planner"));
+            click(byDescription("Describe it"));
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("The sunset down Oxford Street");
+            click(find("Find it"));
+            waitForPrefix("Where will you stand?");         // offline here: no line from the map, its far end is set
+            shot("44b-describe-a-street");
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
     /** Line up a street asks for a line: the far end, then where you stand; When has only the Sun height slider. */
     @Test public void lineUpAStreetIsALine() throws Exception {
         open(prefs());
         startTool(Flow.LINE);
-        assertEquals("Step 1 of 4 · The far end", describedFrom("Step ").getContentDescription().toString());
-        assertNotNull(find("Where does the street point?"));
+        assertEquals("Step 1 of 4 · The street", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull(find("Which street?"));
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         assertNotNull(find("The far end is on the map"));
@@ -238,6 +302,8 @@ public class ToolsTest {
         assertNotNull(find("Sun height"));
         assertNotNull(find("Any height"));
         assertNull("no pictures of where it sits on a subject", findOrNull("Middle"));
+        click(describedFrom("Sun height: "));                    // 6.39: folded under its row
+        idle();
         shot("42-line-when");
         // a height picked on the slider; Any height brings every time back
         RangeBar bar = (RangeBar) byDescription("Sun height range");
@@ -560,6 +626,7 @@ public class ToolsTest {
         click(byDescription("Save this shot"));
         android.app.AlertDialog asked = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
         if (asked != null && asked.isShowing()) {                 // at night: the sun is below the horizon then
+            act.buildSheetForTest();                              // 6.39: an answer coming in under the question
             asked.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
             idle();
         }

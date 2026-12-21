@@ -34,6 +34,7 @@ final class Places {
         int order;            // 5.11: its place in the answers (Wikipedia's, then Nominatim's, then Photon's)
         boolean wiki;         // from Wikipedia: its city and country are taken from the map's places beside it
         boolean road;         // 6.37: a street, road or path (the map's highway)
+        final List<double[]> stretches = new ArrayList<>();   // 6.39: a street's own line, {lat, lon, lat, lon} a stretch
         int parts = 1;        // 6.37: the map's stretches of one street, one row (Ali: "Oxford Street" five times)
         Place(String name, String detail, double lat, double lon) {
             this.name = name;
@@ -327,6 +328,42 @@ final class Places {
         return merge(got.get(0), got.get(1), got.get(2));
     }
 
+    private static final Pattern STREETS = Pattern.compile("(?i).*\\b(street|road|avenue|boulevard|thoroughfare|promenade|lane)\\b.*");
+
+    /** 6.39: a street, by the map or by its article ("Major street in London"). */
+    static boolean isStreet(Place pl) { return pl.road || (pl.wiki && STREETS.matcher(pl.type).matches()); }
+
+    /** 6.39: a search for a street: the streets of that name first, then other streets, then the rest. */
+    static void streetsFirst(List<Place> places, String query) {
+        final String q = fold(query).split(",")[0].trim();
+        places.sort((x, y) -> Integer.compare(streetRank(x, q), streetRank(y, q)));
+        for (int i = 0; i < places.size(); i++) places.get(i).order = i;
+    }
+
+    private static int streetRank(Place pl, String q) { return !isStreet(pl) ? 2 : fold(pl.name).equals(q) ? 0 : 1; }
+
+    static List<Place> lineForTest;               // the map's answer to streetLine, for the tests
+
+    /** 6.39: the stretches of a street whose row came without its line (its article, or Photon alone); null: none. */
+    static void streetLine(Place pl, Callback cb) {
+        final Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            shapes = true;
+            List<Place> got = lineForTest != null ? lineForTest : nominatim(pl.name, new double[]{pl.lat, pl.lon}, true);
+            List<Place> same = new ArrayList<>();
+            if (got != null) for (Place o : got)
+                if (o.road && !o.stretches.isEmpty() && fold(o.name).equals(fold(pl.name))
+                        && Astro.distance(pl.lat, pl.lon, o.lat, o.lon) < ROAD_PARTS) same.add(o);
+            // the nearest first: its point is on the street, an article's may stand beside it
+            same.sort((x, y) -> Double.compare(Astro.distance(pl.lat, pl.lon, x.lat, x.lon),
+                    Astro.distance(pl.lat, pl.lon, y.lat, y.lon)));
+            main.post(() -> cb.done(same.isEmpty() ? null : same));
+        }).start();
+    }
+
+    /** 6.39: the search is for a street (A street's far end, Describe it's street), so the map's lines are asked for too. */
+    static volatile boolean shapes;
+
     private static List<Place> nominatim(String query, double[] near, boolean local) {
         try {
             double d = local ? 1.0 : 0.5;
@@ -334,7 +371,8 @@ final class Places {
                     near[1] - d * 1.2, near[0] + d * 0.8, near[1] + d * 1.2, near[0] - d * 0.8)
                     + (local ? "&bounded=1" : "");   // a bias, not a limit; round a placed point, a limit
             URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&addressdetails=1"
-                    + "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1");
+                    + "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1"
+                    + (shapes ? "&polygon_geojson=1&polygon_threshold=0.00005" : ""));   // 6.39: a street's line with it
             return parse(get(u));
         } catch (Exception e) {
             return null;
@@ -456,6 +494,7 @@ final class Places {
                     if (same && (had.road || had.wiki) && pl.road && d < ROAD_PARTS) {   // 6.37: another stretch of the street
                         if (!had.road) { had.road = true; had.type = "street"; }
                         else had.parts++;
+                        had.stretches.addAll(pl.stretches);        // 6.39: together, the street's whole line
                         if (had.city.isEmpty()) had.city = pl.city;
                         continue outer;
                     }
@@ -622,6 +661,13 @@ final class Places {
             pl.type = o.optString("type", "");
             pl.road = o.optString("category", o.optString("class", "")).equals("highway");
             if (pl.road) pl.type = "street";       // 6.37: "Primary", "Trunk" said nothing
+            JSONObject shape = pl.road ? o.optJSONObject("geojson") : null;
+            JSONArray line = shape == null || !"LineString".equals(shape.optString("type")) ? null : shape.optJSONArray("coordinates");
+            for (int k = 1; line != null && k < line.length(); k++) {
+                JSONArray a0 = line.optJSONArray(k - 1), b0 = line.optJSONArray(k);
+                if (a0 != null && b0 != null && a0.length() > 1 && b0.length() > 1)
+                    pl.stretches.add(new double[]{a0.getDouble(1), a0.getDouble(0), b0.getDouble(1), b0.getDouble(0)});
+            }
             JSONObject x = o.optJSONObject("extratags");
             pl.height = x == null ? 0 : metres(x.optString("height", ""));
             pl.kind = kindOf(o.optString("category", o.optString("class", "")), o.optString("type", ""), x, pl.height);

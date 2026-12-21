@@ -17,7 +17,6 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -1128,7 +1127,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             bandLight.setText(light + litNow);
-            bandNums.setText(light + litNow + " · " + up(here[1]) + " in the " + Astro.compass(here[0]) + (bandTwo ? "\n" : " · ") + stand);
+            bandNums.setText(light + litNow + " · " + up(here[1])      // 6.39: the way is on the compass in the picture; it cut the distance
+                    + (bandTwo ? " in the " + Astro.compass(here[0]) + "\n" : " · ") + stand);
             nowLine.setText(at ? "Lined up" : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up")
                     + (Fmt.dayShort(c, hit, line.tz).equals(Fmt.dayShort(c, cursorMs, line.tz)) ? "" : " (" + Fmt.dayShort(c, hit, line.tz) + ")"));
@@ -1150,6 +1150,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         boolean on = host.planned(cursorMs);
         bell.setIcon(on ? Ui.Icon.BELL_ON : Ui.Icon.BELL);
+        ((TextView) ((LinearLayout) bell.getParent()).getChildAt(1)).setText(on ? "Reminder set" : "Remind me");   // 6.39: as on Your shot
         bell.setContentDescription(on ? "Reminder set. Press to take it off"
                 : "Remind me 30 minutes before (keeps the shot)");
         hint.setVisibility(live ? VISIBLE : GONE);
@@ -1833,12 +1834,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     // ---- sharing the moment ----
 
     private void shareMenu(View anchor) {
-        PopupMenu m = new PopupMenu(getContext(), anchor);
-        m.getMenu().add(0, 1, 0, "Share as text");
-        m.getMenu().add(0, 2, 1, "Add to calendar");
-        m.setOnMenuItemClickListener(i -> {
+        PickSheet.open((android.app.Activity) getContext(), p, "Share this moment", new String[]{"Send to someone", "Add to calendar"},
+                new String[]{"The time and the place, in words", "With where to stand"}, null,
+                new Ui.Icon[]{Ui.Icon.SEND, Ui.Icon.CLOCK}, null, -1, i -> {
             try {
-                if (i.getItemId() == 1) {
+                if (i == 0) {
                     Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, shareText());
                     getContext().startActivity(Ui.chooser(getContext(), send, "Share this moment"));
@@ -1852,11 +1852,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                             .putExtra(CalendarContract.Events.DESCRIPTION, shareText()));
                 }
             } catch (android.content.ActivityNotFoundException e) {
-                host.say(i.getItemId() == 1 ? "No app on this phone can share text." : "No calendar app on this phone.");
+                host.say(i == 0 ? "No app on this phone can share text." : "No calendar app on this phone.");
             }
-            return true;
         });
-        m.show();
     }
 
     private String title() {
