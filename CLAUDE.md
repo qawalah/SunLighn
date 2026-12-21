@@ -893,6 +893,22 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.36.1 (2026-12-21)
+Owner: "which version to include, then Run Ali again on 6.36.0 and compare, make the artifact possible to choose". Ali ran the
+8 tasks blind on 6.36.0: sum 61 (6.35.0: 62), no crash (`docs/first-use-review-2026-12-20.md`, "Again on 6.36.0"). The
+tracker "SunWhere Test Runs" has a Compare picker (any releases, kept on the device; Last two by default) and the eight tasks
+of every computer run since 6.15. Claude's calls (not yet confirmed):
+- **Describe it keeps a low sun asked** (`describeToFind`): when the words ask for a sunset or sunrise (heights up to 6°) and
+  the lens cannot frame the subject a third of the picture that low, the distance is set farther (Fixed: Auto's nearest to
+  1.5 km on foot) and the bar says "For a sunset you stand 940 m to 1.5 km away, so Big Ben is smaller than a third of the
+  picture." 6.16's lifting of the heights stays for anything else. Those words are said again with the clear-spot or
+  soonest-spot bar that comes a moment later (`withFindSaid`): it replaced them before.
+- **A trip's shot is on its days by its place's calendar** (`Trip.onDays`, the count, the cover and the book): a 12:28 AM
+  moon over Paris was left out of the book on a London phone.
+- **Describe it's hint** is "Sunset behind Big Ben, any day this year".
+- Not done (in the review): a clear key in Describe it's field, Change going to How you want it, a street's segments in the
+  search, You off the street, the moon band's two compass words, night moon shots in a plan.
+
 ## Decisions for 6.36.0 (2026-12-20)
 Owner: "Update the artifact used before, then do the open ones, and reduce confusion and complexity" (the tracker
 "SunWhere Test Runs" has the 6.35.0 run, the computer's, as its fifth column; the open ones are in

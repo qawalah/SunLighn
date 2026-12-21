@@ -791,7 +791,7 @@ final class Trip extends FrameLayout {
             List<Moment> out = new ArrayList<>();
             for (Line l : timed) {
                 // 4.28.4 (audit: the book of 5 next to a shelf count of 6): a shot already past today stays in its book, faded
-                if (l.timeMs < first || l.timeMs >= to) continue;         // outside the trip's days
+                if (shown != null ? !onDays(shown, l) : l.timeMs < first || l.timeMs >= to) continue;   // outside the trip's days
                 double[] pos = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
                 out.add(new Moment(l, l.moon, new Astro.Hit(l.timeMs, pos[1], l.moon ? Astro.moonLit(l.timeMs) : 1)));
             }
@@ -1014,10 +1014,9 @@ final class Trip extends FrameLayout {
     }
 
     private int shotsIn(TripDef t) {
-        long end = t.start + t.days * 86_400_000L;
         int n = 0;
         // 4.28.4: as the book shows them: its own shots on its days (past ones faded), and its lines saved with no time
-        for (Line l : lines) if (holds(t, l) && (l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < end)) n++;
+        for (Line l : lines) if (holds(t, l) && (l.timeMs == 0 || onDays(t, l))) n++;
         return n;
     }
 
@@ -1301,7 +1300,7 @@ final class Trip extends FrameLayout {
         for (Line l : lines) {
             if (!holds(t, l)) continue;
             if (l.timeMs > 0) mine.add(l);
-            if (l.timeMs == 0 || l.timeMs >= t.start && l.timeMs < end) {
+            if (l.timeMs == 0 || onDays(t, l)) {
                 if (l.moon) moon++;
                 else sun++;
             }
@@ -2371,6 +2370,17 @@ final class Trip extends FrameLayout {
         k.clear();
         k.set(key / 10000, key / 100 % 100 - 1, key % 100, 12, 0, 0);
         return k.getTimeInMillis();
+    }
+
+    /**
+     * 6.36.1 (Ali on 6.36.0: "Save the trip · 11 shots" gave a book and a cover of 10): is a timed shot on the trip's
+     * days? Its day is its place's (a 12:28 AM moon over Paris is Dec 28 there, Dec 27 on a London phone), as the book
+     * heads its days; a trip's days are the phone's calendar days from its start.
+     */
+    private boolean onDays(TripDef t, Line l) {
+        int k = dateKey(l.timeMs, zone(l));
+        TimeZone ph = TimeZone.getDefault();
+        return k >= dateKey(t.start + 12 * 3_600_000L, ph) && k <= dateKey(t.start + (t.days - 1) * 86_400_000L + 12 * 3_600_000L, ph);
     }
 
     private TimeZone zone(Line l) {

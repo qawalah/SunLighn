@@ -6530,7 +6530,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         field.setGravity(Gravity.TOP | Gravity.START);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        field.setHint(asking ? "Or your own answer" : "The sun setting between Kingdom Centre and Al Faisaliah, any day this year");
+        field.setHint(asking ? "Or your own answer" : "Sunset behind Big Ben, any day this year");
         Ui.ink(field, p);
         field.setTextSize(15);
         field.setContentDescription(asking ? "Your answer" : "The shot in your words");
@@ -6755,6 +6755,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    private String findSaid;                     // 6.36.1: what Describe it changed, said again with the next bar
+    private long findSaidAt;
+
+    /** {@code msg}, after what Describe it changed when that was said in the last 20 s (once). */
+    private String withFindSaid(String msg) {
+        String said = findSaid;
+        findSaid = null;
+        return said != null && System.currentTimeMillis() - findSaidAt < 20_000 ? said + " " + msg : msg;
+    }
+
     /** One subject: Find the spot's Where to stand, set as Claude read the words. */
     private void describeToFind(OneShot.Want w) {
         OneShot.Thing t = w.things.get(0);
@@ -6785,6 +6795,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // heights nearest those read at which the lens can frame it, said in the bar
         String moved = "";
         double[] fit = findAsk().fitHeights();
+        // 6.36.1 (Ali on 6.36.0: "sunset behind Big Ben, sun on top of the tower" came back at 12:56 PM, 14° up: the
+        // heights were lifted to where the lens frames Big Ben a third of the picture): a low sun asked for (sunset,
+        // sunrise) is kept, and you stand farther, the subject smaller, up to what is in reach; the heights move only
+        // when even that cannot give it
+        if (fit != null && findHi <= Light.GOLDEN_TOP + 0.5 && fit[0] > findLo) {
+            double near = Spots.distanceForLens(heightNow(), findLensLo, FIND_PORTRAIT);
+            double far = drone ? Spots.FARTHEST : Planner.ON_FOOT_MAX;
+            Spots.Ask wider = findAsk();
+            wider.dMin = near;
+            wider.dMax = far;
+            if (wider.fitHeights() == null) {
+                findFixed = true;
+                findDMin = near;
+                findDMax = far;
+                double[] w2 = wider.works();
+                String it = subjectName == null || subjectName.isEmpty() ? "the subject" : subjectName;
+                moved = "For a " + (findLight == 2 ? "sunrise" : findLight == 1 ? "sunset" : "low " + bodyWord())
+                        + " you stand " + Fmt.distance(w2[0]) + " to " + Fmt.distance(w2[1]) + " away, so " + it
+                        + " is smaller than a third of the picture.";
+                fit = null;
+            }
+        }
         if (fit != null) {
             boolean up = fit[0] > findLo;
             String it = subjectName == null || subjectName.isEmpty() ? "the subject" : subjectName;
@@ -6805,6 +6837,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         enterStep();
         String words = (w.said + " " + moved).trim();
         if (!words.isEmpty()) say(words);
+        // 6.36.1: a clear-spot move said a moment later used to replace these words in the bar before they were read
+        findSaid = moved.isEmpty() ? null : moved;
+        findSaidAt = System.currentTimeMillis();
     }
 
     private void showFound(java.util.List<OneShot.Found> found) {
@@ -7794,8 +7829,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     findSkipped = r;                 // 6.25 (review B3): said on its row and under the head, not only in the bar
                     findSkippedWhy = why;
                     Spots.Run o = findRuns.get(other);
-                    say("The soonest spot is " + why + ". The soonest you can stand at: "
-                            + Fmt.dayShort(this, nextDay(o).timeMs, tz) + ".");
+                    say(withFindSaid("The soonest spot is " + why + ". The soonest you can stand at: "
+                            + Fmt.dayShort(this, nextDay(o).timeMs, tz) + "."));
                     checkFindGround();
                     if (flow.current() == Flow.SPOTS) {
                         buildSheet();
@@ -7808,8 +7843,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     int at = r.days.indexOf(shown);
                     if (at >= 0) r.days.set(at, moved);
                     double step = Astro.distance(shown.lat, shown.lon, moved.lat, moved.lon);
-                    say("Moved " + Fmt.distance(step) + " along the line to a clear spot"
-                            + (moved.timeMs != shown.timeMs ? ", at " + Fmt.time(this, moved.timeMs, tz) : "") + ".");
+                    say(withFindSaid("Moved " + Fmt.distance(step) + " along the line to a clear spot"
+                            + (moved.timeMs != shown.timeMs ? ", at " + Fmt.time(this, moved.timeMs, tz) : "") + "."));
                 }
                 findGround = k;
                 findCover = cover;

@@ -11,6 +11,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **One rule for which day a moment falls on, used by every count and every list.** A trip's book headed its days by the
+  place's calendar but counted its shots by the phone's: a 12:28 AM moon over Paris was Dec 28 in Paris and Dec 27 on a London
+  phone, so "Save the trip · 11 shots" gave a book and a cover of 10 while Saved's Shots said 11. (2026-12-21) → DevStore
+- **A word the user said is a condition, not a preference the app may trade away.** Describe it read "sunset … sun on top of
+  Big Ben", then lifted the heights to where the lens framed the tower a third of the picture, and answered 12:56 PM at 14°.
+  Keep what was said (the low sun) and give way on what was not (the subject's size), and say what was given up. (2026-12-21)
+  → DevStore
 - **A view asks for the height it draws.** The day chart measured 132 dp and drew about 184 (the plot, the light strip, the
   hours under it): on every screen its foot was cut, which the owner read as "the graph is squeezed", and three releases
   moved the sheet round it instead of looking at the view's own `onMeasure`. When a drawing looks cut, compare what

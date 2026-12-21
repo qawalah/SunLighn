@@ -748,6 +748,43 @@ public class ToolsTest {
         }
     }
 
+    /** 6.36.1 (Ali on 6.36.0): "sunset behind Big Ben, the sun on top" stays a sunset: you stand farther, not at noon. */
+    @Test public void describeItKeepsASunset() throws Exception {
+        OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"subject\","
+                + "\"said\":\"The sun setting on top of Big Ben.\",\"subjects\":["
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,\"height_sure\":true,\"wiki\":\"\"}],"
+                + "\"body\":\"sun\",\"sits\":\"on_top\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"moon_full\":\"any\","
+                + "\"sky\":\"any\",\"beside\":false,\"height_low\":0,\"height_high\":6,\"lens_low_mm\":14,\"lens_high_mm\":72,\"from\":\"\","
+                + "\"days\":365,\"drone\":false}";
+        try {
+            open(prefs());
+            click(byDescription("Shot planner"));
+            click(byDescription("Describe it"));
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("Sunset behind Big Ben, sun on top");
+            click(find("Find it"));
+            for (int i = 0; i < 600 && !"Step 3 of 4 · Where to stand".equals(String.valueOf(
+                    describedFrom("Step ") == null ? "" : describedFrom("Step ").getContentDescription())); i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            assertTrue("the heights stay low", read().getFloat("find_hi", 99) <= 6.5f);
+            assertTrue("the distance is set farther instead", read().getBoolean("find_fixed", false));
+            java.lang.reflect.Field f = MainActivity.class.getDeclaredField("findRuns");
+            f.setAccessible(true);
+            for (int i = 0; i < 600 && f.get(act) == null; i++) {
+                Thread.sleep(50);
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+            }
+            @SuppressWarnings("unchecked") java.util.List<Spots.Run> runs = (java.util.List<Spots.Run>) f.get(act);
+            assertNotNull(runs);
+            assertTrue("a sunset on top of Big Ben comes this year", !runs.isEmpty());
+            for (Spots.Run r : runs) for (Spots.Spot sp : r.days) assertTrue("low: " + sp.alt, sp.alt <= 6.6);
+            shot("45c-describe-sunset");
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
     // ---- helpers ----
 
     private void back() {

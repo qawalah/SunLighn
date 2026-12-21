@@ -46,3 +46,35 @@ dates, the viewfinder in two commands. Worse: T8, mostly the driver (below). Sti
 ## Done in 6.36.0
 Items 1 and 2 above, and reminders now name their subject ("Sun behind Eiffel Tower"). After the Paris trip every shot's
 reminder was set: the driver's list was read in full. Item 3 waits for the phone.
+
+# Again on 6.36.0 (2026-12-21)
+Ali ran the same 8 tasks blind on 6.36.0 (`AliDriver`, London, a fresh install, every guide seen): 86 commands, no crash.
+This time Ali took T1 through Describe it, not A subject.
+
+| Task | 6.15 | 6.17.0 | 6.17.1 | 6.35.0 | **6.36.0** | 6.36.0 commands | Done |
+|---|---|---|---|---|---|---|---|
+| T1 Sunset behind Big Ben | 6 | 6 | 5 | 6 | **12** | 14 | partly: came back at 3:11 PM, 10° up |
+| T2 Sun down Oxford Street | 12 | 10 | 12 | 12 | **10** | 18 | yes |
+| T3 "Full moon over Tower Bridge" | 13 | 12 | 8 | 7 | **6** | 8 | yes |
+| T4 3 days in Paris from next week | 12 | 11 | 8 | 9 | **10** | 19 | yes |
+| T5 Viewfinder at the moment | 6 | 6 | 4 | 5 | **5** | 3 | yes |
+| T6 Save, reminder, find in Saved | 4 | 8 | 12 | 10 | **8** | 10 | partly: the trip had set it |
+| T7 Sun and moon now | 4 | 10 | 4 | 4 | **4** | 2 | yes |
+| T8 Share | 3 | 7 | 6 | 9 | **6** | 8 | yes, as a link |
+| **All** | 60 | 70 | 59 | 62 | **61** | 82 | 6 of 8 whole |
+
+Better: the street (done, 12 to 10: the other way said first), saving and finding (Saved's one heading a city), sharing
+(Share's list read this time). Worse: T1, from one bug below.
+
+## Difficulties, checked
+| # | What Ali met | Verdict | Done |
+|---|---|---|---|
+| 1 | **"sunset behind Big Ben, sun on top of the tower" gave 12:56 PM, 14° up** (steps 8 to 10), then 3:11 PM at 10° after rewording (15 to 16). | **App bug.** 6.16's fit lifted the heights to where the phone's 72 mm frames Big Ben a third of the picture (4° to 20°), so "sunset" was lost; the bar that said why was replaced a moment later by "Moved 97 m along the line". | 6.36.1: a low sun asked is kept, you stand farther (940 m to 1.5 km), the bar says the tower is smaller; the words are said again with the next bar. `ToolsTest.describeItKeepsASunset`. |
+| 2 | **"Save the trip · 11 shots", the book and its cover 10, Shots 11** (61, 72, 74). | **App bug.** The book headed its days by Paris's calendar but kept and counted shots by the phone's: the 12:28 AM moon of Dec 28 in Paris is Dec 27 in London. | 6.36.1: a trip's own shot is on its days by its place's calendar, in the count, the cover and the book. |
+| 3 | Describe it's hint named Kingdom Centre and Al Faisaliah to someone in London. | **App words.** | 6.36.1: "Sunset behind Big Ben, any day this year" (6.13's one example). |
+| 4 | Retyped words were added to the old ones (13, 14). | Android's field puts the cursor at the end; there is no clear key. | Open (a ✕ in the field). |
+| 5 | Change on Where to stand went back to Describe it (12). | **As designed** (Back table, 6.3), but Ali wanted How you want it. | Open. |
+| 6 | "Oxford Street" five times in the search, 1.7 to 2.7 km (24). | The map's segments of one street; the rows say only district and distance. | Open. |
+| 7 | Your location put You 2.1 km NW of the far end, not on the street; "It lines up the other way" (29 to 34). | The answer is right; nothing says You is off the street. | Open (as 6.35's item 1). |
+| 8 | Two moon shots at 12:28 and 12:50 AM in the Paris plan. | The planner's choice; the moon at night is a fair shot. | For the owner. |
+| 9 | A moon band said "16° up · W · distance 169 m E" (65). | The moon is W; you stand 169 m E of the subject. Reads as a contradiction. | Open (words). |
