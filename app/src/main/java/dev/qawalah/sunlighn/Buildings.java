@@ -61,14 +61,21 @@ final class Buildings {
         final double height;
         final boolean guessed;
         final long id;           // 6.23: the tile's id (0: none, or one of your own)
+        // 6.38 (Ali: the London Eye, 60 floating capsules and rim pieces, hid Big Ben as a 136 m wall): where the part
+        // starts above the ground; 0 for a building that stands on it. A floating part hides only what lies between.
+        final double base;
         B(double[] e, double[] n, double height, boolean guessed) { this(e, n, height, guessed, 0); }
-        B(double[] e, double[] n, double height, boolean guessed, long id) {
+        B(double[] e, double[] n, double height, boolean guessed, long id) { this(e, n, height, guessed, id, 0); }
+        B(double[] e, double[] n, double height, boolean guessed, long id, double base) {
             this.e = e;
             this.n = n;
             this.height = height;
             this.guessed = guessed;
             this.id = id;
+            this.base = base;
         }
+        /** Floats: starts above your eye (a bridge's deck, a wheel's capsule, a tower's upper part). */
+        boolean floats() { return base > FrameMath.EYE; }
     }
 
     /** The buildings round one spot (the origin), and along one direction. */
@@ -128,6 +135,7 @@ final class Buildings {
         Hit best = null;
         for (B b : a.list) {
             if (inside(b, pe, pn)) continue;                                  // you stand in it
+            if (b.floats()) continue;                                         // 6.38: the low sun passes beneath it
             if (skip && (inside(b, se, sn) || distanceTo(b, se, sn) < SUBJECT_WITHIN)) continue;   // the subject
             double d = rayHit(b, pe, pn, de, dn);
             if (Double.isNaN(d)) continue;
@@ -171,6 +179,13 @@ final class Buildings {
             if (Double.isNaN(d) || d >= dist - SUBJECT_WITHIN) continue;
             // the line from your eye over the building's top, at the subject: what lies under it is hidden
             double hides = FrameMath.EYE + (b.height - FrameMath.EYE) * dist / d;
+            if (b.floats()) {
+                // 6.38: a floating part hides only the band between the lines over its foot and its top: none of the
+                // subject when that band passes over it (the London Eye's capsules over Big Ben), or when its height is
+                // not known
+                double low = FrameMath.EYE + (b.base - FrameMath.EYE) * dist / d;
+                if (subjectHeight <= 0 || low >= subjectHeight) continue;
+            }
             if (best == null || hides > best.hides) {
                 best = new Cover(d, b.height, hides, b.guessed, subjectHeight > 0 && hides >= subjectHeight);
                 if (subjectHeight > 0) best.share = Math.min(1, hides / subjectHeight);
@@ -405,7 +420,7 @@ final class Buildings {
                 e[i] = (r.lon[i] - lon) * mLon;
                 n[i] = (r.lat[i] - lat) * mLat;
             }
-            B b = new B(e, n, r.height, r.guessed, r.id);
+            B b = new B(e, n, r.height, r.guessed, r.id, r.base);
             double d = inside(b, 0, 0) ? 0 : distanceTo(b, 0, 0);
             if (d < bestD || (d == 0 && best != null && bestD == 0 && r.height > best.height)) {
                 best = r;
@@ -448,13 +463,16 @@ final class Buildings {
         final double height;
         final boolean guessed;
         final long id;           // 6.23: the feature's id in the tile (0 when it has none)
+        final double base;       // 6.38: where it starts above the ground (render_min_height), 0 on the ground
         Raw(double[] lat, double[] lon, double height, boolean guessed) { this(lat, lon, height, guessed, 0); }
-        Raw(double[] lat, double[] lon, double height, boolean guessed, long id) {
+        Raw(double[] lat, double[] lon, double height, boolean guessed, long id) { this(lat, lon, height, guessed, id, 0); }
+        Raw(double[] lat, double[] lon, double height, boolean guessed, long id, double base) {
             this.lat = lat;
             this.lon = lon;
             this.height = height;
             this.guessed = guessed;
             this.id = id;
+            this.base = base;
         }
     }
 
@@ -529,6 +547,7 @@ final class Buildings {
             }
             if (type != 3 || rings == null) continue;               // polygons only
             double[] h = height(rh, rm);
+            double base = h[1] == 0 && !Double.isNaN(rm) && rm > 0 && rm < h[0] ? rm : 0;
             for (int[] ring : rings) {
                 int k = ring.length / 2;
                 if (k < 3 || area(ring) <= 0) continue;              // holes (inner rings) wind the other way
@@ -538,7 +557,7 @@ final class Buildings {
                     lo[i] = px * 360 - 180;
                     la[i] = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * py))));
                 }
-                out.add(new Raw(la, lo, h[0], h[1] != 0, id));
+                out.add(new Raw(la, lo, h[0], h[1] != 0, id, base));
             }
         }
     }
@@ -695,7 +714,7 @@ final class Buildings {
             double along = ce * de + cn * dn, side = Math.abs(ce * dn - cn * de);
             boolean round = least <= AROUND + 100;
             boolean corridor = along > 0 && side <= WIDTH * 1.5 && (along <= NEAR || (along <= FAR && r.height >= 40));
-            if (round || corridor) list.add(new B(e, n, r.height, r.guessed, r.id));
+            if (round || corridor) list.add(new B(e, n, r.height, r.guessed, r.id, r.base));
         }
         return a;
     }

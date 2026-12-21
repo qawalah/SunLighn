@@ -67,7 +67,8 @@ final class Cameras {
          * "57 mm on A7C".
          */
         String say(double mm) {
-            if (phone) return Spots.phoneZoom(mm) + " on " + name;
+            // 6.38 (Ali: "0.6x on My phone" read as jargon): the phone guessed for you is said as its zoom alone
+            if (phone) return Spots.phoneZoom(mm) + ("My phone".equals(name) ? " zoom" : " on " + name);
             double crop = CROPS[Math.max(0, Math.min(CROPS.length - 1, sensor))];
             long own = Math.round(mm / crop);
             return own + " mm on " + name + (crop == 1 ? "" : " (" + Math.round(mm) + " mm full frame)");

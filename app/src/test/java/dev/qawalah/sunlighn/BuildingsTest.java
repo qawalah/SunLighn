@@ -127,6 +127,32 @@ public class BuildingsTest {
         assertNull(Buildings.cover(null, LAT, LON, sLat, LON, 30));
     }
 
+    @Test public void aFloatingPartHidesOnlyWhatItsBandCovers() {
+        // 6.38 (Ali, the London Eye in front of Big Ben): a capsule 131 m to 136 m up, 340 m along a 790 m line, hides a band
+        // about 303 m to 315 m up at a 96 m subject: nothing of it
+        double sLat = LAT + 790 / mLat();
+        Buildings.B capsule = new Buildings.B(new double[]{-6, 6, 6, -6}, new double[]{340, 340, 346, 346}, 136, false, 0, 131);
+        assertTrue(capsule.floats());
+        assertNull(Buildings.cover(area(capsule), LAT, LON, sLat, LON, 96));
+        assertNull(Buildings.cover(area(capsule), LAT, LON, sLat, LON, 0));             // a subject of no known height
+        // the same part standing on the ground would hide it all
+        assertTrue(Buildings.cover(area(square(340, 12, 136)), LAT, LON, sLat, LON, 96).whole);
+        // a low deck 10 m to 20 m up, 40 m away, hides a band from 22.6 m at a 100 m subject: it counts
+        Buildings.B deck = new Buildings.B(new double[]{-30, 30, 30, -30}, new double[]{40, 40, 50, 50}, 20, false, 0, 10);
+        assertNotNull(Buildings.cover(area(deck), LAT, LON, LAT + 100 / mLat(), LON, 40));
+        // the low sun passes beneath a floating part
+        assertNull(Buildings.horizon(area(capsule), LAT, LON, 0, Double.NaN, Double.NaN));
+    }
+
+    @Test public void aFloatingPartsShadowStartsWhereItsFootsFalls() {
+        double[][] h = Shadows.part(new double[]{0, 10, 10, 0}, new double[]{0, 0, 10, 10}, 10, 20, 180, 45);
+        // the sun in the south at 45°: the foot's shadow 10 m north, the top's 20 m north
+        double least = Double.MAX_VALUE, most = -Double.MAX_VALUE;
+        for (double n : h[1]) { least = Math.min(least, n); most = Math.max(most, n); }
+        assertEquals(10, least, 0.01);
+        assertEquals(30, most, 0.01);
+    }
+
     @Test public void aTallTowerByThePinIsTheSubjectItself() {
         // 5.13 (owner, Kingdom Centre "hidden" by a 302 m building: itself): the pin on the plaza, the tower 80 m in front
         double sLat = LAT + 2200 / mLat();

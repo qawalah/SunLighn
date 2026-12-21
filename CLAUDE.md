@@ -419,6 +419,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.38.0: **One day only** = a run of one day on Where to stand (was "Only"); **Sooner times are hidden** = a street's
+head when its soonest is weeks away behind a building.
 Added in 6.37.0: **Clear the words** = Describe it's ✕; **Street** = a search row that is a street (its stretches as one).
 Added in 6.36.0: **Not in a trip** = a city's shots in Saved that belong to no trip, under that city's trips ("In your trips" and
 "Shots by themselves" went).
@@ -893,6 +895,37 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.38.0 (2026-12-21)
+Owner: "Do the open ones and reduce confusion. Do 3 rounds, then release" (the open items of Ali's 6.37.0 run,
+`docs/first-use-review-2026-12-20.md`). Three rounds of fixes, each followed by a blind run of Ali. Claude's calls (not yet
+confirmed):
+- **A building part that floats hides only what it covers** (`Buildings.B.base`, `floats`, read from the tile's
+  `render_min_height`): the London Eye is mapped as about 60 parts (its rim and capsules, 131 m to 136 m up), each read as a
+  wall from the ground, so it "hid" Big Ben's sunset. A floating part is left out of the land's horizon; it hides the subject
+  only where its band covers it; the viewfinder draws it from its base; its shadow starts where its foot's would fall
+  (`Shadows.part`).
+- **A building in the way says what to do**: "Stand nearer than 240 m, in front of it (Distance in More choices), or pick
+  other days." when there is room in front of it, else "Pick other days or stand farther away." (`coverAdvice`).
+- **Where to stand's messages wait for it** (`sayOnSpots`): "Moved 90 m along the line to a clear spot" was said while the
+  step before showed and then lost; it is kept and said when Where to stand shows. Its head no longer says the water twice.
+  "Only Dec 23" reads "One day only: Dec 23".
+- **Describe it says when it changed the body**: "A moon shot, from your words." (or sun) with what else it moved, said on
+  Where to stand.
+- **Search knows the phone's country** (`Places.home`, from the network, the SIM or the phone's region): with nothing near the
+  map, a place in that country comes first ("Big Ben" gave Big Ben, Ohio first on a fresh install).
+- **A street's later answer says why**: when the soonest is more than two weeks away because sooner times are hidden, the
+  head says "Sooner times are hidden: a building 680 m this way…".
+- **The Saved tab, pressed while a trip's book is open, closes the book** onto the shelf (Ali pressed it to go back).
+- **Words**: the viewfinder's band says "Distance 1.0 km" alone (the way you stand from the subject went: it was cut); its day
+  row says "Mon, Dec 22"; Now says "Sun down · rises tomorrow at 8:09 AM"; Share's Publish online reads "you choose who sees
+  it"; a plan card says where the body sits in a sentence ("The sun just above its top · 1x zoom"); the phone's own camera says
+  "2.4x zoom" (was "2.4x on My phone").
+- **The day chart names its light** on its strip (Night, Twilight, Golden, Day, where each fits).
+- **The map's labels never cover each other**: a label that would lie over one already drawn steps under it, else over it
+  ("Sun 6:45 AM" lay over the far end's name).
+- **Going Home**: the third Back in a row within four seconds inside a path says, once, "Going Home? It is also under ⋯ on
+  every step." with Home.
 
 ## Decisions for 6.37.0 (2026-12-21)
 Owner: "Do the open ones and reduce confusion" (the open items of Ali's 6.36.0 run, `docs/first-use-review-2026-12-20.md`).

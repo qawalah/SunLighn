@@ -814,14 +814,15 @@ final class PlannerScreen extends FrameLayout {
         if (!i.street) top.addView(edit);           // 5.8: a street has no heights or distance to edit: its line is the shot
         top.addView(remove);
         card.addView(top);
-        String sits = i.street ? "straight down the street" : i.behindYou ? "lighting it" : i.sits == Spots.HORIZON ? "on the horizon" : i.sits == Spots.MIDDLE
-                ? "behind its middle" : i.sits == Spots.HEIGHT ? "behind it" : "just on top";
+        // 6.38 (Ali: "Just on top · 0.6x on My phone" read as jargon): a sentence about the body, then the lens
+        String sits = (i.moon ? "The moon " : "The sun ") + (i.street ? "straight down the street" : i.behindYou ? "behind you, lighting it"
+                : i.sits == Spots.HORIZON ? "on the horizon behind it" : i.sits == Spots.MIDDLE ? "behind its middle"
+                : i.sits == Spots.HEIGHT ? "behind it" : "just above its top");
         // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
         Cameras.Camera which = Cameras.forLens(request.cameras, shot.lens);
         String lens = which == null ? Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")" : which.say(shot.lens);
         // 4.30: the same words as Your shot and a trip's card (Fmt.shotLine), then how it is framed
-        String detail = Fmt.shotLine(i.moon, sp.rises, sp.alt, sp.lit, sp.dist, "") + "\n" + sits.substring(0, 1).toUpperCase(Locale.ROOT)
-                + sits.substring(1) + " · " + lens;
+        String detail = Fmt.shotLine(i.moon, sp.rises, sp.alt, sp.lit, sp.dist, "") + "\n" + sits + " · " + lens;
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
         // 4.7 (owner: "the tower is much shorter than what the AI assumed"): the height, where it came from, and a key
         LinearLayout hr = new LinearLayout(c);

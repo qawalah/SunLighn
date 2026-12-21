@@ -55,6 +55,30 @@ public class SearchGroupsTest {
     }
 
     /** 6.37 (Ali, 6.36.0: "Oxford Street" five times, 1.7 to 2.7 km): the map's stretches of one street are one row. */
+    /** 6.38 (Ali in London, the map zoomed out: "Big Ben" listed Australian peaks first): the phone's country leads. */
+    @Test public void thePhonesCountryLeadsWithNothingNear() {
+        Places.Place peak = new Places.Place("Big Ben", "Peak", -29.6, 151.6);
+        peak.city = "Emmaville";
+        peak.country = "Australia";
+        peak.order = 0;
+        Places.Place tower = new Places.Place("Big Ben", "Clock tower", 51.5007, -0.1246);
+        tower.city = "London";
+        tower.country = "United Kingdom";
+        tower.order = 5;
+        List<Places.Place> l = new ArrayList<>(java.util.Arrays.asList(peak, tower));
+        assertEquals("United Kingdom", Places.countryName("gb"));
+        String was = Places.home;
+        try {
+            Places.home = null;
+            assertEquals("Emmaville, Australia", Places.grouped(l, "Big Ben").keySet().iterator().next());
+            Places.home = "United Kingdom";
+            assertEquals("London, United Kingdom", Places.grouped(l, "Big Ben").keySet().iterator().next());
+            assertEquals("a country named still wins", "Emmaville, Australia", Places.grouped(l, "Big Ben, Australia").keySet().iterator().next());
+        } finally {
+            Places.home = was;
+        }
+    }
+
     @Test public void aStreetsStretchesAreOneRow() {
         List<Places.Place> nom = new ArrayList<>(), photon = new ArrayList<>();
         double[][] at = {{51.5152, -0.1418}, {51.5149, -0.1470}, {51.5135, -0.1560}, {51.5160, -0.1330}};

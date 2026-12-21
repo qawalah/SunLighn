@@ -229,7 +229,7 @@ public class PlannerTest {
         assertSame(a7c, Cameras.forLens(both, 200));
         assertEquals("200 mm on A7C", a7c.say(200));
         assertSame("the gap: the nearest", a7c, Cameras.forLens(both, 90));
-        assertEquals("2.4x on My phone", Cameras.usualPhone().say(57.6));
+        assertEquals("2.4x zoom", Cameras.usualPhone().say(57.6));
         Planner.Request r = new Planner.Request();
         r.cameras = both;
         r.camera = gh4;

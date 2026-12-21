@@ -150,6 +150,7 @@ final class FrameView extends View {
     private double[][] hE, hN;                // per building, per corner: metres east and north of you (shadows, 3.17)
     private int[] hOwn;                       // 6.23.3: per building, its place among the subject's own (-1: none)
     private double[] hH;                      // per building: its height, metres
+    private double[] hB;                      // 6.38: per building: where it starts above the ground (a floating part)
     private double[][] ownE, ownN;            // the subject's own building(s): corners, metres east and north of you
     private double[] ownH;                    // their mapped heights, metres
     private boolean[] ownGuess;               // and whether each height is a guess
@@ -179,6 +180,7 @@ final class FrameView extends View {
             java.util.List<Double> near = new java.util.ArrayList<>();
             java.util.List<double[]> ee = new java.util.ArrayList<>(), nn = new java.util.ArrayList<>();
             java.util.List<Double> hh = new java.util.ArrayList<>();
+            java.util.List<Double> hb = new java.util.ArrayList<>();
             java.util.List<Integer> ho = new java.util.ArrayList<>();
             java.util.List<double[]> oe = new java.util.ArrayList<>(), on = new java.util.ArrayList<>();
             java.util.List<Double> oh = new java.util.ArrayList<>();
@@ -212,7 +214,7 @@ final class FrameView extends View {
                     cn[i] = dn;
                     z[i] = Astro.norm360(Math.toDegrees(Math.atan2(de, dn)));
                     t[i] = Buildings.topAlt(b.height, d);
-                    f[i] = Buildings.footAlt(d);
+                    f[i] = b.floats() ? Buildings.topAlt(b.base, d) : Buildings.footAlt(d);   // 6.38: a floating part
                     least = Math.min(least, d);
                 }
                 if (least > Buildings.NEAR && b.height < 40) continue;
@@ -223,6 +225,7 @@ final class FrameView extends View {
                 ee.add(ce);
                 nn.add(cn);
                 hh.add(b.height);
+                hb.add(b.base);
                 ho.add(ownAt);
                 keep.add(keep.size());
             }
@@ -243,12 +246,14 @@ final class FrameView extends View {
             hE = new double[n][];
             hN = new double[n][];
             hH = new double[n];
+            hB = new double[n];
             hOwn = new int[n];
             for (int i = 0; i < n; i++) {
                 hOwn[i] = ho.get(order[i]);
                 hE[i] = ee.get(order[i]);
                 hN[i] = nn.get(order[i]);
                 hH[i] = hh.get(order[i]);
+                hB[i] = hb.get(order[i]);
                 hAz[i] = az.get(order[i]);
                 hTop[i] = top.get(order[i]);
                 hFoot[i] = foot.get(order[i]);
@@ -352,9 +357,8 @@ final class FrameView extends View {
             boolean[] shown = ownShown();
             for (int b = 0; b < hE.length; b++) {
                 if (drawnAsSubject(shown, b)) continue;
-                double[] v = Shadows.vector(az, alt, hH[b]);
-                if (v == null) continue;
-                double[][] hull = Shadows.hull(hE[b], hN[b], v[0], v[1]);
+                double[][] hull = Shadows.part(hE[b], hN[b], hB[b], hH[b], az, alt);
+                if (hull == null) continue;
                 addGround(hull[0], hull[1], Double.NaN);
             }
         }

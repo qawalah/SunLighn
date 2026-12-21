@@ -127,7 +127,7 @@ final class DayChart extends View {
         // 6.34 (tablet audit: the chart stopped at the horizon): it draws the plot (34 + 112), the light strip (6 + 10) and
         // the hours under it (16 and their text's foot), so it asks for all of that; it asked for 132 dp and the strip and
         // the hours were cut off on every screen (the owner's "the graph is squeezed")
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(178 * k + sp(11f) * 0.3f + 4 * k));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(183 * k + sp(11f) * 0.3f + 4 * k));
     }
 
     private float x(long t) { return left + (right - left) * (t - start) / (float) (end - start); }
@@ -151,7 +151,7 @@ final class DayChart extends View {
         plotTop = 34 * k;
         plotBottom = plotTop + 112 * k;
         bandTop = plotBottom + 6 * k;
-        bandBottom = bandTop + 10 * k;
+        bandBottom = bandTop + 15 * k;        // 6.38: room for the light's names in it
 
         double top = 40;
         for (double a : moon ? moonAlt : sunAlt) top = Math.max(top, a + 8);
@@ -217,6 +217,20 @@ final class DayChart extends View {
             paint.setColor(bandColor(sunAlt[i]));
             c.drawRect(left + (right - left) * i / (n - 1), bandTop, left + (right - left) * (i + 1) / (n - 1) + 1, bandBottom, paint);
         }
+        // 6.38 (Ali: "the day chart's coloured bands are not labelled"): each stretch named in it where the name fits
+        paint.setTextSize(sp(9.5f));
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+        for (int i = 0, j; i < n - 1; i = j) {
+            int kind = bandKind(sunAlt[i]);
+            for (j = i + 1; j < n - 1 && bandKind(sunAlt[j]) == kind; j++) { }
+            float x0 = left + (right - left) * i / (n - 1), x1 = left + (right - left) * j / (n - 1);
+            String name = BAND_NAMES[kind];
+            if (x1 - x0 < paint.measureText(name) + 8 * k) continue;
+            paint.setColor(kind <= 1 ? 0xFFFFFFFF : 0xFF1F2937);
+            c.drawText(name, (x0 + x1) / 2, (bandTop + bandBottom) / 2 + sp(9.5f) * 0.35f, paint);
+        }
+        paint.setTypeface(null);
         c.restore();
 
         // Hours.
@@ -275,6 +289,10 @@ final class DayChart extends View {
             c.drawCircle(hx, hy, 5 * k, paint);
         }
     }
+
+    private static final String[] BAND_NAMES = {"Night", "Twilight", "Golden", "Day"};
+
+    private static int bandKind(double alt) { return alt < -6 ? 0 : alt < 0 ? 1 : alt < 6 ? 2 : 3; }
 
     private int bandColor(double alt) {
         if (alt < -6) return p.night ? 0xFF1E293B : 0xFF475569;

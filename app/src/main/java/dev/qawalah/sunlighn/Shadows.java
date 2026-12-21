@@ -48,6 +48,21 @@ final class Shadows {
     }
 
     /**
+     * 6.38: the shadow of a part from {@code base} to {@code height} above the ground (0: standing on it), or null: a
+     * floating part's shadow starts where its foot's shadow falls.
+     */
+    static double[][] part(double[] e, double[] n, double base, double height, double bodyAz, double bodyAlt) {
+        double[] v = vector(bodyAz, bodyAlt, height);
+        if (v == null) return null;
+        if (base <= 0) return hull(e, n, v[0], v[1]);
+        double[] f = vector(bodyAz, bodyAlt, base);
+        if (f == null) return null;
+        double[] fe = new double[e.length], fn = new double[n.length];
+        for (int i = 0; i < e.length; i++) { fe[i] = e[i] + f[0]; fn[i] = n[i] + f[1]; }
+        return hull(fe, fn, v[0] - f[0], v[1] - f[1]);
+    }
+
+    /**
      * The shadow of a prism: the convex hull of its footprint and the footprint moved by (dE, dN). Exact for a convex
      * footprint, a little generous for others. Returns {east[], north[]} counter-clockwise.
      */

@@ -186,7 +186,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ruler.setListener(ms -> {
             if (!ticking && playing != 0) play(0);   // 6.2: a hand on the scale stops the play
             cursorMs = ms;
-            if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
+            if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
             update();
             host.frameTime(ms);
         });
@@ -922,7 +922,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void jump(long ms) {
         cursorMs = ms;
-        if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
+        if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
         update();
         host.frameTime(ms);
     }
@@ -1090,7 +1090,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         double back = Astro.bearing(line.subLat, line.subLon, line.youLat, line.youLon);
         // 3.19.7: "stand 99 m back" was not clear; 6.37 (Ali: "16° up · W · distance 169 m E" read as a contradiction):
         // the body's way is said "in the W", where you stand "you stand E of it"
-        String stand = "Distance " + Fmt.distance(distance()) + " · you stand " + Astro.compass(back) + " of it";
+        // 6.38 (Ali, 6.37: "25° up in the ESE · … you stand WNW of it", hard to picture): with the body beyond the subject you
+        // stand the other way from it, which says nothing new; said only when the body is not the way you look
+        // round 1 (Ali: the band's line cut at "Distance 1.0 k…"): behind you, the picture's chip says "Sun behind you"
+        String stand = "Distance " + Fmt.distance(distance());
         if (line.free) {
             // Now (3.24): no line, so no moment to name; the band says the time on screen and the body then
             String litWords = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
@@ -1936,7 +1939,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         back.setContentDescription("The day before");
         back.setOnClickListener(v -> { play(0); shiftDays(-1); });
         row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
-        dayText = Ui.text(c, Fmt.day(c, cursorMs, line.tz), 15, 600, TEXT);
+        // 6.38 (Ali: "Monday, De…" cut between the play keys): the short day, "Dec 28", "Today"; the weekday is read out
+        dayText = Ui.text(c, Fmt.dayShort(c, cursorMs, line.tz), 15, 600, TEXT);
         dayText.setGravity(Gravity.CENTER);
         steady(dayText);
         if (android.os.Build.VERSION.SDK_INT >= 26)
@@ -2033,7 +2037,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void setDay(long ms) {
         pathCenter = marksCenter = Long.MIN_VALUE;   // the day's path and marks are drawn again
         jump(ms);
-        if (dayText != null) dayText.setText(Fmt.day(getContext(), ms, line.tz));
+        if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
     }
 
     /**

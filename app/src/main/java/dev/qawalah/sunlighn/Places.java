@@ -499,6 +499,16 @@ final class Places {
      * 5.11: the places under "City, Country" headings. A city named in the words comes first, then a country named,
      * then each group by its best place's order. Within a group, the answers' order.
      */
+    /** 6.38: the phone's own country, in English ("United Kingdom"), leaned to when nothing nearer is known; null: none. */
+    static volatile String home;
+
+    /** The country's English name from an ISO code ("gb" → "United Kingdom"); null when unknown. */
+    static String countryName(String iso) {
+        if (iso == null || iso.length() != 2) return null;
+        String n = new java.util.Locale("", iso.toUpperCase(java.util.Locale.ROOT)).getDisplayCountry(java.util.Locale.ENGLISH);
+        return n == null || n.isEmpty() || n.equalsIgnoreCase(iso) ? null : n;
+    }
+
     static java.util.LinkedHashMap<String, List<Place>> grouped(List<Place> places, String query) {
         return grouped(places, query, null);
     }
@@ -552,6 +562,8 @@ final class Places {
             if (city) s -= 2000;
             else if (named(q, pl.country, pl.name)) s -= 1000;
             else if (near != null && Astro.distance(near[0], near[1], pl.lat, pl.lon) < 300_000) s -= 1500;
+            // 6.38 (Ali in London: "Big Ben" listed peaks in Australia, the map zoomed out): the phone's own country next
+            else if (home != null && !home.isEmpty() && home.equalsIgnoreCase(pl.country)) s -= 800;
             score.merge(key, s, Math::min);
         }
         List<String> keys = new ArrayList<>(by.keySet());

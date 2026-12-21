@@ -11,6 +11,13 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Read a map building's base as well as its top.** OpenFreeMap tiles give `render_min_height` for a part that starts
+  above the ground (a bridge deck, a big wheel's capsules, an overhang). The app read only the top, so the London Eye's
+  capsules, 131 to 136 m up, were walls from the ground to 136 m. It told Ali that the Eye hid Big Ben's sunset from where
+  he stood. A floating part hides only the band it covers. (2026-12-21) → DevStore
+- **A message for one step waits for that step.** Describe it worked out where to stand in the background. Its "Moved 90 m
+  along the line" bar, and its "a moon shot, from your words" note, were said while another step showed, then replaced
+  before the step they were about came up. Keep such a message and say it when its step shows. (2026-12-21) → DevStore
 - **A key named Change goes to where the thing is changed, whichever way the step was reached.** Where to stand's Change
   stepped back, which from Describe it meant the words, not the choices the user wanted to change; Ali (6.36.0) expected
   How you want it. (2026-12-21) → DevStore
