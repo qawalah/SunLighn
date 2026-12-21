@@ -270,13 +270,22 @@ public class AliDriver {
 
     private static float f(String s) { return Float.parseFloat(s); }
 
-    private void back() {
+    private void back() throws InterruptedException {
         if (openPerm != null) { answerPermission(false); return; }
         if (menu != null) { menu.dismiss(); menu = null; return; }
         Dialog dl = dialog();
         if (dl != null) { dl.onBackPressed(); return; }
         act.onBackPressed();
-        if (act.isFinishing()) notes.add("The app closed: you are back on the phone's home screen. Use reopen to open it again.");
+        // 6.38: the app left on Home; a person opens it again from its icon. Robolectric keeps the finishing activity
+        // on screen, so every later Back read "the app closed" (Ali, 6.37 round 2: three false closes)
+        if (act.isFinishing()) {
+            ctl.pause().stop().destroy();
+            ctl = Robolectric.buildActivity(MainActivity.class).setup();
+            act = ctl.get();
+            menu = null;
+            settle(600);
+            notes.add("The app closed: Back on its first screen leaves it. You opened it again from its icon.");
+        }
     }
 
     private void answerPermission(boolean yes) {

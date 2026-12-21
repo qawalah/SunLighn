@@ -350,7 +350,7 @@ final class PlannerScreen extends FrameLayout {
         when.setGravity(Gravity.CENTER_VERTICAL);
         TextView date = Ui.button(c, p, Fmt.day(c, firstDay, TimeZone.getDefault()), false);
         date.setContentDescription("First day");
-        date.setOnClickListener(v -> pickDate());
+        date.setOnClickListener(v -> quickDate());
         when.addView(date, new LinearLayout.LayoutParams(0, -2, 1.3f));
         String[] counts = new String[14];
         for (int i = 0; i < 14; i++) counts[i] = (i + 1) + (i == 0 ? " day" : " days");
@@ -1132,6 +1132,43 @@ final class PlannerScreen extends FrameLayout {
     }
 
     // ---- the form's dialogs ----
+
+    /**
+     * 6.38 (Ali, 6.37 round 2: "starting next week" took four tries in a date picker): the usual first days in a list,
+     * then the picker.
+     */
+    private void quickDate() {
+        if (!(getContext() instanceof android.app.Activity)) { pickDate(); return; }
+        TimeZone tz = TimeZone.getDefault();
+        long today = Planner.midnight(System.currentTimeMillis(), tz);
+        Calendar k = Calendar.getInstance(tz);
+        k.setTimeInMillis(today);
+        int dow = k.get(Calendar.DAY_OF_WEEK);
+        int toSat = (Calendar.SATURDAY - dow + 7) % 7;
+        if (toSat == 0) toSat = 7;
+        int toMon = (Calendar.MONDAY - dow + 7) % 7;
+        if (toMon == 0) toMon = 7;
+        long[] days = {plusDays(today, 1, tz), plusDays(today, toSat, tz), plusDays(today, toMon, tz), plusDays(today, toMon + 7, tz)};
+        String[] heads = {"Tomorrow", "This weekend", "Next week", "In two weeks"};
+        String[] names = new String[days.length + 1];
+        for (int i = 0; i < days.length; i++)
+            names[i] = heads[i] + " · " + Fmt.dayShort(getContext(), days[i], tz);
+        names[days.length] = "Pick a date…";
+        PickSheet.open((android.app.Activity) getContext(), p, "First day", names, null, -1, which -> {
+            if (which < 0) return;
+            if (which >= days.length) { pickDate(); return; }
+            firstDay = days[which];
+            saveForm();
+            render();
+        });
+    }
+
+    private static long plusDays(long midnight, int n, TimeZone tz) {
+        Calendar k = Calendar.getInstance(tz);
+        k.setTimeInMillis(midnight);
+        k.add(Calendar.DAY_OF_MONTH, n);
+        return k.getTimeInMillis();
+    }
 
     private void pickDate() {
         Calendar k = Calendar.getInstance();

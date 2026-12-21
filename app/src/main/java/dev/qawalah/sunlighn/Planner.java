@@ -1309,7 +1309,8 @@ final class Planner {
             }
         }
         if (p.widenedOne > 0 && p.note.isEmpty()) p.note = p.widenedOne + (p.widenedOne == 1 ? " idea" : " ideas")
-                + " needed another height or distance than Claude first chose, to work on your days.";
+                + " worked only from another distance, or with the sun or moon at another height, than first asked: "
+                + (p.widenedOne == 1 ? "its card says" : "their cards say") + " where to stand.";
         if (fake == null && !p.shots.isEmpty()) {
             progress.detail("Looking at the forecast for each day");
             String w = preferWeather(p, (s, t) -> {

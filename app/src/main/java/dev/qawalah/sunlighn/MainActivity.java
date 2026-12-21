@@ -3328,10 +3328,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sub = otherSideMs > 0
                     // 6.17.1 (first-use run: "behind you Tomorrow 9:27 AM", then Behind you said Mar 3): the other end
                     // is searched before its hills and buildings are known, so it names no time it cannot keep
-                    ? "Never " + (mode == 0 ? where() : "behind you") + ". Turn round: the " + bodyName + " can be "
-                    + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject")
-                    + ". " + (mode == 0 ? "Show Behind you" : street() ? "Show At the far end" : "Show Behind subject")
-                    + " finds when, with the hills and buildings that way."
+                    // 6.38 (Ali: "Never at Oxford Street" read as never on Oxford Street at all)
+                    ? "From here the " + bodyName + " is never " + (mode == 0 ? (street() ? "at the far end" : "behind the subject")
+                    : "behind you") + ". It can be " + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject")
+                    + ": " + (mode == 0 ? "Show Behind you" : street() ? "Show At the far end" : "Show Behind subject")
+                    + " finds when."
                     : "The " + bodyName + " never crosses this line. The closest it comes is in the list below.";
             badge = badge(firstMoon, false, 1, 0);
         }
@@ -4456,6 +4457,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 heightFrom = place.height > 0 ? H_MAP : H_KIND;
                 if (place.height <= 0) lookUpHeight(g);       // the building there may say more than its kind
             } else if (flow.tool == Flow.LINE && place.height > 0) subjectHeight = place.height;
+            // 6.38 (Ali, 6.37 round 2: "Oxford Street" picked, then "you are on Great Marlborough Street, not Regent
+            // Street"): a street picked from the search is that street, whatever the map names at its point (a junction)
+            if (flow.tool == Flow.LINE && place.road && place.name != null) setRoad(g, place.name);
             else if (flow.tool != Flow.LINE) lookUpHeight(g);
         }
         mapLineId = MAP_LINE;
@@ -6606,7 +6610,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         bar.addView(field, new LinearLayout.LayoutParams(0, -2, 1f));
         // 6.37 (Ali, 6.36.0: retyped words were added to the old ones): a key that clears the words
         Ui.IconButton wipe = new Ui.IconButton(this, p, Ui.Icon.CLOSE, "Clear the words").small();
-        wipe.setVisibility(field.getText().length() > 0 && !aiBusy ? View.VISIBLE : View.GONE);
+        // 6.38 (Ali, 6.37 round 2: the key appeared as he typed and Find it moved from under his finger): its place is kept
+        wipe.setVisibility(field.getText().length() > 0 && !aiBusy ? View.VISIBLE : View.INVISIBLE);
         wipe.setOnClickListener(v -> {
             field.setText("");
             field.requestFocus();
@@ -6618,7 +6623,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             @Override public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence t, int a, int b, int c) {}
             @Override public void afterTextChanged(android.text.Editable e) {
-                wipe.setVisibility(e.length() > 0 && !aiBusy ? View.VISIBLE : View.GONE);
+                wipe.setVisibility(e.length() > 0 && !aiBusy ? View.VISIBLE : View.INVISIBLE);
             }
         });
         bar.addView(wipe);
@@ -7745,7 +7750,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 : findSits == Spots.MIDDLE ? "Middle of the subject" : "On top of the subject";
         String up = !a.behindYou && findSits == Spots.HORIZON ? "" : ", " + heightRange(a.lo, a.hi).toLowerCase(Locale.ROOT);
         // 6.15.1 (first-use review: "Distance no distance" in red): said as it is
-        return where + up + (findTooHigh() ? " · no distance works" : " · Distance " + findDistances());
+        // 6.38 (Ali: Sunset behind read "On the horizon behind the subject": no sunset in it): the side of the day first
+        String side = findLight == Spots.ANY ? "" : findSideName(findLight == Spots.RISES) + " · ";
+        if (!side.isEmpty()) where = where.substring(0, 1).toLowerCase(Locale.ROOT) + where.substring(1);
+        return side + where + up + (findTooHigh() ? " · no distance works" : " · Distance " + findDistances());
     }
 
     private static String heightRange(double lo, double hi) {
@@ -8436,8 +8444,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } else if (r == null) {
             sheet.head.addView(headRow(badge(flow.moon, false, 1, 0), todoTrip() != null ? "Not on your trip's days"
                     : "Not in " + findWhenWords(),
-                    findSummary() + ": never" + (findLight == Spots.ANY ? "" : " at " + findSideName(findLight == Spots.RISES)
-                            .toLowerCase(Locale.ROOT)) + moonTerms() + ".", moreKey()));
+                    findSummary() + ": never" + moonTerms() + ".", moreKey()));
             // "Never" comes with the nearest thing that works
             TextView fix = Ui.button(this, p, "Put the " + bn + " on the horizon", true);
             fix.setContentDescription("Put the " + bn + " on the horizon: it gets there every day");
@@ -8456,7 +8463,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             boolean soonest = findPick < 0 || findRuns.indexOf(r) == soonestRun();
             // 6.28 (critique P1-4: "Tomorrow" said twice, in the head and here): the run in words, not its first day again
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1 ? r.days.size() + "\u00a0days in a row, to "
-                    + Fmt.dayShort(this, r.last().timeMs, tz) : "One day only: " + Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
+                    + Fmt.dayShort(this, r.last().timeMs, tz) : "Lines up on one day: " + Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, s.alt < 1, s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),
                     spotWords(s), moreKey()));
@@ -8465,8 +8472,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             days.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sheet.head.addView(days, top(4));
             if (findSkipped != null && findSkipped != r && findRuns.contains(findSkipped))
-                sheet.head.addView(note(Ui.Icon.INFO, "The soonest, " + Fmt.whenShort(this, nextDay(findSkipped).timeMs, tz)
-                        + ", is " + findSkippedWhy + ". This is the soonest you can stand at."), top(4));
+                sheet.head.addView(note(Ui.Icon.INFO, "The spot for the soonest, " + Fmt.whenShort(this, nextDay(findSkipped).timeMs, tz)
+                        + ", is " + findSkippedWhy + ": this is the first day with a spot you can stand at."), top(4));
             boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING || findCover != null);
             LinearLayout keys = new LinearLayout(this);
             // 6.23.2 (owner: "it says Stand here when I already defined where I stand"): the spot is picked, so the key
