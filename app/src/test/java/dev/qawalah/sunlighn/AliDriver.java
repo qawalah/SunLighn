@@ -124,6 +124,9 @@ public class AliDriver {
         here.setTime(System.currentTimeMillis());
         shadowOf(lm).simulateLocation(here);
 
+        // 6.40: ALI_SOCIAL set, People talks to that server (a seeded one on this computer), never to the real one
+        String social = System.getenv("ALI_SOCIAL");
+        if (social != null && !social.isEmpty()) Social.setBase(app, social);
         // 6.15: ALI_NOGUIDES set, a fresh install with every guide and tour already seen (to compare with and without)
         if (System.getenv("ALI_NOGUIDES") != null) {
             android.content.SharedPreferences.Editor e = app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit();
