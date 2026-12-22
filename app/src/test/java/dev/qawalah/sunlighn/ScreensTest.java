@@ -629,7 +629,7 @@ public class ScreensTest {
             click(describedFrom("Continue"));
             waitForPrefix("Sun at Big Ben");
             // 6.39: the head says it in a line; which building, and how high, is under Sun height
-            assertNotNull("When says a building hides them", walk(root(), "A building hides the sooner times", true, false));
+            assertNotNull("When says a building hides them", walk(root(), "Before then, a building hides the", true, false));
             click(describedFrom("More choices: "));
             idle();
             assertNotNull("When names the building", walk(root(), "120 m tall, hides the sun below", true, false));

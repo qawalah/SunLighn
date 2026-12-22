@@ -642,7 +642,7 @@ final class PlannerScreen extends FrameLayout {
         if (!zw.isEmpty()) add(Ui.note(c, p, Ui.Icon.CLOCK, zw), 8);
         Trip.TripDef again = editing ? replacing(c) : null;
         if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + "."), 8);
-        if (!plan.note.isEmpty()) add(whole(Ui.note(c, p, Ui.Icon.INFO, plan.note)), 8);
+        if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);   // 6.40: one line, the rest a tap away (a wall of words in two blind runs)
         for (int k = 0; k < plan.busy.size(); k++) {          // 4.5: what their plans take, kept clear
             long[] b = plan.busy.get(k);
             add(whole(Ui.note(c, p, Ui.Icon.CLOCK, "Kept clear: " + (plan.busyWhat.get(k).isEmpty() ? "your plan" : plan.busyWhat.get(k)) + ", "

@@ -589,7 +589,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         d.subjectName = subjectName;
         d.panDeg = shotPan;
         d.pitch = shotPitch;
-        String words = (flow.moon ? "Moon " : "Sun ") + where() + (subjectName == null ? "" : " (" + subjectName + ")") + "\n"
+        String words = (flow.moon ? "Moon " : "Sun ") + where() + (subjectName == null || where().contains(subjectName) ? "" : " (" + subjectName + ")") + "\n"
                 + Fmt.when(this, shotMs, tz) + " (" + Fmt.zoneName(tz) + ")\nOpen it in SunWhere: " + ShotLink.url(d)
                 + (have != null && Social.url(this, have.id) != null ? "\nGuide page: " + Social.url(this, have.id) : "");
         // 3.28: a link (text) or a .sunwhere file, which the other phone opens with no network.
@@ -3471,8 +3471,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
                 // 6.39: one short line; which building, and how high, is under Sun height
-                sheet.head.addView(note(hidesIcon(why), (hidesIcon(why) == Ui.Icon.CUBE ? "A building" : "Higher ground")
-                        + " hides the sooner times."), top(6));
+                sheet.head.addView(note(hidesIcon(why), "Before then, " + (hidesIcon(why) == Ui.Icon.CUBE ? "a building" : "higher ground")
+                        + " hides the " + bodyName + "."), top(6));
                 headSaidHides = true;
             }
         }
@@ -6698,6 +6698,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Trip.Line l = Trip.addShot(this, draft);
         if (home == null) prefs.edit().putBoolean("path_saved_" + flow.answer(), true).apply();   // 6.40: that way is known now
         savesMade++;
+        // 6.40 (three blind runs: "Saved opened on Trips, not Shots"): Saved opens where the shot just kept is
+        if (l.trip == null) prefs.edit().putInt("saved_tab3", 0).apply();
+        else prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).putString("trip_pick", l.trip).apply();
         mapLineIs(l);
         setSavedShot(l.id);
         nameShot(l);
@@ -8981,7 +8984,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 sheet.head.addView(ign, top(8));
             }
             else if (bad) sheet.head.addView(note(Ui.Icon.WARNING, "This spot is " + (findGround == Ground.WATER ? "on water" : "inside a building")
-                    + ": pick other days, or change the distance or the height.").color(p.bad).size(13, 600), top(8));
+                    + ". Tap the map where you can stand, or change the distance.").color(p.bad).size(13, 600), top(8));
             else if (!drone && subject != null && coverIgnored(subject.getLatitude(), subject.getLongitude())) {
                 TextView again = Ui.button(this, p, "Count buildings in the way again", false);
                 again.setContentDescription("Buildings in the way are ignored for this subject. Count them again");
@@ -9545,8 +9548,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void updateNowRead() {
         if (nowRead == null || here == null) return;
         // 4.10: with both, a line for each (the one chosen first)
-        String text = readOf(flow.moon);
-        if (nowBoth) text = text + "\n" + readOf(!flow.moon);
+        CharSequence text = readOf(flow.moon);
+        if (nowBoth) {
+            // 6.40 (a blind run: which arc is which): each body's name in the colour of its arc and curve
+            text = new android.text.SpannableStringBuilder().append(bodyInk(readOf(flow.moon), flow.moon)).append("\n")
+                    .append(bodyInk(readOf(!flow.moon), !flow.moon));
+        }
         nowRead.setText(text);
         View zt = sheet.head.findViewWithTag("now_zone");
         if (zt instanceof TextView) ((TextView) zt).setText(Fmt.zoneName(tz) + " · "
@@ -9558,6 +9565,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (nowBack != null) nowBack.setVisibility(isNow ? View.GONE : View.VISIBLE);
         }
         if (nowGlyph != null && flow.moon) nowGlyph.setMoon((float) Astro.moonLit(cursorMs), Astro.moonWaxing(cursorMs));
+    }
+
+    /** "Sun" or "Moon" at the start of a line, in its own colour. */
+    private CharSequence bodyInk(String words, boolean moonBody) {
+        android.text.SpannableString s = new android.text.SpannableString(words);
+        int end = moonBody ? 4 : 3;
+        s.setSpan(new android.text.style.ForegroundColorSpan(Ui.readable(moonBody ? p.violet : p.amber)), 0, end, 0);
+        s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, end, 0);
+        return s;
     }
 
     /** One body at the time on the chart: how high, which way, the light, how long a shadow is, when it comes up. */

@@ -378,7 +378,7 @@ final class TimeRuler extends View {
         // The stations: a bar down to the scale, the name and time on a free lane.
         text.setTextSize(sp(10.5f));
         text.setTypeface(Ui.font(getContext(), 600));
-        float end1 = -1e9f, end2 = -1e9f, lane1 = 34 * k, lane2 = 47 * k;
+        float end1 = -1e9f, end2 = -1e9f, bar1 = -1e9f, lane1 = 34 * k, lane2 = 47 * k;
         java.util.List<Mark> sorted = new java.util.ArrayList<>(marks);
         java.util.Collections.sort(sorted, (a, b) -> Long.compare(a.timeMs, b.timeMs));
         for (Mark m : sorted) {
@@ -391,9 +391,15 @@ final class TimeRuler extends View {
                 lx = mid - half - 8 * k >= half + 2 * k ? mid - half - 8 * k : mid + half + 8 * k;
             }
             float lane;
-            if (lx - half > end1 + 8 * k) { lane = lane1; end1 = lx + half; }
-            else if (lx - half > end2 + 8 * k) { lane = lane2; end2 = lx + half; }
-            else lane = Float.NaN;
+            if (lx - half > end1 + 8 * k) { lane = lane1; end1 = lx + half; bar1 = px; }
+            else {
+                // 6.40 (three blind runs: "Sun rises 8:43 AM" and "Lined up 8:59 AM" on top of each other): the bar of the
+                // name above never runs through this one: it goes to the needle's other side
+                float right = mid + half + 8 * k;
+                if (bar1 > lx - half - 3 * k && bar1 < lx + half + 3 * k && right <= w - half - 2 * k && px >= mid - 2 * k) lx = right;
+                if (lx - half > end2 + 8 * k) { lane = lane2; end2 = lx + half; }
+                else lane = Float.NaN;
+            }
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(m.color);
             c.drawRect(px - k, Float.isNaN(lane) ? base - 18 * k : lane + 3 * k, px + k, base, paint);
