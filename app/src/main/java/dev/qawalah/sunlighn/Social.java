@@ -1108,6 +1108,17 @@ final class Social {
     /** A read: answers from the server and keeps it; with no network, the last good answer and "Needs a network". */
     static void get(Context c, String path, Answer cb) { get(c, path, cb, false); }
 
+    /** 6.40: an answer read on this (worker) thread, with an account when there is one; null when there is none. */
+    static Object fetch(Context c, String path) {
+        Context app = c.getApplicationContext();
+        try {
+            Reply r = call(app, "GET", path, signedIn(app) ? token(app) : null, null, null);
+            return r.status == 200 ? parse(r.text()) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** {@code open}: the server answers anyone, so a phone with no account asks too (without a token). */
     static void get(Context c, String path, Answer cb, boolean open) {
         Context app = c.getApplicationContext();

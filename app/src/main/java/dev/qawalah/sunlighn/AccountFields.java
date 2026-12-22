@@ -45,11 +45,7 @@ final class AccountFields {
         other.setClickable(true);
         Ui.pressable(other);
         Ui.asButton(other);
-        other.setOnClickListener(v -> {
-            signIn = !signIn;
-            paint();
-            if (this.changed != null) this.changed.run();
-        });
+        other.setOnClickListener(v -> turn());
         view.addView(other, OverPage.under(a, 4));
         paint();
     }
@@ -72,6 +68,13 @@ final class AccountFields {
         password.setHint(signIn ? "Your password" : "A password, 8 or more characters");
         other.setText(signIn ? "Make a new account" : "I have an account");
         say(null);
+    }
+
+    /** From a new account to one you have, or back. */
+    void turn() {
+        signIn = !signIn;
+        paint();
+        if (changed != null) changed.run();
     }
 
     void say(String words) {

@@ -1941,9 +1941,8 @@ public class ScreensTest {
         Social.setBase(act, "http://127.0.0.1:9");               // nothing listens: Explore says it needs a network
         goHome();
         click(byDescription("People"));
-        waitFor("Share the light you find");                    // 6.30: why an account helps, and Explore under it
-        assertNotNull(find("Make an account"));
-        assertNotNull(find("I have an account"));
+        waitFor("Where people stood, and when.");               // 6.40: signed out, People is Explore itself
+        assertNotNull(byDescription("Sign in, or make an account"));
         waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("18-people-signed-out");
         act.onBackPressed();
@@ -1979,6 +1978,7 @@ public class ScreensTest {
                     .on("POST /api/people/omran/friend", 200, "{\"state\":\"pending\"}")
                     .on("GET /api/feed", 200, "[]")
                     .on("GET /api/cities", 200, "[{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
+            srv.on("GET /api/explore", 200, "[]");
             signedInAs("Sara", srv.url());
             prefs().edit().putBoolean("people_top", false).commit();       // 6.31: the bar at the foot (the setting's other side)
             goHome();
@@ -2006,7 +2006,7 @@ public class ScreensTest {
             assertTrue(srv.saw("POST /api/people/dina/friend"));
             assertNotNull("5.23: the search is in Friends too", firstField(root()));
             click(tab("Feed"));
-            waitFor("Your feed is quiet");                                // 6.31: the cities are Explore's
+            waitFor("Newest from everyone");                              // 6.40: nobody followed: everyone's newest
             android.widget.EditText field = firstField(root());
             assertNotNull(field);
             field.setText("om");
@@ -2014,7 +2014,7 @@ public class ScreensTest {
             waitFor("@omar");
             waitForDescription("Follow @omran");                         // 5.10: the rows say where you stand
             assertNotNull(byDescription("You follow @omar. Tap to unfollow"));
-            View doha = findOrNull("Your feed is quiet");
+            View doha = findOrNull("Newest from everyone");
             assertTrue("the page under a search hides", doha == null || !doha.isShown());
             click(byDescription("Follow @omran"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/follow"); i++) { Thread.sleep(20); idle(); }
@@ -2369,7 +2369,7 @@ public class ScreensTest {
             prefs().edit().putInt("people_tab", 2).putBoolean("people_explore", false).commit();
             goHome();
             click(byDescription("People"));
-            waitFor("Your feed is quiet");                               // a new account's feed points to Explore
+            waitFor("Follow a few people to start");                     // 6.40: a new account's feed starts with people
             shot("27-people-feed-quiet");
             click(find("Explore"));
             waitFor("Khobar at sunset");

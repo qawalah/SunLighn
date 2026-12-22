@@ -5529,10 +5529,39 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }).start();
     }
 
-    /** 6.30: People's "Make an account" / "Sign in": Settings, with its account form open. */
-    @Override public void makeAccount(boolean signIn) {
-        onTab(TabBar.SETTINGS);
-        if (settings != null) settings.askAccount(signIn);
+    /**
+     * 6.40: People's "Be the first near you": Where to stand for a landmark, the sunset just over its top; People waits as it
+     * is, and Back comes to it.
+     */
+    @Override public void planPlace(Places.Place pl) {
+        PeopleScreen keep = people;
+        if (people != null) {
+            root.removeView(people);
+            people = null;
+        }
+        subject = new GeoPoint(pl.lat, pl.lon);
+        subjectName = pl.name;
+        subjectKind = pl.kind;
+        subjectHeight = pl.height > 0 ? pl.height : FrameMath.KIND_HEIGHTS[pl.kind];
+        flow.moon = false;
+        prefs.edit().putBoolean("moon", false).apply();
+        p.setMoon(false);
+        findBehind = 0;
+        findSits = Spots.ON_TOP;
+        findLight = 1;                                    // the sunset
+        findLo = 2;
+        findHi = 10;
+        findFixed = false;
+        saveFind();
+        setSavedShot(null);
+        setOrigin(null);
+        flow.start(Flow.FIND);
+        flow.go(Flow.SPOTS);
+        findFit = true;
+        setFromPeople(true);
+        peopleAside = keep;
+        saveState();
+        enterStep();
     }
 
     /** 6.30: the dot on the People tab (something new in its activity). */

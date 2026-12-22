@@ -277,7 +277,151 @@ public class PeopleStoryTest {
         waitFor("It is in Al Khobar's guides.");
     }
 
+    // ---- group 3: Explore for everyone, near you, people to follow ----
+
+    /** A signed-out visitor reads Explore; the like asks for the account over the post, and then the like happens. */
+    @Test public void signedOutTheLikeMakesTheAccountAndHappens() throws Exception {
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1), guide("guide-0002", "Dhahran mosque", "dina", 0));
+        srv.on("POST /api/accounts", 201, "{\"token\":\"tok-tok-tok-tok-tok-tok\",\"name\":\"Sara\",\"handle\":\"sara\"}")
+                .on("GET /api/handles/sara", 200, "{\"handle\":\"sara\",\"free\":true}")
+                .on("POST /api/guides/guide-0001/like", 200, "{\"likes\":13,\"liked\":true}");
+        prefs().edit().putBoolean("people_explore", true).commit();
+        open();
+        click(byDescription("People"));
+        waitForDescription("Open the guide Khobar at sunset");
+        waitFor("See guides near you");
+        waitForDescription("Follow @omar");
+        shot("s10-explore-signed-out");
+        click(byDescription("Like the guide Khobar at sunset, 12 likes"));
+        waitFor("Make an account to like it");
+        shot("s11-account-to-like");
+        field("Your name").setText("Sara");
+        field("A password").setText("golden-hour");
+        click(find("Make my account"));
+        waitUntil("no like", () -> srv.saw("POST /api/guides/guide-0001/like"));
+        waitForDescription("Unlike the guide Khobar at sunset, 13 likes");
+        assertFalse(OverPage.isOpen(act));
+    }
+
+    /** A new account's Following: people to follow (from a server that suggests nobody: who made the newest guides). */
+    @Test public void aQuietFeedStartsWithPeople() throws Exception {
+        signIn();
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1), guide("guide-0003", "Causeway", "omar", 1), guide("guide-0002", "Dhahran mosque", "dina", 0),
+                guide("guide-0009", "Mine", "sara", 0));
+        srv.on("GET /api/feed", 200, "[]").on("POST /api/people/omar/follow", 204, "");
+        open();
+        click(byDescription("People"));
+        waitFor("Follow a few people to start");
+        waitFor("2 guides · Al Khobar");
+        waitFor("Newest from everyone");
+        assertNull("your own guide is not news", described("Open the guide Mine"));
+        shot("s12-quiet-feed");
+        click(byDescription("Follow @omar"));
+        waitUntil("no follow", () -> srv.saw("POST /api/people/omar/follow"));
+        assertNotNull(described("You follow @omar. Tap to unfollow"));
+    }
+
+    @Test public void suggestedPeopleFromTheNewServer() throws Exception {
+        signIn();
+        night();
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1));
+        srv.on("GET /api/feed", 200, "[]").on("GET /api/people/suggested", 200, "[{\"handle\":\"dina\",\"name\":\"Dina\",\"guides\":3,"
+                + "\"city\":\"London\",\"why\":\"followed by Omar\",\"photos\":[{\"guide\":\"guide-0001\",\"n\":1}]}]");
+        open();
+        click(byDescription("People"));
+        waitFor("Followed by Omar");
+        shot("s13-suggested-night");
+    }
+
+    /** Explore opens on the guides near you, each with its distance and the day its light is back; a coming trip's come first. */
+    @Test public void exploreOpensNearYou() throws Exception {
+        signIn();
+        at(LAT + 0.1, LON);
+        JSONObject far = guide("guide-0002", "Eiffel Tower", "dina", 0);
+        far.getJSONArray("shots").getJSONObject(0).put("code", code("b", "Eiffel Tower", false, 1_795_000_000_000L, 48.8584, 2.2945));
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1), far);
+        srv.on("GET /api/places", 200, "[{\"id\":\"guide-0002\",\"lat\":48.86,\"lon\":2.29},{\"id\":\"guide-0001\",\"lat\":26.31,\"lon\":50.21}]");
+        prefs().edit().putBoolean("people_explore", true).commit();
+        open();
+        click(byDescription("People"));
+        waitFor("Near you");
+        assertNotNull(walk(root(), v -> words(v).equals("11 km from you")));
+        shot("s14-explore-near-you");
+        for (String s : srv.seen) assertFalse("where you are is never sent: " + s, s.contains("26.4"));
+        long now = System.currentTimeMillis();
+        Trip.TripDef t = Trip.addTrip(act, "Paris, Jan 1 to 3", now + 5 * 86_400_000L, 3);
+        Trip.Line l = new Trip.Line("p1", "Louvre", 48.861, 2.33, 48.8606, 2.3376, 0);
+        l.timeMs = now + 6 * 86_400_000L;
+        l.trip = t.id;
+        Trip.saveLines(act, new java.util.ArrayList<>(java.util.Collections.singletonList(l)));
+        click(byDescription("Saved"));
+        click(byDescription("People"));
+        waitFor("On your trip");
+        shot("s15-explore-on-your-trip");
+    }
+
+    /** Nobody has a guide near you: three landmarks from Wikipedia, each opening Where to stand; Back is People again. */
+    @Test public void beTheFirstNearYou() throws Exception {
+        signIn();
+        at(LAT, LON);
+        String was = NearLight.wiki;
+        NearLight.wiki = srv.url();
+        try {
+            feeds();
+            srv.on("GET /w/api.php", 200, WIKI).on("GET /api/places", 200, "[]");
+            prefs().edit().putBoolean("people_explore", true).commit();
+            open();
+            click(byDescription("People"));
+            waitFor("Be the first near you");
+            assertNotNull(findOrNull("Water Tower"));
+            assertNull("a district is not a subject", findOrNull("Al Ulaya"));
+            shot("s16-first-near-you");
+            click(walk(root(), v -> said(v).startsWith("Water Tower, ")));
+            waitForPrefix("Distance");
+            shot("s17-first-where-to-stand");
+            act.onBackPressed();
+            idle();
+            for (int i = 0; i < 4 && findOrNull("Be the first near you") == null; i++) { act.onBackPressed(); idle(); }
+            assertNotNull("Back is People, as it was", findOrNull("Be the first near you"));
+        } finally {
+            NearLight.wiki = was;
+        }
+    }
+
+    static final String WIKI = "{\"query\":{\"pages\":["
+            + "{\"index\":1,\"title\":\"Water Tower\",\"coordinates\":[{\"lat\":26.3155,\"lon\":50.2222}],\"description\":\"Tower in Al Khobar, Saudi Arabia\"},"
+            + "{\"index\":2,\"title\":\"Al Ulaya\",\"coordinates\":[{\"lat\":26.311,\"lon\":50.215}],\"description\":\"District in Al Khobar, Saudi Arabia\"},"
+            + "{\"index\":3,\"title\":\"Corniche Mosque\",\"coordinates\":[{\"lat\":26.29,\"lon\":50.22}],\"description\":\"Mosque in Al Khobar, Saudi Arabia\"}]}}";
+
+    @Test public void theNearestGuidesAndTheUnclaimedLandmarks() throws Exception {
+        JSONArray places = new JSONArray("[{\"id\":\"a\",\"lat\":26.32,\"lon\":50.22},{\"id\":\"b\",\"lat\":26.0,\"lon\":50.2},{\"id\":\"c\",\"lat\":48.8,\"lon\":2.3}]");
+        java.util.List<Object[]> near = NearLight.nearest(places, LAT, LON, 100_000, 8);
+        assertEquals(2, near.size());
+        assertEquals("a", ((JSONObject) near.get(0)[0]).getString("id"));
+        long now = 1_795_000_000_000L;
+        java.util.List<NearLight.Tile> t = NearLight.unclaimed(Places.parseWiki(WIKI), places, new double[]{LAT, LON}, now);
+        assertEquals("the tower has a guide beside it already", 1, t.size());
+        assertEquals("Corniche Mosque", t.get(0).name);
+        assertTrue(t.get(0).next.timeMs > now && t.get(0).next.timeMs < now + 2 * 86_400_000L);
+        double alt = Astro.sun(t.get(0).next.timeMs, t.get(0).next.youLat, t.get(0).next.youLon)[1];
+        assertEquals(5, alt, 0.6);
+    }
+
     // ---- the parts ----
+
+    /** The phone knows where it is. */
+    private static void at(double lat, double lon) {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        android.location.LocationManager lm = (android.location.LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        android.location.Location l = new android.location.Location("gps");
+        l.setLatitude(lat);
+        l.setLongitude(lon);
+        l.setTime(System.currentTimeMillis());
+        l.setElapsedRealtimeNanos(1);
+        shadowOf(lm).setProviderEnabled("gps", true);
+        shadowOf(lm).setLastKnownLocation("gps", l);
+    }
 
     static final double LAT = 26.31, LON = 50.21;
 
