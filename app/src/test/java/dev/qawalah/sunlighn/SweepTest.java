@@ -381,7 +381,8 @@ public class SweepTest {
         idle();
         assertNull(walk(root(), "Joystick: push to walk", false, true));
         assertNotNull(ofType(root(), FrameScreen.class));
-        click(byDescription("Help: how the viewfinder works"));
+        click(byDescription("More: turn the camera, help"));
+        click(describedFrom(root(), "Help · "));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();
         idle();
@@ -1302,8 +1303,7 @@ public class SweepTest {
             for (int i = 0; i < 40; i++) { View w = walk(root(), "Longer lens", false, true); if (w != null) w.performClick(); }
             idle();
             assertNotNull("layout " + layout + ": still in the viewfinder after the longest lens", ofType(root(), FrameScreen.class));
-            for (String key : new String[]{"Turn the camera: landscape or portrait", "Now: show the sky as it is now",
-                    "Sun lined up", "Turn the camera: landscape or portrait"}) {
+            for (String key : new String[]{"Now: show the sky as it is now", "Sun lined up"}) {
                 View k = walk(root(), key, false, true);
                 if (k == null) continue;
                 k.performClick();

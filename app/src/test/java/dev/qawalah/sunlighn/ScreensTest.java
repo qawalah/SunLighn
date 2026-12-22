@@ -781,7 +781,8 @@ public class ScreensTest {
         shot("3-frame");
         click(byDescription("Longer lens"));
         waitForPrefix("50 mm");
-        click(byDescription("Turn the camera: landscape or portrait"));
+        click(byDescription("More: turn the camera, help"));     // 6.40: Turn and Help share the three dots
+        click(describedFrom("Turn the camera"));
         click(byDescription("Sun lined up"));
         waitForPrefix("Lined up · ");                     // 6.6: the band says the time on screen, "Lined up" at the moment
         shot("4-frame-portrait-50mm");
@@ -833,7 +834,9 @@ public class ScreensTest {
         waitForPrefix("Sun behind subject");
         useSoonest();
         click(byDescription("Viewfinder: see the shot as the camera will"));
-        waitForPrefix("● Lined up");
+        FrameScreen fs = (FrameScreen) ofType(root(), FrameScreen.class);
+        for (int i = 0; i < 100 && !fs.linedUp(); i++) idle();
+        assertTrue("it opens at the moment", fs.linedUp());
         shot("6c-frame-camera");
         assertNotNull("the shutter is Take the shot (3.19.6)", walk(root(), "Take the shot", false, false));
         assertNull("Save is the shutter now, not a key on top", walk(ofType(root(), FrameScreen.class), "Save", false, false));
@@ -851,10 +854,10 @@ public class ScreensTest {
         ((TimeRuler) ofType(root(), TimeRuler.class)).dragBy(-200);                         // the time moves on: the key turns to a ring and says how far
         idle();
         assertNull("6.6.1: no second clock time", walk(root(), "Lined up at ", true, false));
-        assertNull("off the moment", walk(root(), "● Lined up", true, false));
+        assertFalse("off the moment", ((FrameScreen) ofType(root(), FrameScreen.class)).linedUp());
         shot("6d-frame-camera-later");
         click(byDescription("Sun lined up"));
-        waitForPrefix("● Lined up");
+        assertTrue("at the moment", ((FrameScreen) ofType(root(), FrameScreen.class)).linedUp());
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
@@ -867,7 +870,7 @@ public class ScreensTest {
         click(byDescription("Viewfinder: see the shot as the camera will"));
         waitForPrefix("Lined up · ");
         assertNotNull(walk(root(), "Sun lined up", false, true));
-        assertNull("no camera key in the band layout", walk(root(), "● Lined up", true, false));
+        assertNull("no camera key in the band layout", walk(root(), "Take the shot", false, false));
         assertEquals(Ui.VF_BAND, Ui.viewfinder(act));
         prefs().edit().putInt("viewfinder", Ui.VF_CAMERA).apply();
         assertEquals(Ui.VF_CAMERA, Ui.viewfinder(act));
@@ -3117,7 +3120,7 @@ public class ScreensTest {
         long noon = 1781956800000L;                        // 2026-06-20 12:00 UTC: the sun high over London
         f.calClockMs = noon;
         click(byDescription("Calibrate the compass"));
-        assertNotNull("the sun up, so it is offered first", walk(root(), "Point the cross at the real sun.", false, false));
+        assertNotNull("the sun up, so it is offered first", walk(root(), "Point the cross at the real sun, then Set.", false, false));
         assertNull("no map for the sun", walk(root(), "Map: tap a landmark you can see", false, true));
         shot("25b-ar-calibrate-sun");
         double you0 = Double.parseDouble(prefs().getString("you_lat", "0")), you1 = Double.parseDouble(prefs().getString("you_lon", "0"));
@@ -3456,8 +3459,9 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
-        assertNotNull("Back closed the guide, not the viewfinder", byDescription("Help: how the viewfinder works"));
-        click(byDescription("Help: how the viewfinder works"));
+        assertNotNull("Back closed the guide, not the viewfinder", byDescription("More: turn the camera, help"));
+        click(byDescription("More: turn the camera, help"));
+        click(describedFrom("Help"));
         idle();
         assertNotNull(find("Skip"));
         act.onBackPressed();
