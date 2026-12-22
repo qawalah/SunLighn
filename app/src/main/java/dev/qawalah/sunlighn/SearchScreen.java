@@ -124,7 +124,7 @@ final class SearchScreen extends FrameLayout {
     private void buildHead() {
         head.removeAllViews();
         // The search sets the point the step asks for; say which, so nobody has to choose.
-        head.addView(Ui.text(getContext(), asYou ? "The place you pick is where you stand."
+        head.addView(Ui.text(getContext(), asYou ? "Where will you stand?"
                 : farEnd ? "Which street?" : "What do you want to photograph?", 14, 500, p.muted), new LinearLayout.LayoutParams(-1, -2));
     }
 

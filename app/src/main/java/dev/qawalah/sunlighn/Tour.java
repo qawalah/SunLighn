@@ -77,18 +77,21 @@ final class Tour extends FrameLayout {
             case STREET:
                 s.add(new Step("Tap A street: the " + b + " sits right down it on some days.",
                         () -> h.tool() == Flow.ONE, () -> h.tool() == Flow.LINE, "A street"));
-                s.add(new Step("Tap Search a place and type your street's name. Its two ends go on the map.",
+                s.add(new Step("Search for your street by its name. Its two ends go on the map.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.SUBJECT && !h.hasSubject(), h::hasSubject,
                         "Search a place"));
                 s.add(new Step("That is the far end. Tap Next.",
-                        () -> h.tool() == Flow.LINE && h.step() == Flow.SUBJECT, () -> h.step() == Flow.YOU, "Next"));
-                s.add(new Step("Now tap where you will stand, further along the same street.",
+                        () -> h.tool() == Flow.LINE && h.step() == Flow.SUBJECT, () -> h.step() != Flow.SUBJECT, "Next"));
+                // 6.40: only when the far end was tapped by hand: a street by name goes straight to its times
+                s.add(new Step("Now tap your spot, further along the same street.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU && !h.hasYou(), h::hasYou));
-                s.add(new Step("You stand at one end and look down it. Tap Next to see when the " + b + " is at the other.",
+                s.add(new Step("Tap Next to see when the " + b + " is at the far end.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU, () -> h.step() == Flow.WHEN, "Next"));
-                s.add(new Step("These are the days and times. Tap See it in the viewfinder, or Line it up if it never does.",
-                        () -> h.tool() == Flow.LINE && h.step() == Flow.WHEN, h::frameOpen,
-                        "See it in the viewfinder", "Line it up"));
+                s.add(new Step("This is the soonest time. Tap See it in the viewfinder, or Line it up if it never does.",
+                        () -> h.tool() == Flow.LINE && h.step() == Flow.WHEN, () -> h.frameOpen() || h.step() == Flow.SHOT,
+                        "See the soonest in the viewfinder", "Line it up"));
+                s.add(new Step("This is your shot. Tap Save to keep it.",
+                        () -> h.step() == Flow.SHOT && !h.frameOpen() && h.saves() == base, () -> h.saves() > base, "Save this shot"));
                 s.add(new Step("This is the photo at that moment. Tap Save to keep it.",
                         () -> h.frameOpen() && h.saves() == base, () -> h.saves() > base,
                         "Save this shot", "Take the shot", "Save"));
@@ -115,18 +118,19 @@ final class Tour extends FrameLayout {
             default:
                 s.add(new Step("Tap A subject: a building, a peak or a tree.",
                         () -> h.tool() == Flow.ONE, () -> h.tool() == Flow.FIND, "A subject"));
-                s.add(new Step("Find your subject: search for it by name, or tap it on the map. A landmark near you works well.",
+                s.add(new Step("Find your subject: search for it by name, or tap it on the map.",
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SUBJECT && !h.hasSubject(), h::hasSubject,
                         "Search a place"));
                 s.add(new Step("Check What is it?, so its height is right. Then tap Next.",
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SUBJECT, () -> h.step() == Flow.SUN, "Next"));
-                s.add(new Step("Tap the picture you want: the " + b + " on top, a silhouette… Then tap Next.",
-                        () -> h.tool() == Flow.FIND && h.step() == Flow.SUN, () -> h.step() == Flow.SPOTS, "Next"));
-                s.add(new Step("The shaded area is everywhere you could stand. Pick a day in the list or a dot, then tap Next.",
+                s.add(new Step("Tap the picture you want: the " + b + " on top, a silhouette…",
+                        () -> h.tool() == Flow.FIND && h.step() == Flow.SUN, () -> h.step() == Flow.SPOTS,
+                        (moon ? "Moon" : "Sun") + " on top"));
+                s.add(new Step("The shaded area is everywhere you could stand. Pick a day in the list or a dot, then tap Save.",
                         () -> h.tool() == Flow.FIND && h.step() == Flow.SPOTS, () -> h.step() == Flow.SHOT,
-                        "Next"));
+                        "Save this spot's shot"));
                 s.add(new Step("This is your shot: when, and where to stand. Tap Save to keep it.",
-                        () -> h.step() == Flow.SHOT && !h.frameOpen() && h.saves() == base, () -> h.saves() > base, "Save"));
+                        () -> h.step() == Flow.SHOT && !h.frameOpen() && h.saves() == base, () -> h.saves() > base, "Save this shot"));
                 s.add(new Step("Now see the photo it makes: tap Open the viewfinder.",
                         () -> h.step() == Flow.SHOT && !h.frameOpen(), h::frameOpen, "Open the viewfinder"));
                 s.add(new Step("This is the photo it makes. Tap Save to keep it.",

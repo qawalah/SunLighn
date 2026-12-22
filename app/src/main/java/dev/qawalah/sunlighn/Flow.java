@@ -32,7 +32,7 @@ final class Flow {
                                              // an option to choose a subject or look freely"): then what to look at
             {DESCRIBE, FOUND, SHOT},         // 6.3: Describe it
     };
-    private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
+    private static final String[] TITLES = {"Your spot", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
             "Shot planner", "Describe it", "The days", "What to look at"};   // 6.10: the question is the sheet's own heading; the bar names the path
     // 6.25 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
@@ -142,7 +142,7 @@ final class Flow {
         return true;
     }
 
-    /** The name of the step it is on: "Where you stand", "Your shot". */
+    /** The name of the step it is on: "Your spot", "Your shot". */
     String stepTitle() {
         // 3.24.3: "How you want it" was cut in the step bar on the phone; the step is about the body
         if (current() == SUN) return moon ? "The moon" : "The sun";
@@ -164,6 +164,15 @@ final class Flow {
             case LOOK: return "what to look at";
             default: return "";
         }
+    }
+
+    /** 6.40: the answer of the Shot planner's question this path began with (a tool), wherever it went since. */
+    int answer() { return from.size() > 1 && from.get(0)[0] == ONE ? from.get(1)[0] : tool; }
+
+    /** 6.40: the steps whose answer the sun or the moon changes: the bar's key shows on these only. */
+    boolean asksBody() {
+        int s = current();
+        return s == SUN || s == SPOTS || s == WHEN || s == COMPOSE || s == LOOK || s == HERE;
     }
 
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
