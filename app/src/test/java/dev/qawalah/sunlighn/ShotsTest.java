@@ -77,7 +77,7 @@ public class ShotsTest {
 
     /** Review 7: a shot is named from its own name, never from whatever subject is on the map now. */
     @Test public void shotNameUsesItsOwnSubject() {
-        assertEquals("Kingdom Tower, Al Olaya, Riyadh", Trip.shotName("Kingdom Tower", "Al Olaya, Riyadh"));
+        assertEquals("Kingdom Tower", Trip.shotName("Kingdom Tower", "Al Olaya, Riyadh"));
         assertEquals("Al Olaya, Riyadh", Trip.shotName("Shot 4", "Al Olaya, Riyadh"));
         assertEquals("Riyadh", Trip.shotName("Riyadh", "Riyadh"));
     }

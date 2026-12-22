@@ -503,7 +503,8 @@ final class PlannerScreen extends FrameLayout {
         stepsBox.setOrientation(LinearLayout.VERTICAL);
         add(stepsBox, 8);
         fillSteps();
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "About a minute. Nothing is saved yet."), 14);
+        // 6.40: how long in all, and what to expect (a blind run waited 3 minutes under "About a minute")
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "Often 1 to 4 minutes. Not saved yet."), 14);
         TextView stop = Ui.button(c, p, "Stop", false);
         stop.setOnClickListener(v -> back());
         add(stop, 14);
@@ -1205,13 +1206,15 @@ final class PlannerScreen extends FrameLayout {
         if (toSat == 0) toSat = 7;
         int toMon = (Calendar.MONDAY - dow + 7) % 7;
         if (toMon == 0) toMon = 7;
-        // 6.40: a ready choice sets how many days too (This weekend planned Saturday to Monday)
+        // 6.40: a weekend is two days (it planned Saturday to Monday); the others keep the days you set (a blind run set 3,
+        // chose Next week and got 7)
         long[] first = {plusDays(today, 1, tz), plusDays(today, toSat, tz), plusDays(today, toMon, tz)};
-        int[] many = {days, 2, 7};
+        int[] many = {days, 2, days};
         String[] names = {"Tomorrow · " + (days == 1 ? "1 day" : days + " days"),
                 dow == Calendar.SATURDAY || dow == Calendar.SUNDAY ? "Next weekend" : "This weekend", "Next week", "Pick a date…"};
         for (int i = 1; i < first.length; i++)
-            names[i] += " · " + Fmt.dayShort(getContext(), first[i], tz) + " to " + Fmt.dayShort(getContext(), plusDays(first[i], many[i] - 1, tz), tz);
+            names[i] += " · " + Fmt.dayShort(getContext(), first[i], tz)
+                    + (many[i] == 1 ? "" : " to " + Fmt.dayShort(getContext(), plusDays(first[i], many[i] - 1, tz), tz));
         PickSheet.open((android.app.Activity) getContext(), p, "First day", names, null, -1, which -> {
             if (which < 0) return;
             if (which >= first.length) { pickDate(); return; }

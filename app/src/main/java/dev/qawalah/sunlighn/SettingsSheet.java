@@ -136,7 +136,8 @@ final class SettingsSheet extends FrameLayout {
             case "Buildings": return Ui.Icon.CUBE;
             case "Weather": return Ui.Icon.CLOUD;
             case "Claude": return Ui.Icon.TOOL_PLAN;
-            case "Sharing online": return Ui.Icon.GLOBE;
+            case "Account": return Ui.Icon.PEOPLE;
+            case "People": return Ui.Icon.GLOBE;
             default: return Ui.Icon.HELP;          // Guides
         }
     }
@@ -155,6 +156,7 @@ final class SettingsSheet extends FrameLayout {
         if (!two || target == null) return;
         LinearLayout cols = (LinearLayout) target.getParent();
         target = (LinearLayout) cols.getChildAt(1);
+        addAccount(getContext());                  // 6.40: the account leads its column, beside Look
     }
 
     /**
@@ -210,6 +212,7 @@ final class SettingsSheet extends FrameLayout {
             target = (LinearLayout) cols.getChildAt(0);
         }
 
+        if (!two) addAccount(c);
         // ---- Look ----
         card("Look");
         // 4.13: two designs left, so an either/or switch (the Controls table), not a dropdown
@@ -279,7 +282,7 @@ final class SettingsSheet extends FrameLayout {
                 }));
 
         addCovers(c);
-        addSharing(c);
+        addPeople(c);
         addGuides(c);
     }
 
@@ -320,43 +323,19 @@ final class SettingsSheet extends FrameLayout {
     }
 
     /**
-     * Sharing online (server 0.1, owner: "for the time being also allow offline use"): optional, and the app is whole
-     * without it. An account has a name and nothing else (no email); a recovery code, shown once, brings it back.
+     * Your account (server 0.1, owner: "for the time being also allow offline use"): optional, and the app is whole without
+     * it. 6.40 (a blind run scrolled past five cards for it, under "Sharing online"): a card of its own, the first.
      */
-    private void addSharing(Context c) {
-        card("Sharing online");
+    private void addAccount(Context c) {
+        card("Account");
         LinearLayout who = new LinearLayout(c);
         who.setGravity(Gravity.CENTER_VERTICAL);
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
                 new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
-        who.addView(infoKey("Sharing online", "Optional. Everything works with no network and no account; a guide you "
+        who.addView(infoKey("Account", "Optional. Everything works with no network and no account; a guide you "
                 + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password. "
                 + "Signed in, your saved shots and trips are kept in your account too, and come to any phone you sign in on (not the photos or reminders)."));
         card.addView(who, full(10));
-        // 6.31 (owner, of critique S-7: "do the alternative for me to see it"): People's own pages at the top (a title row
-        // with search, the bell and your picture; Friends inside your profile) or at the foot (5.25's Feed, Friends, Me)
-        boolean top = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("people_top", true);
-        named("People's pages", "At the top: People's title row has search, the bell and your picture, which opens your "
-                + "profile; Friends is inside your profile, and the foot is the app's tabs alone. At the foot: Feed, Friends "
-                + "and Me in a bar of their own over the app's tabs.",
-                Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
-                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
-        // 6.40: the quiet notifications, each with its own switch
-        android.content.SharedPreferences sp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
-        named("Ask how it came out", "Two hours after a shot with a reminder or in a trip, one quiet notification asks for the "
-                + "photo you took. At most one a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, AfterShoot.on(c) ? 0 : 1, i -> {
-            sp.edit().putBoolean("after_on", i == 0).apply();
-            Notes.planLater(c);
-        }));
-        named("Light at guides you saved", "The evening before the light is back at a guide you saved, within about 150 km of "
-                + "you or on a trip of yours. At most once a week.", Ui.segmented(c, p, new String[]{"On", "Off"}, LightBack.on(c) ? 0 : 1, i -> {
-            sp.edit().putBoolean("light_on", i == 0).apply();
-            Notes.planLater(c);
-        }));
-        if (Social.signedIn(c)) named("Tell me about likes and comments", "What is new in People, as one quiet notification, at "
-                + "most twice a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, PeopleCheck.on(c) ? 0 : 1, i -> {
-            if (c instanceof MainActivity) ((MainActivity) c).peopleNotes(i == 0);
-        }));
         if (Social.signedIn(c)) {
             card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots are kept in your account too."), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
@@ -384,6 +363,36 @@ final class SettingsSheet extends FrameLayout {
             back.setOnClickListener(v -> askName(c, true));
             card.addView(back, full(8));
         }
+        if (Social.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
+    }
+
+    /** People: where its pages are, and the quiet notifications, each with its own switch. */
+    private void addPeople(Context c) {
+        card("People");
+        // 6.31 (owner, of critique S-7: "do the alternative for me to see it"): People's own pages at the top (a title row
+        // with search, the bell and your picture; Friends inside your profile) or at the foot (5.25's Feed, Friends, Me)
+        boolean top = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("people_top", true);
+        named("People's pages", "At the top: People's title row has search, the bell and your picture, which opens your "
+                + "profile; Friends is inside your profile, and the foot is the app's tabs alone. At the foot: Feed, Friends "
+                + "and Me in a bar of their own over the app's tabs.",
+                Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
+                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
+        // 6.40: the quiet notifications, each with its own switch
+        android.content.SharedPreferences sp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+        named("Ask how it came out", "Two hours after a shot with a reminder or in a trip, one quiet notification asks for the "
+                + "photo you took. At most one a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, AfterShoot.on(c) ? 0 : 1, i -> {
+            sp.edit().putBoolean("after_on", i == 0).apply();
+            Notes.planLater(c);
+        }));
+        named("Light at guides you saved", "The evening before the light is back at a guide you saved, within about 150 km of "
+                + "you or on a trip of yours. At most once a week.", Ui.segmented(c, p, new String[]{"On", "Off"}, LightBack.on(c) ? 0 : 1, i -> {
+            sp.edit().putBoolean("light_on", i == 0).apply();
+            Notes.planLater(c);
+        }));
+        if (Social.signedIn(c)) named("Tell me about likes and comments", "What is new in People, as one quiet notification, at "
+                + "most twice a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, PeopleCheck.on(c) ? 0 : 1, i -> {
+            if (c instanceof MainActivity) ((MainActivity) c).peopleNotes(i == 0);
+        }));
         TextView srv = Ui.button(c, p, "Server: " + Social.base(c).replace("https://", ""), false);
         srv.setContentDescription("Change the server address");
         srv.setOnClickListener(v -> {
@@ -406,7 +415,6 @@ final class SettingsSheet extends FrameLayout {
                     }).show();
         });
         card.addView(srv, full(8));
-        if (Social.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
     }
 
     private android.app.AlertDialog.Builder dialog(Context c) {

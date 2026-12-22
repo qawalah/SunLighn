@@ -135,10 +135,10 @@ public class TabletTest {
         shot("T06-tablet-wide-home");
         click(byDescription("Settings"));
         SettingsSheet settings = (SettingsSheet) ofType(root(), SettingsSheet.class);
-        // 5.1.4: the cards in two columns, Claude's at the top of the right one, beside Look
+        // 5.1.4: the cards in two columns, the account's (6.40) at the top of the right one, beside Look
         assertTrue("Settings in two columns", settings.twoColumns());
-        View look = topmost(settings, "Look"), claude = topmost(settings, "Claude");
-        assertTrue("Claude beside Look", at(claude)[0] > at(look)[0] + root().getWidth() / 4
+        View look = topmost(settings, "Look"), claude = topmost(settings, "Account");
+        assertTrue("Account beside Look", at(claude)[0] > at(look)[0] + root().getWidth() / 4
                 && Math.abs(at(claude)[1] - at(look)[1]) < Ui.dp(act, 8));
         shot("T07-tablet-wide-settings");
         click(byDescription("Plan"));

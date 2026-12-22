@@ -589,10 +589,11 @@ final class Trip extends FrameLayout {
         Social.savedChanged(c);
     }
 
-    /** The name a shot gets once its place is known: its own subject's name first, if it has one. */
+    /** The name a shot gets once its place is known: its own subject's name alone, if it has one (6.40, a blind run: "Big Ben,
+     *  Millbank, City of Westminster" was too long to read, and Saved already heads it with its city). */
     static String shotName(String current, String place) {
         if (current == null || current.isEmpty() || current.matches("Shot \\d+") || place.startsWith(current)) return place;
-        return current + ", " + place;
+        return current;
     }
 
     /**

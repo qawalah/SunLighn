@@ -1655,7 +1655,7 @@ public class ScreensTest {
         goHome();
         click(byDescription("Trip planner"));
         idle();
-        for (String[] want : new String[][]{{"Next week", "7"}, {"weekend", "2"}, {"Tomorrow", "2"}}) {
+        for (String[] want : new String[][]{{"Next week", "3"}, {"weekend", "2"}, {"Tomorrow", "2"}}) {
             click(describedFrom("First day"));
             idle();
             View row = null;
@@ -1664,7 +1664,7 @@ public class ScreensTest {
                         && v.getContentDescription().toString().contains(want[0])) row = v;
             if (row == null) shot("41e-planner-first-day");
             assertNotNull(want[0], row);
-            if (want[1].equals("7")) shot("41e-planner-first-day");
+            if (want[1].equals("3")) shot("41e-planner-first-day");
             click(row);
             idle();
             assertEquals(want[0], Integer.parseInt(want[1]), prefs().getInt("plan_days", 0));

@@ -785,7 +785,7 @@ final class Social {
     static void setAvatar(Context c, byte[] jpeg, Answer cb) {
         Context app = c.getApplicationContext();
         if (!signedIn(app)) {
-            toMain(() -> cb.answer("Make an account in Settings, Sharing online.", null, false));
+            toMain(() -> cb.answer("Make an account first, in Settings.", null, false));
             return;
         }
         async(() -> {
@@ -1166,7 +1166,7 @@ final class Social {
     static void get(Context c, String path, Answer cb, boolean open) {
         Context app = c.getApplicationContext();
         if (!open && !signedIn(app)) {
-            toMain(() -> cb.answer("Make an account in Settings, Sharing online.", cached(app, path), cached(app, path) != null));
+            toMain(() -> cb.answer("Make an account first, in Settings.", cached(app, path), cached(app, path) != null));
             return;
         }
         async(() -> {
@@ -1199,7 +1199,7 @@ final class Social {
     private static void act(Context c, String method, String path, JSONObject body, Answer cb) {
         Context app = c.getApplicationContext();
         if (!signedIn(app)) {
-            toMain(() -> cb.answer("Make an account in Settings, Sharing online.", null, false));
+            toMain(() -> cb.answer("Make an account first, in Settings.", null, false));
             return;
         }
         async(() -> {

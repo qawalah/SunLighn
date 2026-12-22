@@ -172,7 +172,7 @@ final class PeopleScreen extends FrameLayout {
     /**
      * 6.31 (owner, of critique S-7: "do the alternative for me to see it"): People's own pages from its title row, not a
      * bar at the foot: the feed is People's page, your picture at the title's end opens your profile, Friends is a row of
-     * your profile. Settings, Sharing online, People's pages: At the top (this) or At the foot (5.25's bar).
+     * your profile. Settings, People, People's pages: At the top (this) or At the foot (5.25's bar).
      */
     private boolean top() { return prefs.getBoolean("people_top", true); }
 

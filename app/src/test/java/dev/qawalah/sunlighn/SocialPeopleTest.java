@@ -226,6 +226,6 @@ public class SocialPeopleTest {
         Got g = new Got();
         Social.network(c, into(g));
         waitFor(g);
-        assertEquals("Make an account in Settings, Sharing online.", g.error);
+        assertEquals("Make an account first, in Settings.", g.error);
     }
 }
