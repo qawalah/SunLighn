@@ -783,6 +783,217 @@ public class PeopleStoryTest {
         waitFor("Share as a picture");
     }
 
+    // ---- the review's fixes ----
+
+    private void doneEntry(String key, String guide, boolean old) throws Exception {
+        JSONObject d = new JSONObject().put("url", "https://sunwhere.fly.dev/g/" + guide).put("guide", guide).put("level", "public").put("words", "Old words.");
+        if (!old) d.put("photos", new JSONArray());
+        prefs().edit().putString("social_done", new JSONObject().put(key, d).toString()).commit();
+    }
+
+    /** Your own guide: its shot opens as the saved one it is, and "Edit or take down" takes it down in two presses. */
+    @Test public void yourOwnGuideIsYoursToTakeDown() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        Trip.Line l = mine(c, System.currentTimeMillis() + 86_400_000L);
+        String id = guideId(c, "s1");
+        doneEntry("s1", id, false);
+        JSONObject g = guide(id, "Water tower at sunset", "sara", 0);
+        g.getJSONArray("shots").getJSONObject(0).put("code", ShotLink.encode(l));
+        feeds(g);
+        srv.on("DELETE /api/guides/" + id, 204, "");
+        open();
+        act.showGuide(id);
+        waitFor("Edit or take down");
+        shot("s60-own-guide");
+        assertNotNull(described("More: edit or take down"));
+        assertNull(findOrNull("Plan it as a trip"));
+        click(walk(root(), v -> said(v).startsWith("Open the shot")));
+        waitForDescription("Share: a link, a file, a picture, or publish online");
+        assertNotNull("it is the saved one", described("Done: saved as Water tower"));
+        assertEquals(1, Trip.loadLines(c).size());
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        waitFor("Published online");
+        act.onBackPressed();
+        act.onBackPressed();
+        idle();
+        waitFor("Edit or take down");
+        srv.on("GET /api/guides/" + id, 404, "{\"error\":\"Not found\"}");
+        click(find("Edit or take down"));
+        waitFor("Take it down");
+        shot("s61-own-guide-edit");
+        click(find("Take it down"));
+        waitFor("Taken down");
+        assertTrue(srv.saw("DELETE /api/guides/" + id));
+        assertFalse(Social.published(c, "s1"));
+        waitUntil("the guide is still open", () -> findOrNull("Edit or take down") == null);
+    }
+
+    /** The same with its shot not on this phone: new words go up with the rest as it was, and it comes down by its id. */
+    @Test public void aGuideFromAnotherPhoneIsYoursToo() throws Exception {
+        signIn();
+        feeds(guide("g7", "Khobar at sunset", "sara", 1));
+        srv.on("PUT /api/guides/g7", 200, "{\"id\":\"g7\"}").on("DELETE /api/guides/g7", 503, "{}");
+        open();
+        act.showGuide("g7");
+        waitFor("Edit or take down");
+        click(find("Edit or take down"));
+        waitFor("Its shot is not on this phone.");
+        waitUntil("no photo", () -> walk(root(), v -> v instanceof android.widget.ImageView && ((android.widget.ImageView) v).getDrawable() != null) != null);
+        shot("s62-own-guide-elsewhere");
+        field("Where to park").setText("New words.");
+        click(find("Publish the changes"));
+        waitFor("Your changes are up.");
+        JSONObject sent = new JSONObject(bodyOf("PUT /api/guides/g7"));
+        assertEquals("New words.", sent.getString("summary"));
+        assertEquals(1, sent.getJSONArray("shots").length());
+        assertEquals("Khobar at sunset", sent.getString("title"));
+        click(find("Done"));
+        click(find("Edit or take down"));
+        waitFor("Take it down");
+        click(find("Take it down"));
+        waitFor("It is still up");
+        assertNull(findOrNull("Nobody sees it any more."));
+    }
+
+    /** What the server refuses is said, and the words are there to change. */
+    @Test public void aRefusedPublishSaysWhyAndKeepsTheWords() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        mine(c, System.currentTimeMillis() - 3 * 3600_000L);
+        photo(c, "s1", 0xFF884422);
+        feeds();
+        String id = guideId(c, "s1");
+        srv.on("PUT /api/guides/" + id, 400, "{\"error\":\"Those words cannot go up.\"}");
+        open();
+        openMine();
+        click(byDescription("Publish this shot with your photo"));
+        waitFor("Say something about it");
+        field("Where to park").setText("Bad words.");
+        click(find("Publish"));
+        waitFor("It was not published");
+        waitFor("Those words cannot go up.");
+        click(find("Change it"));
+        assertEquals("Bad words.", field("Where to park").getText().toString());
+        acceptGuide(id, 1);
+        click(find("Publish"));
+        waitFor("Published");
+        assertNull(Social.refused("s1"));
+        // no network: down is said only once it is
+        srv.stop();
+        act.onBackPressed();
+        idle();
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        click(walk(root(), v -> said(v).startsWith("Published online")));
+        click(find("Take it down"));
+        waitFor("It is still up");
+        waitFor("It comes down when there is a network.");
+    }
+
+    /** A guide of an older app: its photos do not go up unasked, and a trip's without its shots' names is still followed. */
+    @Test public void anOlderAppsGuideAsksForItsPhotos() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        Trip.TripDef t = Trip.addTrip(c, "Khobar weekend", System.currentTimeMillis() - 86_400_000L, 3);
+        Trip.Line l = mine(c, System.currentTimeMillis());
+        l.trip = t.id;
+        Trip.saveLines(c, new java.util.ArrayList<>(java.util.Collections.singletonList(l)));
+        photo(c, "s1", 0xFF884422);
+        photo(c, "s1", 0xFF224488);
+        srv.on("GET /api/me/saved", 404, "{}");
+        String key = Social.tripKey(t.id), id = guideId(c, key);
+        doneEntry(key, id, true);
+        acceptGuide(id, 2);
+        assertTrue(Social.keepOldPhotos(c, "s1"));
+        assertFalse("asked once", Social.keepOldPhotos(c, "s1"));
+        assertTrue(Social.sharedPhotos(c, "s1").isEmpty());
+        Photos.remove(Photos.list(c, "s1").get(0));
+        assertNull(Social.photosBehind(c, "s1"));
+        Social.photosChanged(c, "s1", null);
+        sync(c);
+        JSONObject sent = new JSONObject(bodyOf("PUT /api/guides/" + id));
+        assertEquals("Khobar weekend", sent.getString("title"));
+        assertEquals("Old words.", sent.getString("summary"));
+        assertEquals(1, sent.getJSONArray("shots").length());
+        assertTrue(srv.saw("DELETE /api/guides/" + id + "/photos/1"));
+        assertTrue(srv.saw("DELETE /api/guides/" + id + "/photos/2"));
+        assertFalse(srv.saw("PUT /api/guides/" + id + "/photos/1"));
+        feeds();
+        open();
+        PublishSheet.trip(act, new Ui.Palette(act), t, Trip.loadLines(c), "Dec 20 to 22", null);
+        idle();
+        assertNotNull(findOrNull("1 photo stays on this phone."));
+        shot("s63-photos-stay");
+        click(find("Add it"));
+        assertNull(findOrNull("1 photo stays on this phone."));
+        assertEquals(1, Social.sharedPhotos(c, "s1").size());
+    }
+
+    /** "Too many at once" keeps what waits. */
+    @Test public void tooManyAtOnceIsNotARefusal() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        GuideSaves.set(c, guide("g1", "Khobar at sunset", "omar", 0), true, false);
+        srv.on("POST /api/guides/g1/save", 429, "{}");
+        GuideSaves.sync(c, "tok");
+        assertTrue(srv.saw("POST /api/guides/g1/save"));
+        srv.on("POST /api/guides/g1/save", 204, "");
+        srv.seen.clear();
+        srv.bodies.clear();
+        GuideSaves.sync(c, "tok");
+        assertTrue(srv.saw("POST /api/guides/g1/save"));
+    }
+
+    /** A link opened on a new phone waits for the first start; one opened over the planner shows its guide. */
+    @Test public void aLinkWaitsForTheFirstStart() throws Exception {
+        feeds(guide("g1", "Khobar at sunset", "omar", 0));
+        prefs().edit().putBoolean("tutorial_done", false).commit();
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sunwhere://guide?id=g1"));
+        act = Robolectric.buildActivity(MainActivity.class, i).setup().get();
+        idle();
+        assertNotNull(act.welcomeForTest());
+        assertFalse(asked("/api/guides/g1"));
+        click(find("Start"));
+        waitFor("Sun or moon");
+        assertFalse(asked("/api/guides/g1"));
+        act.onBackPressed();
+        waitUntil("the guide never came", () -> asked("/api/guides/g1"));
+        waitFor("Plan it as a trip");
+    }
+
+    /** A comment half typed is there after the page was drawn again, and after one that was not taken. */
+    @Test public void aTypedCommentStays() throws Exception {
+        signIn();
+        feeds(guide("g9", "Khobar at sunset", "omar", 0));
+        srv.on("POST /api/guides/g9/comments", 429, "{\"error\":\"Too many at once. Wait a minute.\"}");
+        open();
+        act.showGuide("g9");
+        waitUntil("no box", () -> field("Add a comment") != null || field("Say something") != null || walk(root(), v -> v instanceof EditText) != null);
+        ((EditText) walk(root(), v -> v instanceof EditText)).setText("Where did you park?");
+        act.showGuide("g9");
+        waitUntil("it was lost", () -> {
+            EditText f = (EditText) walk(root(), v -> v instanceof EditText);
+            return f != null && f.getText().toString().equals("Where did you park?");
+        });
+    }
+
+    /** Denied, no alarm is ever set; the last place the app saw stands in when the phone does not say. */
+    @Test public void nothingRunsForNotificationsThatAreOff() {
+        Context c = RuntimeEnvironment.getApplication();
+        at(LAT, LON);
+        NearLight.keep(c);
+        shadowOf((android.location.LocationManager) c.getSystemService(Context.LOCATION_SERVICE)).setLastKnownLocation("gps", null);
+        assertNull(NearLight.lastKnown(c));
+        assertEquals(LAT, NearLight.lastSeen(c)[0], 1e-6);
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        assertNull(NearLight.lastSeen(c));
+        mine(c, System.currentTimeMillis() - 60_000L);
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        int n = shadowOf(am).getScheduledAlarms().size();
+        AfterShoot.plan(c, System.currentTimeMillis());
+        assertEquals(n, shadowOf(am).getScheduledAlarms().size());
+    }
+
     // ---- the parts ----
 
     /** The phone knows where it is. */

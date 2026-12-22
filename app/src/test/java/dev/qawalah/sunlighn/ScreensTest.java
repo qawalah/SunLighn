@@ -1962,7 +1962,7 @@ public class ScreensTest {
         Social.setBase(act, "http://127.0.0.1:9");               // nothing listens: Explore says it needs a network
         goHome();
         click(byDescription("People"));
-        waitFor("Where people stood, and when.");               // 6.40: signed out, People is Explore itself
+        waitFor("Guides from photographers: where they stood, and when.");               // 6.40: signed out, People is Explore itself
         assertNotNull(byDescription("Sign in, or make an account"));
         waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("18-people-signed-out");
