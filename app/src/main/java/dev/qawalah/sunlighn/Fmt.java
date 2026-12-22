@@ -104,8 +104,10 @@ final class Fmt {
     }
 
     static String distance(double metres) {
-        if (metres < 1000) return (metres < 500 ? Math.round(metres) : Math.round(metres / 10) * 10) + " m";
-        return String.format(Locale.US, metres < 10000 ? "%.1f km" : "%.0f km", metres / 1000);
+        // 6.40 (audit: "1000 m" beside "1.0 km"): rounded first, then the unit
+        long m = metres < 500 ? Math.round(metres) : Math.round(metres / 10) * 10;
+        if (m < 1000) return m + " m";
+        return String.format(Locale.US, metres < 9950 ? "%.1f km" : "%.0f km", metres / 1000);
     }
 
     /** "London time" from Europe/London; the phone's own zone needs no name. */
@@ -158,7 +160,7 @@ final class Fmt {
      * 4.28.4 (audit: at exactly 6° the card said "Going up" and the edit page "Sunrise"): one rule for every screen, on the
      * height as it is shown (rounded): Sunset / Sunrise at 6° or less, going down / up above.
      */
-    static boolean low(double alt) { return Math.round(alt) <= 6; }
+    static boolean low(double alt) { return alt < 6.5; }        // 6.40: the height itself, so no caller rounds it first
 
     /** 4.30 (owner: "all recommendations": one answer card): the side of the day, said the same on Your shot, a plan's
      *  card and a trip's card: Sunset / Sunrise (Moonset / Moonrise) when low, else "Sun going down" and the like. */
@@ -167,8 +169,19 @@ final class Fmt {
         return (moon ? "Moon" : "Sun") + (rising ? " going up" : " going down");
     }
 
-    /** 4.30: "2°\u00A0up", or "on the horizon" under half a degree. 5.0: with the height in a word first ("low, 2°\u00A0up"). */
-    static String up(double alt) { return alt < 0.5 ? "on the horizon" : heightWord(alt) + ", " + Math.round(alt) + "°\u00A0up"; }
+    /** 4.30: "2°\u00A0up", or "on the horizon" under half a degree. 6.40 (audit): no "low" or "medium" before the degrees. */
+    static String up(double alt) { return alt < 0.5 ? "on the horizon" : Math.round(alt) + "°\u00A0up"; }
+
+    /** 6.40 (audit: Your shot's distance fell off the end of its line): where to stand first, "Distance 209 m \u00b7 Sun 8°\u00A0up". */
+    static String standLine(boolean moon, double alt, double lit, double dist) {
+        return "Distance " + distance(dist) + " · " + (moon ? "Moon " : "Sun ") + up(alt) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
+    }
+
+    /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Going up, behind Big Ben" (at: "behind Big Ben", or ""). */
+    static String sideLine(boolean moon, boolean rising, double alt, String at) {
+        if (low(alt)) return side(moon, rising, alt) + (at.isEmpty() ? "" : " " + at);
+        return (rising ? "Going up" : "Going down") + (at.isEmpty() ? "" : ", " + at);
+    }
 
     /**
      * 5.0 (owner: "implement all": heights in plain words): low (golden light, up to 6° as {@link #low}), medium (to 20°),
@@ -190,10 +203,14 @@ final class Fmt {
         return word + " · " + (l == h ? l + "°" : l + "° to " + h + "°");
     }
 
-    /** 4.30: one shot in one line, the same words everywhere: "Sunset at Big Ben · 2°\u00A0up · Distance 452 m · 44% lit"
-     *  (at: " at Big Ben", or ""; dist 0: not said). */
+    /**
+     * 4.30: one shot in one line, the same words everywhere. 6.40 (audit): the distance first, so it is never the part cut:
+     * "Distance 452 m \u00b7 Sunset at Big Ben, 2°\u00A0up \u00b7 44% lit"; higher up, "Distance 600 m \u00b7 Going down, 57°\u00A0up"
+     * (at: " at Big Ben", or ""; dist 0: not said).
+     */
     static String shotLine(boolean moon, boolean rising, double alt, double lit, double dist, String at) {
-        return side(moon, rising, alt) + at + " · " + up(alt) + (dist > 0 ? " · Distance " + distance(dist) : "")
+        String way = low(alt) ? side(moon, rising, alt) : rising ? "Going up" : "Going down";
+        return (dist > 0 ? "Distance " + distance(dist) + " · " : "") + way + at + ", " + up(alt)
                 + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
     }
 }

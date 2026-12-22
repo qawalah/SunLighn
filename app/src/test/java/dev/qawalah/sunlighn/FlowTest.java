@@ -35,13 +35,13 @@ public class FlowTest {
     @Test public void titlesPerTool() {
         Flow f = new Flow();
         f.start(Flow.LINE);
-        assertEquals("1 of 4 · The street", f.bar());
+        assertEquals("1 of 3 · The street", f.bar());
         f.start(Flow.FIND);
-        assertEquals("1 of 4 · Your subject", f.bar());
+        assertEquals("1 of 3 · Your subject", f.bar());
         f.next();
-        assertEquals("2 of 4 · The sun", f.bar());
+        assertEquals("2 of 3 · The sun", f.bar());
         f.next();
-        assertEquals("3 of 4 · Where to stand", f.bar());
+        assertEquals("3 of 3 · Where to stand", f.bar());
         assertEquals(f.step, Flow.decode(f.encode()).step);
         f.start(Flow.NOW);
         assertEquals("Now", f.bar());
@@ -99,7 +99,7 @@ public class FlowTest {
         Flow f = new Flow();
         f.start(Flow.BUILD);
         f.next();
-        assertEquals("2 of 3 · Build it", f.bar());
+        assertEquals("2 of 2 · Build it", f.bar());
     }
 
     /** 6.25 (review W1): a branch counts on from the Shot planner's question, through every branch. */
@@ -108,18 +108,42 @@ public class FlowTest {
         f.start(Flow.ONE);
         assertEquals("Shot planner", f.bar());
         f.branch(Flow.FIND, Flow.SUBJECT);
-        assertEquals("2 of 5 · Your subject", f.bar());
+        assertEquals("2 of 4 · Your subject", f.bar());
         f.next();
         f.next();
-        assertEquals("4 of 5 · Where to stand", f.bar());
+        assertEquals("4 of 4 · Where to stand", f.bar());
         Flow d = new Flow();
         d.start(Flow.ONE);
         d.branch(Flow.AI, Flow.DESCRIBE);
-        assertEquals("2 of 4 · Describe it", d.bar());
+        assertEquals("2 of 3 · Describe it", d.bar());
         d.branch(Flow.FIND, Flow.SPOTS);
-        assertEquals("3 of 4 · Where to stand", d.bar());
+        assertEquals("3 of 3 · Where to stand", d.bar());
         d.next();
-        assertEquals("4 of 4 · Your shot", d.bar());
+        assertEquals("Your shot", d.bar());
+    }
+
+    /** 6.40: a street whose two ends the app placed goes from the street to its times, and Back comes back to the street. */
+    @Test public void aPlacedStreetSkipsYourSpot() {
+        Flow f = new Flow();
+        f.start(Flow.ONE);
+        f.branch(Flow.LINE, Flow.SUBJECT);
+        assertEquals("2 of 4 · The street", f.bar());
+        f.placed = true;
+        assertEquals("2 of 3 · The street", f.bar());
+        f.go(Flow.WHEN);
+        assertEquals("3 of 3 · When", f.bar());
+        assertTrue(f.back());
+        assertEquals(Flow.SUBJECT, f.current());
+        assertEquals("the question's answer", Flow.LINE, f.answer());
+        // from Describe it, which comes in at the times: Back is Describe it
+        Flow d = new Flow();
+        d.start(Flow.ONE);
+        d.branch(Flow.AI, Flow.DESCRIBE);
+        d.placed = true;
+        d.branch(Flow.LINE, Flow.WHEN);
+        assertEquals("3 of 3 · When", d.bar());
+        assertTrue(d.back());
+        assertEquals(Flow.DESCRIBE, d.current());
     }
 
     /** 6.0: Compose it myself leaves How you want it for Build the shot; Back from its first step comes back. */
@@ -212,7 +236,7 @@ public class FlowTest {
         Flow f = new Flow();
         f.start(Flow.ONE);
         f.branch(Flow.STAND, Flow.YOU);
-        assertEquals("2 of 3 · Where you stand", f.bar());
+        assertEquals("2 of 3 · Your spot", f.bar());
         assertEquals(Flow.STAND, Flow.decode(f.encode()).tool);
         assertTrue(f.next());                         // 6.32: then what to look at
         assertEquals("3 of 3 · What to look at", f.bar());

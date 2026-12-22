@@ -81,12 +81,13 @@ public class WideAuditTest {
         step(p + "01-question", () -> click(byDescription("Shot planner")));
         step(p + "02-subject", () -> {
             click(byDescription("A subject"));
+            click(byDescription("Tap the map instead"));        // 6.40: the search opens at once
             act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
             idle();
         });
         step(p + "03-how-you-want-it", () -> click(find("Next")));
         step(p + "04-more-choices", () -> click(describedFrom("More choices: ")));
-        step(p + "05-where-to-stand", () -> { click(find("Next")); waitFor("Next"); });
+        step(p + "05-where-to-stand", () -> { click(find("Next")); waitFor("Open the viewfinder"); });
         step(p + "06-edit-buildings", () -> click(byDescription("Edit buildings")));
         step(p + "07-now", () -> {
             act.onBackPressed(); idle();

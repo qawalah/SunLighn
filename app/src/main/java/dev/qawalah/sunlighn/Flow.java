@@ -32,7 +32,7 @@ final class Flow {
                                              // an option to choose a subject or look freely"): then what to look at
             {DESCRIBE, FOUND, SHOT},         // 6.3: Describe it
     };
-    private static final String[] TITLES = {"Where you stand", "Your subject", "When", "", "", "Build it", "Your shot",
+    private static final String[] TITLES = {"Your spot", "Your subject", "When", "", "", "Build it", "Your shot",
             "Where to stand", "Now", "How you want it",
             "Shot planner", "Describe it", "The days", "What to look at"};   // 6.10: the question is the sheet's own heading; the bar names the path
     // 6.25 (review W1: the user picks "A subject" or "A street", and then met "Find the spot" and "Line up a street" on
@@ -101,6 +101,14 @@ final class Flow {
         return false;
     }
 
+    /**
+     * 6.40: a street whose two ends the app placed goes from the street to its times: Your spot is no step of it (the
+     * app says so before a count or a Back is asked for).
+     */
+    boolean placed;
+
+    private boolean skips() { return placed && tool == LINE; }
+
     /** 6.0: this tool was branched into from the one-shot path. */
     boolean branched() { return !from.isEmpty(); }
 
@@ -125,20 +133,51 @@ final class Flow {
             step = Math.max(0, Math.min(f[1], count() - 1));
             return true;
         }
+        if (skips() && current() == WHEN) {
+            go(SUBJECT);
+            return true;
+        }
         if (step > 0) step--;
         else tool = HOME;
         return true;
     }
 
-    /** The name of the step it is on: "Where you stand", "Your shot". */
+    /** The name of the step it is on: "Your spot", "Your shot". */
     String stepTitle() {
         // 3.24.3: "How you want it" was cut in the step bar on the phone; the step is about the body
         if (current() == SUN) return moon ? "The moon" : "The sun";
         return title(tool, current());
     }
 
+    /** 6.40: the step in the middle of a sentence, for Home's Continue: "Big Ben \u00b7 how you want the sun". */
+    String goOn() {
+        switch (current()) {
+            case SUBJECT: return tool == LINE ? "the street" : "your subject";
+            case YOU: return "your spot";
+            case WHEN: return "when";
+            case SUN: return "how you want the " + (moon ? "moon" : "sun");
+            case SPOTS: return "where to stand";
+            case COMPOSE: return "compose it";
+            case SHOT: return "your shot";
+            case DESCRIBE: return "in your words";
+            case FOUND: return "the days";
+            case LOOK: return "what to look at";
+            default: return "";
+        }
+    }
+
+    /** 6.40: the answer of the Shot planner's question this path began with (a tool), wherever it went since. */
+    int answer() { return from.size() > 1 && from.get(0)[0] == ONE ? from.get(1)[0] : tool; }
+
+    /** 6.40: the steps whose answer the sun or the moon changes: the bar's key shows on these only. */
+    boolean asksBody() {
+        int s = current();
+        return s == SUN || s == SPOTS || s == WHEN || s == COMPOSE || s == LOOK || s == HERE;
+    }
+
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {
+        if (current() == SHOT) return stepTitle();     // 6.40: the path ends on the step before; Your shot is the shot itself
         if (count() == 1 && from.isEmpty()) return stepTitle();
         return position() + " of " + total() + " · " + stepTitle();
     }
@@ -153,9 +192,16 @@ final class Flow {
         return n;
     }
 
-    int position() { return before() + step + 1; }
+    int position() {
+        boolean cameIn = !from.isEmpty() && from.get(from.size() - 1)[2] >= 2;    // the branch came in at the times
+        return before() + step + 1 - (skips() && step >= 2 && !cameIn ? 1 : 0);
+    }
 
-    int total() { return before() + count(); }
+    int total() {
+        int[] s = STEPS[tool];
+        boolean cameIn = !from.isEmpty() && from.get(from.size() - 1)[2] >= 2;
+        return before() + s.length - (s[s.length - 1] == SHOT ? 1 : 0) - (skips() && !cameIn ? 1 : 0);
+    }
 
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */
     String encode() {

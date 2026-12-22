@@ -311,10 +311,10 @@ public class BackStressTest {
     @Test public void bookShotClose() throws Exception {
         plannedTrip();
         click(describedFrom("Big Ben, Sunset"));
-        click(find("Close"));
+        click(find("Done"));                     // 6.40: a saved shot's way out (it was Close)
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
-        assertTrue("Close: Home or the book, not " + stepBar(), onHome() || inBook());
+        assertTrue("Done: Home or the book, not " + stepBar(), onHome() || inBook());
         assertBackLeaves("book shot close");
     }
 
@@ -444,11 +444,12 @@ public class BackStressTest {
     private void findToSpots() throws Exception {
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
+        click(byDescription("Tap the map instead"));   // 6.40: the search opens at once
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
         assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 3"));
-        click(find("Next"));
+        click(describedFrom("Sun on top"));       // 6.40: the picture is the answer
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
         assertTrue("Where to stand: " + stepBar(), stepBar().startsWith("Step 4"));
     }
@@ -460,7 +461,6 @@ public class BackStressTest {
         back();
         assertTrue("Back: How you want it, " + stepBar(), stepBar().startsWith("Step 3"));
         click(describedFrom("Sunset behind"));
-        click(find("Next"));
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
         assertTrue(stepBar(), stepBar().startsWith("Step 4"));
         back();
@@ -477,7 +477,7 @@ public class BackStressTest {
     @Test public void findStandHereBackAndForth() throws Exception {
         launch(null, null, null);
         findToSpots();
-        clickWhenReady("Next");
+        clickWhenReady("Open the viewfinder");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         closeDialogs();
@@ -485,12 +485,13 @@ public class BackStressTest {
         assertTrue("Your shot: " + stepBar(), onYourShot());
         back();
         assertTrue("Back: Where to stand, " + stepBar(), stepBar().startsWith("Step 4"));
-        clickWhenReady("Next");
+        clickWhenReady("Open the viewfinder");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         if (ofType(root(), FrameScreen.class) != null) back();
-        click(find("Close"));
-        assertTrue("Close: Home", onHome());
+        click(byDescription("Save this shot"));
+        click(find("Done"));
+        assertTrue("Done: Home", onHome());
         View cont = describedFrom(root(), "Continue");
         if (cont != null) {
             click(cont);
@@ -598,7 +599,7 @@ public class BackStressTest {
         openTrip();
         click(byDescription("Plan Big Ben by hand"));
         assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 2"));
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
         assertTrue("Where to stand: " + stepBar(), stepBar().startsWith("Step 3"));
         back();
@@ -607,9 +608,9 @@ public class BackStressTest {
         assertNotNull("Back from its first step: the book", findOrNull("To plan"));
 
         click(byDescription("Plan Big Ben by hand"));
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 30000);
-        clickWhenReady("Next");
+        clickWhenReady("Open the viewfinder");
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
         closeDialogs();
@@ -688,11 +689,11 @@ public class BackStressTest {
         assertTrue("the far end: " + stepBar(), stepBar().startsWith("Step 1"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertTrue("where you stand: " + stepBar(), stepBar().startsWith("Step 2"));
         act.tapMap(new GeoPoint(YOU_LAT, YOU_LON));
         idle();
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertTrue("When: " + stepBar(), stepBar().startsWith("Step 3"));
         back();
         assertTrue("Back: where you stand, " + stepBar(), stepBar().startsWith("Step 2"));
@@ -700,8 +701,8 @@ public class BackStressTest {
         back();
         assertTrue("Back: the far end, " + stepBar(), stepBar().startsWith("Step 1"));
         assertNotNull("the far end kept", prefs().getString("subject_lat", null));
-        click(find("Next"));
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertTrue("forward again: When, " + stepBar(), stepBar().startsWith("Step 3"));
         recreate();
         assertTrue("a restart keeps When: " + stepBar(), stepBar().startsWith("Step 3"));
@@ -722,13 +723,13 @@ public class BackStressTest {
         startTool(Flow.BUILD);
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertNotNull("the compose view", ofType(root(), ComposeScreen.class));
         back();
         assertNull("Back: the compose view went", ofType(root(), ComposeScreen.class));
         assertTrue("Back: your subject, " + stepBar(), stepBar().startsWith("Step 1"));
         assertNotNull("the subject stays", prefs().getString("subject_lat", null));
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertNotNull("forward again", ofType(root(), ComposeScreen.class));
         recreate();
         assertNotNull("a restart keeps the compose view", ofType(root(), ComposeScreen.class));
@@ -740,9 +741,10 @@ public class BackStressTest {
         launch(null, null, null);
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
+        click(byDescription("Tap the map instead"));   // 6.40: the search opens at once
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         assertTrue(stepBar(), stepBar().startsWith("Step 3"));
         ctl.pause().stop();
         idle();
@@ -751,7 +753,7 @@ public class BackStressTest {
         assertTrue("back from another app: the same step, " + stepBar(), stepBar().startsWith("Step 3"));
         back();
         assertTrue("Back still steps back: " + stepBar(), stepBar().startsWith("Step 2"));
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         processDeath();
         assertTrue("after the process was killed: the same step, " + stepBar(), stepBar().startsWith("Step 3"));
         assertBackLeaves("leave and come back");

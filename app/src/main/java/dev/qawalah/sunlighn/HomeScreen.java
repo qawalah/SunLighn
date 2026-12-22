@@ -889,13 +889,10 @@ final class HomeScreen extends FrameLayout {
     private View continueReadout() {
         Context c = getContext();
         LinearLayout r = Ui.readout(c, p);
-        int comma = continueText.indexOf(", ");
-        String tool = comma > 0 ? continueText.substring(0, comma) : continueText;
-        String rest = comma > 0 ? continueText.substring(comma + 2) : "";
-        r.addView(Ui.readoutLabel(c, p, "Continue · " + tool));
+        r.addView(Ui.readoutLabel(c, p, "Continue"));
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView big = Ui.text(c, rest.isEmpty() ? tool : rest, 20, 600, p.readoutText);
+        TextView big = Ui.text(c, continueText, 20, 600, p.readoutText);
         big.setLetterSpacing(-0.02f);
         big.setMaxLines(1);                         // 3.24.2: one line, so four modes and Continue fit one screen
         big.setEllipsize(android.text.TextUtils.TruncateAt.END);

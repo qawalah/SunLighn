@@ -221,7 +221,7 @@ final class Tutorial extends FrameLayout {
                                 "You get", " where to stand, and when it looks like that."),
                 new Page("A street", Ui.Icon.TOOL_LINE, A_LINE,
                         "For the sun or moon at the end of a street.")
-                        .trade(sp, "You give", " the street: its far end, then where you stand.",
+                        .trade(sp, "You give", " the street, by its name.",
                                 "You get", " the days and times it sits right down the street."),
                 new Page("Where I'll stand", Ui.Icon.LOCATE, A_STAND,
                         "For a spot you already know.")
@@ -279,7 +279,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.LOCATE, "Where I'll stand: any day.")
                         .more("Type or say the shot, like \u201cSunset behind Big Ben\u201d. The app finds the days and where to stand.",
                                 "Pick a building, a peak or a tree, say how the sun sits on it, and get every place you could stand.",
-                                "Give the street's far end and where you stand. You get the days the sun sits right down it.",
+                                "Give the street by its name. You get the days the sun sits right down it, whichever way you look.",
                                 "Put your spot on the map and look from it: turn, play the hours, run through the year."),
         };
     }
@@ -294,7 +294,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.LAYERS, "Your subject on the map.",
                         Ui.Icon.EDIT, "Change it by asking.")
                         .more("The rows come by month. Each is days in a row from nearly the same spot: tap one for Your shot on its first day.",
-                                "The soonest is drawn on the map: you, the line and your subject.",
+                                "The soonest is drawn on the map: you, the line and your subject. Next opens it.",
                                 "Your words come back, kept. Change them and tap Find it again."),
         };
     }
@@ -334,10 +334,10 @@ final class Tutorial extends FrameLayout {
                 "Every mode ends here: the moment, and the photo it makes.",
                 Ui.Icon.VIEWFINDER, "Tap the picture to look closer.",
                 Ui.Icon.BELL, "Save it, or get a reminder.",
-                Ui.Icon.CLOSE, "Close when you are done.")
+                Ui.Icon.CHECK, "Done, once it is saved.")
                 .more("The viewfinder shows the photo as your camera will see it, at any time of that day.",
                         "Save puts it in Saved. Remind me rings 30 minutes before the moment, and saves it too.",
-                        "Close goes Home. The shot stays as it is, and Continue on Home brings it back.")
+                        "Save turns into Done: it goes Home, or back to where the shot came from.")
                 .keys(new Ui.Icon[]{Ui.Icon.VIEWFINDER, Ui.Icon.SAVED, Ui.Icon.BELL, Ui.Icon.DIRECTIONS},
                         new String[]{"Look", "Save", "Remind me", "Directions"});
     }
@@ -346,19 +346,19 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 which(4),
                 new Page("Pick a street", Ui.Icon.TOOL_LINE, A_TAP_END,
-                        "Tap the far end of a street. Then tap where you stand.",
-                        Ui.Icon.SEARCH, "Or search for the far end.",
-                        Ui.Icon.LOCATE, "Use my location for you.")
+                        "Search for it by name: both its ends go on the map.",
+                        Ui.Icon.LOCATE, "Or tap its far end, then your spot.",
+                        Ui.Icon.MOVE, "Drag your pin to try elsewhere.")
                         .more("Any place works as the far end: the end of an avenue, a bridge, a gap between buildings.",
-                                "Stand where you will shoot. Drag your pin along the street to try another spot."),
+                                "Put it where you will shoot, along the street. The times are worked out again."),
                 new Page("When", null, A_SUN_DRAG,
                         "See when the sun lines up with your street.",
-                        Ui.Icon.CHART, "Sun height: how high you want it.",
+                        Ui.Icon.ROTATE, "Looking west, or looking east.",
                         Ui.Icon.CUBE, "Buildings that hide it are counted.",
                         Ui.Icon.LIST, "All times: the year. Day chart: a day.")
-                        .more("A range from the horizon up, with two thumbs. Any height keeps every time it lines up.",
+                        .more("It opens on whichever way is sooner. The switch under the answer turns you round. More choices sets how high the sun should be.",
                                 "When says where along the street it clears them. Move along the street takes you there.",
-                                "All times lists the year by month. The Day chart shows one day: drag it, or the sun on the map, for the time. If it never lines up facing the far end, turn round: Show Behind you."),
+                                "All times lists the year by month. The Day chart shows one day: drag it, or the sun on the map, for the time."),
         };
     }
 
@@ -367,22 +367,20 @@ final class Tutorial extends FrameLayout {
                 which(2),
                 new Page("Your subject", Ui.Icon.TOOL_FIND, A_TAP,
                         "Search for it by name, or tap it on the map.",
-                        Ui.Icon.SEARCH, "Search a place above.",
-                        Ui.Icon.HEIGHT, "Pick what it is to set its height.")
+                        Ui.Icon.SEARCH, "A known place goes straight on.",
+                        Ui.Icon.HEIGHT, "Change what it is, or its height.")
                         .more("Landmarks come grouped by city, the city you named first.",
                                 "The height decides how far away you stand. The map's own height is used when it has one."),
                 new Page("How you want it", Ui.Icon.TOOL_FIND, A_SITS,
-                        "Say where the sun sits on your subject, and how high.",
-                        Ui.Icon.CHECK, "Pick a ready-made picture.",
-                        Ui.Icon.LOCATE, "The distance follows, or fix it.",
-                        Ui.Icon.CLOCK, "Days: the year, or your trip.",
+                        "Tap the picture you want: it shows every spot for it.",
+                        Ui.Icon.CLOCK, "Light and Days, over the pictures.",
+                        Ui.Icon.SETTINGS, "More choices opens every setting.",
                         Ui.Icon.TOOL_BUILD, "Or Compose it yourself.")
-                        .more("Sun on top, Silhouette, Sunset behind, Lit by low sun. More choices opens every setting.",
-                                "Auto: where your lens makes the subject about a third of the picture. Fixed: a range of your own. When no distance works, it says what to widen.",
-                                "Next 2 or 6 weeks, the coming year, one of your trips, or Pick the days…",
+                        .more("Sunset or Sunrise, or any light. Days: next 2 or 6 weeks, the coming year, one of your trips, or your own.",
+                                "Where the sun sits, how high, your lens and the distance. Auto stands you where your lens makes the subject about a third of the picture. When no distance works, it says what to widen.",
                                 "Drag the sun anywhere in the frame instead. The app works out where to stand for it."),
                 new Page("Where to stand", null, A_SPOTS,
-                        "A dot for every day you can get it. Pick one, then Next.",
+                        "A dot for every day you can get it. Pick one and see it.",
                         Ui.Icon.LIST, "The days come by month.",
                         Ui.Icon.LAYERS, "Tap anywhere in the shaded area.",
                         Ui.Icon.WARNING, "Water and buildings are checked.")
@@ -1911,7 +1909,7 @@ final class Tutorial extends FrameLayout {
             String body = moonGuide ? "moon" : "sun";
             float gy = (horizon + b) / 2;
             if (t < 0.8f) tag(cv, "Drag the " + body + " anywhere", cx, gy, k, true);
-            else tag(cv, "Distance 420 m · Nov 22, 5:42 PM", cx, gy, k, true);
+            else tag(cv, "420 m away · 5:42 PM", cx, gy, k, true);
             cv.restore();
             // the frame's corners: what the lens takes in
             paint.setStyle(Paint.Style.STROKE);
