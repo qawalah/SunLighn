@@ -84,7 +84,7 @@ class PagesTest {
         assertFalse(page.body().contains("Friends one"));
         assertFalse(page.body().contains("Link one"));
         assertTrue(page.body().contains("&lt;b&gt;sunsets&lt;/b&gt;"), "the bio is escaped");
-        assertTrue(page.body().contains("1 follower") && page.body().contains("1 like"), page.body());
+        assertTrue(page.body().contains("<dt>Follower</dt><dd>1</dd>") && page.body().contains("<dt>Like</dt><dd>1</dd>"), page.body());
         assertTrue(page.body().contains("og:title"));
     }
 
@@ -102,6 +102,5 @@ class PagesTest {
         String body = call("GET", "/g/guide-0001", null, null).body();
         assertTrue(body.contains("href=\"/u/layla\""), "the author links to the profile");
         assertTrue(body.contains("1 like"));
-        assertTrue(body.contains("Like it in the SunWhere app"));
     }
 }

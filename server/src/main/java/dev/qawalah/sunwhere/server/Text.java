@@ -82,7 +82,7 @@ final class Text {
     static final Pattern CODE = Pattern.compile("^[A-Za-z0-9_-]{1,3000}$");
 
     static final java.util.Set<String> RESERVED = java.util.Set.of("admin", "api", "g", "c", "u", "me", "sunwhere", "support",
-            "root", "system", "null", "undefined", "anonymous");
+            "root", "system", "null", "undefined", "anonymous", "suggested", "status", "r", "s");
 
     static boolean validHandle(String h) {
         return h != null && h.matches("^[a-z0-9_]{3,20}$") && !RESERVED.contains(h);

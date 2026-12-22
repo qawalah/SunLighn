@@ -2,18 +2,30 @@ package dev.qawalah.sunwhere.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.javalin.http.Context;
 
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -21,88 +33,266 @@ import java.util.concurrent.TimeoutException;
  * Server 0.4 (owner, 2026-12-08: "embed the api key into the app"; a key in a public app is taken and, in a public
  * repository, revoked): the app asks Claude through here, and the owner's Anthropic key stays a Fly secret
  * ({@code ANTHROPIC_API_KEY}). {@code POST /api/claude/v1/messages} takes the Messages API's own body, so the app's
- * Anthropic SDK only changes its base address. Limits: a day's requests per account, fewer per address without one,
- * and a ceiling for everyone together, so a stranger cannot spend the credit.
+ * Anthropic SDK only changes its base address.
+ * <p>0.11: only what the app itself sends goes through (words in, words out: its model, no tools, no files, no fast mode), a
+ * day has a cap in dollars, and what was spent is kept in the database, so neither a stranger nor a restart spends more.
  */
 final class Claude {
-    private static final long DAY = 86_400_000L;
-    private static final int MAX_BODY = 400_000;
+    static final int MAX_BODY = 250_000, MAX_TOKENS = 16_000, MAX_MESSAGES = 60, AT_ONCE = 8;
+    /** The one beta the app uses: an answer refused by its model is given by another. Sent whatever the phone says. */
+    private static final String BETA = "server-side-fallback-2026-07-01";
+    private static final Set<String> FIELDS = Set.of("model", "max_tokens", "system", "messages", "output_config", "fallbacks", "stream");
+    private static final Set<String> EFFORTS = Set.of("low", "medium", "high");
     /** Fly's proxy drops a connection silent for about a minute; a plan can take longer, so spaces keep it open (JSON allows them). */
     private static final long QUIET_MS = 20_000, KEEP_MS = 15_000;
 
+    /** Dollars a million tokens, in and out: a model's price, by the start of its name; anything unknown counts as the dearest. */
+    private static final Map<String, double[]> PRICES = new LinkedHashMap<>();
+    static {
+        PRICES.put("claude-opus-5-5", new double[]{4, 20});
+        PRICES.put("claude-opus-5-6", new double[]{4, 20});
+        PRICES.put("claude-opus-", new double[]{5, 25});
+        PRICES.put("claude-sonnet-", new double[]{3, 15});
+        PRICES.put("claude-haiku-", new double[]{1, 5});
+        PRICES.put("", new double[]{10, 50});
+    }
+
     private final Config cfg;
-    private final RateLimit limits;
+    private final Store store;
     private final ObjectMapper json;
+    private final Semaphore room = new Semaphore(AT_ONCE);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
 
-    Claude(Config cfg, RateLimit limits, ObjectMapper json) {
+    Claude(Config cfg, Store store, ObjectMapper json) {
         this.cfg = cfg;
-        this.limits = limits;
+        this.store = store;
         this.json = json;
     }
 
-    void messages(Context ctx, String accountId, String ip) throws Exception {
+    /** Set up, and with some of today's dollars left. */
+    boolean ready() { return !cfg.anthropicKey.isEmpty() && spent(today(), "all")[1] < micros(cfg.claudeUsdPerDay); }
+
+    /** {@code who}: "a:" and the account, or "n:" and a hash of the address. */
+    void messages(Context ctx, byte[] raw, String who, boolean signedIn) throws Exception {
         if (cfg.anthropicKey.isEmpty()) throw new ApiError(503, "Claude is not set up on this server.");
-        byte[] raw = ctx.bodyAsBytes();
-        if (raw.length > MAX_BODY) throw new ApiError(413, "The request is too big.");
+        ObjectNode b = clean(raw);
+        long most = cost(b.path("model").asText(), raw.length / 3L, b.path("max_tokens").asLong());
+        if (!room.tryAcquire()) throw new ApiError(503, "Claude is busy, try again in a minute.");
+        String day = today();
+        long held = 0;                                      // what this request is counted as until its answer says what it cost
+        try {
+            begin(day, who, signedIn ? cfg.claudePerAccount : cfg.claudePerAddress, most);
+            held = most;
+            String version = ctx.header("anthropic-version");
+            HttpRequest up = HttpRequest.newBuilder(URI.create(cfg.claudeUrl + "/v1/messages")).timeout(Duration.ofMinutes(9))
+                    .header("content-type", "application/json").header("x-api-key", cfg.anthropicKey)
+                    .header("anthropic-version", version != null && version.matches("\\d{4}-\\d{2}-\\d{2}") ? version : "2023-06-01")
+                    .header("anthropic-beta", BETA)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(b))).build();
+            CompletableFuture<HttpResponse<byte[]>> f = http.sendAsync(up, HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> r = null;
+            boolean slow = false;
+            OutputStream out = null;
+            while (r == null) {
+                try {
+                    r = f.get(slow ? KEEP_MS : QUIET_MS, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException wait) {
+                    // A long answer: 200 now, spaces while Claude works, then the answer (an error answer reads as a failure in the app)
+                    if (!slow) {
+                        slow = true;
+                        ctx.status(200);
+                        ctx.res().setContentType("application/json");
+                        out = ctx.res().getOutputStream();
+                    }
+                    try {
+                        out.write(' ');
+                        out.flush();
+                    } catch (IOException left) {            // the phone is gone: no answer to wait for; it stays counted as the most it could cost
+                        f.cancel(true);
+                        held = 0;
+                        return;
+                    }
+                } catch (InterruptedException stop) {
+                    f.cancel(true);
+                    held = 0;
+                    throw stop;
+                } catch (Exception e) {                     // never reached Claude, or nine minutes went by
+                    if (e.getCause() instanceof java.net.http.HttpTimeoutException && !(e.getCause() instanceof java.net.http.HttpConnectTimeoutException)) held = 0;
+                    Errors.add("Claude could not be reached: " + e.getCause());
+                    byte[] sorry = error("Claude could not be reached from the server.");
+                    if (slow) out.write(sorry);
+                    else ctx.status(502).contentType("application/json").result(sorry);
+                    return;
+                }
+            }
+            settle(day, who, held, r.statusCode() == 200 ? r.body() : null);
+            held = 0;
+            if (r.statusCode() != 200) Errors.add("Claude answered " + r.statusCode() + " " + type(r.body()));
+            if (slow) {
+                out.write(r.body());
+                out.flush();
+            } else {
+                r.headers().firstValue("retry-after").ifPresent(v -> ctx.header("Retry-After", v));
+                ctx.status(r.statusCode()).contentType("application/json").result(r.body());
+            }
+        } finally {
+            room.release();
+            if (held > 0) settle(day, who, held, null);
+        }
+    }
+
+    // ---- what goes through
+
+    /** The body to send: built from the parts the app uses, never the one that came. Anything else is refused. */
+    private ObjectNode clean(byte[] raw) {
         JsonNode n;
         try {
             n = json.readTree(raw);
-        } catch (Exception e) {
+        } catch (IOException e) {
             throw ApiError.bad("The body is not JSON.");
         }
         if (n == null || !n.isObject()) throw ApiError.bad("Send a JSON object.");
-        ObjectNode b = (ObjectNode) n;
-        if (b.path("stream").asBoolean(false)) throw ApiError.bad("Streaming is not offered.");
-        if (!b.path("model").asText("").startsWith("claude-")) throw ApiError.bad("Name a Claude model.");
-        if (b.path("max_tokens").asInt(0) > 16000) b.put("max_tokens", 16000);
+        for (Iterator<String> it = n.fieldNames(); it.hasNext(); ) {
+            String k = it.next();
+            if (!FIELDS.contains(k)) throw ApiError.bad("\"" + App.clip(k, 40) + "\" is not offered.");
+        }
+        if (n.path("stream").asBoolean(false)) throw ApiError.bad("Streaming is not offered.");
+        ObjectNode b = json.createObjectNode();
+        String model = n.path("model").asText("");
+        if (!cfg.claudeModels.contains(model)) throw ApiError.bad("That model is not offered.");
+        b.put("model", model);
+        int max = n.path("max_tokens").asInt(0);
+        if (max < 1) throw ApiError.bad("max_tokens is needed.");
+        b.put("max_tokens", Math.min(max, MAX_TOKENS));
+        if (n.has("system")) b.set("system", words(n.get("system")));
+        JsonNode ms = n.path("messages");
+        if (!ms.isArray() || ms.isEmpty() || ms.size() > MAX_MESSAGES) throw ApiError.bad("messages are 1 to " + MAX_MESSAGES + ".");
+        ArrayNode out = b.putArray("messages");
+        for (JsonNode m : ms) {
+            String role = m.path("role").asText("");
+            if (!m.isObject() || m.size() != 2 || !role.equals("user") && !role.equals("assistant")) throw ApiError.bad("A message has a role and content.");
+            out.addObject().put("role", role).set("content", words(m.path("content")));
+        }
+        if (n.has("output_config")) {
+            JsonNode o = n.get("output_config");
+            ObjectNode c = b.putObject("output_config");
+            if (o.has("effort")) {
+                if (!EFFORTS.contains(o.path("effort").asText(""))) throw ApiError.bad("effort is low, medium or high.");
+                c.put("effort", o.path("effort").asText());
+            }
+            if (o.has("format")) {
+                JsonNode f = o.get("format");
+                if (!f.path("type").asText("").equals("json_schema") || !f.path("schema").isObject()) throw ApiError.bad("format is a json_schema.");
+                c.putObject("format").put("type", "json_schema").set("schema", f.get("schema"));
+            }
+        }
+        if (n.has("fallbacks")) {
+            if (!n.get("fallbacks").isTextual() || !n.get("fallbacks").asText().equals("default")) throw ApiError.bad("fallbacks is \"default\".");
+            b.put("fallbacks", "default");
+        }
+        return b;
+    }
 
-        String who = accountId != null ? "claude:a:" + accountId : "claude:ip:" + ip;
-        int mine = accountId != null ? cfg.claudePerAccount : cfg.claudePerAddress;
-        if (!limits.allow(who, mine, DAY))
-            throw ApiError.tooMany("Today's Claude requests are used up. Try again tomorrow, or add your own key in Settings.");
-        if (!limits.allow("claude:all", cfg.claudePerDay, DAY))
-            throw ApiError.tooMany("Claude is busy for today. Try again tomorrow, or add your own key in Settings.");
+    /** Text, or a list of text blocks (their words only); no pictures, files, addresses or tools. */
+    private JsonNode words(JsonNode n) {
+        if (n.isTextual()) return n;
+        if (!n.isArray() || n.isEmpty()) throw ApiError.bad("Only text is offered.");
+        ArrayNode out = json.createArrayNode();
+        for (JsonNode t : n) {
+            if (!t.path("type").asText("").equals("text") || !t.path("text").isTextual()) throw ApiError.bad("Only text is offered.");
+            out.addObject().put("type", "text").put("text", t.get("text").asText());
+        }
+        return out;
+    }
 
-        HttpRequest.Builder up = HttpRequest.newBuilder(URI.create(cfg.claudeUrl + "/v1/messages"))
-                .timeout(Duration.ofMinutes(9))
-                .header("content-type", "application/json")
-                .header("x-api-key", cfg.anthropicKey)
-                .header("anthropic-version", header(ctx, "anthropic-version", "2023-06-01"))
-                .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(b)));
-        String beta = ctx.header("anthropic-beta");
-        if (beta != null && !beta.isBlank()) up.header("anthropic-beta", beta);
-        CompletableFuture<HttpResponse<byte[]>> f = http.sendAsync(up.build(), HttpResponse.BodyHandlers.ofByteArray());
+    // ---- what it costs
 
-        HttpResponse<byte[]> r;
-        try {
-            r = f.get(QUIET_MS, TimeUnit.MILLISECONDS);
-        } catch (TimeoutException slow) {
-            // A long answer: 200 now, spaces while Claude works, then the answer (an error answer reads as a failure in the app)
-            ctx.status(200);
-            ctx.res().setContentType("application/json");
-            OutputStream out = ctx.res().getOutputStream();
-            byte[] body;
-            while (true) {
-                try {
-                    body = f.get(KEEP_MS, TimeUnit.MILLISECONDS).body();
-                    break;
-                } catch (TimeoutException more) {
-                    out.write(' ');
-                    out.flush();
-                } catch (Exception e) {
-                    body = error("Claude could not be reached from the server.");
-                    break;
+    static String today() { return LocalDate.now(ZoneOffset.UTC).toString(); }
+
+    private static long micros(double usd) { return Math.round(usd * 1_000_000); }
+
+    /** In millionths of a dollar: a million tokens at a dollar are a million of them, so it is tokens times dollars. */
+    private static long cost(String model, long in, long out) {
+        for (Map.Entry<String, double[]> p : PRICES.entrySet())
+            if (model.startsWith(p.getKey())) return Math.round(in * p.getValue()[0] + out * p.getValue()[1]);
+        throw new IllegalStateException();
+    }
+
+    /** {calls, millionths of a dollar} of a day. */
+    long[] spent(String day, String who) {
+        for (Map<String, Object> r : store.rows("SELECT calls, usd_micros AS usd FROM claude_usage WHERE day=? AND who=?", day, who))
+            return new long[]{((Number) r.get("calls")).longValue(), ((Number) r.get("usd")).longValue()};
+        return new long[2];
+    }
+
+    /** Counts a request, at the most it can cost, or says why it cannot go. Looked at and written in one step. */
+    private void begin(String day, String who, int mine, long most) {
+        try (Connection c = store.open()) {
+            c.setAutoCommit(false);
+            // the write comes first, so two at once wait for each other instead of both reading the old sum
+            try (PreparedStatement p = c.prepareStatement("INSERT INTO claude_usage(day,who,calls,usd_micros) VALUES(?,?,1,?),(?,'all',1,?)"
+                    + " ON CONFLICT(day,who) DO UPDATE SET calls=calls+1, usd_micros=usd_micros+excluded.usd_micros")) {
+                p.setString(1, day);
+                p.setString(2, who);
+                p.setLong(3, most);
+                p.setString(4, day);
+                p.setLong(5, most);
+                p.executeUpdate();
+            }
+            long[] me = new long[2], all = new long[2];
+            try (PreparedStatement p = c.prepareStatement("SELECT who,calls,usd_micros FROM claude_usage WHERE day=? AND who IN (?,'all')")) {
+                p.setString(1, day);
+                p.setString(2, who);
+                try (ResultSet r = p.executeQuery()) {
+                    while (r.next()) {
+                        long[] to = r.getString(1).equals("all") ? all : me;
+                        to[0] = r.getLong(2);
+                        to[1] = r.getLong(3);
+                    }
                 }
             }
-            out.write(body);
-            out.flush();
-            return;
-        } catch (Exception e) {
-            ctx.status(502).contentType("application/json").result(error("Claude could not be reached from the server."));
-            return;
+            long cap = micros(cfg.claudeUsdPerDay);
+            // one person gets at most half of a day's dollars, so nobody shuts the others out
+            String no = me[0] > mine || me[1] > cap / 2 && me[0] > 1 ? "Today's Claude requests are used up. Try again tomorrow, or add your own key in Settings."
+                    : all[0] > cfg.claudePerDay || all[1] > cap ? "Claude is busy for today. Try again tomorrow, or add your own key in Settings." : null;
+            if (no != null) {
+                c.rollback();
+                throw ApiError.tooMany(no);
+            }
+            c.commit();
+        } catch (SQLException e) {
+            throw Store.wrap(e);
         }
-        ctx.status(r.statusCode()).contentType("application/json").result(r.body());
+    }
+
+    /** Puts what the answer cost in place of the most it could have; {@code answer} null: nothing was answered, so nothing was spent. */
+    private void settle(String day, String who, long held, byte[] answer) {
+        long in = 0, out = 0, usd = 0;
+        if (answer != null) try {
+            JsonNode a = json.readTree(answer), u = a.path("usage");
+            // an answer passed on to another model lists every try: each is paid
+            JsonNode tries = u.path("iterations").isArray() && !u.path("iterations").isEmpty() ? u.path("iterations") : json.createArrayNode().add(u);
+            for (JsonNode t : tries) {
+                long i = t.path("input_tokens").asLong(0) + t.path("cache_creation_input_tokens").asLong(0) + t.path("cache_read_input_tokens").asLong(0);
+                long o = t.path("output_tokens").asLong(0);
+                in += i;
+                out += o;
+                usd += cost(t.path("model").asText(a.path("model").asText("")), i, o);
+            }
+        } catch (IOException e) {
+            usd = held;
+        }
+        for (String w : new String[]{who, "all"})
+            store.update("UPDATE claude_usage SET tokens_in=tokens_in+?, tokens_out=tokens_out+?, usd_micros=MAX(0,usd_micros+?) WHERE day=? AND who=?", in, out, usd - held, day, w);
+    }
+
+    /** An error answer's type ("overloaded_error"), never its words. */
+    private String type(byte[] body) {
+        try {
+            return App.clip(json.readTree(body).path("error").path("type").asText(""), 60);
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     private byte[] error(String m) {
@@ -111,10 +301,5 @@ final class Claude {
         } catch (Exception e) {
             return "{}".getBytes(StandardCharsets.UTF_8);
         }
-    }
-
-    private static String header(Context ctx, String name, String dflt) {
-        String v = ctx.header(name);
-        return v == null || v.isBlank() ? dflt : v;
     }
 }

@@ -76,9 +76,9 @@ class ServerTest {
                 "listed", listed, "shots", java.util.List.of(Map.of("name", "Water tower", "code", "AbC_123-xyz")));
     }
 
-    static byte[] png() { return new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0}; }
+    static byte[] png() { return Pictures.PNG; }
 
-    static byte[] jpeg() { return new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'}; }
+    static byte[] jpeg() { return Pictures.JPEG; }
 
     // ---- accounts
 
@@ -95,7 +95,7 @@ class ServerTest {
     }
 
     @Test
-    void recoveryGivesANewTokenAndKillsTheOld() throws Exception {
+    void recoverySignsAnotherPhoneInAndLeavesTheFirst() throws Exception {
         R r = call("POST", "/api/accounts", null, Map.of("name", "Omar"));
         String old = r.j().get("token").asText();
         String code = r.j().get("recovery").asText();
@@ -103,7 +103,7 @@ class ServerTest {
         R ok = call("POST", "/api/accounts/recover", null, Map.of("name", "omar", "recovery", code.toLowerCase()));
         assertEquals(200, ok.status(), ok.body());
         assertEquals(200, call("GET", "/api/me", ok.j().get("token").asText(), null).status());
-        assertEquals(401, call("GET", "/api/me", old, null).status());
+        assertEquals(200, call("GET", "/api/me", old, null).status(), "0.11: each phone has its own token");
     }
 
     @Test
@@ -201,11 +201,10 @@ class ServerTest {
 
         R page = call("GET", "/g/guide-0001", null, null);
         assertEquals(200, page.status());
-        assertTrue(page.body().contains("<meta property=\"og:title\" content=\"Khobar at sunset · Al Khobar · SunWhere\">"), page.body());
+        assertTrue(page.body().contains("<meta property=\"og:title\" content=\"Khobar at sunset: when the sun lines up, Al Khobar · SunWhere\">"), page.body());
         assertTrue(page.body().contains("twitter:card\" content=\"summary_large_image\""));
-        assertTrue(page.body().contains(base + "/g/guide-0001/card.png?v="));
+        assertTrue(page.body().contains(base + "/g/guide-0001/card.jpg?v="));
         assertTrue(page.body().contains("/g/guide-0001/photo/1.jpg"));
-        assertTrue(page.body().contains("#AbC_123-xyz"), "the key that opens the app carries the shot's code");
         R card = call("GET", "/g/guide-0001/card.png", null, null);
         assertArrayEquals(png(), card.bytes());
         assertEquals("image/png", card.headers().firstValue("content-type").orElse(""));
@@ -287,7 +286,7 @@ class ServerTest {
         assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/21", t, jpeg()).status());
         byte[] big = new byte[3_100_000];
         System.arraycopy(jpeg(), 0, big, 0, jpeg().length);
-        assertEquals(400, call("PUT", "/api/guides/guide-0007/photos/2", t, big).status());
+        assertEquals(413, call("PUT", "/api/guides/guide-0007/photos/2", t, big).status());
         assertEquals(204, call("PUT", "/api/guides/guide-0007/photos/2", t, jpeg()).status());
         assertEquals(1, call("GET", "/api/guides/guide-0007", null, null).j().get("photos").asInt());
         assertEquals(204, call("DELETE", "/api/guides/guide-0007/photos/2", t, null).status());
@@ -317,13 +316,16 @@ class ServerTest {
         // five new accounts an hour is the limit, so the reporters come from different "addresses"
         app.stop();
         cfg.trustProxy = true;
+        cfg.reportAgeSeconds = 0;
         start();
         String o = signUpFrom("Owner2", "10.0.0.1");
         call("PUT", "/api/guides/guide-0009", o, guide("Spam", "Doha", true));
         for (int i = 0; i < 3; i++) {
             String t = signUpFrom("Reporter" + i, "10.0.1." + i);
             assertEquals(400, call("POST", "/api/guides/guide-0009/report", t, Map.of("reason", " ")).status());
-            assertEquals(204, call("POST", "/api/guides/guide-0009/report", t, Map.of("reason", "spam")).status());
+            HttpRequest report = HttpRequest.newBuilder(URI.create(base + "/api/guides/guide-0009/report")).header("Authorization", "Bearer " + t)
+                    .header("Fly-Client-IP", "10.0.1." + i).POST(HttpRequest.BodyPublishers.ofString("{\"reason\":\"spam\"}")).build();
+            assertEquals(204, http.send(report, HttpResponse.BodyHandlers.discarding()).statusCode());
         }
         assertEquals(404, call("GET", "/g/guide-0009", null, null).status());
         assertEquals(404, call("GET", "/c/doha", null, null).status());

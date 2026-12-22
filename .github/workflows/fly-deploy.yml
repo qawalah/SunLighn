@@ -3,15 +3,46 @@ on:
   push:
     branches: [main]
     paths: ['server/**', '.github/workflows/fly-deploy.yml']
+  pull_request:
+    paths: ['server/**', '.github/workflows/fly-deploy.yml']
   workflow_dispatch:
-concurrency: fly-deploy
+permissions:
+  contents: read
 jobs:
-  deploy:
+  test:                       # 0.11: nothing goes up that does not pass its tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ../gradlew -p . test --no-daemon
+        working-directory: server
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: fly-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1   # 1.6: a fixed commit, since it holds the deploy token
       - run: flyctl deploy --remote-only
         working-directory: server
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: The new version answers
+        working-directory: server
+        run: |
+          url=$(sed -n "s/.*PUBLIC_URL = '\(.*\)'/\1/p" fly.toml)
+          want=$(sed -n 's/.*String VERSION = "\(.*\)".*/\1/p' src/main/java/dev/qawalah/sunwhere/server/App.java)
+          for i in $(seq 1 12); do
+            got=$(curl -fsS --max-time 20 "$url/api/version" || true)
+            echo "$got"
+            case "$got" in *"\"$want\""*) curl -fsS --max-time 20 "$url/healthz"; exit 0;; esac
+            sleep 10
+          done
+          echo "::error::The server does not answer as version $want"
+          exit 1

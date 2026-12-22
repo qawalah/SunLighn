@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SunWhere admin</title><meta name="robots" content="noindex">
+<style>
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(/f/IBMPlexSans-Regular-Latin1.woff2) format("woff2")}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(/f/IBMPlexSans-SemiBold-Latin1.woff2) format("woff2")}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(/f/IBMPlexSans-Bold-Latin1.woff2) format("woff2")}
+@font-face{font-family:PlexArabic;font-weight:400;font-display:swap;src:url(/f/IBMPlexSansArabic-Regular.woff2) format("woff2");unicode-range:U+600-6FF,U+750-77F,U+FB50-FDFF,U+FE70-FEFF}
+:root{color-scheme:light dark;--paper:#ECEBE7;--panel:#F8F7F4;--rule:#D3D0C9;--ink:#1C1B19;--mute:#5E5B55;--edge:#8C887F;--sun:#D9640A;--sunT:#A84A05;--onSun:#1B1A18;--bad:#B91C1C;--onBad:#FFF;--you:#1F5FD1}
+@media(prefers-color-scheme:dark){:root{--paper:#121722;--panel:#1A2030;--rule:#2D3549;--ink:#ECEAE4;--mute:#9AA1AF;--edge:#6B748A;--sun:#F5A524;--sunT:#F5A524;--bad:#F87171;--onBad:#1B1A18;--you:#5B95FF}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 Plex,PlexArabic,system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1040px;margin:0 auto;padding:0 20px 96px}
+p{margin:0}h1{font-size:18px;font-weight:700;margin:0;flex:1}h2{font-size:22px;line-height:1.2;margin:32px 0 12px}h2:first-child{margin-top:24px}
+:focus-visible{outline:3px solid var(--you);outline-offset:2px;border-radius:4px}
+header{display:flex;align-items:center;min-height:64px;gap:12px}
+nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--rule);margin:0 -20px;padding:0 20px;scrollbar-width:none}
+nav button{flex:none;font:inherit;color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:0 14px;min-height:48px;cursor:pointer;white-space:nowrap}
+nav button:first-child{margin-left:-14px}nav button[aria-current]{color:var(--ink);font-weight:700;border-color:var(--sun)}
+.key{font:600 16px/1.25 Plex,PlexArabic,system-ui,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--edge);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.key:hover{border-color:var(--ink)}.key.main{background:var(--sun);border-color:var(--sun);color:var(--onSun)}
+.key.bad{color:var(--bad);border-color:var(--bad)}.key.bad.sure{background:var(--bad);color:var(--onBad)}
+input,select{font:inherit;color:var(--ink);background:var(--panel);border:1.5px solid var(--edge);border-radius:12px;min-height:48px;padding:8px 14px;min-width:0;width:100%}
+.find{display:grid;grid-template-columns:1fr 200px;gap:10px;margin:20px 0 4px}.find.one{grid-template-columns:1fr}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 16px;padding:18px 0;border-bottom:1px solid var(--rule);align-items:start}
+.row>img,.row>.none{width:88px;height:88px;object-fit:cover;border-radius:12px;background:var(--panel);border:1px solid var(--rule)}
+.row.flat{grid-template-columns:minmax(0,1fr) auto}
+.row b{font-size:18px;line-height:1.3;display:block;font-weight:700}
+.keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.ask{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px}.ask p{font-weight:600;margin-right:auto}.ask input{flex:1 1 260px}
+.row a:not(.key){color:inherit;font-weight:600;text-underline-offset:3px}
+.mute{color:var(--mute)}.small{font-size:15px}.no{color:var(--bad);font-weight:600}
+.why{margin:8px 0 0;padding:0;list-style:none;grid-column:2/-1}.row.flat .why{grid-column:1/-1}.why li{padding:6px 0;border-top:1px solid var(--rule)}
+.open{cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:start;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 16px;margin:24px 0 0}.nums b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:2px;height:56px;border-bottom:1px solid var(--edge);margin:4px 0 2px}.bars i{flex:1;background:var(--ink);min-height:0;border-radius:2px 2px 0 0}
+.ends{display:flex;justify-content:space-between}
+dl{margin:0}dl div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--rule)}dt{color:var(--mute)}dd{margin:0}
+.empty{padding:28px 0;font-size:19px}
+#login{max-width:420px;padding:48px 0;display:grid;gap:12px}
+#bar{position:fixed;left:50%;translate:-50% 0;bottom:20px;background:var(--ink);color:var(--paper);border-radius:12px;padding:8px 8px 8px 18px;display:flex;gap:12px;align-items:center;min-height:48px;max-width:calc(100vw - 32px);width:max-content}
+#bar button{font:inherit;font-weight:700;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;text-decoration:underline}
+@media(max-width:700px){.row{grid-template-columns:auto minmax(0,1fr)}.row.flat{grid-template-columns:minmax(0,1fr)}.row>img,.row>.none{width:64px;height:64px}.keys{grid-column:1/-1;justify-content:flex-start;padding-top:8px}.why{grid-column:1/-1}.nums{grid-template-columns:repeat(2,1fr)}dl div{grid-template-columns:1fr;gap:0}}
+@media(max-width:560px){.find{grid-template-columns:1fr}.ask .key{flex:1 0 auto}.ask p,.ask input{flex-basis:100%}}
+</style></head><body><main>
+<header><h1>SunWhere admin</h1><button class="key" id="out" hidden>Sign out</button></header>
+<form id="login" hidden><label for="tok">Admin token</label><input id="tok" type="password" autocomplete="off"><button class="key main">Sign in</button><p class="no" id="wrong" role="alert"></p></form>
+<nav id="tabs" aria-label="Pages" hidden></nav><div id="view" aria-live="polite"></div>
+</main><div id="bar" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script nonce="%NONCE%">
+// Everything shown here is other people's text: only textContent, never HTML.
+const $=id=>document.getElementById(id),view=$('view');
+const tok=()=>sessionStorage.getItem('t')||'';
+function el(tag,props,...kids){const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(props||{})){if(v==null||v===false)continue;if(k==='on')e.onclick=v;else if(k==='cls')e.className=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}
+  for(const k of kids.flat())if(k!=null&&k!==false&&k!=='')e.append(k);return e}
+const when=s=>s?new Date(s*1000).toLocaleString('en',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const day=s=>new Date(s*1000).toLocaleDateString('en',{day:'numeric',month:'short',year:'numeric'});
+const size=v=>v>=1e9?(v/1e9).toFixed(1)+' GB':v>=1e6?(v/1e6).toFixed(1)+' MB':Math.ceil(v/1e3)+' KB';
+const n=(v,one,many)=>v+' '+(v===1?one:many||one+'s');
+const enc=encodeURIComponent;
+class Out extends Error{}
+async function call(path,method,body){
+  const r=await fetch('/api/admin/'+path,{method:method||'GET',headers:{'X-Admin-Token':tok()},body:body?JSON.stringify(body):undefined});
+  if(r.status===403||r.status===429){const j=await r.json().catch(()=>({}));login(r.status===429?j.error:'That is not the token.');throw new Out()}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'The server answered '+r.status+'.')}
+  return r.status===204?null:r.json()}
+function login(words){sessionStorage.removeItem('t');$('login').hidden=false;$('tabs').hidden=$('out').hidden=true;view.replaceChildren();$('wrong').textContent=words||'';$('tok').value='';$('tok').focus()}
+let undoing=0;
+function say(words,undo){const b=$('bar'),k=b.lastElementChild;b.firstElementChild.textContent=words;b.hidden=false;k.hidden=!undo;
+  k.onclick=()=>{b.hidden=true;run(undo)};clearTimeout(undoing);undoing=setTimeout(()=>b.hidden=true,undo?10000:4000)}
+async function run(f){try{await f()}catch(e){if(!(e instanceof Out))say(e.message)}}
+const key=(words,on,cls)=>el('button',{cls:'key '+(cls||''),type:'button',on},words);
+/** Asks on the row itself; nothing happens until the second press. */
+function ask(row,words,verb,go,reason){row.querySelector('.ask')?.remove();
+  const why=reason?el('input',{placeholder:reason,'aria-label':reason,maxLength:300}):null;
+  const box=el('div',{cls:'ask'},el('p',{},words),why,key(verb,()=>run(()=>go(why?why.value:'')),'bad sure'),key('Cancel',()=>box.remove()));
+  row.append(box);(why||box.querySelector('button')).focus()}
+async function act(path,done,back,backDone){await call(path,'POST');say(done,back&&(async()=>{await call(back,'POST',{undo:true});say(backDone);show()}));show()}
+function hide(row,kind,id,what){ask(row,'Hide this '+what+'?','Hide',async why=>{await call(kind+'/'+enc(id)+'/hide','POST',{reason:why});
+  say('Hidden.',async()=>{await call(kind+'/'+enc(id)+'/unhide','POST',{undo:true});say('Undone.');show()});show()},kind==='guides'?'Why, for the author (optional)':null)}
+function ban(row,h){ask(row,'Ban @'+h+'? They are signed out and nothing of theirs shows.','Ban',()=>act('accounts/'+enc(h)+'/ban','@'+h+' is banned.','accounts/'+enc(h)+'/unban','@'+h+' is not banned any more.'))}
+/** A picture asked for with the token, so a hidden one shows here and nowhere else. */
+function pic(kind,m){if(!m.picture)return el('div',{cls:'none'});const i=el('img',{alt:''});
+  fetch('/api/admin/'+kind+'/'+enc(m.id)+'/picture',{headers:{'X-Admin-Token':tok()}}).then(r=>r.ok?r.blob():null).then(b=>{if(b)i.src=URL.createObjectURL(b)});return i}
+const LEVEL={public:'Public',link:'Link only',friends:'Friends'};
+const person=h=>el('button',{cls:'open',type:'button',on:()=>go('people',h)},'@'+h);
+const hiddenWords=m=>m.hidden?el('span',{cls:'no'},m.hiddenBy==='reports'||!('hiddenBy' in m)&&m.reports?'Hidden automatically':'Hidden'):null;
+function guideRow(m,todo){const row=el('div',{cls:'row'});
+  const line=el('p',{cls:'small mute'},m.city+' · ',person(m.author),' · '+LEVEL[m.level]+(m.hidden?' · ':''),hiddenWords(m));
+  const more=todo?null:el('p',{cls:'small mute'},[n(m.likes,'like'),n(m.comments,'comment'),m.reports?n(m.reports,'report'):null,'changed '+day(m.updated)].filter(Boolean).join(' · '));
+  const keys=el('div',{cls:'keys'},m.open&&el('a',{cls:'key',href:'/g/'+enc(m.id),target:'_blank',rel:'noopener'},'Open'),
+    todo&&key('Keep',()=>run(()=>act('guides/'+enc(m.id)+'/clear-reports','Kept. The reports are cleared.'))),
+    m.hidden&&!todo?key('Show again',()=>run(()=>act('guides/'+enc(m.id)+'/unhide','Shown again.'))):key('Hide',()=>hide(row,'guides',m.id,'guide')),
+    todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad'));
+  row.append(pic('guides',m),el('div',{},el('b',{},m.title),line,m.words&&todo?el('p',{},m.words):null,more),keys);return row}
+function reasons(list){return el('ul',{cls:'why'},list.map(r=>el('li',{},r.reason+' ',el('span',{cls:'small mute'},(r.web?'from the web page':'@'+r.handle)+' · '+when(r.created)))))}
+function commentRow(m,todo,kind){kind=kind||'comments';const what=kind==='results'?'result':'comment',row=el('div',{cls:'row'+(kind==='results'?'':' flat')});
+  if(kind==='results')row.append(pic('results',m));
+  row.append(el('div',{},el('p',{},m.words||(kind==='results'?'A result without words':'')),el('p',{cls:'small mute'},person(m.author),' on ',el('a',{href:'/g/'+enc(m.guide),target:'_blank',rel:'noopener'},m.title),m.created?' · '+when(m.created):'',m.hidden?' · ':'',m.hidden?el('span',{cls:'no'},todo?'Hidden automatically':'Taken down'):null)),
+    el('div',{cls:'keys'},todo&&key('Keep',()=>run(()=>act(kind+'/'+enc(m.id)+'/clear-reports','Kept. The reports are cleared.'))),
+      m.hidden&&!todo?key('Show again',()=>run(()=>act(kind+'/'+enc(m.id)+'/unhide','Shown again.'))):key('Take down',()=>run(()=>act(kind+'/'+enc(m.id)+'/hide','Taken down.',kind+'/'+enc(m.id)+'/unhide','Undone.'))),
+      todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad')));
+  return row}
+function personRow(m,todo){const row=el('div',{cls:'row flat'});
+  row.append(el('div',{},todo?el('b',{},m.name):el('b',{},el('button',{cls:'open',type:'button',on:()=>go('people',m.handle)},m.name)),
+    el('p',{cls:'small mute'},todo?person(m.author):'@'+m.handle,todo?(m.words?' · '+m.words:''):' · joined '+day(m.joined)+' · '+n(m.guides,'guide')+' · '+n(m.followers,'follower')+(m.reports?' · '+n(m.reports,'report'):''),m.banned?' · ':'',m.banned?el('span',{cls:'no'},'Banned'):null)));
+  const h=todo?m.author:m.handle;
+  row.append(el('div',{cls:'keys'},todo&&key('Keep',()=>run(()=>act('people/'+enc(h)+'/clear-reports','Kept. The reports are cleared.'))),
+    m.banned?key('Unban',()=>run(()=>act('accounts/'+enc(h)+'/unban','@'+h+' is not banned any more.'))):key('Ban @'+h,()=>ban(row,h),'bad')));
+  return row}
+const empty=w=>el('p',{cls:'empty'},w);
+const list=(rows,none)=>rows.length?rows:[empty(none)];
+const PAGES={
+  async todo(){const j=await call('reports');const rows=j.items.map(m=>{const r=m.kind==='guide'?guideRow(m,true):m.kind==='person'?personRow(m,true):commentRow(m,true,m.kind+'s');r.append(reasons(m.reports));return r});
+    return [rows.length?el('h2',{},n(rows.length,'thing')+' reported'):null,...rows,!rows.length&&!j.warnings.length?empty('Nothing to do.'):null,
+      j.warnings.length?el('h2',{},'The server'):null,...j.warnings.map(w=>el('div',{cls:'row flat'},el('p',{},w)))]},
+  async guides(){const q=state.q||'',f=state.f||'';
+    const find=el('div',{cls:'find'},el('input',{type:'search',id:'q',value:q,placeholder:'Title, city or @author','aria-label':'Search the guides'}),
+      el('select',{'aria-label':'Which guides'},[['','All'],['public','Public'],['link','Link only'],['friends','Friends'],['hidden','Hidden'],['new','New this week']].map(([v,w])=>el('option',{value:v,selected:v===f},w))));
+    find.firstChild.onchange=e=>{state.q=e.target.value;show()};find.lastChild.onchange=e=>{state.f=e.target.value;show()};
+    const box=el('div');let last=null;
+    const more=async()=>{const j=await call('guides?q='+enc(q)+'&filter='+f+(last?'&before='+last.updated+'&after='+enc(last.id):''));
+      box.querySelector('.more')?.remove();box.append(...(last||j.items.length?j.items.map(m=>guideRow(m)):[empty('No guides like that.')]));last=j.items.at(-1);
+      if(j.more)box.append(el('p',{cls:'more',style:'padding:18px 0'},key('Show more',()=>run(more))))};
+    await more();return [find,box]},
+  async people(){if(state.who){const m=await call('people/'+enc(state.who));
+      return [el('p',{style:'padding-top:20px'},key('All people',()=>go('people'))),personRow(m),m.reportRows.length?el('h2',{},'Reports'):null,m.reportRows.length?reasons(m.reportRows):null,
+        el('h2',{},'Guides'),...list(m.guideRows.map(g=>guideRow(g)),'No guides.'),el('h2',{},'Comments'),...list(m.commentRows.map(c=>commentRow(c)),'No comments.')]}
+    const find=el('div',{cls:'find one'},el('input',{type:'search',value:state.p||'',placeholder:'Name, handle or email','aria-label':'Search people'}));
+    find.firstChild.onchange=e=>{state.p=e.target.value;show()};
+    return [find,...list((await call('people?q='+enc(state.p||''))).map(m=>personRow(m)),'Nobody like that.')]},
+  async comments(){return [el('h2',{},'The newest comments'),...list((await call('comments')).map(m=>commentRow(m)),'No comments yet.')]},
+  async numbers(){const j=await call('stats'),c=j.claude,num=(v,w)=>el('div',{},el('b',{},Number(v).toLocaleString('en')),el('span',{cls:'mute'},w));
+    const bars=(k,w)=>{const max=Math.max(1,...j.days.map(d=>d[k])),sum=j.days.reduce((a,d)=>a+d[k],0);
+      return el('div',{},el('h2',{},w),el('p',{cls:'small mute'},sum.toLocaleString('en')+' in 30 days, at most '+(sum?max:0).toLocaleString('en')+' a day'),
+        el('div',{cls:'bars',role:'img','aria-label':w+', the last 30 days: '+sum},j.days.map(d=>{const i=el('i',{title:d.day+': '+d[k]});i.style.height=(d[k]/max*100)+'%';return i})),
+        el('p',{cls:'ends small mute'},el('span',{},day(Date.parse(j.days[0].day)/1000)),el('span',{},'Today')))};
+    const rest=el('div',{cls:'nums',hidden:true},num(j.guides.total,'guides of every kind'),num(j.guides.link,'link only'),num(j.guides.friends,'for friends'),num(j.guides.hidden,'hidden'),num(j.photos,'photos'),num(j.results,'results'),num(j.saves,'saves'),num(j.follows,'follows'),
+      num(j.friendships,'friendships'),num(j.pending_requests,'friend requests waiting'),num(j.blocks,'blocks'),num(j.ratings,'ratings'),num(j.accounts.banned,'banned'),num(j.open_reports,'open reports'));
+    const more=key('More numbers',()=>{rest.hidden=!rest.hidden;more.textContent=rest.hidden?'More numbers':'Fewer numbers'});
+    return [el('div',{cls:'nums'},num(j.accounts.total,'accounts'),num(j.accounts.new_7d,'new this week'),num(j.accounts.active_7d,'active this week'),num(j.guides.public,'public guides'),
+      num(j.likes,'likes'),num(j.comments,'comments'),num(j.requests_today,'requests today'),num(c.calls,'Claude requests today of '+c.calls_max)),
+      bars('accounts','New accounts'),bars('guides','New guides'),bars('comments','Comments'),bars('requests','Requests'),
+      el('h2',{},'Top cities'),...list(j.top_cities.map(x=>el('div',{cls:'row flat',style:'padding:10px 0'},el('span',{},x.name),el('span',{cls:'mute'},n(x.guides,'guide')))),'None yet.'),
+      el('p',{style:'padding-top:24px'},more),rest]},
+  async server(){const j=await call('health'),c=j.claude,line=(k,...v)=>el('div',{},el('dt',{},k),el('dd',{},v));
+    return [...j.warnings.map(w=>el('div',{cls:'row flat'},el('p',{cls:'no'},w))),el('h2',{},'Now'),el('dl',{},
+      line('Version',j.version),line('Up since',when(j.started)),line('Address',j.public_url),line('Data',j.data_dir+(j.volume?', on its own volume':', not on a volume')),
+      line('Disk',size(j.disk_free)+' free of '+size(j.disk_total)),line('Database',size(j.db_bytes)),line('Pictures',size(j.media_bytes)),
+      line('Last backup',j.backup_at?when(j.backup_at)+', '+size(j.backup_bytes):'None yet',el('p',{style:'padding-top:8px'},key('Back up now',()=>run(async()=>{await call('backup','POST');say('Backed up.');show()})))),
+      line('Mail',j.mail?'Set up':'Not set up'),line('Claude',c.set?n(c.calls,'request')+' today of '+c.calls_max+', $'+c.usd.toFixed(2)+' of $'+c.usd_max.toFixed(2)+'; $'+c.usd_30d.toFixed(2)+' in 30 days':'Not set up')),
+      el('h2',{},'Errors since it started'),...list(j.errors.map(e=>el('div',{cls:'row flat'},el('p',{},e.what),el('span',{cls:'small mute'},when(e.at)))),'None.'),
+      el('h2',{},'What was done here'),...list(j.log.map(e=>el('div',{cls:'row flat'},el('p',{},e.action[0].toUpperCase()+e.action.slice(1)+' '+e.target+(e.note?': '+e.note:'')),el('span',{cls:'small mute'},when(e.at)))),'Nothing yet.')]}};
+const TABS=[['todo','To do'],['guides','Guides'],['people','People'],['comments','Comments'],['numbers','Numbers'],['server','Server']];
+const state={tab:'todo'};let turn=0;
+function go(tab,who){state.tab=tab;state.who=who||null;scrollTo(0,0);show()}
+function show(){const mine=++turn;$('login').hidden=true;$('tabs').hidden=$('out').hidden=false;
+  $('tabs').replaceChildren(...TABS.map(([k,w])=>el('button',{type:'button','aria-current':k===state.tab?'page':null,on:()=>go(k)},w)));
+  const b=$('tabs').querySelector('[aria-current]');b.scrollIntoView({block:'nearest',inline:'nearest'});
+  run(async()=>{const kids=await PAGES[state.tab]();if(mine===turn)view.replaceChildren(...kids.filter(Boolean))})}
+$('login').onsubmit=e=>{e.preventDefault();sessionStorage.setItem('t',$('tok').value);show()};
+$('out').onclick=()=>login();
+if(tok())show();else login();
+</script></body></html>

@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,132 +18,140 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 /** The SunWhere server: accounts without email, guides (a shot or a trip shared), their photos and card, ratings,
  *  reports, and the web pages that open in the app. One process, one SQLite file, one folder of media. */
 public final class App {
     private final Config cfg;
     final Store store;
-    private final Pages pages;
+    final Pages pages;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
     private final Mailer mailer;
+    final Media media;
+    final Backup backup;
+    final People people;
+    final Results results;
+    final Reports reports;
+    private final Discover discover;
+    final Claude claude;
     private final Javalin web;
+    private Admin admin;
     private final ScheduledExecutorService chores = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "chores");
         t.setDaemon(true);
         return t;
     });
 
+    /** 0.11: said by /api/version, /api/status and the admin page. */
+    static final String VERSION = "0.11";
+    /** What an app may ask of this server beyond 0.10. */
+    private static final List<String> FEATURES = List.of("results", "saves", "replies", "suggested", "search", "places", "report", "password", "sessions");
     static final long HOUR = 3_600_000L, DAY = 86_400_000L;
+    private static final long STOP_MS = 25_000;
     static final int PHOTO_MAX = 20, PHOTO_BYTES = 3_000_000, CARD_BYTES = 3_000_000, AVATAR_BYTES = 1_000_000;   // 0.6: a trip's photo per shot
 
     public App(Config cfg) throws SQLException, IOException {
         this.cfg = cfg;
         this.store = new Store(cfg.dataDir);
-        this.pages = new Pages(cfg);
+        this.pages = new Pages(this, cfg);
         this.mailer = new Mailer(cfg);
-        Files.createDirectories(cfg.dataDir.resolve("media"));
+        this.media = new Media(cfg);
+        this.backup = new Backup(store);
+        this.people = new People(this);
+        this.results = new Results(this);
+        this.reports = new Reports(this, cfg);
+        this.discover = new Discover(this);
+        this.claude = new Claude(cfg, store, json);
         web = Javalin.create(c -> {
             c.showJavalinBanner = false;
-            c.http.maxRequestSize = 4_000_000L;
+            c.http.maxRequestSize = BODY_MAX;
+            c.jetty.modifyServer(server -> {                // 0.11: a stop lets the requests under way finish (a plan takes a minute)
+                server.setHandler(new org.eclipse.jetty.server.handler.StatisticsHandler());
+                server.setStopTimeout(STOP_MS);
+            });
         });
         routes();
-        new People(this).routes(web);
+        pages.routes(web);
+        discover.routes(web);                               // before People: "suggested" is not a handle
+        people.routes(web);
         new Likes(this).routes(web);
         new Talk(this).routes(web);
-        new Admin(this, cfg).routes(web);
+        results.routes(web);
+        reports.routes(web);
+        admin = new Admin(this, cfg);
+        admin.routes(web);
     }
 
     public App start() {
         web.start(cfg.port);
         chores.scheduleAtFixedRate(limits::sweep, 1, 1, TimeUnit.HOURS);
-        if (cfg.backups) chores.scheduleAtFixedRate(this::backup, 1, 24, TimeUnit.HOURS);
+        pages.start(chores);
+        chores.scheduleAtFixedRate(() -> quietly(store::tidy), 1, 24, TimeUnit.HOURS);
+        chores.scheduleAtFixedRate(() -> quietly(admin::keepCount), 5, 5, TimeUnit.MINUTES);
+        // 0.11: soon after every start and then every hour, made only when the newest is 20 hours old
+        if (cfg.backups) chores.scheduleAtFixedRate(() -> quietly(backup::ifOld), 20, 3600, TimeUnit.SECONDS);
         return this;
     }
 
     public int port() { return web.port(); }
 
     public void stop() {
-        chores.shutdownNow();
         web.stop();
+        chores.shutdownNow();
+        pages.stop();
+        quietly(admin::keepCount);
     }
 
-    private void backup() {
+    /** A chore that fails is written down and tried again next time (an exception would end its schedule). */
+    private static void quietly(Runnable r) {
         try {
-            Path dir = cfg.dataDir.resolve("backup");
-            store.backupTo(dir.resolve("sunwhere-" + LocalDate.now() + ".db"));
-            try (Stream<Path> s = Files.list(dir)) {
-                List<Path> all = new ArrayList<>(s.filter(p -> p.getFileName().toString().startsWith("sunwhere-")).sorted().toList());
-                while (all.size() > 7) Files.deleteIfExists(all.remove(0));
-            }
-        } catch (Exception e) {
-            System.err.println("backup failed: " + e);
+            r.run();
+        } catch (RuntimeException e) {
+            Errors.add("A chore failed: " + e);
         }
     }
 
     // ------------------------------------------------------------------ routes
 
     private void routes() {
-        web.before(ctx -> Admin.countRequest());
+        web.before(ctx -> admin.countRequest(ctx.path()));
         web.exception(ApiError.class, (e, ctx) -> {
             ctx.status(e.status);
             if (ctx.path().startsWith("/api/")) ctx.json(Map.of("error", e.getMessage()));
-            else ctx.contentType("text/html; charset=utf-8").result(e.status == 404 ? pages.notFound() : e.getMessage());
+            else pages.error(ctx, e.status, e.getMessage());
         });
         web.exception(io.javalin.http.HttpResponseException.class, (e, ctx) -> {
             ctx.status(e.getStatus());
             if (ctx.path().startsWith("/api/")) ctx.json(Map.of("error", e.getMessage()));
         });
         web.exception(Exception.class, (e, ctx) -> {
-            System.err.println("error on " + ctx.method() + " " + ctx.path() + ": " + e);
-            ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            Errors.add("error on " + ctx.method() + " " + ctx.matchedPath() + ": " + e);
+            if (ctx.path().startsWith("/api/")) ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            else pages.error(ctx, 500, "Try again in a minute.");
         });
 
-        web.get("/healthz", ctx -> ctx.result("ok"));
+        // 0.11: it asks the database; a disk nearly full is said, not a failure (the pages still open)
+        web.get("/healthz", ctx -> {
+            store.count("SELECT 1");
+            ctx.result(Files.getFileStore(cfg.dataDir).getUsableSpace() < 20_000_000 ? "ok, disk nearly full" : "ok");
+        });
+        web.get("/api/version", ctx -> ctx.json(Map.of("version", VERSION)));
+        web.get("/api/status", ctx -> ctx.json(Map.of("version", VERSION, "features", FEATURES, "claude", claude.ready(), "mail", mailer.works())));
         // Server 0.4: Claude for the app, with the owner's key kept here (Claude.java)
-        Claude claude = new Claude(cfg, limits, json);
-        web.post("/api/claude/v1/messages", ctx -> claude.messages(ctx, viewer(ctx), ip(ctx)));
-        web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
-        web.get("/sitemap.xml", this::sitemap);
-
-        // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
-        web.get("/s/", this::openPage);
-        web.get("/s", this::openPage);
-        web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
-        web.get("/c/{slug}", ctx -> {
-            String slug = ctx.pathParam("slug");
-            List<Store.Guide> gs = store.listed(slug, holdBefore(), 300);
-            if (gs.isEmpty()) throw ApiError.notFound();
-            html(ctx, pages.city(slug, gs.get(0).city, gs));
+        web.post("/api/claude/v1/messages", ctx -> {
+            String me = viewer(ctx);
+            byte[] raw = bytes(ctx, Claude.MAX_BODY, "The request is too big.");
+            claude.messages(ctx, raw, me != null ? "a:" + me : "n:" + Text.hash(Claude.today() + net(ctx)).substring(0, 16), me != null);
         });
-        web.get("/u/{handle}", ctx -> {
-            Store.Account a = store.byHandle(ctx.pathParam("handle"));
-            if (a == null || a.banned) throw ApiError.notFound();
-            html(ctx, pages.profile(a, store.stats(a.id), store.publicOf(a.id, holdBefore())));
-        });
-        web.get("/g/{id}", ctx -> {
-            Store.Guide g = visible(ctx.pathParam("id"), null);
-            html(ctx, pages.guide(g, Files.isRegularFile(media(g.id, "card.png")), photoCount(g.id), store.likeCounts(g.id)[0]));
-        });
-        web.get("/g/{id}/card.png", ctx -> serve(ctx, visible(ctx.pathParam("id"), null).id, "card.png", "image/png"));
-        web.get("/g/{id}/photo/{file}", ctx -> {
-            String f = ctx.pathParam("file");
-            if (!f.matches("([1-9]|1[0-9]|20)\\.jpg")) throw ApiError.notFound();
-            Store.Guide g = visible(ctx);                     // 0.6: a friends-only guide's photos for its friends (the app sends its token)
-            serve(ctx, g.id, "photo-" + f.substring(0, f.indexOf('.')) + ".jpg", "image/jpeg");
-            if (!"public".equals(g.level) && !"link".equals(g.level)) ctx.header("Cache-Control", "private, max-age=86400");
-        });
-
         web.post("/api/accounts", this::createAccount);
         // 0.9 (critique S-12, a handle on sign-up): whether a handle can be had, as it is typed: {free, reason}
         web.get("/api/handles/{h}", ctx -> {
-            if (!limits.allow("handle:" + ip(ctx), 300, HOUR)) throw ApiError.tooMany();
+            if (!limits.allow("handle:" + net(ctx), 300, HOUR)) throw ApiError.tooMany();
             String h = ctx.pathParam("h").trim().toLowerCase(java.util.Locale.ROOT);
             Map<String, Object> m = new LinkedHashMap<>();
             String why = !h.matches("^[a-z0-9_]{3,20}$") ? "3 to 20 letters, digits or underscores"
-                    : !Text.validHandle(h) ? "reserved" : store.byHandle(h) != null ? "taken" : "";
+                    : !Text.validHandle(h) ? "reserved" : store.byHandle(h) != null || store.handleKept(h, viewer(ctx)) ? "taken" : "";
             m.put("handle", h);
             m.put("free", why.isEmpty());
             m.put("reason", why);
@@ -153,6 +160,25 @@ public final class App {
         web.post("/api/accounts/recover", this::recover);
         web.post("/api/accounts/forgot", this::forgot);
         web.post("/api/accounts/reset", this::reset);
+        // 0.11: the password and the phones signed in
+        web.put("/api/me/password", this::changePassword);
+        web.get("/api/me/sessions", ctx -> {
+            List<Map<String, Object>> l = store.sessions(account(ctx).id, token(ctx));
+            for (Map<String, Object> x : l) x.put("current", Store.num(x.get("current")) != 0);
+            ctx.json(l);
+        });
+        web.delete("/api/me/sessions/{id}", ctx -> {
+            if (!store.endSession(account(ctx).id, ctx.pathParam("id"))) throw ApiError.notFound();
+            ctx.status(204);
+        });
+        web.delete("/api/me/sessions", ctx -> {             // every phone but this one
+            store.endOthers(account(ctx).id, token(ctx));
+            ctx.status(204);
+        });
+        web.post("/api/me/signout", ctx -> {                // this phone
+            store.signOut(token(ctx));
+            ctx.status(204);
+        });
         web.put("/api/me/email", ctx -> {
             Store.Account a = account(ctx);
             String e = cleanEmail(body(ctx).path("email").asText(""), true);
@@ -168,9 +194,7 @@ public final class App {
         });
         web.get("/api/me/guides", ctx -> {
             Store.Account a = account(ctx);
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.mine(a.id)) out.add(describe(g, a.id));
-            ctx.json(out);
+            ctx.json(describe(store.mine(a.id), a.id));
         });
         web.put("/api/me/profile", ctx -> {
             Store.Account a = account(ctx);
@@ -189,7 +213,7 @@ public final class App {
         web.get("/api/me/cameras", ctx -> ctx.contentType("application/json").result(store.cameras(account(ctx))));
         web.put("/api/me/cameras", ctx -> {
             Store.Account a = account(ctx);
-            JsonNode b = body(ctx);
+            JsonNode b = tree(bytes(ctx, 64_000, "The cameras are too long."));     // 0.11: the app sends the list itself, which body() refused
             JsonNode list = b.isArray() ? b : b.path("cameras");
             if (!list.isArray() || list.size() > 12) throw ApiError.bad("Cameras are a list of at most 12.");
             String text = list.toString();
@@ -203,7 +227,7 @@ public final class App {
         web.put("/api/me/saved", ctx -> {
             Store.Account a = account(ctx);
             if (!limits.allow("saved:" + a.id, 1000, DAY)) throw ApiError.tooMany();
-            JsonNode b = body(ctx);
+            JsonNode b = tree(bytes(ctx, BODY_MAX, "Your saved shots are too big to keep online."));
             if (!b.isObject() || !b.path("lines").isArray() || !b.path("trips").isArray())
                 throw ApiError.bad("Saved is {lines, trips, gone}.");
             if (b.path("lines").size() > 5000 || b.path("trips").size() > 500) throw ApiError.bad("Too many shots or trips.");
@@ -216,30 +240,30 @@ public final class App {
         web.put("/api/me/avatar", ctx -> {
             Store.Account a = account(ctx);
             writeLimit(a);
-            byte[] b = ctx.bodyAsBytes();
-            if (b.length > AVATAR_BYTES || !isJpeg(b)) throw ApiError.bad("An avatar must be a JPEG of at most 1 MB.");
-            write(avatarFile(a.id), b);
+            media.keep(store, a.id, media.avatar(a.id), Media.clean(bytes(ctx, AVATAR_BYTES, "An avatar must be a JPEG of at most 1 MB."), "jpeg"));
             long now = Store.now();
             store.setAvatar(a.id, now);
             ctx.json(Map.of("avatar", now));
         });
         web.delete("/api/me/avatar", ctx -> {
             Store.Account a = account(ctx);
-            Files.deleteIfExists(avatarFile(a.id));
+            Files.deleteIfExists(media.avatar(a.id));
             store.setAvatar(a.id, 0);
             ctx.status(204);
         });
         web.get("/u/{handle}/avatar.jpg", ctx -> {
             Store.Account a = store.byHandle(ctx.pathParam("handle"));
             if (a == null || a.banned || a.avatar == 0) throw ApiError.notFound();
-            Path p = avatarFile(a.id);
-            if (!Files.isRegularFile(p)) throw ApiError.notFound();
-            ctx.contentType("image/jpeg").header("Cache-Control", "public, max-age=86400").result(Files.readAllBytes(p));
+            Media.send(ctx, media.avatar(a.id), "image/jpeg", true);
         });
         web.delete("/api/me", ctx -> {
             Store.Account a = account(ctx);
-            Files.deleteIfExists(avatarFile(a.id));
-            for (String gid : store.deleteAccount(a.id)) deleteMedia(gid);
+            Files.deleteIfExists(media.avatar(a.id));
+            List<String> pictures = results.goingWith("account", a.id);
+            for (Store.Guide g : store.guides("SELECT " + Store.GUIDE_COLS + Store.GUIDE_FROM + "WHERE g.owner=?", a.id)) pictures.addAll(results.goingWith("guide", g.id));
+            for (String gid : store.deleteAccount(a.id)) media.deleteGuide(gid);
+            results.deletePictures(pictures);
+            changed();
             ctx.status(204);
         });
 
@@ -249,27 +273,28 @@ public final class App {
             ctx.json(out);
         });
         web.get("/api/cities/{slug}/guides", ctx -> {
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.listed(ctx.pathParam("slug"), holdBefore(), 300)) out.add(describe(g, viewer(ctx)));
-            ctx.json(out);
+            ctx.json(describe(store.listed(ctx.pathParam("slug"), holdBefore(), 300), viewer(ctx)));
         });
         web.get("/api/guides/{id}", ctx -> ctx.json(describe(visible(ctx), viewer(ctx))));
         web.put("/api/guides/{id}", this::putGuide);
         web.delete("/api/guides/{id}", ctx -> {
             Store.Account a = account(ctx);
-            owned(ctx, a);
-            store.deleteGuide(ctx.pathParam("id"));
-            deleteMedia(ctx.pathParam("id"));
+            String id = owned(ctx, a).id;
+            List<String> pictures = results.goingWith("guide", id);
+            store.deleteGuide(id);
+            media.deleteGuide(id);
+            results.deletePictures(pictures);
+            changed();
             ctx.status(204);
         });
         web.put("/api/guides/{id}/card", ctx -> {
             Store.Account a = account(ctx);
             Store.Guide g = owned(ctx, a);
             writeLimit(a);
-            byte[] b = ctx.bodyAsBytes();
-            if (b.length > CARD_BYTES || !isPng(b)) throw ApiError.bad("The card must be a PNG of at most 3 MB.");
-            write(media(g.id, "card.png"), b);
-            touch(g);
+            byte[] b = Media.clean(bytes(ctx, CARD_BYTES, "The card must be a PNG of at most 3 MB."), "png");
+            reports.refuseCard(g.id, b);
+            media.keep(store, a.id, media(g.id, "card.png"), b);
+            if (!store.touch(g.id)) gone(g.id);
             ctx.status(204);
         });
         web.put("/api/guides/{id}/photos/{n}", ctx -> {
@@ -277,17 +302,18 @@ public final class App {
             Store.Guide g = owned(ctx, a);
             writeLimit(a);
             int n = photoNo(ctx);
-            byte[] b = ctx.bodyAsBytes();
-            if (b.length > PHOTO_BYTES || !isJpeg(b)) throw ApiError.bad("A photo must be a JPEG of at most 3 MB.");
-            write(media(g.id, "photo-" + n + ".jpg"), b);
-            touch(g);
+            media.keep(store, a.id, media.photo(g.id, n), Media.clean(bytes(ctx, PHOTO_BYTES, "A photo must be a JPEG of at most 3 MB."), "jpeg"));
+            if (!store.setPhoto(g.id, n, true)) gone(g.id);
+            changed();
             ctx.status(204);
         });
         web.delete("/api/guides/{id}/photos/{n}", ctx -> {
             Store.Account a = account(ctx);
             Store.Guide g = owned(ctx, a);
-            Files.deleteIfExists(media(g.id, "photo-" + photoNo(ctx) + ".jpg"));
-            touch(g);
+            int n = photoNo(ctx);
+            Files.deleteIfExists(media.photo(g.id, n));
+            store.setPhoto(g.id, n, false);
+            changed();
             ctx.status(204);
         });
 
@@ -301,24 +327,12 @@ public final class App {
             store.rate(g.id, a.id, stars);
             ctx.json(describe(store.guide(g.id), a.id));
         });
-        web.post("/api/guides/{id}/report", ctx -> {
-            Store.Account a = account(ctx);
-            Store.Guide g = visible(ctx.pathParam("id"), a.id);
-            if (!limits.allow("vote:" + a.id, 200, DAY)) throw ApiError.tooMany();
-            String reason = clip(body(ctx).path("reason").asText(""), 300);
-            if (reason.isBlank()) throw ApiError.bad("Say what is wrong in a few words.");
-            if (store.report(g.id, a.id, reason) >= cfg.reportsToHide) store.setHidden(g.id, true);
-            ctx.status(204);
-        });
-
-        web.post("/api/admin/guides/{id}/hide", ctx -> admin(ctx, true));
-        web.post("/api/admin/guides/{id}/unhide", ctx -> admin(ctx, false));
     }
 
     // ------------------------------------------------------------------ accounts
 
     private void createAccount(Context ctx) {
-        if (!limits.allow("new:" + ip(ctx), 5, HOUR)) throw ApiError.tooMany();
+        if (!limits.allow("new:" + net(ctx), 5, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
         String name = b.path("name").asText("").trim();
         if (!Text.NAME.matcher(name).matches())
@@ -327,7 +341,7 @@ public final class App {
         if (b.has("handle")) {
             handle = b.path("handle").asText("").trim().toLowerCase(java.util.Locale.ROOT);
             if (!Text.validHandle(handle)) throw ApiError.bad("A handle is 3 to 20 lowercase letters, digits or underscores, and not a reserved word.");
-            if (store.byHandle(handle) != null) throw new ApiError(409, "That handle is taken. Choose another.");
+            if (store.byHandle(handle) != null || store.handleKept(handle, null)) throw new ApiError(409, "That handle is taken. Choose another.");
         }
         // 5.5: the person chooses a password; an older app sends none and is given a recovery code as before
         String password = b.path("password").asText("");
@@ -336,15 +350,18 @@ public final class App {
             throw ApiError.bad("A password is 8 to 100 characters.");
         String email = cleanEmail(b.path("email").asText(""), true);
         String token = Text.token(), recovery = chosen ? password : Text.recoveryCode();
-        Store.Account a = store.createAccount(name, token, chosen ? recovery : Text.normaliseRecovery(recovery), handle);
+        Store.Account a = store.createAccount(name, Passwords.hash(chosen ? recovery : Text.normaliseRecovery(recovery)), handle);
         if (a == null) throw new ApiError(409, "That name or handle is taken. Choose another.");
-        if (!email.isEmpty() && !store.setEmail(a.id, email)) store.setEmail(a.id, null);   // taken: the account is made without it
+        store.newSession(a.id, token, device(b));
+        boolean kept = !email.isEmpty() && store.setEmail(a.id, email);       // taken: the account is made without it, and says so (0.11)
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", a.id);
         out.put("name", a.name);
         out.put("handle", a.handle);
         out.put("token", token);
         if (!chosen) out.put("recovery", recovery);
+        if (!email.isEmpty()) out.put("email", kept ? email : null);
+        if (!email.isEmpty() && !kept) out.put("emailNote", "That email is used by another account, so it was not added to this one.");
         ctx.status(201).json(out);
     }
 
@@ -360,7 +377,7 @@ public final class App {
 
     /** Sends a six-digit code to the account's email. Always says "sent", so it cannot be used to find who has an account. */
     private void forgot(Context ctx) {
-        if (!limits.allow("forgot:" + ip(ctx), 8, HOUR)) throw ApiError.tooMany();
+        if (!limits.allow("forgot:" + net(ctx), 8, HOUR)) throw ApiError.tooMany();
         if (!mailer.ready()) throw new ApiError(503, "Password reset by email is not set up on this server.");
         String email = cleanEmail(body(ctx).path("email").asText(""), false);
         if (!limits.allow("forgot-to:" + email, 3, HOUR)) throw ApiError.tooMany();
@@ -372,24 +389,61 @@ public final class App {
     }
 
     private void reset(Context ctx) {
-        if (!limits.allow("reset:" + ip(ctx), 20, HOUR)) throw ApiError.tooMany();
+        if (!limits.allow("reset:" + net(ctx), 20, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
         String password = b.path("password").asText("");
         if (password.length() < 8 || password.length() > 100) throw ApiError.bad("A password is 8 to 100 characters.");
         String token = Text.token();
-        Store.Account a = store.finishReset(cleanEmail(b.path("email").asText(""), false), b.path("code").asText("").trim(), password, token);
-        if (a == null) throw new ApiError(403, "That code is wrong or has run out. Ask for a new one.");
+        Store.Account a = store.finishReset(cleanEmail(b.path("email").asText(""), false), b.path("code").asText("").trim());
+        if (a == null || a.banned) throw new ApiError(403, "That code is wrong or has run out. Ask for a new one.");
+        store.setPassword(a.id, Passwords.hash(password));
+        store.endOthers(a.id, null);                        // whoever knew the old password is signed out
+        store.newSession(a.id, token, device(b));
         ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
     }
 
+    /** Signs a phone in with the name (or handle) and the password. The other phones stay signed in (0.11). */
     private void recover(Context ctx) {
-        if (!limits.allow("rec:" + ip(ctx), 10, HOUR)) throw ApiError.tooMany();
+        if (!limits.allow("rec:" + net(ctx), 10, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
-        String token = Text.token();
-        Store.Account a = store.recover(b.path("name").asText("").trim(), b.has("password") ? b.path("password").asText("") : b.path("recovery").asText("").trim(), token);
-        if (a == null) throw new ApiError(403, "The name and the password do not match.");
-        ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
+        String typed = b.has("password") ? b.path("password").asText("") : b.path("recovery").asText("").trim();
+        if (typed.length() <= 100) for (Store.Account a : store.named(b.path("name").asText("").trim())) {
+            if (!right(a, typed)) continue;
+            String token = Text.token();
+            store.newSession(a.id, token, device(b));
+            ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
+            return;
+        }
+        throw new ApiError(403, "The name and the password do not match.");
     }
+
+    /** Whether it is the account's password: ten wrong ones an hour, then none is looked at. One kept the old way is written the new way. */
+    private boolean right(Store.Account a, String typed) {
+        String key = "wrong:" + a.id;
+        if (limits.full(key, 10, HOUR)) throw ApiError.tooMany("Too many wrong passwords. Try again in an hour.");
+        String kept = store.passwordOf(a.id), as = Passwords.match(kept, typed);
+        if (as == null) {
+            limits.allow(key, 10, HOUR);
+            return false;
+        }
+        if (Passwords.old(kept)) store.setPassword(a.id, Passwords.hash(as));
+        return true;
+    }
+
+    private void changePassword(Context ctx) {
+        Store.Account a = account(ctx);
+        JsonNode b = body(ctx);
+        String to = b.path("new").asText("");
+        if (to.length() < 8 || to.length() > 100) throw ApiError.bad("A password is 8 to 100 characters.");
+        String old = b.path("old").asText("");
+        if (old.length() > 100 || !right(a, old)) throw ApiError.forbidden("That is not your password.");
+        store.setPassword(a.id, Passwords.hash(to));
+        store.endOthers(a.id, token(ctx));
+        ctx.status(204);
+    }
+
+    /** What the phone calls itself ("Pixel 8"), for the list of phones signed in; "" from an app before 0.11. */
+    private static String device(JsonNode b) { return clip(b.path("device").asText("").strip().replaceAll("\\p{Cntrl}", ""), 60); }
 
     Store.Account account(Context ctx) {
         Store.Account a = store.byToken(token(ctx));
@@ -424,6 +478,7 @@ public final class App {
         writeLimit(a);
         Store.Guide old = store.guide(id);
         if (old != null && !old.owner.equals(a.id)) throw ApiError.forbidden("This guide belongs to someone else.");
+        if (old == null) reports.refuseId(id);
         JsonNode b = body(ctx);
         Store.Guide g = new Store.Guide();
         g.id = id;
@@ -442,6 +497,7 @@ public final class App {
             throw ApiError.bad("level is link, public or friends.");
         g.level = level;
         g.listed = "public".equals(level);
+        g.spot = b.path("spot").asBoolean(false);           // 0.11: the page may show where they stand
         JsonNode shots = b.path("shots");
         if (!shots.isArray() || shots.isEmpty() || shots.size() > 20) throw ApiError.bad("A guide has 1 to 20 shots.");
         ArrayNode clean = json.createArrayNode();
@@ -453,11 +509,19 @@ public final class App {
             if (photo >= 1 && photo <= PHOTO_MAX) o.put("photo", photo);
             String about = clip(s.path("about").asText("").trim(), 400);   // 0.7: the picture the shot is, in words
             if (!about.isEmpty()) o.put("about", about);
+            java.time.ZoneId zone = Zones.clean(s.path("zone").asText(""));      // 0.11: the place's time zone
+            if (zone != null) o.put("zone", zone.getId());
         }
         g.shotsJson = clean.toString();
+        double[] at = Where.subject(clean.get(0).path("code").asText());
+        if (at != null) {
+            g.lat = at[0];
+            g.lon = at[1];
+        }
         g.created = old != null ? old.created : Store.now();
         g.updated = Store.now();
         store.saveGuide(g);
+        changed();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", g.id);
         out.put("url", cfg.publicUrl + "/g/" + g.id);
@@ -478,13 +542,13 @@ public final class App {
         return g;
     }
 
-    private Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
+    Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
 
-    /** Hidden guides are for nobody; friends-level ones for the owner and (task 3) the owner's friends. */
+    /** Hidden guides are for their owner (0.11: who is told why); friends-level ones for the owner and (task 3) the owner's friends. */
     boolean canSee(Store.Guide g, String viewer) {
-        if (g.hidden) return false;
         if (store.accountBanned(g.owner)) return false;
         if (viewer != null && viewer.equals(g.owner)) return true;
+        if (g.hidden) return false;
         switch (g.level) {
             case "friends": return viewer != null && store.areFriends(viewer, g.owner) && !store.blocked(viewer, g.owner);
             default: return viewer == null || !store.blocked(viewer, g.owner);
@@ -499,12 +563,16 @@ public final class App {
         return a == null || a.banned ? null : a.id;
     }
 
-    private void touch(Store.Guide g) {
-        g.updated = Store.now();
-        store.saveGuide(g);
+    /** The guide was deleted while its picture came: the picture goes too. */
+    private void gone(String guide) throws IOException {
+        media.deleteGuide(guide);
+        throw ApiError.notFound();
     }
 
-    boolean hasPhoto(String guide, int n) { return Files.isRegularFile(media(guide, "photo-" + n + ".jpg")); }
+    boolean mailWorks() { return mailer.works(); }
+
+    /** A guide came, changed or went: the map's list is made again. */
+    void changed() { discover.forget(); }
 
     /** 0.9: a page of the feed or Explore holds this many guides. */
     static final int PAGE = 20;
@@ -527,7 +595,18 @@ public final class App {
         return a == null || ctx.queryParam("before") == null ? "" : a.trim();
     }
 
-    Map<String, Object> describe(Store.Guide g, String viewer) {
+    Map<String, Object> describe(Store.Guide g, String viewer) { return describe(List.of(g), viewer).get(0); }
+
+    /** 0.11: a list at once: its counts are asked for together. */
+    List<Map<String, Object>> describe(List<Store.Guide> gs, String viewer) {
+        long hold = holdBefore();
+        store.fill(gs, viewer, hold);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Store.Guide g : gs) out.add(one(g, viewer, hold));
+        return out;
+    }
+
+    private Map<String, Object> one(Store.Guide g, String viewer, long hold) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", g.id);
         m.put("title", g.title);
@@ -544,16 +623,30 @@ public final class App {
         m.put("level", g.level);
         m.put("rating", Math.round(g.avg * 10) / 10.0);
         m.put("votes", g.votes);
-        m.put("photos", photoCount(g.id));
+        m.put("photos", g.photos());
         m.put("hasCard", Files.isRegularFile(media(g.id, "card.png")));
         m.put("updated", g.updated);
-        int[] lc = store.likeCounts(g.id);
-        boolean[] lb = store.likedBy(g.id, viewer);
-        m.put("likes", lc[0]);
-        m.put("photoLikes", new int[]{lc[1], lc[2], lc[3]});
-        m.put("liked", lb[0]);
-        m.put("comments", store.commentCount(g.id));
-        m.put("photoLiked", new boolean[]{lb[1], lb[2], lb[3]});
+        int last = Math.max(3, 32 - Integer.numberOfLeadingZeros(g.photoMask));       // 0.11: up to the last photo (it was the first three)
+        m.put("likes", g.likeCounts[0]);
+        m.put("photoLikes", java.util.Arrays.copyOfRange(g.likeCounts, 1, last + 1));
+        m.put("liked", g.likedBy[0]);
+        m.put("comments", g.comments);
+        m.put("photoLiked", java.util.Arrays.copyOfRange(g.likedBy, 1, last + 1));
+        m.put("results", g.results);
+        m.put("resultBy", g.resultBy);
+        m.put("saves", g.saves);
+        m.put("saved", g.saved);
+        m.put("spot", g.spot);
+        if ("public".equals(g.level) && g.lat != null) {    // the subject, to about a kilometre; where they stand is never said
+            m.put("lat", g.lat);
+            m.put("lon", g.lon);
+        }
+        if (g.owner.equals(viewer)) {
+            boolean held = "public".equals(g.level) && g.ownerCreated > hold;
+            m.put("held", held);
+            m.put("state", g.hidden ? "hidden" : held ? "held" : "shown");
+            m.put("stateReason", g.hidden ? Reports.why(g) : held ? "A new account's guides show to everyone after a short wait." : "");
+        }
         m.put("url", cfg.publicUrl + "/g/" + g.id);
         try {
             m.put("shots", json.readTree(g.shotsJson));
@@ -563,98 +656,75 @@ public final class App {
         return m;
     }
 
-    void requireAdmin(Context ctx) {
-        String t = ctx.header("X-Admin-Token");
-        if (cfg.adminToken.isEmpty() || t == null || !java.security.MessageDigest.isEqual(t.getBytes(), cfg.adminToken.getBytes()))
-            throw ApiError.forbidden("Not allowed.");
-    }
+    // ------------------------------------------------------------------ media
 
-    private void admin(Context ctx, boolean hide) {
-        requireAdmin(ctx);
-        if (store.setHidden(ctx.pathParam("id"), hide) == 0) throw ApiError.notFound();
-        ctx.status(204);
-    }
-
-    // ------------------------------------------------------------------ pages and media
-
-    private void sitemap(Context ctx) {
-        StringBuilder b = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        b.append("<url><loc>").append(cfg.publicUrl).append("/</loc></url>");
-        for (String[] c : store.cities(holdBefore()))
-            b.append("<url><loc>").append(Text.esc(cfg.publicUrl + "/c/" + Text.url(c[0]))).append("</loc></url>");
-        for (Store.Guide g : store.listed(null, holdBefore(), 5000))
-            b.append("<url><loc>").append(cfg.publicUrl).append("/g/").append(g.id).append("</loc></url>");
-        ctx.contentType("application/xml").result(b.append("</urlset>").toString());
-    }
-
-    private void openPage(Context ctx) throws IOException {
-        try (java.io.InputStream in = App.class.getResourceAsStream("/open.html")) {
-            if (in == null) throw ApiError.notFound();
-            ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
-        }
-    }
-
-    private static void html(Context ctx, String page) {
-        ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=60").result(page);
-    }
-
-    private void serve(Context ctx, String guide, String name, String type) throws IOException {
-        Path p = media(guide, name);
-        if (!Files.isRegularFile(p)) throw ApiError.notFound();
-        ctx.contentType(type).header("Cache-Control", "public, max-age=86400").result(Files.readAllBytes(p));
-    }
-
-    private Path avatarFile(String account) { return cfg.dataDir.resolve("media").resolve("avatars").resolve(account + ".jpg"); }
-
-    private Path media(String guide, String name) { return cfg.dataDir.resolve("media").resolve(guide).resolve(name); }
-
-    private int photoCount(String guide) {
-        int n = 0;
-        for (int i = 1; i <= PHOTO_MAX; i++) if (Files.isRegularFile(media(guide, "photo-" + i + ".jpg"))) n++;
-        return n;
-    }
-
-    private void deleteMedia(String guide) throws IOException {
-        Path d = cfg.dataDir.resolve("media").resolve(guide);
-        if (!Files.isDirectory(d)) return;
-        try (Stream<Path> s = Files.list(d)) {
-            for (Path p : s.toList()) Files.deleteIfExists(p);
-        }
-        Files.deleteIfExists(d);
-    }
-
-    private static void write(Path p, byte[] b) throws IOException {
-        Files.createDirectories(p.getParent());
-        Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
-        Files.write(tmp, b);
-        Files.move(tmp, p, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-    }
+    Path media(String guide, String name) { return media.guide(guide, name); }
 
     // ------------------------------------------------------------------ small things
 
     long holdBefore() { return Store.now() - cfg.holdSeconds; }
 
-    private void writeLimit(Store.Account a) {
+    void writeLimit(Store.Account a) {
         if (!limits.allow("write:" + a.id, 300, DAY)) throw ApiError.tooMany();
     }
 
-    private String ip(Context ctx) {
+    /** The network a request comes from (RateLimit.net): what every limit without an account counts. */
+    String net(Context ctx) { return RateLimit.net(ip(ctx)); }
+
+    String ip(Context ctx) {
         if (cfg.trustProxy) {
-            String f = ctx.header("Fly-Client-IP");
+            String f = ctx.header(cfg.clientIpHeader);
             if (f != null && !f.isBlank()) return f.trim();
-            String x = ctx.header("X-Forwarded-For");
-            if (x != null && !x.isBlank()) return x.split(",")[0].trim();
+            String x = ctx.header("X-Forwarded-For");       // 0.11: the last one is the proxy's own word; the first is whatever the client wrote
+            if (x != null && !x.isBlank()) return x.substring(x.lastIndexOf(',') + 1).trim();
         }
         return ctx.ip();
     }
 
-    JsonNode body(Context ctx) {
+    /** The most any request may hold (saved shots); a picture or a line of text has far less. */
+    static final int BODY_MAX = 4_000_000, JSON_MAX = 200_000;
+
+    /** The body, at most {@code max} bytes of it: more is refused as it comes, whatever length was announced (0.11). */
+    static byte[] bytes(Context ctx, int max, String tooBig) {
         try {
-            JsonNode n = json.readTree(ctx.bodyAsBytes());
-            if (n == null || !n.isObject()) throw ApiError.bad("Send a JSON object.");
-            return n;
+            java.io.InputStream in = ctx.req().getInputStream();
+            byte[] b = in.readNBytes(max + 1);
+            if (b.length <= max) return b;
+            // read on a little without keeping it, so the phone hears the answer instead of a cut line
+            byte[] skip = new byte[16_384];
+            for (long n = 0; n < 4_000_000; ) {
+                int k = in.read(skip);
+                if (k < 0) break;
+                n += k;
+            }
+            throw new ApiError(413, tooBig);
         } catch (IOException e) {
-            throw ApiError.bad("The body is not JSON.");
+            throw ApiError.bad("The request did not arrive whole.");
+        }
+    }
+
+    JsonNode tree(byte[] b) {
+        try {
+            JsonNode n = json.readTree(b);
+            if (n != null && !n.isMissingNode()) return n;
+        } catch (IOException e) {
+            // falls to the error
+        }
+        throw ApiError.bad("The body is not JSON.");
+    }
+
+    JsonNode body(Context ctx) {
+        JsonNode n = tree(bytes(ctx, JSON_MAX, "The request is too big."));
+        if (!n.isObject()) throw ApiError.bad("Send a JSON object.");
+        return n;
+    }
+
+    /** As JSON text, for an answer kept and given again. */
+    String text(Object o) {
+        try {
+            return json.writeValueAsString(o);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -667,7 +737,7 @@ public final class App {
     /** A text field of the request's JSON body ("" when missing). */
     String bodyText(Context ctx, String field) { return body(ctx).path(field).asText(""); }
 
-    private static String clip(String s, int max) { return s.length() > max ? s.substring(0, max) : s; }
+    static String clip(String s, int max) { return s.length() > max ? s.substring(0, max) : s; }
 
     private static int photoNo(Context ctx) {
         try {
@@ -677,13 +747,5 @@ public final class App {
             // falls to the error
         }
         throw ApiError.bad("A photo's number is 1 to " + PHOTO_MAX + ".");
-    }
-
-    private static boolean isPng(byte[] b) {
-        return b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
-    }
-
-    private static boolean isJpeg(byte[] b) {
-        return b.length > 4 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
     }
 }

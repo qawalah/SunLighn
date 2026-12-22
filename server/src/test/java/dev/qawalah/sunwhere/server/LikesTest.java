@@ -67,7 +67,7 @@ class LikesTest {
                 "shots", List.of(Map.of("name", "n", "code", "AbC_123-xyz")));
     }
 
-    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
+    static final byte[] JPEG = Pictures.JPEG;
 
     @Test
     void likeRules() throws Exception {
