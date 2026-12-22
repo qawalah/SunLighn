@@ -670,10 +670,16 @@ final class Places {
             }
             JSONObject x = o.optJSONObject("extratags");
             pl.height = x == null ? 0 : metres(x.optString("height", ""));
+            if (bridge(pl.type) && pl.height < 15) pl.height = 0;
             pl.kind = kindOf(o.optString("category", o.optString("class", "")), o.optString("type", ""), x, pl.height);
             out.add(pl);
         }
         return out;
+    }
+
+    /** 6.40 (blind run: Tower Bridge was "House, 9 m"): a bridge; a low height on one is its deck's or its clearance. */
+    static boolean bridge(String type) {
+        return type != null && type.toLowerCase(java.util.Locale.ROOT).matches(".*\\bbridge\\b.*");
     }
 
     /** "330", "330 m", "324.5": metres; 0 when it is not a plain height (feet, ranges, words). */
@@ -691,6 +697,7 @@ final class Places {
     static int kindOf(String cls, String type, JSONObject extra, double height) {
         String manMade = extra == null ? "" : extra.optString("man_made", "");
         String t = type + "|" + manMade;
+        if (bridge(t)) return 3;                        // the usual height of a building, with Change beside it
         if (t.matches(".*\\b(tower|mast|communications_tower|lighthouse|chimney|spire|minaret|obelisk|bell_tower|clock_tower)\\b.*")) return 4;
         if (cls.equals("natural") && type.matches("peak|volcano|hill|mountain_range|ridge|cliff|rock")) return 5;
         if (cls.equals("natural") && type.equals("tree")) return 1;

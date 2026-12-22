@@ -935,7 +935,7 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
 Owner: "Assign as many agents as u want, to fully audit the ui/ux and process flows, to enhance the app, reduce complexity and
 confusion, and enhance the social aspect, and enhance the server in terms of looks and functionality, make decisions on my behalf
 then summarise them for me; for review runs make multiple". Five audits (flows, looks and words, social, server, web pages), four
-builders, two code reviews, then five blind first-use runs (`docs/first-use-review-2026-12-22.md`). Claude's calls, made on the
+builders, two code reviews, nine blind first-use runs (`docs/first-use-review-2026-12-22.md`). Claude's calls, made on the
 owner's word and open to change:
 - **Six presses from Home to a saved shot** (was nine; a street five, was eight; `ToolsTest.sixPressesToASavedShot`):
   - **A path opens on its search**; "Tap the map instead" is its other way. A place whose height is known goes straight to How you
@@ -968,14 +968,17 @@ owner's word and open to change:
   - **Notifications** are quiet and few, each with its own switch in Settings, **People**; likes and comments only after you allow them.
   - **Never sent**: your location. Near you is worked out on the phone; Wikipedia is asked for landmarks in a square of 11 km.
   - **Privacy**: a photo taken off a shot comes off its guide too, and the app says so only once it is; a photo added later goes up
-    only when you say so.
+    only when you say so (Add them); a web page's link gives the exact spot only when the author agreed.
+- **Describe it says why it failed under the words**, in red, until the next try (a bar went before it was read); **a bridge** is never
+  a house by the height mapped under its middle (Tower Bridge was 9 m): the usual 30 m, with Change.
 - **Settings opens with Account** (a card of its own; a run scrolled past five cards for it under Sharing online), then the rest;
   **People** holds the notifications, People's pages and the server address.
 - **The server 0.11** (`server/README.md`):
-  - **Claude has a budget**: $10 a day at most (`CLAUDE_USD_PER_DAY`), half of it for one person; only the app's own model and
-    settings are taken (`CLAUDE_MODELS`: add a new model there before an app that uses it goes out).
+  - **Claude has a budget**: $10 a day at most (`CLAUDE_USD_PER_DAY`), half of it for one person and 40% for everyone
+    without an account together; only the app's own model and settings are taken (`CLAUDE_MODELS`: add a new model there before an app that uses it goes out).
   - **Accounts**: a session per phone (list, sign out one, or all others), change the password, a reset code that really ends after 30
-    minutes (it was about 20 days), ten wrong passwords close that account's sign-in for an hour.
+    minutes (it was about 20 days), ten wrong passwords close that account's sign-in to that
+    network for an hour (never to its owner elsewhere).
   - **Pictures** are checked, cleaned and limited to 200 MB an account; the database and pictures are backed up daily.
   - **Reports** hide something only from accounts over a week old and from three networks; `/admin` is a tool: To do, Guides, People,
     Comments, Numbers, Server, with Undo.
@@ -985,7 +988,7 @@ owner's word and open to change:
 - **Kept as they were**: a saved trip's reminders on by default; no moon shot from midnight to 5 unless nothing else works; Home's Sun /
   Moon; a shared shot's link carries the whole shot in itself (long, but the server never sees it).
 - Not checked: a real phone (app links, notifications, the photo picker, the 3D map without its scale), the Docker image, the live
-  Fly settings. The deploy on Fly still waits for the repository secret `FLY_API_TOKEN`.
+  Fly settings. Five blind runs of the eight shot tasks: 50 to 56, 53 on average (58 to 67 for 6.35 to 6.39). The deploy on Fly still waits for the repository secret `FLY_API_TOKEN`.
 
 
 ## Decisions for 6.39.0 (2026-12-21)

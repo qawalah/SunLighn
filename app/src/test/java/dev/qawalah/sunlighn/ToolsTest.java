@@ -1,5 +1,6 @@
 package dev.qawalah.sunlighn;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -289,6 +290,34 @@ public class ToolsTest {
         for (int i = 0; i < 4 && findOrNull("Trip planner") == null; i++) { act.onBackPressed(); idle(); }
         assertEquals("The moon over the pier", RuntimeEnvironment.getApplication()
                 .getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("ai_words", ""));
+    }
+
+    /** 6.40: why Find it gave nothing stays under the words until the next try. */
+    @Test public void describeItSaysWhyItFailedAndKeepsSayingIt() throws Exception {
+        OneShotClaude.fake = prompt -> { throw new RuntimeException("no answer"); };
+        try {
+            open(prefs());
+            click(byDescription("Shot planner"));
+            click(byDescription("Describe it"));
+            ((android.widget.EditText) byDescription("The shot in your words")).setText("Sunset behind Tower Bridge");
+            click(find("Find it"));
+            waitForPrefix("The shot could not be read");
+            for (int i = 0; i < 40; i++) { Thread.sleep(5); org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS); }
+            waitForPrefix("The shot could not be read");      // a bar would be gone by now
+            assertNotNull(find("Find it"));
+            shot("44c-describe-failed");
+        } finally {
+            OneShotClaude.fake = null;
+        }
+    }
+
+    /** 6.40: a bridge's low height on the map is its deck's; it is never taken for a house. */
+    @Test public void aBridgeIsNoHouse() {
+        assertTrue(Places.bridge("bridge"));
+        assertTrue(Places.bridge("Bascule bridge"));
+        assertFalse(Places.bridge("Bridgetown"));
+        assertEquals(3, Places.kindOf("man_made", "bridge", null, 0));
+        assertEquals(3, Places.kindOf("tourism", "bridge", null, 9));
     }
 
     /** 6.39: a street in words: Describe it opens A street's When, both ends set. */

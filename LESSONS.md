@@ -654,3 +654,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   56, further apart than most versions were. Fix what two or three meet, and check a lone finding against its pictures. → DevStore
 - **A release step that has never worked is not a release step.** (2026-12-22, SunWhere 6.40.0) The server's deploy workflow had
   failed on every push since it was made (a missing secret), and nobody was told. Look at the first run of a new workflow. → DevStore
+- **A failure stays where the press was.** (2026-12-22, SunWhere 6.40.0) Describe it said why Claude could not answer in a bar that went
+  after some seconds; a tester waited, saw the same page and wrote "nothing, no error", twice. A bar is for what is done; what failed is
+  said beside its key until the next try. → DevStore

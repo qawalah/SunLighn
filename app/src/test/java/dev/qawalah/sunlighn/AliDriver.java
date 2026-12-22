@@ -664,7 +664,7 @@ public class AliDriver {
         c.drawRoundRect(90, 800, W - 90, 1500, 60, 60, bg);
         tx.setColor(0xFF1A1A1A);
         tx.setTextSize(54);
-        c.drawText("Allow SunLighn to", 160, 940, tx);
+        c.drawText("Allow SunWhere to", 160, 940, tx);
         c.drawText(permWords(openPerm) + "?", 160, 1010, tx);
         tx.setColor(0xFF2A5BD7);
         tx.setTextSize(50);

@@ -4637,7 +4637,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 subjectKind = place.kind >= 0 ? place.kind : subjectKind;
                 subjectHeight = place.height > 0 ? place.height : FrameMath.KIND_HEIGHTS[subjectKind];
                 heightFrom = place.height > 0 ? H_MAP : H_KIND;
-                if (place.height <= 0) lookUpHeight(g);       // the building there may say more than its kind
+                // the building there may say more than its kind; never a bridge's: what is mapped under its middle is not it
+                if (place.height <= 0 && !Places.bridge(place.type)) lookUpHeight(g);
             } else if (flow.tool == Flow.LINE && place.height > 0) subjectHeight = place.height;
             // 6.38 (Ali, 6.37 round 2: "Oxford Street" picked, then "you are on Great Marlborough Street, not Regent
             // Street"): a street picked from the search is that street, whatever the map names at its point (a junction)
@@ -7170,6 +7171,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             root.removeCallbacks(aiTick);
             root.postDelayed(aiTick, 1000);
             return;
+        } else if (!aiFail.isEmpty()) {
+            // 6.40 (blind run: the bar with the reason was gone before it was read, and Find it looked dead): it stays
+            TextView why = Ui.text(this, aiFail, 13.5f, 500, p.bad);
+            why.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            sheet.head.addView(why, top(10));
         } else if (!asking) {
             sheet.head.addView(note(Ui.Icon.INFO, "Name the subject or two, sun or moon, the light, a lens or the days."), top(10));
         }
@@ -7200,6 +7206,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.head.addView(go, top(14));
     }
 
+    /** 6.40: why the last Find it gave nothing, kept under the words until the next one. */
+    private String aiFail = "";
+
     /** 6.25: when Describe it started working, for its seconds. */
     private long aiStarted;
 
@@ -7210,6 +7219,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 6.25 (review B2: an answer asked for before Back landed in a new Describe it): a request left behind is dropped. */
     private void stopDescribe() {
         aiGen++;
+        aiFail = "";
         aiBusy = false;
         aiStatus = "";
         root.removeCallbacks(aiTick);
@@ -7233,6 +7243,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** Claude reads the words, the subjects are found on the map, then the days are worked out; on a worker thread. */
     private void runDescribe() {
         final int gen = ++aiGen;
+        aiFail = "";
         aiBusy = true;
         aiStarted = System.currentTimeMillis();
         aiLeftOut = 0;
@@ -7305,9 +7316,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     if (gen != aiGen) return;
                     aiBusy = false;
                     aiStatus = "";
+                    aiFail = Planner.reason(e).replace("The plan could not be made", "The shot could not be read")
+                            .replace("Claude's plan", "Claude's answer");
                     if (flow.current() == Flow.DESCRIBE) buildSheet();
-                    say(Planner.reason(e).replace("The plan could not be made", "The shot could not be read")
-                            .replace("Claude's plan", "Claude's answer"));
+                    else say(aiFail);
                 });
             }
         }, "describe-it").start();
@@ -10089,6 +10101,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * foot or drone is a habit, so the one set by hand stays; Describe it's own does not.
      */
     private void freshChoices() {
+        aiFail = "";
         findSits = Spots.ON_TOP;
         findLo = 3;
         findHi = 8;
