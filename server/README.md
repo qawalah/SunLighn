@@ -74,7 +74,7 @@ fly ssh sftp get /data/backup/media-2026-12-22.zip
 To put one back:
 ```
 fly ssh console
-cd /data && cp backup/sunwhere-2026-12-22.db restore.tmp      # and, for pictures: unzip -o backup/media-....zip -d media
+cd /data && cp backup/sunwhere-2026-12-22.db restore.tmp      # and, for pictures: apt-get update; apt-get install -y unzip; unzip -o backup/media-....zip -d media
 chown -R sunwhere restore.tmp media && mv restore.tmp restore.db
 exit
 fly machine restart <machine>
