@@ -1007,7 +1007,7 @@ final class ComposeScreen extends FrameLayout {
         double sunAlt = moon() ? Astro.sun(t, subLat, subLon)[1] : bodyAlt;
         if (moon()) view.setBodies(aim + 180, sunAlt, aim + bodyOff, bodyAlt, lit, Astro.moonWaxing(t));   // the sun behind you
         else view.setBodies(aim + bodyOff, bodyAlt, 0, -90, lit, true);
-        lensLabel.setText(Math.round(focal) + " mm lens · " + (focal < 30 ? "wide" : focal < 70 ? "normal" : "long"));
+        lensLabel.setText(Math.round(focal) + " mm · " + Spots.phoneZoom(focal));   // 6.40: as the viewfinder
         if (distValue != null) {
             distValue.setText(Fmt.distance(distance()));
             if (!distBar.isPressed()) distBar.setProgress(distToProgress(distance()));

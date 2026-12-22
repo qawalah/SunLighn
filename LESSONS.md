@@ -636,3 +636,21 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A question keeps what it asks about.** (2026-12-21, SunWhere 6.39.0) "Save it anyway" read the screen's points when it was
   answered; the screen had been rebuilt under the dialog and one was gone, so the app stopped. Hold the values when asking.
   It showed as one flaky test under load: read a flaky failure's stack before calling it a race. → DevStore
+- **A default must not undo a choice.** (2026-12-22, SunWhere 6.40.0) "Next week" set a trip to seven days; two testers had set
+  three. A ready-made choice changes only what its name says. → DevStore
+- **What you made, you must be able to take back, from where you see it.** (2026-12-22, SunWhere 6.40.0) A tester published a guide
+  and spent 24 steps looking for how to take it down: the key was on the shot it came from, not on the guide. → DevStore
+- **Opening your own thing from the public side opens the thing, not a copy.** (2026-12-22, SunWhere 6.40.0) A shot opened from
+  your own guide was new to the app: Save made a second one and it read as never published. → DevStore
+- **Clear an error at the start of a try, never at its end.** (2026-12-22, SunWhere 6.40.0) The send noted its refusal, then its own
+  "something moved" cleared it: the page said Publishing… for ever, or Published when nothing had changed. → DevStore
+- **Say it is done when it is done.** (2026-12-22, SunWhere 6.40.0) "Taken down. Nobody sees it any more." was said when the request
+  was put in the queue; with no network the guide was still up. For privacy this matters most. → DevStore
+- **Open on what was just made.** (2026-12-22, SunWhere 6.40.0) Saved opened on Trips after a shot was kept; three testers of three
+  went looking for it. → DevStore
+- **A confirm page nobody changes is a page too many.** (2026-12-22, SunWhere 6.40.0) Each path ended in a page that repeated the one
+  before with other keys; putting Save there took a third of the presses away. → DevStore
+- **One run says little; several say what is common.** (2026-12-22, SunWhere 6.40.0) Three blind runs on one version scored 50, 52 and
+  56, further apart than most versions were. Fix what two or three meet, and check a lone finding against its pictures. → DevStore
+- **A release step that has never worked is not a release step.** (2026-12-22, SunWhere 6.40.0) The server's deploy workflow had
+  failed on every push since it was made (a missing secret), and nobody was told. Look at the first run of a new workflow. → DevStore

@@ -9,6 +9,17 @@ Done in 5.17.0: the planner through the server (no key on the phone).
 
 Done in 4.2.0 (see its decisions): the AI planner on Home, cameras in the profile. Left for later: Remind me for all, the planner counting hills and buildings per spot.
 
+## Waiting for the owner (6.40, server 0.11)
+
+- **The server's deploy**: the repository secret `FLY_API_TOKEN` (`fly tokens create deploy`), then run "Deploy app on fly.io".
+- **The server's settings**: `ADMIN_TOKEN` of 24 or more letters; `RESEND_API_KEY` and `MAIL_FROM` for password mail; a monthly spend
+  limit in the Anthropic Console; `CLAUDE_USD_PER_DAY` if $10 is not right.
+- `min_machines_running = 1` (no slow first page after a quiet hour, for a small monthly cost).
+- Whether a shared shot's link may use the server's own form (`/s/?d=`): X and WhatsApp would show a preview, and the shot's place would
+  reach the server.
+- 15 to 20 guides of the owner's own: an empty Explore is the hardest thing for a newcomer to come back to.
+- On a real phone: links opening the app, the three quiet notifications, the photo picker, the 3D map without its scale.
+
 ## Waiting for the owner (3.24)
 
 - **Review Claude's four calls for 3.24.0** (the owner asked to be reminded): sun height in Find the spot (keys and a
