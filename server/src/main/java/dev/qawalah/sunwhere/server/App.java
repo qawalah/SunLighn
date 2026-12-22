@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 public final class App {
     private final Config cfg;
     final Store store;
-    private final Pages pages;
+    final Pages pages;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
     private final Mailer mailer;
@@ -43,7 +43,7 @@ public final class App {
     public App(Config cfg) throws SQLException, IOException {
         this.cfg = cfg;
         this.store = new Store(cfg.dataDir);
-        this.pages = new Pages(cfg);
+        this.pages = new Pages(this, cfg);
         this.mailer = new Mailer(cfg);
         Files.createDirectories(cfg.dataDir.resolve("media"));
         web = Javalin.create(c -> {
@@ -51,6 +51,7 @@ public final class App {
             c.http.maxRequestSize = 4_000_000L;
         });
         routes();
+        pages.routes(web);
         new People(this).routes(web);
         new Likes(this).routes(web);
         new Talk(this).routes(web);
@@ -60,6 +61,7 @@ public final class App {
     public App start() {
         web.start(cfg.port);
         chores.scheduleAtFixedRate(limits::sweep, 1, 1, TimeUnit.HOURS);
+        pages.start(chores);
         if (cfg.backups) chores.scheduleAtFixedRate(this::backup, 1, 24, TimeUnit.HOURS);
         return this;
     }
@@ -68,6 +70,7 @@ public final class App {
 
     public void stop() {
         chores.shutdownNow();
+        pages.stop();
         web.stop();
     }
 
@@ -91,7 +94,7 @@ public final class App {
         web.exception(ApiError.class, (e, ctx) -> {
             ctx.status(e.status);
             if (ctx.path().startsWith("/api/")) ctx.json(Map.of("error", e.getMessage()));
-            else ctx.contentType("text/html; charset=utf-8").result(e.status == 404 ? pages.notFound() : e.getMessage());
+            else pages.error(ctx, e.status, e.getMessage());
         });
         web.exception(io.javalin.http.HttpResponseException.class, (e, ctx) -> {
             ctx.status(e.getStatus());
@@ -99,44 +102,14 @@ public final class App {
         });
         web.exception(Exception.class, (e, ctx) -> {
             System.err.println("error on " + ctx.method() + " " + ctx.path() + ": " + e);
-            ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            if (ctx.path().startsWith("/api/")) ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            else pages.error(ctx, 500, "Try again in a minute.");
         });
 
         web.get("/healthz", ctx -> ctx.result("ok"));
         // Server 0.4: Claude for the app, with the owner's key kept here (Claude.java)
         Claude claude = new Claude(cfg, limits, json);
         web.post("/api/claude/v1/messages", ctx -> claude.messages(ctx, viewer(ctx), ip(ctx)));
-        web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
-        web.get("/sitemap.xml", this::sitemap);
-
-        // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
-        web.get("/s/", this::openPage);
-        web.get("/s", this::openPage);
-        web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
-        web.get("/c/{slug}", ctx -> {
-            String slug = ctx.pathParam("slug");
-            List<Store.Guide> gs = store.listed(slug, holdBefore(), 300);
-            if (gs.isEmpty()) throw ApiError.notFound();
-            html(ctx, pages.city(slug, gs.get(0).city, gs));
-        });
-        web.get("/u/{handle}", ctx -> {
-            Store.Account a = store.byHandle(ctx.pathParam("handle"));
-            if (a == null || a.banned) throw ApiError.notFound();
-            html(ctx, pages.profile(a, store.stats(a.id), store.publicOf(a.id, holdBefore())));
-        });
-        web.get("/g/{id}", ctx -> {
-            Store.Guide g = visible(ctx.pathParam("id"), null);
-            html(ctx, pages.guide(g, Files.isRegularFile(media(g.id, "card.png")), photoCount(g.id), store.likeCounts(g.id)[0]));
-        });
-        web.get("/g/{id}/card.png", ctx -> serve(ctx, visible(ctx.pathParam("id"), null).id, "card.png", "image/png"));
-        web.get("/g/{id}/photo/{file}", ctx -> {
-            String f = ctx.pathParam("file");
-            if (!f.matches("([1-9]|1[0-9]|20)\\.jpg")) throw ApiError.notFound();
-            Store.Guide g = visible(ctx);                     // 0.6: a friends-only guide's photos for its friends (the app sends its token)
-            serve(ctx, g.id, "photo-" + f.substring(0, f.indexOf('.')) + ".jpg", "image/jpeg");
-            if (!"public".equals(g.level) && !"link".equals(g.level)) ctx.header("Cache-Control", "private, max-age=86400");
-        });
-
         web.post("/api/accounts", this::createAccount);
         // 0.9 (critique S-12, a handle on sign-up): whether a handle can be had, as it is typed: {free, reason}
         web.get("/api/handles/{h}", ctx -> {
@@ -481,7 +454,7 @@ public final class App {
         return g;
     }
 
-    private Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
+    Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
 
     /** Hidden guides are for nobody; friends-level ones for the owner and (task 3) the owner's friends. */
     boolean canSee(Store.Guide g, String viewer) {
@@ -578,38 +551,11 @@ public final class App {
         ctx.status(204);
     }
 
-    // ------------------------------------------------------------------ pages and media
-
-    private void sitemap(Context ctx) {
-        StringBuilder b = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        b.append("<url><loc>").append(cfg.publicUrl).append("/</loc></url>");
-        for (String[] c : store.cities(holdBefore()))
-            b.append("<url><loc>").append(Text.esc(cfg.publicUrl + "/c/" + Text.url(c[0]))).append("</loc></url>");
-        for (Store.Guide g : store.listed(null, holdBefore(), 5000))
-            b.append("<url><loc>").append(cfg.publicUrl).append("/g/").append(g.id).append("</loc></url>");
-        ctx.contentType("application/xml").result(b.append("</urlset>").toString());
-    }
-
-    private void openPage(Context ctx) throws IOException {
-        try (java.io.InputStream in = App.class.getResourceAsStream("/open.html")) {
-            if (in == null) throw ApiError.notFound();
-            ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
-        }
-    }
-
-    private static void html(Context ctx, String page) {
-        ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=60").result(page);
-    }
-
-    private void serve(Context ctx, String guide, String name, String type) throws IOException {
-        Path p = media(guide, name);
-        if (!Files.isRegularFile(p)) throw ApiError.notFound();
-        ctx.contentType(type).header("Cache-Control", "public, max-age=86400").result(Files.readAllBytes(p));
-    }
+    // ------------------------------------------------------------------ media
 
     private Path avatarFile(String account) { return cfg.dataDir.resolve("media").resolve("avatars").resolve(account + ".jpg"); }
 
-    private Path media(String guide, String name) { return cfg.dataDir.resolve("media").resolve(guide).resolve(name); }
+    Path media(String guide, String name) { return cfg.dataDir.resolve("media").resolve(guide).resolve(name); }
 
     private int photoCount(String guide) {
         int n = 0;
@@ -641,7 +587,7 @@ public final class App {
         if (!limits.allow("write:" + a.id, 300, DAY)) throw ApiError.tooMany();
     }
 
-    private String ip(Context ctx) {
+    String ip(Context ctx) {
         if (cfg.trustProxy) {
             String f = ctx.header("Fly-Client-IP");
             if (f != null && !f.isBlank()) return f.trim();

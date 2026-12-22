@@ -8,8 +8,6 @@ public final class Config {
     public Path dataDir = Path.of("data");
     /** Where the pages live on the web, without a trailing slash (used in links and og:image). */
     public String publicUrl = "http://localhost:8080";
-    /** The page that opens a shot in the app (the existing share page). */
-    public String appLink = "https://qawalah.github.io/SunLighn/s/";
     public String adminToken = "";
     /** Behind Fly's proxy (or any): take the client's address from Fly-Client-IP / X-Forwarded-For. */
     public boolean trustProxy = false;
@@ -26,12 +24,14 @@ public final class Config {
     /** Claude requests a day: per account, per address without one, and for everyone together. */
     public int claudePerAccount = 60, claudePerAddress = 20, claudePerDay = 600;
 
+    /** 0.11: asks a place's time zone for guides that came without one; null (the tests, ZONE_LOOKUP=off): never asks. */
+    Zones.Lookup zoneLookup;
+
     public static Config fromEnv() {
         Config c = new Config();
         c.port = intEnv("PORT", c.port);
         c.dataDir = Path.of(env("DATA_DIR", "data"));
         c.publicUrl = trimSlash(env("PUBLIC_URL", c.publicUrl));
-        c.appLink = env("APP_LINK", c.publicUrl + "/s/");
         c.adminToken = env("ADMIN_TOKEN", "");
         c.trustProxy = "true".equalsIgnoreCase(env("TRUST_PROXY", "false"));
         c.resendKey = env("RESEND_API_KEY", "");
@@ -42,6 +42,7 @@ public final class Config {
         c.claudePerAddress = intEnv("CLAUDE_PER_ADDRESS", c.claudePerAddress);
         c.claudePerDay = intEnv("CLAUDE_PER_DAY", c.claudePerDay);
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);
+        c.zoneLookup = "off".equalsIgnoreCase(env("ZONE_LOOKUP", "on")) ? null : Zones.openMeteo();
         return c;
     }
 
