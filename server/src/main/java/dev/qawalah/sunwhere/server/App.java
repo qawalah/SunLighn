@@ -442,6 +442,7 @@ public final class App {
             throw ApiError.bad("level is link, public or friends.");
         g.level = level;
         g.listed = "public".equals(level);
+        g.spot = b.path("spot").asBoolean(false);           // 0.11: the page may show where they stand
         JsonNode shots = b.path("shots");
         if (!shots.isArray() || shots.isEmpty() || shots.size() > 20) throw ApiError.bad("A guide has 1 to 20 shots.");
         ArrayNode clean = json.createArrayNode();
@@ -453,6 +454,8 @@ public final class App {
             if (photo >= 1 && photo <= PHOTO_MAX) o.put("photo", photo);
             String about = clip(s.path("about").asText("").trim(), 400);   // 0.7: the picture the shot is, in words
             if (!about.isEmpty()) o.put("about", about);
+            java.time.ZoneId zone = Zones.clean(s.path("zone").asText(""));      // 0.11: the place's time zone
+            if (zone != null) o.put("zone", zone.getId());
         }
         g.shotsJson = clean.toString();
         g.created = old != null ? old.created : Store.now();

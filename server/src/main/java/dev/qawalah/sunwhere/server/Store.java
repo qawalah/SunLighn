@@ -36,6 +36,7 @@ final class Store {
         long ownerCreated;
         String ownerHandle;
         long ownerAvatar;
+        boolean spot;         // 0.11: the publisher was told the page shows where they stand
     }
 
     Store(Path dir) throws SQLException, IOException {
@@ -254,9 +255,17 @@ final class Store {
 
     /** 0.1 guides had a listed flag; 0.2 has a level (link, public, friends). */
     private void migrateGuides(Connection c) throws SQLException {
-        boolean has = false;
+        boolean has = false, spot = false;
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA table_info(guide)")) {
-            while (r.next()) if ("level".equals(r.getString("name"))) has = true;
+            while (r.next()) {
+                if ("level".equals(r.getString("name"))) has = true;
+                if ("spot".equals(r.getString("name"))) spot = true;
+            }
+        }
+        if (!spot) {
+            try (Statement s = c.createStatement()) {
+                s.execute("ALTER TABLE guide ADD COLUMN spot INTEGER NOT NULL DEFAULT 0");
+            }
         }
         if (!has) {
             try (Statement s = c.createStatement()) {
@@ -420,7 +429,7 @@ final class Store {
             + "g.listed,g.hidden,g.created,g.updated,a.created,"
             + "COALESCE((SELECT AVG(stars) FROM rating WHERE guide_id=g.id),0),"
             + "(SELECT COUNT(*) FROM rating WHERE guide_id=g.id),"
-            + "(SELECT COUNT(*) FROM report WHERE guide_id=g.id),COALESCE(g.level,'link'),a.handle,COALESCE(a.avatar,0)";
+            + "(SELECT COUNT(*) FROM report WHERE guide_id=g.id),COALESCE(g.level,'link'),a.handle,COALESCE(a.avatar,0),g.spot";
     static final String GUIDE_FROM = " FROM guide g JOIN account a ON a.id=g.owner ";
 
     private static Guide readGuide(ResultSet r) throws SQLException {
@@ -447,6 +456,7 @@ final class Store {
         g.level = r.getString(20);
         g.ownerHandle = r.getString(21);
         g.ownerAvatar = r.getLong(22);
+        g.spot = r.getInt(23) != 0;
         g.listed = "public".equals(g.level);
         return g;
     }
@@ -472,11 +482,11 @@ final class Store {
     /** Inserts or updates; the caller has checked the owner. */
     void saveGuide(Guide g) {
         try (Connection c = open(); PreparedStatement s = c.prepareStatement(
-                "INSERT INTO guide(id,owner,title,city,city_slug,country,month,year,summary,shots,listed,created,updated,level)"
-                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,"
+                "INSERT INTO guide(id,owner,title,city,city_slug,country,month,year,summary,shots,listed,created,updated,level,spot)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,"
                         + " city=excluded.city, city_slug=excluded.city_slug, country=excluded.country, month=excluded.month,"
                         + " year=excluded.year, summary=excluded.summary, shots=excluded.shots, listed=excluded.listed,"
-                        + " updated=excluded.updated, level=excluded.level")) {
+                        + " updated=excluded.updated, level=excluded.level, spot=excluded.spot")) {
             s.setString(1, g.id);
             s.setString(2, g.owner);
             s.setString(3, g.title);
@@ -491,6 +501,7 @@ final class Store {
             s.setLong(12, g.created);
             s.setLong(13, g.updated);
             s.setString(14, g.level);
+            s.setInt(15, g.spot ? 1 : 0);
             s.executeUpdate();
         } catch (SQLException e) {
             throw wrap(e);
