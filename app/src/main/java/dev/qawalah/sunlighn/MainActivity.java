@@ -473,9 +473,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         if (request == PICK_FILE && result == RESULT_OK && data != null && data.getData() != null) openShotFile(data.getData());
         if (request == PICK_PHOTO && result == RESULT_OK && data != null && data.getData() != null && photoShot != null) {
-            if (Photos.add(this, photoShot, data.getData()) == null)
-                say("That could not be used as a photo, or the shot has three already.");
-            buildSheet();
+            addPhoto(photoShot, data.getData());
         }
     }
 
@@ -6099,8 +6097,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     .setTitle("This photo")
                     .setMessage("Kept on this phone with the shot. It is never sent anywhere unless you share the shot.")
                     .setPositiveButton("Remove it", (d, w) -> {
-                        Photos.remove(f);
-                        buildSheet();
+                        removePhoto(saved.id, f);
                     })
                     .setNegativeButton("Keep it", null)
                     .show());
@@ -6153,6 +6150,38 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } catch (android.content.ActivityNotFoundException e) {
             say("No app on this phone can pick a picture.");
         }
+    }
+
+    /** 6.40: read and cut off the main thread; for a shot already in a guide it asks whether the photo goes there too. */
+    private void addPhoto(String shotId, android.net.Uri src) {
+        say("Adding your photo…");
+        new Thread(() -> {
+            java.io.File f = Photos.add(this, shotId, src);
+            boolean guide = f != null && Social.inGuide(this, shotId);
+            if (guide) Social.keepPrivate(this, f, true);           // until you say so
+            runOnUiThread(() -> {
+                if (f == null) say("That could not be used as a photo, or the shot has three already.");
+                else if (guide) say("Photo kept. Add it to your guide too?", "Add it", () -> {
+                    Social.keepPrivate(this, f, false);
+                    Social.photosChanged(this, shotId, this::buildSheet);
+                    say(online() ? "It is on its way to your guide." : "It goes up when you have a network.");
+                }, "Keep it here", () -> { });
+                else say("Photo kept with this shot.");
+                buildSheet();
+            });
+        }).start();
+    }
+
+    /** 6.40 (it stayed online): a photo taken off a published shot comes off its guide too. */
+    private void removePhoto(String shotId, java.io.File f) {
+        boolean guide = Social.sharedPhotos(this, shotId).contains(f) && Social.inGuide(this, shotId);
+        Photos.remove(f);
+        Social.keepPrivate(this, f, false);
+        if (guide) {
+            Social.photosChanged(this, shotId, this::buildSheet);
+            say(online() ? "Taken off your guide too." : "It comes off your guide when you have a network.");
+        }
+        buildSheet();
     }
 
     /** The share card of the shot on screen, with its first photo when it has one. */
@@ -9667,7 +9696,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             if (cm == null) return;
             netBack = new android.net.ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(android.net.Network n) { Social.sync(MainActivity.this, MainActivity.this::savedCameIn); }
+                @Override public void onAvailable(android.net.Network n) {
+                    Social.sync(MainActivity.this, MainActivity.this::savedCameIn);
+                    runOnUiThread(() -> { if (people != null) people.networkBack(); });     // 6.40: People asks again by itself
+                }
             };
             cm.registerDefaultNetworkCallback(netBack);
         } catch (RuntimeException e) {

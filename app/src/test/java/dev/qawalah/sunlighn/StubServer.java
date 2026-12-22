@@ -82,7 +82,7 @@ final class StubServer {
                     heads.add(h);
                 }
                 byte[] raw;
-                synchronized (routes) { raw = bytes.get(key); }
+                synchronized (routes) { raw = bytes.get(key); if (raw == null) raw = bytes.get(key.split("\\?")[0]); }
                 if (raw != null) {
                     String reply = "HTTP/1.1 200 X\r\nContent-Type: image/jpeg\r\nContent-Length: " + raw.length + "\r\nConnection: close\r\n\r\n";
                     s.getOutputStream().write(reply.getBytes("UTF-8"));
@@ -91,7 +91,7 @@ final class StubServer {
                     continue;
                 }
                 String[] r;
-                synchronized (routes) { r = routes.get(key); }
+                synchronized (routes) { r = routes.get(key); if (r == null) r = routes.get(key.split("\\?")[0]); }
                 int status = r == null ? 404 : Integer.parseInt(r[0]);
                 String out = r == null ? "{\"error\":\"Not found.\"}" : status == 204 ? "" : r[1];
                 byte[] payload = out.getBytes("UTF-8");

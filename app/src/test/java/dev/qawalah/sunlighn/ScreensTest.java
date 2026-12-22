@@ -1939,14 +1939,14 @@ public class ScreensTest {
         waitFor("Share the light you find");                    // 6.30: why an account helps, and Explore under it
         assertNotNull(find("Make an account"));
         assertNotNull(find("I have an account"));
-        waitForPrefix("Needs a network");
+        waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();
         assertNotNull("Home again", byDescription("People"));
         signedInAs("Sara", "http://127.0.0.1:9");               // nothing listens: no network
         click(byDescription("People"));
-        waitForPrefix("Needs a network");
+        waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("19-people-offline");
         act.onBackPressed();
         idle();
