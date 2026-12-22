@@ -1991,8 +1991,7 @@ public class ScreensTest {
             assertNotNull(byDescription("5 likes"));
             assertNotNull(byDescription("3 followers"));                    // 5.21: four numbers in a row
             assertNotNull(byDescription("4 following"));
-            waitFor("Your gear");
-            assertNotNull(byDescription("Add a camera"));
+            waitForDescription("Your gear: Add your camera");              // 6.40: one line, the work comes first
             shot("20-people-me");
             click(tab("Friends"));
             waitFor("@dina");
@@ -2201,7 +2200,7 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("Khobar at sunset");
             assertNull("no bar of People's own at the foot", findOrNull("Me"));
-            assertNotNull(byDescription("Search people by name or handle"));
+            assertNotNull(byDescription("Search people, cities and landmarks"));
             assertNotNull(byDescription("Your profile, your friends and your gear"));
             for (int i = 0; i < 150 && !srv.saw("GET /g/guide-0001/photo/2.jpg"); i++) { Thread.sleep(20); idle(); }
             Thread.sleep(200);
@@ -2234,7 +2233,6 @@ public class ScreensTest {
             // your profile from your picture; Friends inside it
             click(byDescription("Your profile, your friends and your gear"));
             waitFor("@sara");
-            waitForDescription("Friends: 1 request · 1 friend");
             waitFor("Guides · 1");
             shot("28c-people-top-profile");
             click(find("Photos · 1"));
@@ -2243,7 +2241,7 @@ public class ScreensTest {
             assertNotNull(byDescription("Photo 1 of the guide My corniche. Opens the guide"));
             click(find("Map"));
             waitForPrefix("1 place to stand");
-            click(byDescription("Friends: 1 request · 1 friend"));
+            click(byDescription("3 followers"));
             waitFor("@dina");
             assertNotNull(byDescription("Accept @dina"));
             shot("28d-people-top-friends");
@@ -2268,7 +2266,7 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
             waitFor("Khobar at sunset");                                 // and your profile onto the feed
-            click(byDescription("Search people by name or handle"));
+            click(byDescription("Search people, cities and landmarks"));
             assertNotNull("the search opens its box", firstField(root()));
             act.onBackPressed();
             idle();

@@ -156,6 +156,11 @@ public class PeopleStoryTest {
 
     // ---- group 2: the publish page ----
 
+    private boolean asked(String path) {
+        for (String s : srv.seen) if (s.contains(path)) return true;
+        return false;
+    }
+
     private Trip.Line mine(Context c, long timeMs) {
         Trip.Line l = new Trip.Line("s1", "Water tower", LAT - 0.004, LON - 0.004, LAT, LON, 0);
         l.subjectName = "Water tower";
@@ -659,6 +664,123 @@ public class PeopleStoryTest {
         click(byDescription("Spam or an advert"));
         waitUntil("no report", () -> srv.saw("POST /api/report"));
         waitUntil("still there", () -> findOrNull("Lovely.") == null);
+    }
+
+    // ---- group 6: profiles that show the work, a search that finds it, links that open here ----
+
+    private void me(String guides) {
+        srv.on("GET /api/me", 200, "{\"id\":\"1\",\"name\":\"Sara\",\"handle\":\"sara\",\"bio\":\"\"}")
+                .on("GET /api/people/sara", 200, "{\"handle\":\"sara\",\"name\":\"Sara\",\"stats\":{\"guides\":1,\"likes\":4,\"followers\":3,\"following\":1}}")
+                .on("GET /api/me/guides", 200, guides);
+    }
+
+    @Test public void aProfileShowsItsWorkFirst() throws Exception {
+        signIn();
+        feeds();
+        me("[" + guide("guide-0009", "Pier in winter", "sara", 1) + "]");
+        srv.onBytes("GET /g/guide-0009/photo/1.jpg", picture(30)).onBytes("GET /r/res-1.jpg", picture(140))
+                .on("GET /api/people/sara/results", 200, "[{\"id\":\"res-1\",\"shot\":1,\"handle\":\"sara\",\"name\":\"Sara\",\"photo\":\"/r/res-1.jpg\",\"mine\":true,"
+                        + "\"guide\":\"guide-0001\",\"title\":\"Khobar at sunset\",\"city\":\"Al Khobar\"}]");
+        prefs().edit().putBoolean("server_11", true).commit();
+        open();
+        click(byDescription("People"));
+        click(byDescription("Your profile, your friends and your gear"));
+        waitFor("Guides · 1");
+        waitForPrefix("Photos · ");
+        waitForDescription("3 followers");
+        shot("s40-profile");
+        waitForPrefix("Photos · 2");
+        click(find("Photos · 2"));
+        waitForDescription("Photo of the guide Khobar at sunset. Opens the guide");
+        scroll(700);
+        shot("s41-profile-photos");
+        scroll(0);
+        click(byDescription("3 followers"));
+        waitFor("Friends");
+        act.onBackPressed();
+        idle();
+        waitFor("Guides · 1");
+    }
+
+    @Test public void anEmptyProfilePublishesAShot() throws Exception {
+        signIn();
+        night();
+        feeds();
+        me("[]");
+        Context c = RuntimeEnvironment.getApplication();
+        mine(c, 1_795_000_000_000L);
+        open();
+        click(byDescription("People"));
+        click(byDescription("Your profile, your friends and your gear"));
+        waitFor("Your first guide goes here");
+        shot("s42-first-guide-night");
+        click(byDescription("Publish a shot: pick one you saved"));
+        click(byDescription("Water tower"));
+        assertTrue(OverPage.isOpen(act));
+        waitFor("Publish");
+    }
+
+    /** An old server: people from it, cities and guides from what the phone has; the new one: its own search. */
+    @Test public void theSearchFindsCitiesAndGuides() throws Exception {
+        signIn();
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1));
+        srv.on("GET /api/cities", 200, "[{\"slug\":\"al-khobar\",\"name\":\"Al Khobar\",\"guides\":4},{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]")
+                .on("GET /api/people", 200, "[{\"handle\":\"khobari\",\"name\":\"Khobari\"}]")
+                .on("GET /api/search", 200, "{\"people\":[],\"cities\":[{\"city\":\"Doha\",\"slug\":\"doha\",\"guides\":2}],\"guides\":[]}")
+                .on("GET /api/cities/doha/guides", 200, "[]");
+        prefs().edit().putBoolean("people_explore", true).commit();
+        open();
+        click(byDescription("People"));
+        waitForDescription("Open the guide Khobar at sunset");
+        click(byDescription("Search people, cities and landmarks"));
+        android.widget.EditText f = field("People, cities, landmarks");
+        f.setText("khob");
+        f.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        waitForDescription("Open the guides of Al Khobar");
+        waitForDescription("Open the guide Khobar at sunset");
+        waitFor("@khobari");
+        assertNull(described("Open the guides of Doha"));
+        assertFalse("not asked of an old server", asked("/api/search"));
+        shot("s43-search");
+        prefs().edit().putBoolean("server_11", true).commit();
+        f.setText("doh");
+        f.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        waitForDescription("Open the guides of Doha");
+        assertTrue(asked("/api/search"));
+        click(byDescription("Open the guides of Doha"));
+        waitFor("No public guides here yet.");
+    }
+
+    @Test public void linksOpenInTheApp() throws Exception {
+        feeds();
+        srv.on("GET /api/guides/guide-0001", 200, guide("guide-0001", "Khobar at sunset", "omar", 1).toString())
+                .on("GET /api/people/omar", 200, "{\"handle\":\"omar\",\"name\":\"Omar\",\"bio\":\"Piers.\",\"stats\":{},\"relation\":{}}")
+                .on("GET /api/people/omar/guides", 200, "[]");
+        open();
+        act.onNewIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://sunwhere.fly.dev/g/guide-0001")));
+        waitFor("Plan it as a trip");
+        act.onNewIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sunwhere://person?h=omar")));
+        waitFor("Piers.");
+    }
+
+    /** The picture of a guide says whose it is. */
+    @Test public void aGuideGoesOutAsAPicture() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        JSONObject g = guide("guide-0001", "Khobar at sunset", "omar", 1);
+        byte[] ph = picture(11);
+        ShareCard.Data d = PeopleScreen.guideCard(c, g, FeedMedia.shots(g).get(0), android.graphics.BitmapFactory.decodeByteArray(ph, 0, ph.length));
+        assertEquals("@omar", d.by);
+        android.graphics.Bitmap b = ShareCard.shot(c, d, true);
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream("build/screens/s44-guide-card.png")) {
+            b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+        }
+        feeds(g);
+        open();
+        click(byDescription("People"));
+        waitForDescription("Open the guide Khobar at sunset");
+        click(byDescription("Share the guide Khobar at sunset"));
+        waitFor("Send the link");
+        waitFor("Share as a picture");
     }
 
     // ---- the parts ----

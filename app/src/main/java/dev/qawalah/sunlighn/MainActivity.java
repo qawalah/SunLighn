@@ -351,6 +351,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             openShotFile(u);
             return;
         }
+        // 6.40: a guide's or a person's page on the server, or its key "Open in SunWhere": in the app
+        java.util.List<String> path = u.getPathSegments();
+        boolean web = "https".equals(scheme) && path.size() > 1;
+        String guide = "sunwhere".equals(scheme) && "guide".equals(u.getHost()) ? u.getQueryParameter("id") : web && path.get(0).equals("g") ? path.get(1) : null;
+        String who = "sunwhere".equals(scheme) && "person".equals(u.getHost()) ? u.getQueryParameter("h") : web && path.get(0).equals("u") ? path.get(1) : null;
+        if (guide != null || who != null) {
+            while (OverPage.closeTop(this)) { /* whatever lay over the app */ }
+            if (guide != null) showGuide(guide);
+            else {
+                onTab(TabBar.PEOPLE);
+                if (people != null) people.openPersonBy(who.replace("@", ""));
+            }
+            return;
+        }
         Trip.Line l = ShotLink.decode(ShotLink.codeOf(u));
         if (l == null) {
             say("That link does not hold a shot SunWhere can open.");
@@ -6148,6 +6162,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         onTab(TabBar.PEOPLE);
         if (people != null) people.openSaves();
     }
+
+    @Override public void publishShot(Trip.Line l) { PublishSheet.shot(this, p, l, publishHost); }
 
     @Override public void backToSaved() { onTab(TabBar.SAVED); }
 
