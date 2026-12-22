@@ -2443,7 +2443,6 @@ public class ScreensTest {
             waitFor("Friends tower");
             click(byDescription("Open the guide Friends tower"));
             idle();
-            assertNull("no web page for a friends-only guide", findOrNull("Open the web page"));
             click(byDescription("Open the shot Water tower"));
             idle();
             android.app.Dialog dlg = ShadowDialog.getLatestDialog();

@@ -193,7 +193,12 @@ final class Pages {
 
         both(web, "/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
         both(web, "/sitemap.xml", this::sitemap);
+        // Android asks this before it opens a shared link in the app: the released app's own (public) signature
+        both(web, "/.well-known/assetlinks.json", ctx -> ctx.contentType("application/json").header("Cache-Control", "public, max-age=3600").result(APP_LINKS));
     }
+
+    private static final String APP_LINKS = "[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"android_app\","
+            + "\"package_name\":\"dev.qawalah.sunlighn\",\"sha256_cert_fingerprints\":[\"73:12:2A:6C:EC:B5:AF:E6:1D:F2:E3:D6:0F:15:87:12:C8:F3:39:E7:3C:8A:35:3F:9C:2A:C3:70:64:3E:0E:7C\"]}}]";
 
     private static void send(Context ctx, Site.Page p, String cache) { Site.send(ctx, p, cache); }
 

@@ -3325,18 +3325,7 @@ final class PeopleScreen extends FrameLayout {
         } else for (int i = 0; i < n; i++) shotCard(g, shots.optJSONObject(i), i + 1);
         if (g.has("results")) results(g, mine);
         comments(g);
-        if (!"friends".equals(g.optString("level"))) {          // a friends-only guide has no page on the web
-            LinearLayout web = row();
-            TextView k = key("Open the web page", "Open this guide's page in the browser", () -> {
-                try {
-                    c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(g.optString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (android.content.ActivityNotFoundException e) {
-                    host.say("No app on this phone can open a web page.");
-                }
-            });
-            web.addView(k);
-            add(web, 18);
-        }
+        // 6.40: no "Open the web page" key: Share holds the link, and a tapped link comes back to the app now (app links)
     }
 
     private void shotThis(JSONObject g) {

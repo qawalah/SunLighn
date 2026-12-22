@@ -192,6 +192,7 @@ class WebTest {
         assertEquals(200, call("GET", "/f/IBMPlexSans-Regular-Latin1.woff2", null, null).statusCode());
         assertEquals(404, call("GET", "/f/..%2fsite.css", null, null).statusCode());
         assertTrue(get("/f/OFL.txt").contains("SIL OPEN FONT LICENSE"));
+        assertEquals("dev.qawalah.sunlighn", json.readTree(get("/.well-known/assetlinks.json")).get(0).get("target").get("package_name").asText());
     }
 
     @Test

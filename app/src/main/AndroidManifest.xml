@@ -65,7 +65,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="qawalah.github.io" android:pathPrefix="/SunLighn/s" />
             </intent-filter>
-            <intent-filter>
+            <!-- 6.40: verified by the server's /.well-known/assetlinks.json, so a tapped link opens the app at once -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
