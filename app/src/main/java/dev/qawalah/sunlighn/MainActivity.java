@@ -3362,16 +3362,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.16 (first-use review: "Never lines up here … It is behind you" read as a dead end to two testers): when the
             // other end has times, that is the answer, said first, and its key is the main one
             boolean turn = looks && mode == 0 && streetTurn != null && streetTurn.next != null;
-            headline = turn || otherSideMs > 0 ? "It lines up the other way" : "Never lines up here";
-            sub = turn ? "The " + bodyName + " is never at the " + looks() + " end. Look " + turned(this::looks) + "."
+            // 6.40: "It lines up the other way" was cut in the head; the title is the way that works
+            headline = turn ? "Look " + turned(this::looks) + " instead" : otherSideMs <= 0 ? "Never lines up here"
+                    : mode == 0 ? "Lines up behind you" : "Lines up in front";
+            sub = turn ? "The " + bodyName + " is never at the " + looks() + " end."
                     : otherSideMs > 0
                     // 6.17.1 (first-use run: "behind you Tomorrow 9:27 AM", then Behind you said Mar 3): the other end
                     // is searched before its hills and buildings are known, so it names no time it cannot keep
                     // 6.38 (Ali: "Never at Oxford Street" read as never on Oxford Street at all)
-                    ? "From here the " + bodyName + " is never " + (mode == 0 ? (street() ? "at the far end" : "behind the subject")
-                    : "behind you") + ". It can be " + (mode == 0 ? "behind you" : street() ? "at the far end" : "behind the subject")
-                    + ": " + (mode == 0 ? "Show Behind you" : street() ? "Show At the far end" : "Show Behind subject")
-                    + " finds when."
+                    ? "The " + bodyName + " is never " + (mode == 0 ? (street() ? "at the far end" : "behind the subject") : "behind you") + " from here."
                     : "The " + bodyName + " never crosses this line. The closest it comes is in the list below.";
             badge = badge(firstMoon, false, 1, 0);
         }
@@ -3486,8 +3485,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(keys, top(12));
         }
 
+        // which way down the street: part of the answer, in sight before the sheet is pulled
+        if (looks && tab == 0 && !streetPick) addStreetLooks(sheet.head, first, bodyName);
         LinearLayout sb = sheet.body;
-        if (looks && tab == 0 && !streetPick) addStreetLooks(sb, first, bodyName);
         // Two clear tabs, each with its icon (owner, 3.8): the other times as a list, or the day as a chart.
         sb.addView(Ui.bigTabs(this, p, new String[]{"All times", "Day chart"}, new Ui.Icon[]{Ui.Icon.LIST, Ui.Icon.CHART},
                 tab, t -> {
@@ -3504,6 +3504,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         sb.addView(body, top(0));
+        sheet.setHalfMark(tab == 0 ? body : null);   // 6.40: half shows the answer, its keys and the two tabs, whole
         if (tab == 0) renderTimes(lineWords);
         else renderDay();
     }
@@ -3583,7 +3584,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (lineSits == 4) s.append(" · ").append(Fmt.heights(lineLo, lineHi));
         if (searchFrom > 0) s.append(" · ").append(s.length() == 0 ? "From " : "from ").append(Fmt.dayShort(this, searchFrom, tz));
         if (s.length() > 0) return s.substring(3);
-        return (streetPlaced() ? "How high the " : "Which end, how high the ") + bodyWord() + " is, from which day";
+        return streetPlaced() ? "How high, from which day" : "Which end, how high, which day";
     }
 
     private void renderTimes(String lineWords) {
@@ -4677,7 +4678,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         boolean second = lineBearing() < 180;       // the westward look stands first, whichever is on
         String[] names = second ? new String[]{"Looking " + there, "Looking " + here} : new String[]{"Looking " + here, "Looking " + there};
         int on = second ? 1 : 0;
-        into.addView(Ui.segmented(this, p, names, on, i -> { if (i != on) turnStreet(); }), top(2));
+        into.addView(Ui.segmented(this, p, names, on, i -> { if (i != on) turnStreet(); }), top(12));
         if (streetTurn == null || mode == 1) return;
         String said = streetTurn.next == null ? (streetTurn.hidden ? "Looking " + there + ": hidden all year." : "Looking " + there + ": never this year.")
                 : first == null || streetTurn.next.timeMs < first.timeMs - 12 * 3600000L ? "Looking " + there + " may be sooner." : null;
@@ -8392,9 +8393,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String spotWords(Spots.Spot s) {
         String light = flow.moon ? Math.round(s.lit * 100) + "% lit"
                 : Light.name(Light.of(Astro.sun(s.timeMs, s.lat, s.lon)[1]));
-        // 6.14 (Ali, first-time user: asked for a sunset, the head said "Golden hour" and never "Sunset"): the side first
-        return Fmt.side(flow.moon, s.rises, s.alt) + " · Distance " + Fmt.distance(s.dist) + " " + Astro.compass(s.bearing)
-                + " · " + light + " · " + String.format(Locale.US, "%.1f°\u00A0up", s.alt);
+        // 6.40 (audit): the distance first, as on Your shot; then the side of the day with its height (6.14: always named)
+        return "Distance " + Fmt.distance(s.dist) + " " + Astro.compass(s.bearing) + " \u00b7 " + Fmt.side(flow.moon, s.rises, s.alt)
+                + ", " + String.format(Locale.US, "%.1f°\u00A0up", s.alt) + " \u00b7 " + light;
     }
 
     /** Take the picked spot (Your shot), then do what was pressed there; nothing when the spot was refused. */
@@ -8508,7 +8509,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (todoTrip() == null) {
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1f);
             dl.setMarginStart(Ui.dp(this, 8));
-            first.addView(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet), dl);
+            first.addView(Ui.oneLine(Window.dropdown(this, p, Window.FIND, tz, this::buildSheet)), dl);
         }
         sb.addView(first, top(4));
         if (todoTrip() != null) sb.addView(note(Ui.Icon.CLOCK, "Days: " + findWhenWords() + " · only these days"), top(8));
