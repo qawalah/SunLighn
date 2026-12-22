@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config;
 public class MapStyleTest {
     @Test public void styleHasTheTilesAndTheBuildings() throws Exception {
         GeoMap.Look look = new GeoMap.Look(null, new String[]{"https://tile.openstreetmap.org/{z}/{x}/{y}.png"}, 19, null,
-                0xFFECEBE7, 0xFFCCCCCC);
+                0xFFECEBE7);
         String json = LibreMap.styleJson(look);
         JSONObject s = new JSONObject(json);
         assertEquals(8, s.getInt("version"));

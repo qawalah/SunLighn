@@ -55,8 +55,6 @@ final class LibreMap extends GeoMap {
     private String shadowJson = EMPTY;
     private double shadowAlpha;
     private static final String EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}";
-    private final Paint scaleLine = new Paint(Paint.ANTI_ALIAS_FLAG), scaleText = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int scaleX, scaleY;
 
     // asked for before the map was ready
     private GeoPoint wantCenter = new GeoPoint(20.0, 10.0);
@@ -116,18 +114,9 @@ final class LibreMap extends GeoMap {
             @Override protected void onDraw(Canvas c) {
                 if (ml == null) return;
                 layer.draw(c, LibreMap.this);
-                drawScale(c);
             }
         };
         frame.addView(over, new FrameLayout.LayoutParams(-1, -1));
-
-        float sd = a.getResources().getDisplayMetrics().scaledDensity, d = a.getResources().getDisplayMetrics().density;
-        scaleLine.setColor(p.text);
-        scaleLine.setStyle(Paint.Style.STROKE);
-        scaleLine.setStrokeWidth(2f * d);
-        scaleText.setColor(p.text);
-        scaleText.setTextSize(11f * sd);
-        scaleText.setTypeface(Ui.font(a, 600));
 
         mv.getMapAsync(m -> {
             ml = m;
@@ -380,30 +369,6 @@ final class LibreMap extends GeoMap {
     private static String hex(int c) { return String.format(Locale.US, "#%06X", c & 0xFFFFFF); }
 
     @Override void redraw() { over.invalidate(); }
-
-    @Override void setScaleOffset(int x, int y) {
-        scaleX = x;
-        scaleY = y;
-        over.invalidate();
-    }
-
-    /** The scale, like the flat map's: flat only (a tilted map has no one scale). */
-    private void drawScale(Canvas c) {
-        if (tilted || ml == null) return;
-        double lat = center().getLatitude();
-        double mpp = ml.getProjection().getMetersPerPixelAtLatitude(lat);
-        if (!(mpp > 0)) return;
-        float most = 100 * a.getResources().getDisplayMetrics().density;
-        double want = mpp * most, step = Math.pow(10, Math.floor(Math.log10(want)));
-        double m = want >= 5 * step ? 5 * step : want >= 2 * step ? 2 * step : step;
-        float len = (float) (m / mpp), x = scaleX, y = over.getHeight() - scaleY;
-        float tick = 6 * a.getResources().getDisplayMetrics().density;
-        c.drawLine(x, y, x + len, y, scaleLine);
-        c.drawLine(x, y, x, y - tick, scaleLine);
-        c.drawLine(x + len, y, x + len, y - tick, scaleLine);
-        String s = m >= 1000 ? Fmt.distance(m) : Math.round(m) + " m";
-        c.drawText(s, x + 4, y - tick - 2, scaleText);
-    }
 
     @Override double bearing() { return ml == null ? 0 : ml.getCameraPosition().bearing; }
 

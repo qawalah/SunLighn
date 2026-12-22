@@ -40,16 +40,17 @@ abstract class GeoMap {
         final String[] urls;          // {z}/{x}/{y} templates for MapLibre
         final int maxZoom;
         final ColorMatrixColorFilter filter;
-        final int bg, line;
+        final int bg;
         Look(org.osmdroid.tileprovider.tilesource.ITileSource osm, String[] urls, int maxZoom,
-             ColorMatrixColorFilter filter, int bg, int line) {
+             ColorMatrixColorFilter filter, int bg) {
             this.osm = osm;
             this.urls = urls;
             this.maxZoom = maxZoom;
             this.filter = filter;
             this.bg = bg;
-            this.line = line;
         }
+        /** Satellite pictures: dark already, never inverted. */
+        boolean photo() { return osm != null && osm.name().equals("maptiler-sat"); }
     }
 
     /** Off in the screen tests: MapLibre is native code a computer cannot run. */
@@ -130,9 +131,6 @@ abstract class GeoMap {
 
     /** Draw the app's layer again (something on it changed). */
     abstract void redraw();
-
-    /** Where the scale's bottom left corner sits, from the map's bottom left. */
-    abstract void setScaleOffset(int x, int y);
 
     /** The map's turn, degrees clockwise from north at the top (0 on the flat map). */
     double bearing() { return 0; }

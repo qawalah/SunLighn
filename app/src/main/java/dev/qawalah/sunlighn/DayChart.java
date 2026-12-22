@@ -177,7 +177,7 @@ final class DayChart extends View {
             c.drawLine(left, y(a), right, y(a), paint);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(p.muted);
-            c.drawText(a + "°", left + 4 * k, y(a) - 3 * k, paint);
+            c.drawText(a + "°", clearOf(a), y(a) - 3 * k, paint);
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.5f * k);
@@ -241,10 +241,35 @@ final class DayChart extends View {
         for (int h : hours) {
             long t = Math.min(end, start + h * 3600000L);
             paint.setTextAlign(h == 0 ? Paint.Align.LEFT : h == 24 ? Paint.Align.RIGHT : Paint.Align.CENTER);
-            c.drawText(HOURS[h], h == 0 ? left : h == 24 ? right : x(t), bandBottom + 16 * k, paint);
+            c.drawText(hourWord(getContext(), h), h == 0 ? left : h == 24 ? right : x(t), bandBottom + 16 * k, paint);
         }
 
         drawCursor(c);
+    }
+
+    /** Where a height's label stands: the first place along its line the curves do not run through (6.40). */
+    private float clearOf(int deg) {
+        float w = 26 * k, foot = y(deg) + 2 * k, head = y(deg) - 16 * k;
+        float cx = x(cursor);
+        for (float x = left + 4 * k; x + w < right; x += 12 * k)
+            if ((cx < x - 2 * k || cx > x + w) && !runs(sunAlt, both || !moon, x, x + w, head, foot) && !runs(moonAlt, both || moon, x, x + w, head, foot)) return x;
+        return left + 4 * k;
+    }
+
+    private boolean runs(double[] a, boolean drawn, float x0, float x1, float head, float foot) {
+        if (!drawn) return false;
+        int n = a.length;
+        for (int i = 0; i < n; i++) {
+            float px = left + (right - left) * i / (n - 1);
+            if (px >= x0 - 3 * k && px <= x1 + 3 * k && y(a[i]) > head && y(a[i]) < foot) return true;
+        }
+        return false;
+    }
+
+    /** An hour along a day, as the phone says its times: "6 AM", "noon", or "06" (6.40: it counted to 24 under an AM). */
+    static String hourWord(Context c, int h) {
+        if (android.text.format.DateFormat.is24HourFormat(c)) return HOURS[h];
+        return h == 12 ? "noon" : (h % 12 == 0 ? 12 : h % 12) + (h % 24 < 12 ? " AM" : " PM");
     }
 
     private void curve(Canvas c, double[] a, int color, float width) {
