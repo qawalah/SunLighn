@@ -49,11 +49,14 @@ final class HandleField {
         line.setVisibility(View.GONE);
         line.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         view.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        // 6.40 (testers got "mona_testmona_test_ro"): while the name fills it, a touch selects it all, so typing replaces it
+        field.setSelectAllOnFocus(true);
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void afterTextChanged(Editable e) {
                 if (!filling) typed = e.length() > 0;
+                field.setSelectAllOnFocus(!typed);
                 check();
             }
         });
@@ -61,12 +64,16 @@ final class HandleField {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void afterTextChanged(Editable e) {
-                if (typed) return;
-                filling = true;
-                field.setText(suggest(e.toString()));
-                filling = false;
+                if (!typed) fill(suggest(e.toString()));
             }
         });
+    }
+
+    /** Words the app puts in: the name still fills it afterwards. */
+    void fill(String handle) {
+        filling = true;
+        field.setText(handle);
+        filling = false;
     }
 
     /**
@@ -76,9 +83,7 @@ final class HandleField {
     HandleField yours(String handle, long nextSec) {
         own = clean(handle == null ? "" : handle);
         typed = true;
-        filling = true;
-        field.setText(own);
-        filling = false;
+        fill(own);
         locked = nextSec * 1000L > System.currentTimeMillis();
         field.setEnabled(!locked);
         if (locked) {

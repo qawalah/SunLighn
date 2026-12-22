@@ -3573,8 +3573,8 @@ public class ScreensTest {
         assertNotNull(find("Forgot password"));
         act.onBackPressed();
         idle();
-        // 6.25 (review W6: "skip didn't skip"): Skip for now goes straight Home, the phone kept as the gear
-        click(find("Skip for now"));
+        // 6.25 (review W6: "skip didn't skip"): Start (was Skip for now) goes straight Home, the phone kept as the gear
+        click(find("Start"));
         idle();
         assertNull(act.welcomeForTest());
         assertEquals("the phone is the gear now", 1, Cameras.load(act).size());
@@ -3612,6 +3612,9 @@ public class ScreensTest {
             fields[0].setText("Sara");
             idle();
             assertEquals("sara", fields[1].getText().toString());
+            fields[1].requestFocus();                      // 6.40: a touch selects the filled handle, so typing replaces it
+            assertEquals("all selected", "sara", fields[1].getText().toString().substring(
+                    fields[1].getSelectionStart(), fields[1].getSelectionEnd()));
             fields[2].setText("a long password");
             fields[3].setText("sara@example.com");
             click(find("Make my account"));
