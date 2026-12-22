@@ -2370,25 +2370,6 @@ final class Trip extends FrameLayout {
         return Fmt.time(getContext(), m.hit.timeMs, zone(m.line));
     }
 
-    /** Saves the line on the map as a shot at once; it gets a place name by itself. */
-    void saveMapLine() {
-        Line onMap = host.mapLine();
-        tab = 0;
-        if (onMap != null && find(onMap.id) == null) {
-            Line copy = new Line(onMap.id, null, onMap.youLat, onMap.youLon, onMap.subLat, onMap.subLon, onMap.mode);
-            copy.height = onMap.height;
-            copy.kind = onMap.kind;
-            Line l = addShot(getContext(), copy);
-            lines.clear();
-            lines.addAll(loadLines(getContext()));
-            host.mapLineIs(l);
-            host.nameShot(l);
-            removed = null;
-            compute();
-        }
-        render();
-    }
-
     /** Shots still called "Shot 3" get a place name, and shots with no city their city, a second apart (Nominatim's rule). */
     void nameUnnamed() {
         int n = 0;

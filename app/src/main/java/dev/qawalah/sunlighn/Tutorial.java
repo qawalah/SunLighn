@@ -453,8 +453,8 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.MOVE, "Move walks you elsewhere.",
                         Ui.Icon.SAVED, camera ? "The shutter saves the shot."
                                 : "Save keeps the shot.")
-                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.ROTATE, Ui.Icon.SAVED, Ui.Icon.SUN, Ui.Icon.MOVE},
-                                new String[]{"AR", "Turn", camera ? "Shutter" : "Save", "Both", "Move"}),
+                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.HEIGHT, Ui.Icon.SAVED, Ui.Icon.SUN, Ui.Icon.MOVE},
+                                new String[]{"AR", "Height", camera ? "Shutter" : "Save", "Both", "Move"}),
         };
     }
 

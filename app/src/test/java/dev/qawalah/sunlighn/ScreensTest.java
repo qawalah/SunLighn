@@ -1687,8 +1687,8 @@ public class ScreensTest {
             click(byDescription("Trip planner"));
             click(find("Make the plan"));
             waitForPrefix("Save the trip · ");
-            // one answer card: the plan's card says the shot in Fmt.shotLine's words
-            assertNotNull("the plan card says Sunset", walk(root(), "Sunset, ", true, false));
+            // 6.40: the card leads with the side of the day and the time
+            assertNotNull("the plan card says Sunset", walk(root(), "Sunset · ", true, false));
             click(walk(root(), "Save the trip · ", true, false));
             idle();
             View card = describedFrom("Big Ben, Sunset");
