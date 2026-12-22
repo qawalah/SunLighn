@@ -53,18 +53,25 @@ final class Media {
 
     // ---- coming in
 
+    /** Whether the disk is so full that nothing more is taken in. */
+    boolean full() throws IOException { return Files.getFileStore(root).getUsableSpace() < cfg.minFreeBytes; }
+
     /** Writes a picture for an account, or says why not: the server's disk, or the account's own share of it, is full. */
     void keep(Store store, String account, Path p, byte[] b) throws IOException {
-        if (Files.getFileStore(root).getUsableSpace() < cfg.minFreeBytes) {
+        if (full()) {
             Errors.add("The disk is nearly full: pictures are refused.");
             throw new ApiError(507, "The server is full. Try again later.");
         }
         if (bytesOf(store, account) + b.length > cfg.bytesPerAccount)
             throw new ApiError(507, "Your pictures take all the room an account has. Take a guide or a photo down first.");
         Files.createDirectories(p.getParent());
-        Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
-        Files.write(tmp, b);
-        Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Path tmp = p.resolveSibling(p.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");   // its own: the same picture can come twice at once
+        try {
+            Files.write(tmp, b);
+            Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     /** What an account's pictures take: its guides' folders, its results and its avatar. */

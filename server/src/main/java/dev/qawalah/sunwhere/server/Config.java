@@ -25,6 +25,10 @@ public final class Config {
     public int claudePerAccount = 60, claudePerAddress = 10, claudePerDay = 600;
     /** 0.11: the most a day of Claude may cost, whatever the counts say. The Anthropic Console's monthly limit is the second lock. */
     public double claudeUsdPerDay = 10;
+    /** 0.11: the part of a day's dollars all callers without an account may use together: an address costs a stranger nothing. */
+    public double claudeShareOut = 0.4;
+    /** 0.11: how long somebody's third request waits for one of their two places. */
+    public long claudeWaitMs = 45_000;
     /** 0.11: the models an app of ours has asked for; another is refused. */
     public java.util.Set<String> claudeModels = java.util.Set.of("claude-opus-5-5");
     /** 0.11: a report helps to hide something only from an account at least this old (0: from any). */

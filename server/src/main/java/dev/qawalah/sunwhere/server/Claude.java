@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +39,9 @@ import java.util.concurrent.TimeoutException;
  * day has a cap in dollars, and what was spent is kept in the database, so neither a stranger nor a restart spends more.
  */
 final class Claude {
-    static final int MAX_BODY = 250_000, MAX_TOKENS = 16_000, MAX_MESSAGES = 60, AT_ONCE = 8;
+    static final int MAX_BODY = 250_000, MAX_TOKENS = 16_000, MAX_MESSAGES = 60, AT_ONCE = 8, EACH_AT_ONCE = 2;
+    /** The row of the callers without an account, all together. */
+    private static final String OUT = "out";
     /** The one beta the app uses: an answer refused by its model is given by another. Sent whatever the phone says. */
     private static final String BETA = "server-side-fallback-2026-07-01";
     private static final Set<String> FIELDS = Set.of("model", "max_tokens", "system", "messages", "output_config", "fallbacks", "stream");
@@ -61,6 +64,11 @@ final class Claude {
     private final Store store;
     private final ObjectMapper json;
     private final Semaphore room = new Semaphore(AT_ONCE);
+    /** Who has requests under way or waiting; the lock of itself, of its places and of {@link #queued}. */
+    private final Map<String, Place> places = new java.util.HashMap<>();
+    private int queued;
+
+    private static final class Place { int in, waiting; }
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
 
     Claude(Config cfg, Store store, ObjectMapper json) {
@@ -77,7 +85,11 @@ final class Claude {
         if (cfg.anthropicKey.isEmpty()) throw new ApiError(503, "Claude is not set up on this server.");
         ObjectNode b = clean(raw);
         long most = cost(b.path("model").asText(), raw.length / 3L, b.path("max_tokens").asLong());
-        if (!room.tryAcquire()) throw new ApiError(503, "Claude is busy, try again in a minute.");
+        if (!enter(who)) throw ApiError.tooMany("Two requests to Claude are already under way. Wait for one to finish.");
+        if (!room.tryAcquire()) {
+            left(who);
+            throw new ApiError(503, "Claude is busy, try again in a minute.");
+        }
         String day = today();
         long held = 0;                                      // what this request is counted as until its answer says what it cost
         try {
@@ -137,9 +149,46 @@ final class Claude {
             }
         } finally {
             room.release();
+            left(who);
             if (held > 0) settle(day, who, held, null);
         }
     }
+
+    /**
+     * Takes one of the two places each has, so one person never has all eight. The app asks for every city's cover at once, so a
+     * third waits a while for a place instead of failing (under Fly's minute of silence; the app then tries again); but only a few
+     * wait, since each holds a thread.
+     */
+    private boolean enter(String who) throws InterruptedException {
+        long end = System.nanoTime() + cfg.claudeWaitMs * 1_000_000;
+        synchronized (places) {
+            Place p = places.computeIfAbsent(who, k -> new Place());
+            if (p.in >= EACH_AT_ONCE) {
+                if (p.waiting >= 6 || queued >= 40) return false;
+                p.waiting++;
+                queued++;
+                try {
+                    for (long ms; p.in >= EACH_AT_ONCE; places.wait(ms)) if ((ms = (end - System.nanoTime()) / 1_000_000) <= 0) return false;
+                } finally {
+                    p.waiting--;
+                    queued--;
+                }
+            }
+            p.in++;
+            return true;
+        }
+    }
+
+    private void left(String who) {
+        synchronized (places) {
+            Place p = places.get(who);
+            if (--p.in == 0 && p.waiting == 0) places.remove(who);
+            places.notifyAll();
+        }
+    }
+
+    /** The rows a request is counted in: its sender's, everyone's and, without an account, that of all without one. */
+    private static List<String> rows(String who) { return who.startsWith("a:") ? List.of(who, "all") : List.of(who, "all", OUT); }
 
     // ---- what goes through
 
@@ -230,22 +279,22 @@ final class Claude {
         try (Connection c = store.open()) {
             c.setAutoCommit(false);
             // the write comes first, so two at once wait for each other instead of both reading the old sum
-            try (PreparedStatement p = c.prepareStatement("INSERT INTO claude_usage(day,who,calls,usd_micros) VALUES(?,?,1,?),(?,'all',1,?)"
+            try (PreparedStatement p = c.prepareStatement("INSERT INTO claude_usage(day,who,calls,usd_micros) VALUES(?,?,1,?)"
                     + " ON CONFLICT(day,who) DO UPDATE SET calls=calls+1, usd_micros=usd_micros+excluded.usd_micros")) {
-                p.setString(1, day);
-                p.setString(2, who);
-                p.setLong(3, most);
-                p.setString(4, day);
-                p.setLong(5, most);
-                p.executeUpdate();
+                for (String w : rows(who)) {
+                    p.setString(1, day);
+                    p.setString(2, w);
+                    p.setLong(3, most);
+                    p.executeUpdate();
+                }
             }
-            long[] me = new long[2], all = new long[2];
-            try (PreparedStatement p = c.prepareStatement("SELECT who,calls,usd_micros FROM claude_usage WHERE day=? AND who IN (?,'all')")) {
+            long[] me = new long[2], all = new long[2], out = new long[2];
+            try (PreparedStatement p = c.prepareStatement("SELECT who,calls,usd_micros FROM claude_usage WHERE day=? AND who IN (?,'all','out')")) {
                 p.setString(1, day);
                 p.setString(2, who);
                 try (ResultSet r = p.executeQuery()) {
                     while (r.next()) {
-                        long[] to = r.getString(1).equals("all") ? all : me;
+                        long[] to = r.getString(1).equals("all") ? all : r.getString(1).equals(OUT) ? out : me;
                         to[0] = r.getLong(2);
                         to[1] = r.getLong(3);
                     }
@@ -254,7 +303,8 @@ final class Claude {
             long cap = micros(cfg.claudeUsdPerDay);
             // one person gets at most half of a day's dollars, so nobody shuts the others out
             String no = me[0] > mine || me[1] > cap / 2 && me[0] > 1 ? "Today's Claude requests are used up. Try again tomorrow, or add your own key in Settings."
-                    : all[0] > cfg.claudePerDay || all[1] > cap ? "Claude is busy for today. Try again tomorrow, or add your own key in Settings." : null;
+                    : all[0] > cfg.claudePerDay || all[1] > cap ? "Claude is busy for today. Try again tomorrow, or add your own key in Settings."
+                    : !who.startsWith("a:") && out[1] > cap * cfg.claudeShareOut ? "Claude without an account is used up for today. Make an account, or add your own key in Settings." : null;
             if (no != null) {
                 c.rollback();
                 throw ApiError.tooMany(no);
@@ -282,7 +332,7 @@ final class Claude {
         } catch (IOException e) {
             usd = held;
         }
-        for (String w : new String[]{who, "all"})
+        for (String w : rows(who))
             store.update("UPDATE claude_usage SET tokens_in=tokens_in+?, tokens_out=tokens_out+?, usd_micros=MAX(0,usd_micros+?) WHERE day=? AND who=?", in, out, usd - held, day, w);
     }
 

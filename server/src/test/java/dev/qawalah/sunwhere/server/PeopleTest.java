@@ -139,6 +139,17 @@ class PeopleTest {
         assertEquals(404, call("GET", "/api/people/aya", b, null).status());
         assertEquals(404, call("GET", "/api/guides/guide-0001", a, null).status());
         assertEquals(200, call("GET", "/api/guides/guide-0001", null, null).status(), "strangers still see a public guide");
+        Map<String, Object> placed = Rig.guide("public", "Doha", Rig.code(25.29, 51.53, 25.30, 51.54));
+        call("PUT", "/api/guides/guide-0001", b, placed);
+        call("PUT", "/api/guides/guide-0002", a, placed);
+        for (String t : new String[]{a, b}) {
+            assertEquals(1, call("GET", "/api/cities/doha/guides", t, null).j().size(), "their own, not the other's");
+            String l = call("GET", "/api/places", t, null).body();
+            assertEquals(t.equals(a), l.contains("guide-0002"));
+            assertEquals(t.equals(b), l.contains("guide-0001"));
+        }
+        assertEquals(2, call("GET", "/api/cities/doha/guides", null, null).j().size());
+        assertEquals(2, call("GET", "/api/places", null, null).j().size());
         assertEquals(404, call("POST", "/api/people/aya/follow", b, null).status());
         assertEquals(404, call("POST", "/api/people/aya/friend", b, null).status());
         JsonNode net = call("GET", "/api/me/network", a, null).j();

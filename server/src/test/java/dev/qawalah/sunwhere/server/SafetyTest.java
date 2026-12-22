@@ -145,4 +145,59 @@ class SafetyTest extends Rig {
         Files.copy(app.backup.newest(), back.resolve("sunwhere.db"));
         assertEquals("T London", new Store(back).guide("guide-0001").title);
     }
+
+    /** On a full disk the server cannot start again: nothing fills the last of it. */
+    @Test
+    void aNearlyFullDiskTakesNothingMore() throws Exception {
+        String a = account("aya");
+        Map<String, Object> one = Map.of("lines", List.of(Map.of("id", "s1", "name", "Big Ben")), "trips", List.of());
+        assertEquals(200, call("PUT", "/api/me/saved", a, one).status());
+        cfg.minFreeBytes = Long.MAX_VALUE;
+        assertEquals(507, call("PUT", "/api/me/saved", a, Map.of("lines", List.of(Map.of("id", "s1", "name", "Big Ben at sunset")), "trips", List.of())).status());
+        assertEquals("Big Ben", call("GET", "/api/me/saved", a, null).j().at("/lines/0/name").asText());
+        assertEquals(200, call("PUT", "/api/me/saved", a, Map.of("lines", List.of(), "trips", List.of())).status(), "taking a shot out still works");
+        assertFalse(app.backup.run());
+        try (Stream<java.nio.file.Path> s = Files.list(dir.resolve("backup"))) { assertEquals(0, s.count()); }
+        cfg.minFreeBytes = 0;
+        assertTrue(app.backup.run());
+    }
+
+    @Test
+    void theCopyFromBeforeTheChangeGoesAfterAMonth() throws Exception {
+        java.nio.file.Path old = Files.createDirectories(dir.resolve("backup")).resolve("before-shape-11.db");
+        Files.writeString(old, "old");
+        app.backup.run();
+        assertTrue(Files.exists(old));
+        Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 31 * App.DAY));
+        app.backup.run();
+        assertFalse(Files.exists(old));
+    }
+
+    @Test
+    void aCopyIsPutBackAtTheNextStart() throws Exception {
+        String a = account("aya");
+        publish(a, "guide-0001", "public", "London");
+        app.store.backupTo(dir.resolve("restore.tmp"));
+        publish(a, "guide-0001", "public", "Paris");
+        Files.move(dir.resolve("restore.tmp"), dir.resolve("restore.db"));
+        again();
+        assertEquals("London", app.store.guide("guide-0001").city);
+        assertFalse(Files.exists(dir.resolve("restore.db")));
+        java.nio.file.Path aside = Files.createDirectories(dir.resolve("aside"));
+        Files.copy(dir.resolve("before-restore.db"), aside.resolve("sunwhere.db"));
+        assertEquals("Paris", new Store(aside).guide("guide-0001").city);
+        again();
+        assertEquals("London", app.store.guide("guide-0001").city);
+    }
+
+    @Test
+    void aPhotoGoesWithItsSmallCopy() throws Exception {
+        String a = account("aya");
+        publish(a, "guide-0001", "public", "London");
+        assertEquals(204, call("PUT", "/api/guides/guide-0001/photos/1", a, Pictures.JPEG).status());
+        assertEquals(200, call("GET", "/g/guide-0001/photo/1-800.jpg", null, null).status());
+        try (Stream<java.nio.file.Path> s = Files.list(dir.resolve("media/guide-0001"))) { assertEquals(2, s.count()); }
+        assertEquals(204, call("DELETE", "/api/guides/guide-0001/photos/1", a, null).status());
+        try (Stream<java.nio.file.Path> s = Files.list(dir.resolve("media/guide-0001"))) { assertEquals(0, s.count()); }
+    }
 }

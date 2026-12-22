@@ -20,11 +20,15 @@ import java.util.zip.ZipOutputStream;
 final class Backup {
     private static final long OLD_S = 20 * 3600;
     private static final long PICTURES_MAX = 100_000_000;
+    /** The copy from before the tables changed holds emails and old password hashes, also of accounts deleted since. */
+    private static final long BEFORE_KEPT_S = 30 * 86400L;
     private final Store store;
+    private final Config cfg;
     private final Path dir, media;
 
-    Backup(Store store) {
+    Backup(Store store, Config cfg) {
         this.store = store;
+        this.cfg = cfg;
         dir = store.file.resolveSibling("backup");
         media = store.media;
     }
@@ -44,7 +48,9 @@ final class Backup {
         try {
             String day = LocalDate.now(ZoneOffset.UTC).toString();
             Files.createDirectories(dir);
-            store.backupTo(dir.resolve("sunwhere-" + day + ".db"));
+            for (Path p : named("before-shape-"))
+                if (Store.now() - Files.getLastModifiedTime(p).toMillis() / 1000 > BEFORE_KEPT_S) Files.deleteIfExists(p);
+            store.backupTo(dir.resolve("sunwhere-" + day + ".db"), cfg.minFreeBytes);
             keep("sunwhere-", 7);
             pictures(dir.resolve("media-" + day + ".zip"));
             keep("media-", 2);

@@ -161,13 +161,14 @@ final class Pages {
         both(web, "/g/{id}/report", ctx -> send(ctx, report(app.visible(ctx.pathParam("id"), null), ""), "no-store"));
         web.post("/g/{id}/report", ctx -> {
             Store.Guide g = app.visible(ctx.pathParam("id"), null);
-            String reason = ctx.formParam("reason");
-            reason = reason == null ? "" : reason.trim();
+            String who = "web-report:" + app.net(ctx);
+            // the limit first, then a body measured as it comes: Javalin's own forms read a body with no length whole into the memory
+            String reason = app.limits.full(who, 5, App.HOUR) ? "again" : field(App.bytes(ctx, 8_000, "Say it in fewer words."), "reason").trim();
             if (reason.isEmpty()) {
                 send(ctx.status(400), report(g, "Say what is wrong in a few words."), "no-store");
                 return;
             }
-            if (!app.limits.allow("web-report:" + app.net(ctx), 5, App.HOUR)) {
+            if (!app.limits.allow(who, 5, App.HOUR)) {
                 send(ctx.status(429), report(g, "That is enough for now. Try again in an hour."), "no-store");
                 return;
             }
@@ -181,12 +182,15 @@ final class Pages {
         Handler open = ctx -> {
             String d = ctx.queryParam("d");
             Shot shot = d == null ? null : Shot.decode(d);
-            if (shot != null) send(ctx, guides.shared(ctx, shot), "no-store");
-            else send(ctx, guides.handOver(ctx), "public, max-age=300");
+            if (shot != null) {
+                sharedLimit(ctx);
+                send(ctx, guides.shared(ctx, shot), "no-store");
+            } else send(ctx, guides.handOver(ctx), "public, max-age=300");
         };
         both(web, "/s", open);                                // and /s/: Javalin takes both
         both(web, "/s/shot.ics", ctx -> {
             Shot shot = Shot.decode(ctx.queryParam("d"));
+            if (shot != null) sharedLimit(ctx);
             calendar(ctx, shot == null ? null : guides.sharedCalendar(shot), "shot");
             ctx.header("Cache-Control", "no-store");
         });
@@ -201,6 +205,22 @@ final class Pages {
             + "\"package_name\":\"dev.qawalah.sunlighn\",\"sha256_cert_fingerprints\":[\"73:12:2A:6C:EC:B5:AF:E6:1D:F2:E3:D6:0F:15:87:12:C8:F3:39:E7:3C:8A:35:3F:9C:2A:C3:70:64:3E:0E:7C\"]}}]";
 
     private static void send(Context ctx, Site.Page p, String cache) { Site.send(ctx, p, cache); }
+
+    /** One field of a form as a browser sends it ("a=b&c=d"); "" when it is not there or cannot be read. */
+    private static String field(byte[] form, String name) {
+        for (String f : new String(form, java.nio.charset.StandardCharsets.UTF_8).split("&"))
+            if (f.startsWith(name + "=")) try {
+                return java.net.URLDecoder.decode(f.substring(name.length() + 1), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException e) {
+                return "";
+            }
+        return "";
+    }
+
+    /** Each new code is worked out for a year and may ask for a time zone, so one network gets so many an hour. */
+    private void sharedLimit(Context ctx) {
+        if (!app.limits.allow("shared:" + app.net(ctx), 60, App.HOUR)) throw ApiError.tooMany();
+    }
 
     /** An error on a page, as a page: 404 has its own words. */
     void error(Context ctx, int status, String words) {

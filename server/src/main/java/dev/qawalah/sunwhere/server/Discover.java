@@ -26,15 +26,24 @@ final class Discover {
         web.get("/api/people/suggested", this::suggested);
         web.get("/api/search", this::search);
         web.get("/api/places", ctx -> {
+            String v = app.viewer(ctx);
+            if (v != null && store.count("SELECT COUNT(*) FROM block WHERE blocker=? OR blocked=?", v, v) > 0) {      // the kept list is everyone's
+                ctx.contentType("application/json").header("Cache-Control", "private, max-age=300").result(places(v));
+                return;
+            }
             Object p = places;
             if (p == null || Store.now() - placesAt > 300) {
                 placesAt = Store.now();
-                places = p = app.text(store.rows("SELECT g.id AS id, g.lat AS lat, g.lon AS lon, g.city AS city, g.title AS title, g.updated AS updated, g.photos AS photos"
-                        + " FROM guide g JOIN account a ON a.id=g.owner WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=? AND g.lat IS NOT NULL"
-                        + " ORDER BY g.updated DESC LIMIT 20000", app.holdBefore()).stream().peek(m -> m.put("photos", Integer.bitCount(Store.num(m.get("photos"))))).toList());
+                places = p = places("");
             }
             ctx.contentType("application/json").header("Cache-Control", "public, max-age=300").result((String) p);
         });
+    }
+
+    private String places(String viewer) {
+        return app.text(store.rows("SELECT g.id AS id, g.lat AS lat, g.lon AS lon, g.city AS city, g.title AS title, g.updated AS updated, g.photos AS photos"
+                + " FROM guide g JOIN account a ON a.id=g.owner WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?1 AND g.lat IS NOT NULL" + Store.UNBLOCKED
+                + " ORDER BY g.updated DESC LIMIT 20000", app.holdBefore(), viewer).stream().peek(m -> m.put("photos", Integer.bitCount(Store.num(m.get("photos"))))).toList());
     }
 
     void forget() { places = null; }
