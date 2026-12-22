@@ -118,19 +118,31 @@ final class ResultSheet extends OverPage {
                 if (in != null) id = Results.add(a, in, guide.optString("id"), shot + 1, words);
             } catch (IOException | SecurityException ignored) {
             }
-            String before = Social.lastError;
-            Social.lastError = null;
             Social.syncNow(a);
-            final String rid = id, error = Social.lastError;
-            if (error == null) Social.lastError = before;
+            final String rid = id, error = id == null ? null : Social.refused(id);
             a.runOnUiThread(() -> {
                 changed.run();
-                if (rid == null) say("That did not work", "The photo could not be read. Choose it again.");
+                if (rid == null) retry("That did not work", "The photo could not be read. Choose it again.");
+                else if (Results.waiting(a, rid) && Social.SIGN_IN_AGAIN.equals(Social.lastError))
+                    say("It is not up yet", Social.SIGN_IN_AGAIN);
                 else if (Results.waiting(a, rid)) say("It waits for a network", "It goes up by itself when you have one.");
-                else if (error != null) say("It was not taken", error);
+                else if (error != null) retry("It was not taken", error);
                 else say("Your photo is up", Social.isNew(a) ? "Others see it in about 10 minutes." : "It is under the guide.");
             });
         }).start();
+    }
+
+    /** Why it did not go, and back to the page with the photo and the words as they were. */
+    private void retry(String title, String line) {
+        say(title, line);
+        foot.removeAllViews();
+        TextView again = Ui.button(a, p, "Change it", true);
+        again.setOnClickListener(v -> {
+            sent = false;
+            title("I shot this");
+            form();
+        });
+        foot.addView(again, under(a, 0));
     }
 
     private void say(String title, String line) {

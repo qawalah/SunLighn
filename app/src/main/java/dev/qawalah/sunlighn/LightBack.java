@@ -79,8 +79,8 @@ final class LightBack {
 
     private static Due due(Context c, long from) {
         List<JSONObject> guides = GuideSaves.list(c);
-        if (!on(c) || guides.isEmpty()) return null;
-        double[] here = NearLight.lastKnown(c);                 // stays on the phone
+        if (!on(c) || !Notes.may(c) || guides.isEmpty()) return null;
+        double[] here = NearLight.lastSeen(c);                 // stays on the phone
         List<Stay> stays = new ArrayList<>();
         for (Trip.TripDef t : Trip.loadTrips(c)) {
             if (t.start + t.days * DAY < from) continue;

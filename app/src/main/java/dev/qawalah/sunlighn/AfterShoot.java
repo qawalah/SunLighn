@@ -100,7 +100,7 @@ final class AfterShoot {
     }
 
     static void plan(Context c, long now) {
-        Ask a = on(c) ? next(shots(c, now), Notes.prefs(c).getLong("after_told", 0), Notes.toldToday(c, now), now) : null;
+        Ask a = on(c) && Notes.may(c) ? next(shots(c, now), Notes.prefs(c).getLong("after_told", 0), Notes.toldToday(c, now), now) : null;
         Notes.alarm(c, Notes.AFTER, a == null ? 0 : a.at);
     }
 

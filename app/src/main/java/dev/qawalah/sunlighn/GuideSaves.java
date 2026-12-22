@@ -73,7 +73,7 @@ final class GuideSaves {
             byte[] body = what.equals("trip") ? "{\"trip\":true}".getBytes(java.nio.charset.StandardCharsets.UTF_8) : null;
             Social.Reply r = Social.call(c, what.equals("drop") ? "DELETE" : "POST", "/api/guides/" + Social.enc(id) + "/save", token,
                     body, body == null ? null : "application/json");
-            if (r.status == 401) return;
+            if (r.status == 401 || r.status == 429 || r.status >= 500) return;
             if (r.status == 404 && !Social.newer(c)) {
                 prefs(c).edit().putLong("guide_saves_no", today).apply();
                 return;

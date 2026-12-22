@@ -41,6 +41,17 @@ final class Social {
     private static boolean running;
     /** The last thing the owner can act on, said in Settings and on Your shot; null when all is well. */
     static volatile String lastError;
+    /** 6.40: what the server refused, by the shot's, trip's or photo's id, until it is tried again. */
+    private static final java.util.Map<String, String> REFUSED = new java.util.concurrent.ConcurrentHashMap<>();
+    static final String SIGN_IN_AGAIN = "Your account was not accepted. Sign in again in Settings.";
+
+    static String refused(String id) { return REFUSED.get(id); }
+
+    static void refuse(String id, String why) {
+        lastError = why;
+        if (why == null) REFUSED.remove(id);
+        else REFUSED.put(id, why);
+    }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE); }
 
@@ -364,13 +375,89 @@ final class Social {
         List<String> ids = guidesWith(c, shotId);
         if (ids.isEmpty()) return;
         for (String id : ids) queue(c, id, "put", levelOf(c, id), null);
-        sync(c, changed);
+        send(c, changed);
+    }
+
+    /** What stands between the shot's guide(s) and its photos as they are here: null when all is as here, "" when it waits. */
+    static String photosBehind(Context c, String shotId) {
+        String why = null;
+        for (String id : guidesWith(c, shotId)) {
+            if (refused(id) != null) return refused(id);
+            if (waiting(c, id)) why = lastError == null ? "" : lastError;
+        }
+        return why;
+    }
+
+    // 6.40 (privacy): a guide published by an older app says nothing of its photos (no "photos" with it), and one added
+    // since was never offered for it: all of the shot's photos stay here until the owner says they go
+
+    private static List<Trip.Line> tripShots(Context c, String key) {
+        List<Trip.Line> out = new java.util.ArrayList<>();
+        for (Trip.Line l : Trip.loadLines(c)) if (l.trip != null && tripKey(l.trip).equals(key) && l.timeMs > 0 && !l.todo) out.add(l);
+        return out;
+    }
+
+    /** True when the shot stands in such a guide: its photos (and its trip's) are now kept here, once. */
+    static boolean keepOldPhotos(Context c, String shotId) {
+        boolean any = false;
+        for (String id : guidesWith(c, shotId)) any |= keepOldPhotosOf(c, id);
+        return any;
+    }
+
+    /** The same by the guide's own key (a shot's id, or a trip's key). */
+    static boolean keepOldPhotosOf(Context c, String id) {
+        List<String> of = new java.util.ArrayList<>();
+        synchronized (LOCK) {
+            JSONObject all = done(c), d = all.optJSONObject(id);
+            if (d == null || d.has("photos") || d.optBoolean("asked")) return false;
+            if (id.startsWith("trip:")) for (Trip.Line l : tripShots(c, id)) of.add(l.id);
+            else of.add(id);
+            for (int i = of.size() - 1; i >= 0; i--) {         // a shot whose own guide is newer: those were chosen
+                JSONObject own = all.optJSONObject(of.get(i));
+                if (own != null && own.has("photos")) of.remove(i);
+            }
+            try {
+                d.put("asked", true);
+            } catch (JSONException ignored) {
+            }
+            prefs(c).edit().putString("social_done", all.toString()).apply();
+        }
+        for (String shot : of) for (File f : Photos.list(c, shot)) keepPrivate(c, f, true);
+        return true;
+    }
+
+    // ---- 6.40: your own guide from its page in People ----
+
+    /** The shot's id or the trip's key a guide was published from on this phone, or null. */
+    static String entryOf(Context c, String guide) {
+        synchronized (LOCK) {
+            JSONObject d = done(c);
+            for (java.util.Iterator<String> i = d.keys(); i.hasNext(); ) {
+                String k = i.next();
+                if (guide.equals(d.optJSONObject(k) == null ? null : d.optJSONObject(k).optString("guide"))) return k;
+            }
+        }
+        return null;
+    }
+
+    /** Take a guide down by its id alone: published from another phone, or before the app was installed anew. */
+    static void deleteGuide(Context c, String guide, Answer cb) { act(c, "DELETE", "/api/guides/" + enc(guide), null, cb); }
+
+    /** New words or another level for a guide whose shots are not on this phone: the rest goes back as it came. */
+    static void changeGuide(Context c, JSONObject g, String level, String words, Answer cb) {
+        JSONObject b = new JSONObject();
+        try {
+            for (String k : new String[]{"title", "city", "month", "year", "shots"}) b.put(k, g.opt(k));
+            b.put("summary", words).put("level", level).put("listed", LISTED.equals(level)).put("spot", true);
+        } catch (JSONException ignored) {
+        }
+        act(c, "PUT", "/api/guides/" + enc(g.optString("id")), b, cb);
     }
 
     /** Take a published shot down; waits for a network like publishing does. */
     static void unpublish(Context c, String shotId, Runnable changed) {
         queue(c, shotId, "delete", LINK);
-        sync(c, changed);
+        send(c, changed);
     }
 
     /** The outbox and "done" key of a trip's guide (a shot's own id never starts with this). */
@@ -387,6 +474,7 @@ final class Social {
     static void publishTrip(Context c, String tripId, String name, String dates, List<Trip.Line> shots, String level, String words, Runnable changed) {
         JSONArray ids = new JSONArray();
         for (Trip.Line l : shots) ids.put(l.id);
+        REFUSED.remove(tripKey(tripId));
         synchronized (LOCK) {
             String say = words == null ? words(c, tripKey(tripId)) : words;
             JSONArray out = outbox(c), keep = new JSONArray();
@@ -405,6 +493,7 @@ final class Social {
 
     /** {@code words} null: those it has stay (a trip's name, days and shots stay with it too). */
     private static void queue(Context c, String shotId, String action, String level, String words) {
+        REFUSED.remove(shotId);
         synchronized (LOCK) {
             JSONArray out = outbox(c);
             JSONArray keep = new JSONArray();
@@ -459,6 +548,7 @@ final class Social {
         boolean moved = false;
         try {
             if (!signedIn(c)) return false;
+            lastError = null;                                       // 6.40: at the start: what this pass is refused stays said
             try {
                 syncCameras(c);                                     // 4.2: the cameras ride along, offline first too
                 if (SavedSync.sync(c, token(c))) moved = true;      // 5.18: the saved shots and trips, both ways
@@ -479,13 +569,13 @@ final class Social {
                     return moved;                                   // no network: all that is left waits
                 }
                 if (result == 401) {
-                    lastError = "Your account was not accepted. Sign in again in Settings.";
+                    lastError = SIGN_IN_AGAIN;
                     return moved;
                 }
+                if (result == 0) REFUSED.remove(e.optString("id"));
                 finish(c, e);
                 moved = true;
             }
-            if (moved) lastError = null;
         } finally {
             synchronized (LOCK) { running = false; LOCK.notifyAll(); }
         }
@@ -526,7 +616,7 @@ final class Social {
         if (r.status == 401) return 401;
         if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
         if (r.status != 200 && r.status != 201) {
-            lastError = r.error("The server did not take this shot.");
+            refuse(l.id, r.error("The server did not take this shot."));
             return 400;
         }
         // the picture the link shows, then the photos: a failure here is a network failure (the entry stays)
@@ -582,16 +672,27 @@ final class Social {
         String key = e.optString("id");
         java.util.Set<String> want = new java.util.HashSet<>();
         JSONArray ids = e.optJSONArray("lines");
-        for (int i = 0; ids != null && i < ids.length(); i++) want.add(ids.optString(i));
+        String name = e.optString("name", "Trip"), dates = e.optString("dates", "");
+        if (ids == null) {                        // published before 6.40, which kept none of them: the trip as it is now
+            ids = new JSONArray();
+            for (Trip.Line l : tripShots(c, key)) ids.put(l.id);
+            for (Trip.TripDef t : Trip.loadTrips(c)) if (tripKey(t.id).equals(key)) {
+                name = t.name;
+                dates = Trip.dateRange(t.start, t.days);
+            }
+        }
+        for (int i = 0; i < ids.length(); i++) want.add(ids.optString(i));
         List<Trip.Line> shots = new java.util.ArrayList<>();
         for (Trip.Line x : Trip.loadLines(c)) if (want.contains(x.id) && x.timeMs > 0 && !x.todo) shots.add(x);
-        if (shots.isEmpty()) return 0;                              // its shots were removed: nothing to publish
+        if (shots.isEmpty()) {                                      // its shots were removed: what is up stays up, and it is said
+            if (guideOf(c, key) != null) refuse(key, "None of its shots is left here. Take the guide down instead.");
+            return 400;
+        }
         java.util.Collections.sort(shots, (a, b) -> Long.compare(a.timeMs, b.timeMs));
         if (shots.size() > 20) shots = shots.subList(0, 20);
         String level = level(e.optString("level", LINK));
         String guideId = guideId(c, key);
         String tok = token(c);
-        String name = e.optString("name", "Trip"), dates = e.optString("dates", "");
         java.util.LinkedHashMap<String, Integer> cityCount = new java.util.LinkedHashMap<>();
         for (Trip.Line l : shots) {
             String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
@@ -630,7 +731,7 @@ final class Social {
         if (r.status == 401) return 401;
         if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
         if (r.status != 200 && r.status != 201) {
-            lastError = r.error("The server did not take this trip.");
+            refuse(key, r.error("The server did not take this trip."));
             return 400;
         }
         byte[] card = null;
@@ -674,7 +775,7 @@ final class Social {
             synchronized (LOCK) {
                 JSONObject d = done(c);
                 d.put(key, new JSONObject().put("guide", guideId).put("url", url).put("level", level).put("words", e.optString("words", ""))
-                        .put("name", name).put("dates", dates).put("lines", ids == null ? new JSONArray() : ids)
+                        .put("name", name).put("dates", dates).put("lines", ids)
                         .put("photos", slot - 1).put("held", heldUntil(c, now)));
                 prefs(c).edit().putString("social_done", d.toString()).apply();
             }

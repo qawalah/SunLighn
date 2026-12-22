@@ -24,7 +24,8 @@ import java.util.function.Consumer;
  */
 final class PublishSheet extends OverPage {
     interface Host {
-        void pickPicture(Consumer<Uri> got);
+        /** {@code what}: what it is for, should the screen be gone when it comes. */
+        void pickPicture(String what, Consumer<Uri> got);
         /** Open the guide in People. */
         void openGuide(String id);
         void shareText(String words);
@@ -47,49 +48,91 @@ final class PublishSheet extends OverPage {
     private final Trip.TripDef trip;
     private final List<Trip.Line> shots;
     private final String dates;
+    private final org.json.JSONObject guide;      // a guide of yours whose shot is not on this phone; else null
     private int level;
     private String words;
     private AccountFields account;
     private TextView main;
 
-    private PublishSheet(Activity a, Ui.Palette p, Host host, String id, Trip.Line shot, Trip.TripDef trip, List<Trip.Line> shots, String dates) {
-        super(a, p, trip != null ? "Publish the trip" : "Publish the shot", false);
+    private PublishSheet(Activity a, Ui.Palette p, Host host, String id, Trip.Line shot, Trip.TripDef trip, List<Trip.Line> shots, String dates,
+            org.json.JSONObject guide) {
+        super(a, p, name(trip, guide), false);
+        this.guide = guide;
         this.host = host;
         this.id = id;
         this.shot = shot;
         this.trip = trip;
         this.shots = shots;
         this.dates = dates;
-        String lv = Social.levelOf(a, id);
+        String lv = guide != null ? Social.level(guide.optString("level")) : Social.levelOf(a, id);
         for (int i = 0; i < LEVELS.length; i++) if (LEVELS[i].equals(lv)) level = i;
         String kept = DRAFTS.get(id);
-        words = kept != null ? kept : Social.words(a, id);
+        words = kept != null ? kept : guide != null ? guide.optString("summary") : Social.words(a, id);
+        if (guide == null) Social.keepOldPhotosOf(a, id);
         form();
+    }
+
+    private static String name(Trip.TripDef trip, org.json.JSONObject guide) {
+        return guide != null ? "Your guide" : trip != null ? "Publish the trip" : "Publish the shot";
+    }
+
+    /** 6.40: your own guide by itself: its shot or trip is not on this phone, so its words, who sees it, or down. */
+    static void guide(Activity a, Ui.Palette p, org.json.JSONObject g, Host host) {
+        new PublishSheet(a, p, host, "guide:" + g.optString("id"), null, null, new ArrayList<>(), "", g).show();
     }
 
     static void shot(Activity a, Ui.Palette p, Trip.Line shot, Host host) {
         List<Trip.Line> one = new ArrayList<>();
         one.add(shot);
-        new PublishSheet(a, p, host, shot.id, shot, null, one, "").show();
+        new PublishSheet(a, p, host, shot.id, shot, null, one, "", null).show();
     }
 
     static void trip(Activity a, Ui.Palette p, Trip.TripDef trip, List<Trip.Line> shots, String dates, Host host) {
-        new PublishSheet(a, p, host, Social.tripKey(trip.id), null, trip, shots, dates).show();
+        new PublishSheet(a, p, host, Social.tripKey(trip.id), null, trip, shots, dates, null).show();
     }
+
+    private String accountKey() { return account.signIn ? "Sign in and publish" : "Make an account and publish"; }
 
     private void form() {
         body.removeAllViews();
         foot.removeAllViews();
-        boolean up = Social.levelOf(a, id) != null;
+        title(name(trip, guide));
+        boolean up = guide != null || Social.levelOf(a, id) != null;
         List<File> photos = new ArrayList<>();
         for (Trip.Line l : shots) for (File f : Social.sharedPhotos(a, l.id)) photos.add(f);
-        if (!photos.isEmpty()) body.addView(photo(photos), new LinearLayout.LayoutParams(-1, photoHeight()));
-        else if (shot != null) {
+        int kept = -photos.size();                      // photos that stay on this phone
+        for (Trip.Line l : shots) kept += Photos.list(a, l.id).size();
+        if (guide != null) {
+            if (guide.optInt("photos") > 0) {
+                LinearLayout at = new LinearLayout(a);
+                body.addView(at, new LinearLayout.LayoutParams(-1, photoHeight()));
+                Social.guidePhoto(a, guide.optString("id"), 1, b -> {
+                    if (b != null) at.addView(framed(a, p, b), new LinearLayout.LayoutParams(-1, -1));
+                });
+            }
+            body.addView(Ui.note(a, p, Ui.Icon.PHONE, "Its shot is not on this phone."), under(a, 8));
+        } else if (!photos.isEmpty()) body.addView(photo(photos), new LinearLayout.LayoutParams(-1, photoHeight()));
+        else if (shot != null && kept == 0) {
             body.addView(addPhoto(a, p, "Add your photo", this::pick), new LinearLayout.LayoutParams(-1, Ui.dp(a, 176)));
             TextView or = Ui.text(a, "Or publish the plan without one.", 14, 400, p.muted);
             or.setGravity(Gravity.CENTER);
             body.addView(or, under(a, 8));
-        } else body.addView(Ui.note(a, p, Ui.Icon.PHOTO, "No photos yet: add them on each shot."), under(a, 4));
+        } else if (kept == 0) body.addView(Ui.note(a, p, Ui.Icon.PHOTO, "No photos yet: add them on each shot."), under(a, 4));
+
+        if (kept > 0) {                                  // kept off it once, or never offered for it (an older app's guide)
+            LinearLayout r = new LinearLayout(a);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(Ui.text(a, kept == 1 ? "1 photo stays on this phone." : kept + " photos stay on this phone.", 15, 400, p.text),
+                    new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView add = Ui.smallButton(a, p, kept == 1 ? "Add it" : "Add them");
+            add.setMinHeight(Ui.dp(a, 48));
+            add.setOnClickListener(v -> {
+                for (Trip.Line l : shots) for (File f : Photos.list(a, l.id)) Social.keepPrivate(a, f, false);
+                form();
+            });
+            r.addView(add);
+            body.addView(r, under(a, 10));
+        }
 
         body.addView(wordsField(a, p, "Say something about it", "Where to park, which lens, what was in the way.", 300, words, t -> {
             words = t;
@@ -112,21 +155,21 @@ final class PublishSheet extends OverPage {
         if (up) {
             TextView down = Ui.button(a, p, "Take it down", false);
             down.setOnClickListener(v -> {
-                Social.unpublish(a, id, host::changed);
-                DRAFTS.remove(id);
-                done("Taken down", "Nobody sees it any more. Your " + (trip != null ? "trip" : "shot") + " stays on this phone.", false);
+                takeDown();
             });
             body.addView(down, under(a, 18));
         }
-        account = null;
-        if (!Social.signedIn(a)) {
+        if (Social.signedIn(a)) account = null;
+        else {
             TextView who = Ui.text(a, "Published as you", 18, 700, p.text);
             Ui.asHeading(who);
             body.addView(who, under(a, 24));
-            account = new AccountFields(a, p, () -> main.setText(account.signIn ? "Sign in and publish" : "Make an account and publish"));
+            // the fields stay as typed when the page is drawn again (a photo added)
+            if (account == null) account = new AccountFields(a, p, () -> main.setText(accountKey()));
+            else ((android.view.ViewGroup) account.view.getParent()).removeView(account.view);
             body.addView(account.view, under(a, 4));
         }
-        main = Ui.button(a, p, account != null ? "Make an account and publish" : up ? "Publish the changes" : "Publish", true);
+        main = Ui.button(a, p, account != null ? accountKey() : up ? "Publish the changes" : "Publish", true);
         main.setOnClickListener(v -> {
             if (account != null) account.go(this::publish);
             else publish();
@@ -225,8 +268,27 @@ final class PublishSheet extends OverPage {
         return col;
     }
 
+    /** Down only once the server says so: until then it says what it waits for. */
+    private void takeDown() {
+        DRAFTS.remove(id);
+        done("Taking it down…", "It comes down by itself when there is a network.", false);
+        String mine = guide == null ? id : Social.entryOf(a, guide.optString("id"));
+        if (mine != null) Social.unpublish(a, mine, () -> downWas(!Social.waiting(a, mine), Social.lastError));
+        else Social.deleteGuide(a, guide.optString("id"), (error, json, cached) -> {
+            boolean net = Social.NEEDS_NETWORK.equals(error);
+            downWas(error == null, net ? "It is still up: taking it down needs a network." : error);
+        });
+    }
+
+    private void downWas(boolean down, String why) {
+        host.changed();
+        if (getParent() == null) return;
+        if (down) done("Taken down", "Nobody sees it any more." + (guide != null ? "" : " Your " + (trip != null ? "trip" : "shot") + " stays on this phone."), false);
+        else done("It is still up", why == null ? "It comes down when there is a network." : why, false);
+    }
+
     private void pick() {
-        host.pickPicture(uri -> {
+        host.pickPicture("shot:" + shot.id, uri -> {
             new Thread(() -> {
                 File f = Photos.add(a, shot.id, uri);
                 a.runOnUiThread(() -> {
@@ -240,25 +302,48 @@ final class PublishSheet extends OverPage {
 
     private void publish() {
         boolean first = !a.getSharedPreferences("sunlighn", Activity.MODE_PRIVATE).getBoolean("notes_asked", false);
-        DRAFTS.remove(id);
+        DRAFTS.put(id, words);                     // let go of once it is up, or safe in what waits
         done("Publishing…", "Your photo and your words go with it.", first);
         Runnable after = () -> {
             host.changed();
             if (getParent() != null) result(first);
         };
-        if (trip != null) Social.publishTrip(a, trip.id, trip.name, dates, shots, LEVELS[level], words, after);
+        if (guide != null) Social.changeGuide(a, guide, LEVELS[level], words, (error, json, cached) -> {
+            host.changed();
+            if (getParent() == null) return;
+            if (error != null) notUp(Social.NEEDS_NETWORK.equals(error) ? "Changing it needs a network." : error);
+            else {
+                DRAFTS.remove(id);
+                done("Published", "Your changes are up.", first);
+            }
+        });
+        else if (trip != null) Social.publishTrip(a, trip.id, trip.name, dates, shots, LEVELS[level], words, after);
         else Social.publish(a, shot, LEVELS[level], words, after);
+    }
+
+    /** Why it did not go, and back to the page with the words as they were. */
+    private void notUp(String why) {
+        done("It was not published", why, false);
+        foot.removeAllViews();
+        TextView again = Ui.button(a, p, "Change it", true);
+        again.setOnClickListener(v -> form());
+        foot.addView(again, under(a, 0));
     }
 
     /** What came of it: up (and when others see it), waiting for a network, or why not. */
     private void result(boolean first) {
         String st = Social.status(a, id);
         if (Social.waiting(a, id)) {
+            DRAFTS.remove(id);                     // the words are kept with what waits
             done(Social.lastError == null ? "It waits for a network" : "It is not up yet",
                     Social.lastError == null ? "It goes up by itself when you have one." : Social.lastError, first);
             return;
         }
-        if (st == null) return;
+        if (Social.refused(id) != null || st == null) {
+            notUp(Social.refused(id) != null ? Social.refused(id) : "It did not go up. Try again.");
+            return;
+        }
+        DRAFTS.remove(id);
         String city = shots.isEmpty() || shots.get(0).city == null ? "" : shots.get(0).city;
         String where = level == 0 ? (city.isEmpty() ? "It is in Explore." : "It is in " + city + "'s guides.")
                 : level == 1 ? "Your friends see it." : "Anyone with the link sees it.";
