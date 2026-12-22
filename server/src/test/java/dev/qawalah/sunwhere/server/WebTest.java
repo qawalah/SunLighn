@@ -174,6 +174,15 @@ class WebTest {
         assertTrue(r.body().contains("href=\"intent://guide?id=guide-andr#Intent;scheme=sunwhere;package=dev.qawalah.sunlighn;S.browser_fallback_url="));
         assertEquals("User-Agent", r.headers().firstValue("Vary").orElse(""));
         assertFalse(get("/g/guide-andr").contains("intent:"));
+        // the code says where to stand: without spot no page has it, with it each shot opens by itself
+        publish("guide-one1", "One", "public", false, "", c);
+        publish("guide-spot", "Two", "public", true, "", c, d);
+        for (String g : List.of("guide-andr", "guide-one1")) {
+            String s = call("GET", "/g/" + g, ANDROID, null).body();
+            assertTrue(s.contains("intent://guide?id=" + g));
+            assertFalse(s.contains(c) || s.contains(d), g);
+        }
+        assertTrue(call("GET", "/g/guide-spot", ANDROID, null).body().contains("intent://shot?d=" + d));
         assertTrue(call("GET", "/", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", null).body().contains("SunWhere is an Android app."));
     }
 
@@ -278,5 +287,36 @@ class WebTest {
             assertTrue(r.next());
             assertEquals(5, r.getInt(1));
         }
+    }
+
+    /** One request with no length said, and no end, ran the server out of memory. */
+    @Test
+    void aReportIsMeasuredAsItComes() throws Exception {
+        publish("guide-repo", "Dome", "public", false, "", code("Dome", you, sub, evening(), false, "Dome"));
+        java.util.concurrent.atomic.AtomicLong sent = new java.util.concurrent.atomic.AtomicLong();
+        long all = 3_000_000;
+        HttpRequest r = HttpRequest.newBuilder(java.net.URI.create(base + "/g/guide-repo/report")).header("Content-Type", "application/x-www-form-urlencoded").header("Origin", base)
+                .POST(HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.InputStream() {
+                    @Override public int read() { return sent.getAndIncrement() < all ? 'x' : -1; }
+                    @Override public int read(byte[] b, int o, int n) {
+                        if (sent.get() >= all) return -1;
+                        java.util.Arrays.fill(b, o, o + n, (byte) 'x');
+                        sent.addAndGet(n);
+                        return n;
+                    }
+                })).build();
+        assertEquals(413, http.send(r, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(200, call("POST", "/g/guide-repo/report", null, "x=1&reason=caf%C3%A9+%26+more").statusCode());
+        assertEquals("café & more", app.store.text("SELECT reason FROM web_report"));
+        assertEquals(400, call("POST", "/g/guide-repo/report", null, "reason=%ZZ").statusCode());
+    }
+
+    @Test
+    void aSharedShotIsDrawnSoManyTimesAnHour() throws Exception {
+        for (int i = 0; i < 60; i++) app.limits.allow("shared:" + RateLimit.net("127.0.0.1"), 60, App.HOUR);
+        String c = code("Dome", you, sub, evening(), false, "Dome");
+        assertEquals(429, call("GET", "/s/?d=" + c, null, null).statusCode());
+        assertEquals(429, call("GET", "/s/shot.ics?d=" + c, null, null).statusCode());
+        assertEquals(200, call("GET", "/s/", null, null).statusCode());
     }
 }

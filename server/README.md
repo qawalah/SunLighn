@@ -23,7 +23,7 @@ ADMIN_TOKEN=changeme-locally PUBLIC_URL=http://localhost:8080 ../gradlew -p . ru
 | `ZONE_LOOKUP` | on | `off`: never ask Open-Meteo for the time zone of a guide published without one (0.11) |
 | `ADMIN_TOKEN` | empty (admin off) | the word that opens `/admin` (header `X-Admin-Token`); 24 letters or more, the log warns about a shorter one. Ten wrong ones from an address close it for an hour |
 | `ANTHROPIC_API_KEY` | empty (Claude off) | the owner's Anthropic key: the app asks Claude through `/api/claude` (0.4) |
-| `CLAUDE_USD_PER_DAY` | 10 | what Claude may cost a day (UTC), counted from each answer's own usage and kept in the database; one person may use half of it (0.11) |
+| `CLAUDE_USD_PER_DAY` | 10 | what Claude may cost a day (UTC), counted from each answer's own usage and kept in the database; one person may use half of it, and everyone without an account together 40% (0.11) |
 | `CLAUDE_PER_ACCOUNT`, `CLAUDE_PER_ADDRESS`, `CLAUDE_PER_DAY` | 60, 10, 600 | Claude requests a day: per signed-in account, per address without one (an IPv6 /64 is one address), for everyone together |
 | `CLAUDE_MODELS` | the one the app uses | the models that may be asked for, with commas. Add the new one here before an app that uses it goes out |
 | `RESEND_API_KEY`, `MAIL_FROM` | empty (reset by email off) | password reset mail through resend.com; `MAIL_FROM` like `SunWhere <hello@yourdomain.com>` on a domain verified there |
@@ -61,7 +61,8 @@ A push to `main` that touches `server/` runs the tests, deploys, and checks that
 
 The server keeps, in `/data/backup/`: `sunwhere-DAY.db`, one a day, the last seven (made after a start when the newest is over
 20 hours old, since a stopped machine never runs for a day); `media-DAY.zip`, the pictures, the last two, while they are under
-100 MB together; `before-shape-11.db`, once, before 0.11 changed the tables. `/admin`, Server says when the last was made and has
+100 MB together; `before-shape-11.db`, once, before 0.11 changed the tables (it goes
+after 30 days: it holds emails and older password hashes). With under 100 MB to spare no copy is made, and `/admin` says so. `/admin`, Server says when the last was made and has
 **Back up now**. Fly keeps its own daily snapshots of the whole volume, 14 days (`fly volumes snapshots list <volume>`).
 
 **They are all with Fly.** To have one elsewhere, from a computer, now and then:
@@ -73,12 +74,13 @@ fly ssh sftp get /data/backup/media-2026-12-22.zip
 To put one back:
 ```
 fly ssh console
-cd /data && cp backup/sunwhere-2026-12-22.db restore.db       # and, for pictures: unzip -o backup/media-....zip -d media
-mv sunwhere.db broken.db; rm -f sunwhere.db-wal sunwhere.db-shm; mv restore.db sunwhere.db; chown sunwhere sunwhere.db
+cd /data && cp backup/sunwhere-2026-12-22.db restore.tmp      # and, for pictures: unzip -o backup/media-....zip -d media
+chown -R sunwhere restore.tmp media && mv restore.tmp restore.db
 exit
-fly machine restart <machine>                                 # at once: the running server still has the old file open
+fly machine restart <machine>
 ```
-Then look at `/admin`, Server. A whole volume: `fly volumes create sunwhere_data --snapshot-id <id>`, attach it by deploying,
+The start puts `restore.db` in the database's place, when nothing has the old one open, and keeps the old one as
+`before-restore.db`; delete that (`rm /data/before-restore.db*`) once all is there: it holds emails. Look at `/admin`, Server. A whole volume: `fly volumes create sunwhere_data --snapshot-id <id>`, attach it by deploying,
 and remove the old volume only when all is there.
 
 ## The API (first slice)
@@ -165,7 +167,8 @@ or an extra field.
 
 **Signing in.** Each phone has its own token (`session`), so signing in on one leaves the others signed in. Passwords are kept
 as PBKDF2 with a salt; one kept the old way is written again at its next sign-in. A reset code lasts 30 minutes and five tries.
-Ten wrong passwords an hour close an account's sign-in for the hour.
+Ten wrong passwords an hour close an account's sign-in for the network they came from (200 from everywhere close it for all); who
+is signed in can still change the password.
 
 | | |
 |---|---|
@@ -180,7 +183,7 @@ Ten wrong passwords an hour close an account's sign-in for the hour.
 | | |
 |---|---|
 | `PUT /api/guides/{id}` | also `spot: true` (the web page shows where to stand) and a shot's `zone` (`Europe/London`; an unknown one is dropped) |
-| a guide's answer | also `results`, `resultBy`, `saves`, `saved`, `spot`, `lat`, `lon` (the first subject, to 0.01°, public guides only); to its owner `held`, `state` (`shown`, `held`, `hidden`), `stateReason` |
+| a guide's answer | its shots' `code`s come to whoever may see the guide, `spot` or not, since the app opens them: a code holds where to stand, so `spot` keeps the place off the web pages, not from someone who reads the API. Also `results`, `resultBy`, `saves`, `saved`, `spot`, `lat`, `lon` (the first subject, to 0.01°, public guides only); to its owner `held`, `state` (`shown`, `held`, `hidden`), `stateReason` |
 | `PUT /api/results/{rid} {guide, shot?, words?, taken?}`, `PUT /api/results/{rid}/photo` (JPEG, 3 MB), `DELETE` | your photo of someone's shot: three a guide, not your own guide, shown once its photo is there |
 | `GET /api/guides/{id}/results`, `GET /api/people/{handle}/results`, `GET /r/{rid}.jpg` | seen by whoever sees the guide |
 | `POST` / `DELETE /api/guides/{id}/save`, `GET /api/me/saves` | guides kept for later |
@@ -197,10 +200,11 @@ server keeps is not hidden by reports again; what is taken down cannot be publis
 `admin_log`. The calls behind it are at the top of `Admin.java`.
 
 **Pictures** are opened before they are kept (at most 4000 px a side, 12 megapixels), and what a camera wrote into them (place,
-time) is taken out. An account has room for 200 MB; under 100 MB free, new pictures are refused (507) and the rest works.
+time) is taken out. An account has room for 200 MB; under 100 MB free, new pictures and saved shots that grow are refused (507) and the rest works.
 
 **Claude** takes only what the app sends: text, a schema, an effort up to high, `fallbacks: "default"`, the models in
-`CLAUDE_MODELS`. Tools, links, pictures, other betas are a 400. Eight at once; the ninth is told to try again. The day's cap here
+`CLAUDE_MODELS`. Tools, links, pictures, other betas are a 400. Eight at once, two a person (a third waits up to 45 seconds for a place);
+the next is told to try again. The day's cap here
 does not replace a monthly spend limit in the Anthropic Console: set one there too.
 
 ## The web pages (server 0.11)
@@ -215,7 +219,7 @@ No script (but the one on `/s/`), nothing loaded from elsewhere, a strict CSP: c
 | `/g/{id}/shots.sunwhere` | the app's shots file, only with `spot` |
 | `/g/{id}/card.jpg`, `/g/{id}/photo/{n}-800.jpg`, `/sky/{s or m}{height}.jpg` | small pictures, made once and kept beside the originals; the drawn sky |
 | `/g/{id}/report` | a report without an account: table `web_report`, never hides a guide by itself |
-| `/s/#CODE`, `/s/?d=CODE` | a shared shot: read in the browser, or drawn by the server (nothing kept) |
+| `/s/#CODE`, `/s/?d=CODE` | a shared shot: read in the browser, or drawn by the server (nothing kept; 60 an hour a network) |
 
 "Same picture again" and an old guide's time zone are worked out beside the requests and kept in `web_cache`; a page never waits for them.
 `Astro.java` is the app's own file with another package line: `WebTest` fails when the two differ.

@@ -57,7 +57,7 @@ public final class App {
         this.pages = new Pages(this, cfg);
         this.mailer = new Mailer(cfg);
         this.media = new Media(cfg);
-        this.backup = new Backup(store);
+        this.backup = new Backup(store, cfg);
         this.people = new People(this);
         this.results = new Results(this);
         this.reports = new Reports(this, cfg);
@@ -233,6 +233,8 @@ public final class App {
             if (b.path("lines").size() > 5000 || b.path("trips").size() > 500) throw ApiError.bad("Too many shots or trips.");
             String text = b.toString();
             if (text.length() > 3_000_000) throw ApiError.bad("Your saved shots are too big to keep online.");
+            // a list that does not grow is still taken, so shots can be removed
+            if (media.full() && text.length() > store.saved(a).length()) throw new ApiError(507, "The server is full. Try again later.");
             store.setSaved(a, text);
             ctx.contentType("application/json").result(text);
         });
@@ -273,7 +275,8 @@ public final class App {
             ctx.json(out);
         });
         web.get("/api/cities/{slug}/guides", ctx -> {
-            ctx.json(describe(store.listed(ctx.pathParam("slug"), holdBefore(), 300), viewer(ctx)));
+            String viewer = viewer(ctx);
+            ctx.json(describe(store.listed(ctx.pathParam("slug"), viewer, holdBefore(), 300), viewer));
         });
         web.get("/api/guides/{id}", ctx -> ctx.json(describe(visible(ctx), viewer(ctx))));
         web.put("/api/guides/{id}", this::putGuide);
@@ -312,6 +315,7 @@ public final class App {
             Store.Guide g = owned(ctx, a);
             int n = photoNo(ctx);
             Files.deleteIfExists(media.photo(g.id, n));
+            Files.deleteIfExists(media.guide(g.id, "photo-" + n + "-800.jpg"));
             store.setPhoto(g.id, n, false);
             changed();
             ctx.status(204);
@@ -375,14 +379,25 @@ public final class App {
         return e;
     }
 
+    /** The codes sent and maybe still good, by email; only for addresses with an account, and gone with a restart (the next one is then new). */
+    private final Map<String, String> resetCodes = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Sends a six-digit code to the account's email. Always says "sent", so it cannot be used to find who has an account. */
     private void forgot(Context ctx) {
         if (!limits.allow("forgot:" + net(ctx), 8, HOUR)) throw ApiError.tooMany();
         if (!mailer.ready()) throw new ApiError(503, "Password reset by email is not set up on this server.");
         String email = cleanEmail(body(ctx).path("email").asText(""), false);
-        if (!limits.allow("forgot-to:" + email, 3, HOUR)) throw ApiError.tooMany();
-        String code = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
-        if (store.startReset(email, code))
+        if (!limits.allow("forgot-to:" + email + ":" + net(ctx), 3, HOUR) || !limits.allow("forgot-to:" + email, 12, HOUR)) throw ApiError.tooMany();
+        // a code still good is sent again: a stranger who asks too does not make the one in the owner's mail useless
+        String code = resetCodes.get(email);
+        boolean send = code != null && store.againReset(email, code);
+        if (!send) {
+            code = String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000));
+            send = store.startReset(email, code);
+            if (send) resetCodes.put(email, code);
+            else resetCodes.remove(email);
+        }
+        if (send)
             mailer.send(email, "Your SunWhere password code", "Your code is " + code + "\n\nIt works for 30 minutes. "
                     + "If you did not ask for it, ignore this mail: your password is unchanged.");
         ctx.json(Map.of("sent", true));
@@ -393,10 +408,12 @@ public final class App {
         JsonNode b = body(ctx);
         String password = b.path("password").asText("");
         if (password.length() < 8 || password.length() > 100) throw ApiError.bad("A password is 8 to 100 characters.");
-        String token = Text.token();
-        Store.Account a = store.finishReset(cleanEmail(b.path("email").asText(""), false), b.path("code").asText("").trim());
+        String token = Text.token(), email = cleanEmail(b.path("email").asText(""), false);
+        String hash = Passwords.hash(password);             // first: it may say "busy", and the code is used up by the next line
+        Store.Account a = store.finishReset(email, b.path("code").asText("").trim());
         if (a == null || a.banned) throw new ApiError(403, "That code is wrong or has run out. Ask for a new one.");
-        store.setPassword(a.id, Passwords.hash(password));
+        resetCodes.remove(email);
+        store.setPassword(a.id, hash);
         store.endOthers(a.id, null);                        // whoever knew the old password is signed out
         store.newSession(a.id, token, device(b));
         ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
@@ -407,23 +424,35 @@ public final class App {
         if (!limits.allow("rec:" + net(ctx), 10, HOUR)) throw ApiError.tooMany();
         JsonNode b = body(ctx);
         String typed = b.has("password") ? b.path("password").asText("") : b.path("recovery").asText("").trim();
+        ApiError locked = null;                             // a name can be one's handle and another's name: the second is looked at too
         if (typed.length() <= 100) for (Store.Account a : store.named(b.path("name").asText("").trim())) {
-            if (!right(a, typed)) continue;
+            try {
+                if (!right(a, typed, "wrong:" + a.id + ":" + net(ctx), "wrong:" + a.id)) continue;
+            } catch (ApiError e) {
+                if (e.status != 429) throw e;
+                locked = e;
+                continue;
+            }
             String token = Text.token();
             store.newSession(a.id, token, device(b));
             ctx.json(Map.of("id", a.id, "name", a.name, "handle", a.handle, "token", token));
             return;
         }
+        if (locked != null) throw locked;
         throw new ApiError(403, "The name and the password do not match.");
     }
 
-    /** Whether it is the account's password: ten wrong ones an hour, then none is looked at. One kept the old way is written the new way. */
-    private boolean right(Store.Account a, String typed) {
-        String key = "wrong:" + a.id;
-        if (limits.full(key, 10, HOUR)) throw ApiError.tooMany("Too many wrong passwords. Try again in an hour.");
+    /**
+     * Whether it is the account's password. Ten wrong ones an hour for {@code key} (the account and the network they come from, so a
+     * stranger locks out only themselves) and 200 for {@code all} (the account from everywhere; null for one signed in, whom nobody
+     * else's count stops), then none is looked at. One kept the old way is written the new way.
+     */
+    private boolean right(Store.Account a, String typed, String key, String all) {
+        if (limits.full(key, 10, HOUR) || all != null && limits.full(all, 200, HOUR)) throw ApiError.tooMany("Too many wrong passwords. Try again in an hour.");
         String kept = store.passwordOf(a.id), as = Passwords.match(kept, typed);
         if (as == null) {
             limits.allow(key, 10, HOUR);
+            if (all != null) limits.allow(all, 200, HOUR);
             return false;
         }
         if (Passwords.old(kept)) store.setPassword(a.id, Passwords.hash(as));
@@ -436,7 +465,7 @@ public final class App {
         String to = b.path("new").asText("");
         if (to.length() < 8 || to.length() > 100) throw ApiError.bad("A password is 8 to 100 characters.");
         String old = b.path("old").asText("");
-        if (old.length() > 100 || !right(a, old)) throw ApiError.forbidden("That is not your password.");
+        if (old.length() > 100 || !right(a, old, "wrong-own:" + a.id, null)) throw ApiError.forbidden("That is not your password.");
         store.setPassword(a.id, Passwords.hash(to));
         store.endOthers(a.id, token(ctx));
         ctx.status(204);

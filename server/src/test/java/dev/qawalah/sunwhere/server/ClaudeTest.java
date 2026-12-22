@@ -145,6 +145,7 @@ class ClaudeTest {
     @Test void whatItCostIsKeptAndHasAnEnd() throws Exception {
         answer = "{\"model\":\"claude-opus-5-5\",\"content\":[],\"usage\":{\"input_tokens\":10000,\"output_tokens\":8000}}";      // 0.04 + 0.16 dollars
         cfg.claudeUsdPerDay = 1;
+        cfg.claudeShareOut = 1;
         assertEquals(200, ask("10.2.0.1", PLAN).statusCode());
         assertEquals(200_000, app.claude.spent(Claude.today(), "all")[1]);
         app.stop();                                         // a stopped machine forgets nothing
@@ -194,6 +195,51 @@ class ClaudeTest {
         for (var f : all) { if (f.get() == 200) ok++; else if (f.get() == 503) busy++; }
         assertEquals(8, ok);
         assertEquals(4, busy);
+    }
+
+    @Test void aThirdWaitsForAPlace() throws Exception {      // the app asks for every city's cover at once
+        cfg.claudePerAddress = 10;
+        wait = 300;
+        java.util.List<java.util.concurrent.CompletableFuture<Integer>> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) all.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try { return ask("10.3.3.1", DEBUG).statusCode(); } catch (Exception e) { return -1; }
+        }, r -> new Thread(r).start()));
+        for (var f : all) assertEquals(200, f.get());
+    }
+
+    @Test void onePersonHasTwoAtOnce() throws Exception {
+        cfg.claudePerAddress = 10;
+        cfg.claudeWaitMs = 100;
+        wait = 1200;
+        java.util.List<java.util.concurrent.CompletableFuture<Integer>> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) all.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try { return ask("10.3.2.1", DEBUG).statusCode(); } catch (Exception e) { return -1; }
+        }, r -> new Thread(r).start()));
+        Thread.sleep(500);
+        assertEquals(200, ask("10.3.2.2", DEBUG).statusCode(), "the others have their places");
+        long ok = 0, no = 0;
+        for (var f : all) { if (f.get() == 200) ok++; else if (f.get() == 429) no++; }
+        assertEquals(2, ok);
+        assertEquals(4, no);
+        wait = 0;
+        assertEquals(200, ask("10.3.2.1", DEBUG).statusCode(), "a place is given back");
+    }
+
+    @Test void withoutAnAccountAPartOfTheDay() throws Exception {
+        answer = "{\"model\":\"" + cfg.claudeModels.iterator().next() + "\",\"content\":[],\"usage\":{\"input_tokens\":10000,\"output_tokens\":8000}}";      // 0.20 dollars
+        cfg.claudeUsdPerDay = 1.5;                          // 0.60 of it for all without an account
+        assertEquals(200, ask("10.4.0.1", PLAN).statusCode());
+        assertEquals(200, ask("10.4.0.2", PLAN).statusCode());
+        HttpResponse<String> no = ask("10.4.0.3", PLAN);    // 0.40 spent, and one more could cost 0.32
+        assertEquals(429, no.statusCode());
+        assertTrue(no.body().contains("without an account"));
+        assertEquals(400_000, app.claude.spent(Claude.today(), "all")[1]);
+        HttpResponse<String> a = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/api/accounts"))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Aya\",\"password\":\"a long one\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> in = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/api/claude/v1/messages"))
+                .header("Authorization", "Bearer " + json.readTree(a.body()).get("token").asText()).header("Fly-Client-IP", "10.4.0.3")
+                .POST(HttpRequest.BodyPublishers.ofString(PLAN)).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, in.statusCode(), in.body());
     }
 
     /** M13: a stop waits for the plan under way. */

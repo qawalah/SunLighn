@@ -89,7 +89,7 @@ final class GuidePage {
         for (Moment m : ms) soon |= m.shot != null && m.ahead(now);
         if (android || !one && soon) {
             b.append("<div class=\"keys\">");
-            if (android) b.append(Site.key(Site.open(one ? "shot?d=" + code(g, ms.get(0)) : "guide?id=" + g.id, url + "#get"), "Open in SunWhere", true));
+            if (android) b.append(Site.key(Site.open(one && g.spot ? "shot?d=" + code(g, ms.get(0)) : "guide?id=" + g.id, url + "#get"), "Open in SunWhere", true));
             if (!one && soon) b.append(Site.key("/g/" + g.id + "/all.ics", "Add to calendar", !android));
             b.append("</div>");
         }
@@ -100,8 +100,9 @@ final class GuidePage {
             String over = Plan.all(ms);
             if (over != null) b.append("<div class=\"over\">").append(over).append("</div>");
         }
-        int i = 0;
-        for (Moment m : ms) shot(b, m, ++i, one, g.spot, now, "/g/" + g.id + "/shot/" + m.n + ".ics", android && !one ? Site.open("shot?d=" + code(g, m), url + "#get") : null, !android && one);
+        int i = 0;                                          // a shot's code holds where to stand, so without spot the links name the guide
+        for (Moment m : ms) shot(b, m, ++i, one, g.spot, now, "/g/" + g.id + "/shot/" + m.n + ".ics",
+                android && !one ? Site.open(g.spot ? "shot?d=" + code(g, m) : "guide?id=" + g.id, url + "#get") : null, !android && one);
         if (g.spot && !one) b.append("<p class=\"links\"><a href=\"/g/").append(g.id).append("/shots.sunwhere\">Save all the shots as a file for SunWhere</a></p>");
 
         List<Map<String, Object>> talk = app.store.comments(g.id, null, null, 500);

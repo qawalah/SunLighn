@@ -44,7 +44,8 @@ final class Zones {
         if (z != null) return z;
         double la = Math.round(lat * 10) / 10.0, lo = Math.round(lon * 10) / 10.0;
         WebCache.Job job = lookup == null ? null : () -> {
-            if (!limits.allow("zones", 500, App.DAY)) return null;
+            // links anyone can make up have their own, smaller share, so they never use up the guides'
+            if (!(keep ? limits.allow("zones", 500, App.DAY) : limits.allow("zones-shared", 100, App.DAY))) return null;
             ZoneId found = clean(lookup.at(la, lo));
             return found == null ? null : found.getId();
         };

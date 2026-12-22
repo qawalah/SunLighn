@@ -73,10 +73,13 @@ final class Talk {
         Store.Account me = app.account(ctx);
         Store.Guide g = app.visible(ctx.pathParam("id"), me.id);
         com.fasterxml.jackson.databind.JsonNode b = app.body(ctx);
-        String text = b.path("text").asText("").strip().replaceAll("\\s*\\n\\s*\\n\\s*\\n+", "\n\n");
+        String text = b.path("text").asText("").strip();
         if (text.isEmpty()) throw ApiError.bad("Write something first.");
-        if (text.length() > MAX_COMMENT) throw ApiError.bad("A comment is at most " + MAX_COMMENT + " characters.");
+        // measured and counted before the empty lines are taken out: that takes the square of the length
+        if (text.length() > 4 * MAX_COMMENT) throw ApiError.bad("A comment is at most " + MAX_COMMENT + " characters.");
         if (!app.limits.allow("comment:" + me.id, 100, App.DAY)) throw ApiError.tooMany();
+        text = text.replaceAll("\\s*\\n\\s*\\n\\s*\\n+", "\n\n");
+        if (text.length() > MAX_COMMENT) throw ApiError.bad("A comment is at most " + MAX_COMMENT + " characters.");
         // 0.11: an answer to a comment of the same guide: its writer is told, and the guide's owner once, not twice
         String parent = b.path("parent").asText(null), writer = null;
         if (parent != null && !parent.isEmpty()) {

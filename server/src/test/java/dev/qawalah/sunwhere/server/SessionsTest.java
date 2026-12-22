@@ -72,8 +72,10 @@ class SessionsTest extends Rig {
     void tenWrongPasswordsCloseTheDoorForAnHour() throws Exception {
         account("omar");
         account("sara");
+        from = "10.9.9.7";
         for (int i = 0; i < 10; i++) assertEquals(403, signIn("omar", "guess number " + i, "").status());
-        assertEquals(429, signIn("omar", "pass-omar", "").status(), "from any address");
+        assertEquals(429, signIn("omar", "pass-omar", "").status(), "from that address");
+        from = null;
         assertEquals(200, signIn("sara", "pass-sara", "").status());
     }
 
@@ -108,6 +110,49 @@ class SessionsTest extends Rig {
             assertEquals(200, ok.status());
             assertEquals(401, call("GET", "/api/me", t, null).status());
             assertEquals(200, call("GET", "/api/me", ok.j().get("token").asText(), null).status());
+        } finally {
+            Mailer.sink = null;
+        }
+    }
+
+    /** A stranger who types wrong passwords all day keeps nobody out but themselves. */
+    @Test
+    void wrongPasswordsLockOutWhoTypesThem() throws Exception {
+        String t = account("omar");
+        for (int i = 0; i < 12; i++) app.limits.allow("wrong:" + app.store.byHandle("omar").id + ":10.9.9.9", 10, App.HOUR);
+        from = "10.9.9.9";
+        assertEquals(429, signIn("omar", "pass-omar", "").status());
+        from = null;
+        assertEquals(200, signIn("omar", "pass-omar", "").status());
+        for (int i = 0; i < 9; i++) assertEquals(403, signIn("omar", "wrong pass " + i, "").status());
+        from = "10.9.9.8";
+        for (int i = 0; i < 10; i++) assertEquals(403, signIn("omar", "wrong pass " + i, "").status());
+        assertEquals(429, signIn("omar", "pass-omar", "").status());
+        from = null;
+        assertEquals(200, signIn("omar", "pass-omar", "").status());
+        // from everywhere together there is an end too, but the owner can still change it
+        for (int i = 0; i < 200; i++) app.limits.allow("wrong:" + app.store.byHandle("omar").id, 200, App.HOUR);
+        assertEquals(429, signIn("omar", "pass-omar", "").status());
+        assertEquals(204, call("PUT", "/api/me/password", t, Map.of("old", "pass-omar", "new", "another one")).status());
+    }
+
+    /** Asked for again, by anyone, the code in the mail still works. */
+    @Test
+    void aResetCodeStillGoodIsSentAgain() throws Exception {
+        List<String> mails = new ArrayList<>();
+        Mailer.sink = (to, text) -> mails.add(text);
+        try {
+            call("PUT", "/api/me/email", account("omar"), Map.of("email", "omar@example.com"));
+            from = "10.9.9.9";
+            for (int i = 0; i < 4; i++) assertEquals(i < 3 ? 200 : 429, call("POST", "/api/accounts/forgot", null, Map.of("email", "omar@example.com")).status());
+            from = null;
+            assertEquals(200, call("POST", "/api/accounts/forgot", null, Map.of("email", "omar@example.com")).status());
+            assertEquals(4, mails.size());
+            assertEquals(1, new java.util.HashSet<>(mails).size());
+            String code = mails.get(0).replaceAll("(?s).*code is (\\d{6}).*", "$1");
+            assertEquals(200, call("POST", "/api/accounts/reset", null, Map.of("email", "omar@example.com", "code", code, "password", "a new password")).status());
+            call("POST", "/api/accounts/forgot", null, Map.of("email", "omar@example.com"));
+            assertNotEquals(mails.get(0), mails.get(4), "used up: a new one");
         } finally {
             Mailer.sink = null;
         }

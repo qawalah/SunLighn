@@ -156,4 +156,16 @@ class TalkTest {
         assertFalse(bad.get("free").asBoolean());
         assertFalse(bad.get("reason").asText().isEmpty());
     }
+
+    /** One line of 190,000 spaces kept a processor busy for over a minute. */
+    @Test
+    void aCommentIsMeasuredFirst() throws Exception {
+        String o = account("owner"), a = account("aya");
+        call("PUT", "/api/guides/guide-0001", o, guide("public"));
+        long t = System.nanoTime();
+        assertEquals(400, call("POST", "/api/guides/guide-0001/comments", a, Map.of("text", "a" + " ".repeat(190_000) + "b")).status());
+        assertTrue(System.nanoTime() - t < 2_000_000_000L);
+        R r = call("POST", "/api/guides/guide-0001/comments", a, Map.of("text", "one\n\n \n\n\ntwo"));
+        assertEquals("one\n\ntwo", r.j().get(0).get("text").asText());
+    }
 }

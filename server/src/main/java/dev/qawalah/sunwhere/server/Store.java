@@ -54,17 +54,31 @@ final class Store {
         boolean hasPhoto(int n) { return n >= 1 && n <= 20 && (photoMask >> (n - 1) & 1) != 0; }
     }
 
+    /** README, Backups: {@code restore.db} put beside the database takes its place at the next start, when nothing has the old one open. */
+    private void putBack(Path dir) throws IOException {
+        Path back = dir.resolve("restore.db");
+        if (!Files.isRegularFile(back)) return;
+        if (Files.exists(file)) for (String end : new String[]{"-wal", "-shm"}) Files.deleteIfExists(dir.resolve("before-restore.db" + end));
+        for (String end : new String[]{"", "-wal", "-shm"}) {       // cut short half way, the next start goes on where it was
+            Path old = dir.resolve("sunwhere.db" + end);
+            if (Files.exists(old)) Files.move(old, dir.resolve("before-restore.db" + end), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.move(back, file);
+        Errors.add("The database was put back from restore.db; the one before is before-restore.db.");
+    }
+
     Store(Path dir) throws SQLException, IOException {
         Files.createDirectories(dir);
         file = dir.resolve("sunwhere.db");
         media = dir.resolve("media");
+        putBack(dir);
         url = "jdbc:sqlite:" + file.toAbsolutePath();
         int shape = count("PRAGMA user_version");
         boolean old = shape < SHAPE && count("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='account'") > 0;
         if (shape > SHAPE) Errors.add("The database was made by a newer server (shape " + shape + ").");
         if (old) {                                          // 0.11: a copy before the tables change, to go back to
             try {
-                backupTo(dir.resolve("backup").resolve("before-shape-" + SHAPE + ".db"));
+                backupTo(dir.resolve("backup").resolve("before-shape-" + SHAPE + ".db"), 20_000_000);
             } catch (IllegalStateException e) {
                 Errors.add("No copy of the database could be made before its tables change: " + e.getMessage());
             }
@@ -245,6 +259,12 @@ final class Store {
         } catch (SQLException e) {
             throw wrap(e);
         }
+    }
+
+    /** Gives a code already sent its 30 minutes again (its tries stay counted); false when it is no longer good. */
+    boolean againReset(String email, String code) {
+        return update("UPDATE account SET reset_expires=? WHERE email=? AND reset_hash=? AND reset_expires>=? AND reset_tries<5 AND COALESCE(banned,0)=0",
+                now() + 30 * 60, email, Text.hash(code), now()) > 0;
     }
 
     /** The account when the code is right and fresh (five tries a code, counted before it is looked at); the code is then used up. */
@@ -591,10 +611,14 @@ final class Store {
     }
 
     /** Listed, visible guides of a city (or every city), newest first. Guides of accounts still in their hold wait. */
-    List<Guide> listed(String citySlug, long holdUntilCreatedBefore, int limit) {
-        String where = "WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?" + (citySlug == null ? "" : " AND g.city_slug=?");
-        String sql = "SELECT " + GUIDE_COLS + GUIDE_FROM + where + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT " + limit;
-        return citySlug == null ? guides(sql, holdUntilCreatedBefore) : guides(sql, holdUntilCreatedBefore, citySlug);
+    List<Guide> listed(String citySlug, long holdUntilCreatedBefore, int limit) { return listed(citySlug, null, holdUntilCreatedBefore, limit); }
+
+    /** The same as {@code viewer} may see it: without whom they blocked and who blocked them. */
+    List<Guide> listed(String citySlug, String viewer, long holdUntilCreatedBefore, int limit) {
+        String sql = "SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?1" + UNBLOCKED
+                + (citySlug == null ? "" : " AND g.city_slug=?3") + " ORDER BY g.year DESC, g.month DESC, g.updated DESC LIMIT " + limit;
+        String v = viewer == null ? "" : viewer;
+        return citySlug == null ? guides(sql, holdUntilCreatedBefore, v) : guides(sql, holdUntilCreatedBefore, v, citySlug);
     }
 
     /** A person's public, visible guides, newest first (the hold applies as in the city pages). */
@@ -964,16 +988,26 @@ final class Store {
     }
 
     /** A copy of the whole database, made while it is in use (VACUUM INTO). */
-    void backupTo(Path target) {
+    void backupTo(Path target) { backupTo(target, 0); }
+
+    /** Leaves at least {@code floor} bytes of the disk free, or makes no copy: on a full disk the server cannot even start. */
+    void backupTo(Path target, long floor) {
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");         // 0.11: a copy cut short never counts as one
         try {
             Files.createDirectories(target.getParent());
-            Path tmp = target.resolveSibling(target.getFileName() + ".tmp");     // 0.11: a copy cut short never counts as one
             Files.deleteIfExists(tmp);
+            long size = Files.exists(file) ? Files.size(file) : 0;
+            if (Files.getFileStore(target.getParent()).getUsableSpace() - 2 * size < floor) throw new IOException("the disk is nearly full");
             try (Connection c = open(); Statement s = c.createStatement()) {
                 s.execute("VACUUM INTO '" + tmp.toAbsolutePath().toString().replace("'", "''") + "'");
             }
             Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (SQLException | IOException e) {
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException left) {
+                // the next copy of the day clears it
+            }
             throw new IllegalStateException(e);
         }
     }
