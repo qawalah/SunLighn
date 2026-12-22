@@ -33,7 +33,13 @@ public final class Notes extends BroadcastReceiver {
 
     static void planLater(Context c) {
         Context app = c.getApplicationContext();
-        new Thread(() -> plan(app)).start();
+        new Thread(() -> {
+            try {
+                plan(app);
+            } catch (RuntimeException e) {
+                CrashLog.caught(app, "notices", e);
+            }
+        }).start();
     }
 
     static void alarm(Context c, String kind, long at) {
@@ -52,6 +58,8 @@ public final class Notes extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 fire(app, kind, System.currentTimeMillis());
+            } catch (RuntimeException e) {                       // a notice missed must never close the app
+                CrashLog.caught(app, "notice", e);
             } finally {
                 if (wait != null) wait.finish();
             }
