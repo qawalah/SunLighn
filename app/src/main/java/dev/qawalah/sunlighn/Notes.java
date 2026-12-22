@@ -15,8 +15,8 @@ import java.util.Calendar;
 
 /**
  * 6.40: the quiet notifications, apart from the reminders you set yourself ({@link Reminders}): how a shoot came out, the
- * light back at a guide you saved, what happened in People. None makes a sound, each has its switch (Settings, Sharing
- * online), and of the first two together there is never more than one a day. Their alarms never wake the phone: they come
+ * light back at a guide you saved, what happened in People. None makes a sound, each has its switch (Settings,
+ * People), and of the first two together there is never more than one a day. Their alarms never wake the phone: they come
  * when it is next used.
  */
 public final class Notes extends BroadcastReceiver {

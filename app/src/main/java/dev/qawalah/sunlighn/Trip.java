@@ -111,6 +111,8 @@ final class Trip extends FrameLayout {
     interface Host {
         /** 6.40: the guides kept with People's bookmark. */
         void savedGuides();
+        /** 6.40: the publish page of a saved shot. */
+        void publishShot(Line l);
         /** The line on the map right now, or null. Its id is the trip line's id if it came from the trip. */
         Line mapLine();
         void showOnMap(Line l);
@@ -2004,6 +2006,8 @@ final class Trip extends FrameLayout {
             List<String> names = new ArrayList<>();
             List<Runnable> acts = new ArrayList<>();
             if (l.timeMs > 0) { names.add("Reschedule"); acts.add(() -> reschedule(l)); }
+            // 6.40 (a blind run: 24 steps to take a guide down): said where the shot is
+            if (Social.published(c, l.id)) { names.add("Published: edit or take down"); acts.add(() -> host.publishShot(l)); }
             names.add("Rename"); acts.add(() -> askRename(l));
             names.add("Remove"); acts.add(() -> remove(l));
             PickSheet.open((android.app.Activity) c, p, l.name, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
