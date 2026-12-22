@@ -1387,7 +1387,7 @@ public class ScreensTest {
         idle();
         click(byDescription("A7C, not ticked. Press to tick it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
-        assertNotNull(findOrNull("Together: 14 to 200 mm full frame. Each shot says which camera to take."));
+        assertNotNull(findOrNull("Together 14 to 200 mm, full frame."));
         shot("41c-planner-cameras");
         click(byDescription("My phone, ticked. Press to leave it out"));
         click(byDescription("A7C, ticked. Press to leave it out"));
@@ -1599,7 +1599,7 @@ public class ScreensTest {
             // 4.11 (owner): one list in time order under day headings, not split by sun and moon
             assertNull(walk(root(), "Sun shots", true, false));
             assertNotNull("a heading per day", describedFrom("Day: "));
-            View moon = walk(root(), "Moon · ", true, false);
+            View moon = walk(root(), "Moon", true, false);
             View left = walk(root(), "Left out", false, false);
             assertTrue("the moon idea is planned or said left out", moon != null || left != null);
             View rm = walk(root(), "Remove London Eye", false, true);
@@ -1645,6 +1645,29 @@ public class ScreensTest {
             shot("44-planner-saved");
         } finally {
             Planner.fake = null;
+        }
+    }
+
+    /** 6.40: a ready choice of the first day sets how many days too: a weekend is two, a week seven. */
+    @Test public void aWeekendIsTwoDays() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putInt("plan_days", 3).commit();
+        goHome();
+        click(byDescription("Trip planner"));
+        idle();
+        for (String[] want : new String[][]{{"Next week", "7"}, {"weekend", "2"}, {"Tomorrow", "2"}}) {
+            click(describedFrom("First day"));
+            idle();
+            View row = null;
+            for (View v : allViews(root().findViewWithTag("pick-sheet")))
+                if (row == null && v.isClickable() && v.getContentDescription() != null
+                        && v.getContentDescription().toString().contains(want[0])) row = v;
+            if (row == null) shot("41e-planner-first-day");
+            assertNotNull(want[0], row);
+            if (want[1].equals("7")) shot("41e-planner-first-day");
+            click(row);
+            idle();
+            assertEquals(want[0], Integer.parseInt(want[1]), prefs().getInt("plan_days", 0));
         }
     }
 

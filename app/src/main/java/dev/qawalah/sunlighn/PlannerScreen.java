@@ -333,7 +333,7 @@ final class PlannerScreen extends FrameLayout {
         Context c = getContext();
         // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
         Trip.TripDef again = replacing(c);
-        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + ": Save the trip replaces its shots."), 4);
+        if (again != null) add(whole(Ui.note(c, p, Ui.Icon.TRIP, "Saving replaces the shots of " + again.name + ".")), 4);
         // 4.15 (Ali on the phone: the key was asked only at Make the plan, after the whole form): say it first
         if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
             add(Ui.note(c, p, Ui.Icon.WARNING, "Needs your Anthropic API key (from console.anthropic.com, paid per use).")
@@ -352,7 +352,7 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout when = new LinearLayout(c);
         when.setGravity(Gravity.CENTER_VERTICAL);
         TextView date = Ui.button(c, p, Fmt.day(c, firstDay, TimeZone.getDefault()), false);
-        date.setContentDescription("First day");
+        date.setContentDescription("First day: " + date.getText());
         date.setOnClickListener(v -> quickDate());
         when.addView(date, new LinearLayout.LayoutParams(0, -2, 1.3f));
         String[] counts = new String[14];
@@ -457,10 +457,10 @@ final class PlannerScreen extends FrameLayout {
             add(addRow, 8);
             if (!guess && chosen.size() > 1) {
                 double[] all = Cameras.range(pick(cams, chosen));
-                add(Ui.note(c, p, Ui.Icon.VIEWFINDER, "Together: " + Math.round(all[0]) + " to " + Math.round(all[1])
-                        + " mm full frame. Each shot says which camera to take."), 6);
+                add(Ui.note(c, p, Ui.Icon.VIEWFINDER, "Together " + Math.round(all[0]) + " to " + Math.round(all[1])
+                        + " mm, full frame."), 6);
             }
-            if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too, for your other phones."), 4);
+            if (Social.signedIn(c)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Kept in your profile too."), 4);
 
             label("Sun or moon", 14);
             add(Ui.segmented(c, p, new String[]{"Sun", "Moon", "Both"}, bodies, i -> {
@@ -478,17 +478,15 @@ final class PlannerScreen extends FrameLayout {
             EditText planned = field("For example: a museum on Tuesday morning, a tour on Wednesday at 5 pm…", plans, true);
             planned.addTextChangedListener(new Watch(s -> { plans = s; saveForm(); }));
             add(withMic(planned, "What have you planned already?", true), 4);
-            add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned. A planned place that can be photographed joins the plan on its day."), 6);
+            add(Ui.note(c, p, Ui.Icon.CLOCK, "No shot is put in a time you have planned."), 6);
         }
 
-        if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, error), 12);
+        if (error != null) add(whole(Ui.note(c, p, Ui.Icon.WARNING, error)), 12);
         TextView go = Ui.button(c, p, "Make the plan", true);
         go.setOnClickListener(v -> start(null));
         add(go, 16);
-        // 4.15: one note under the key (each was a line of its own); the rest is in its bubble
-        add(Ui.note(c, p, Ui.Icon.INFO, (Covers.ownKey(c).isEmpty() ? "Sent to Anthropic through SunWhere's server: " : "Sent to Anthropic: ")
-                + "the city, the days, the camera, your words and your plans, never where you are. Claude picks the places; every time and spot is worked out by the app. The microphones use "
-                + "your phone's voice typing; the speaker key reads the plan aloud."), 12);
+        // 6.40: one line that fits (it was cut after "the cit…")
+        add(Ui.note(c, p, Ui.Icon.INFO, "Uses Claude, online. Your location is not sent."), 12);
     }
 
     /**
@@ -505,7 +503,7 @@ final class PlannerScreen extends FrameLayout {
         stepsBox.setOrientation(LinearLayout.VERTICAL);
         add(stepsBox, 8);
         fillSteps();
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "About a minute. Nothing is saved until Save the trip."), 14);
+        add(Ui.note(c, p, Ui.Icon.CLOCK, "About a minute. Nothing is saved yet."), 14);
         TextView stop = Ui.button(c, p, "Stop", false);
         stop.setOnClickListener(v -> back());
         add(stop, 14);
@@ -642,14 +640,14 @@ final class PlannerScreen extends FrameLayout {
         String zw = zoneWords();
         if (!zw.isEmpty()) add(Ui.note(c, p, Ui.Icon.CLOCK, zw), 8);
         Trip.TripDef again = editing ? replacing(c) : null;
-        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + ": move or remove a shot below, or ask for more."), 8);
-        if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);
+        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + "."), 8);
+        if (!plan.note.isEmpty()) add(whole(Ui.note(c, p, Ui.Icon.INFO, plan.note)), 8);
         for (int k = 0; k < plan.busy.size(); k++) {          // 4.5: what their plans take, kept clear
             long[] b = plan.busy.get(k);
-            add(Ui.note(c, p, Ui.Icon.CLOCK, "Kept clear: " + (plan.busyWhat.get(k).isEmpty() ? "your plan" : plan.busyWhat.get(k)) + ", "
-                    + Fmt.dayShort(c, b[0], request.tz) + " " + Fmt.time(c, b[0], request.tz) + " to " + Fmt.time(c, b[1], request.tz) + "."), 4);
+            add(whole(Ui.note(c, p, Ui.Icon.CLOCK, "Kept clear: " + (plan.busyWhat.get(k).isEmpty() ? "your plan" : plan.busyWhat.get(k)) + ", "
+                    + Fmt.dayShort(c, b[0], request.tz) + " " + Fmt.time(c, b[0], request.tz) + " to " + Fmt.time(c, b[1], request.tz) + ".")), 4);
         }
-        if (plan.shots.isEmpty()) add(Ui.note(c, p, Ui.Icon.WARNING, "No shot works on these days. Try more days, or other words."), 14);
+        if (plan.shots.isEmpty()) add(whole(Ui.note(c, p, Ui.Icon.WARNING, "No shot works on these days. Try more days, or other words.")), 14);
         // 4.11 (owner: "make the shots to be in time order, not split by moon or sun"): one list, a heading per day
         String lastDay = "";
         for (Planner.Shot shot : plan.byTime()) {
@@ -667,8 +665,8 @@ final class PlannerScreen extends FrameLayout {
             // 4.28.4 (audit: Left out said the Roman Theatre line three times): the same landmark for the same reason once
             java.util.Set<String> said = new java.util.HashSet<>();
             for (String[] lo : plan.leftOut)
-                if (said.add((lo[0] + "|" + lo[1]).toLowerCase(Locale.ROOT))) add(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + "."), 6);
-            add(Ui.note(c, p, Ui.Icon.TRIP, "Saving keeps them in the trip under To plan, to plan by hand."), 6);
+                if (said.add((lo[0] + "|" + lo[1]).toLowerCase(Locale.ROOT))) add(whole(Ui.note(c, p, Ui.Icon.INFO, lo[0] + ": " + lo[1] + ".")), 6);
+            add(Ui.note(c, p, Ui.Icon.TRIP, "Saving keeps them, to plan by hand."), 6);
         }
 
         add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
@@ -688,7 +686,7 @@ final class PlannerScreen extends FrameLayout {
         });
         add(redo, 8);
         add(saveKey(), 18);
-        add(Ui.note(c, p, Ui.Icon.HILL, "Worked out on level ground, like the Shot planner. Open a saved shot to count the hills and buildings."), 10);
+        add(Ui.note(c, p, Ui.Icon.HILL, "On level ground: hills are not counted."), 10);
         // 4.20 (owner: "allow debugging in the AI planner"): what Claude was asked and how the app worked it out
         TextView debug = Ui.smallButton(c, p, "Debug the plan");
         debug.setContentDescription("Debug the plan: what Claude was asked, its answer, and the app's working");
@@ -823,6 +821,12 @@ final class PlannerScreen extends FrameLayout {
         return b.toString();
     }
 
+    /** Words the app did not write, or a reason: said whole over as many lines as they need, never cut (6.40). */
+    private static Ui.Note whole(Ui.Note n) {
+        n.text.setMaxLines(6);
+        return n;
+    }
+
     /** One shot: when, the subject, how; Another day and Remove. */
     private void addShot(Planner.Shot shot) {
         Context c = getContext();
@@ -844,7 +848,7 @@ final class PlannerScreen extends FrameLayout {
         android.widget.ImageView bi = new android.widget.ImageView(c);
         bi.setImageDrawable(Ui.icon(c, i.moon ? Ui.Icon.MOON : Ui.Icon.SUN, bodyColour(i.moon)));
         when.addView(bi, new LinearLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16)));
-        TextView wt = Ui.text(c, (i.moon ? "Moon · " : "Sun · ") + Fmt.time(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon));
+        TextView wt = Ui.text(c, Fmt.side(i.moon, sp.rises, sp.alt) + " · " + Fmt.time(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon));
         LinearLayout.LayoutParams wtl = new LinearLayout.LayoutParams(-2, -2);
         wtl.setMarginStart(Ui.dp(c, 6));
         when.addView(wt, wtl);
@@ -860,32 +864,31 @@ final class PlannerScreen extends FrameLayout {
         words.addView(when);
         words.addView(Ui.text(c, i.name, 17, 700, p.text));
         top.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + i.name);
+        Ui.IconButton remove = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + i.name).small();
         remove.setOnClickListener(v -> {
             plan.shots.remove(shot);
             render();
         });
-        Ui.IconButton edit = new Ui.IconButton(c, p, Ui.Icon.EDIT, "Edit " + i.name);
+        Ui.IconButton edit = new Ui.IconButton(c, p, Ui.Icon.EDIT, "Edit " + i.name).small();
         edit.setOnClickListener(v -> openEdit(shot, false));
         if (!i.street) top.addView(edit);           // 5.8: a street has no heights or distance to edit: its line is the shot
         top.addView(remove);
         card.addView(top);
-        // 6.38 (Ali: "Just on top · 0.6x on My phone" read as jargon): a sentence about the body, then the lens
-        String sits = (i.moon ? "The moon " : "The sun ") + (i.street ? "straight down the street" : i.behindYou ? "behind you, lighting it"
-                : i.sits == Spots.HORIZON ? "on the horizon behind it" : i.sits == Spots.MIDDLE ? "behind its middle"
-                : i.sits == Spots.HEIGHT ? "behind it" : "just above its top");
         // 4.8: which camera, and its own setting (a phone's zoom, or the length on that camera's sensor)
         Cameras.Camera which = Cameras.forLens(request.cameras, shot.lens);
         String lens = which == null ? Math.round(shot.lens) + " mm (" + Spots.phoneZoom(shot.lens) + ")" : which.say(shot.lens);
-        // 4.30: the same words as Your shot and a trip's card (Fmt.shotLine), then how it is framed
-        String detail = Fmt.shotLine(i.moon, sp.rises, sp.alt, sp.lit, sp.dist, "") + "\n" + sits + " · " + lens;
+        // 6.40: one line (the side of the day is over the name; Claude's sentence says the picture); a body that is not
+        // behind the subject still says so
+        String detail = "Distance " + Fmt.distance(sp.dist).replace(' ', '\u00A0') + " · " + lens.replace(' ', '\u00A0')
+                + (i.moon ? " · " + Math.round(sp.lit * 100) + "%\u00A0lit" : "")
+                + (i.street ? " · straight down the street" : i.behindYou ? " · " + (i.moon ? "moon" : "sun") + " behind you" : "");
         TextView d = Ui.text(c, detail, 13.5f, false, p.text);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.topMargin = Ui.dp(c, 4);
         card.addView(d, dl);
         // 6.39: the height is said only when Claude guessed it (a tap sets it); Edit has it always
         if (!i.street && "estimate".equals(i.heightFrom)) {
-            Ui.Note ht = Ui.note(c, p, Ui.Icon.HEIGHT, "Height " + Math.round(i.height) + " m is Claude's guess. Tap to set it.").color(p.bad);
+            Ui.Note ht = Ui.note(c, p, Ui.Icon.HEIGHT, "Height " + Math.round(i.height) + " m, a guess. Tap to set it.");
             ht.setContentDescription("Set the height of " + i.name);
             ht.setOnClickListener(v -> askHeight(shot));
             LinearLayout.LayoutParams hl2 = new LinearLayout.LayoutParams(-1, -2);
@@ -1028,7 +1031,7 @@ final class PlannerScreen extends FrameLayout {
         Context c = getContext();
         Spots.Spot sp = shot.spot();
         final String k = Landmarks.key(shot.idea) + "@" + sp.timeMs;
-        Ui.Note warn = Ui.note(c, p, Ui.Icon.WARNING, "").color(p.bad).size(13, 600);
+        Ui.Note warn = whole(Ui.note(c, p, Ui.Icon.WARNING, "").color(p.bad).size(13, 600));
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
         wl.topMargin = Ui.dp(c, 6);
         card.addView(warn, wl);
@@ -1188,8 +1191,8 @@ final class PlannerScreen extends FrameLayout {
     // ---- the form's dialogs ----
 
     /**
-     * 6.38 (Ali, 6.37 round 2: "starting next week" took four tries in a date picker): the usual first days in a list,
-     * then the picker.
+     * 6.38 (Ali, 6.37 round 2: "starting next week" took four tries in a date picker): the usual days in a list, then the
+     * picker.
      */
     private void quickDate() {
         if (!(getContext() instanceof android.app.Activity)) { pickDate(); return; }
@@ -1202,21 +1205,18 @@ final class PlannerScreen extends FrameLayout {
         if (toSat == 0) toSat = 7;
         int toMon = (Calendar.MONDAY - dow + 7) % 7;
         if (toMon == 0) toMon = 7;
-        long[] days = {plusDays(today, 1, tz), plusDays(today, toSat, tz), plusDays(today, toMon, tz), plusDays(today, toMon + 7, tz)};
-        String[] heads = {"Tomorrow", "This weekend", "Next week", "In two weeks"};
-        String[] names = new String[days.length + 1];
-        for (int i = 0; i < days.length; i++)
-        {
-            String d = Fmt.weekday(getContext(), days[i], tz);
-            String when = (d.isEmpty() ? "" : d.substring(0, Math.min(3, d.length())) + ", ") + Fmt.dayShort(getContext(), days[i], tz);
-            // "Tomorrow · Tomorrow" (Ali, round 3): a near day says its name once
-            names[i] = when.equals(heads[i]) ? heads[i] : heads[i] + " · " + when;
-        }
-        names[days.length] = "Pick a date…";
+        // 6.40: a ready choice sets how many days too (This weekend planned Saturday to Monday)
+        long[] first = {plusDays(today, 1, tz), plusDays(today, toSat, tz), plusDays(today, toMon, tz)};
+        int[] many = {days, 2, 7};
+        String[] names = {"Tomorrow · " + (days == 1 ? "1 day" : days + " days"),
+                dow == Calendar.SATURDAY || dow == Calendar.SUNDAY ? "Next weekend" : "This weekend", "Next week", "Pick a date…"};
+        for (int i = 1; i < first.length; i++)
+            names[i] += " · " + Fmt.dayShort(getContext(), first[i], tz) + " to " + Fmt.dayShort(getContext(), plusDays(first[i], many[i] - 1, tz), tz);
         PickSheet.open((android.app.Activity) getContext(), p, "First day", names, null, -1, which -> {
             if (which < 0) return;
-            if (which >= days.length) { pickDate(); return; }
-            firstDay = days[which];
+            if (which >= first.length) { pickDate(); return; }
+            firstDay = first[which];
+            days = many[which];
             saveForm();
             render();
         });
@@ -1725,11 +1725,11 @@ final class PlannerScreen extends FrameLayout {
             redrawEdit();
         });
         add(db, 4);
-        if (coupled) add(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
+        if (coupled) add(whole(Ui.note(c, p, Ui.Icon.CHART, okD.isEmpty()
                 ? noneWorks(d, rises, top)
                 : "Closer, higher " + body + " · works " + Fmt.distance(distAt(okD.get(0))) + " to "
                 + Fmt.distance(distAt(okD.get(okD.size() - 1))))
-                .color(okD.isEmpty() ? p.bad : p.muted), 2);
+                .color(okD.isEmpty() ? p.bad : p.muted)), 2);
         if (!coupled && d.sits != Spots.HORIZON || d.behindYou) {
             TextView hl = Ui.text(c, String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", alt), 14, 600, p.text);
             add(hl, 16);
@@ -1749,8 +1749,8 @@ final class PlannerScreen extends FrameLayout {
                 redrawEdit();
             });
             add(hb, 4);
-            add(top < 0 ? Ui.note(c, p, Ui.Icon.WARNING, noneWorks(d, rises, top)).color(p.bad)
-                    : Ui.note(c, p, Ui.Icon.CHART, String.format(Locale.US, "Marked: the %s reaches up to %.0f° on your days.", body,
+            add(top < 0 ? whole(Ui.note(c, p, Ui.Icon.WARNING, noneWorks(d, rises, top)).color(p.bad))
+                    : Ui.note(c, p, Ui.Icon.CHART, String.format(Locale.US, "The %s reaches %.0f° on your days.", body,
                     Math.min(40, top))), 2);
         }
 
@@ -1836,10 +1836,10 @@ final class PlannerScreen extends FrameLayout {
         this.body.addView(simple, simpleAt, sl);
         String sideName = rises ? (d.moon ? "Moonrise" : "Sunrise") : (d.moon ? "Moonset" : "Sunset");
         if (found.isEmpty()) {
-            add(Ui.note(c, p, Ui.Icon.WARNING, (coupled && !okD.isEmpty() ? "Not at this distance: pick one of the marked ones."
+            add(whole(Ui.note(c, p, Ui.Icon.WARNING, (coupled && !okD.isEmpty() ? "Not at this distance: pick one of the marked ones."
                     : top < 0 || okD.isEmpty() && coupled ? noneWorks(d, rises, top)
                     : "Nothing works at " + sideName.toLowerCase(Locale.ROOT) + " on your days: try another distance or height."))
-                    .color(p.bad), 18);
+                    .color(p.bad)), 18);
         } else {
             Spots.Spot best = found.get(0);
             long was = wantMs;
