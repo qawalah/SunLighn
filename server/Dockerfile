@@ -11,7 +11,7 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 --home /data sunwhere && mkdir -p /data && chown sunwhere /data
 COPY --from=build /src/build/install/sunwhere-server /opt/sunwhere
 USER sunwhere
-ENV DATA_DIR=/data PORT=8080 JAVA_OPTS="-XX:+UseSerialGC -XX:MaxRAMPercentage=70 -Xss512k"
+ENV DATA_DIR=/data PORT=8080 JAVA_OPTS="-XX:+UseSerialGC -XX:MaxRAMPercentage=70 -Xss512k -XX:+ExitOnOutOfMemoryError"
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD curl -fs http://localhost:8080/healthz || exit 1

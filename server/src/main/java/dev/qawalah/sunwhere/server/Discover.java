@@ -72,7 +72,7 @@ final class Discover {
         if (q.length() < 2) throw ApiError.bad("Type at least 2 characters.");
         if (!app.limits.allow("search:" + app.net(ctx), 120, 60_000)) throw ApiError.tooMany();
         String viewer = app.viewer(ctx), like = People.like(App.clip(q, 60)), slug = Text.slug(App.clip(q, 60));
-        if (like.isBlank()) like = "\u0000";                // only signs: nothing is called that
+        if (like.isBlank()) like = slug = "\u0001";         // only signs: nothing is called that
         List<Map<String, Object>> cities = new ArrayList<>();
         for (Map<String, Object> r : store.rows("SELECT MIN(g.city) AS city, g.city_slug AS slug, COUNT(*) AS guides FROM guide g JOIN account a ON a.id=g.owner"
                 + " WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=? AND g.city_slug LIKE ? GROUP BY g.city_slug"

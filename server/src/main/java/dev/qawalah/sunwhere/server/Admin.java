@@ -155,7 +155,7 @@ final class Admin {
             Store.Account a = store.byHandle(id);
             if (a == null || !what.equals("clear")) throw ApiError.notFound();
             app.reports.clear(kind, a.id);
-            log("reports wrong", "@" + a.handle, "");
+            log("keep", "@" + a.handle, "");
             return null;
         }
         return decide(ctx, kind, id, what);
@@ -170,7 +170,7 @@ final class Admin {
             case "show" -> app.reports.show(kind, id);
             default -> app.reports.clear(kind, id);
         }
-        log(what.equals("clear") ? "reports wrong" : what, kind + " " + id, reason);
+        log(what.equals("clear") ? "keep" : what, kind + " " + id, reason);
         return null;
     }
 

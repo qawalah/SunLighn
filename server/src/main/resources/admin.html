@@ -88,23 +88,23 @@ function guideRow(m,todo){const row=el('div',{cls:'row'});
   const line=el('p',{cls:'small mute'},m.city+' · ',person(m.author),' · '+LEVEL[m.level]+(m.hidden?' · ':''),hiddenWords(m));
   const more=todo?null:el('p',{cls:'small mute'},[n(m.likes,'like'),n(m.comments,'comment'),m.reports?n(m.reports,'report'):null,'changed '+day(m.updated)].filter(Boolean).join(' · '));
   const keys=el('div',{cls:'keys'},m.open&&el('a',{cls:'key',href:'/g/'+enc(m.id),target:'_blank',rel:'noopener'},'Open'),
-    m.hidden?key('Show again',()=>run(()=>act('guides/'+enc(m.id)+'/unhide','Shown again.'))):key('Hide',()=>hide(row,'guides',m.id,'guide')),
-    todo&&key('Reports are wrong',()=>run(()=>act('guides/'+enc(m.id)+'/clear-reports','The reports are cleared.'))),
+    todo&&key('Keep',()=>run(()=>act('guides/'+enc(m.id)+'/clear-reports','Kept. The reports are cleared.'))),
+    m.hidden&&!todo?key('Show again',()=>run(()=>act('guides/'+enc(m.id)+'/unhide','Shown again.'))):key('Hide',()=>hide(row,'guides',m.id,'guide')),
     todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad'));
   row.append(pic('guides',m),el('div',{},el('b',{},m.title),line,m.words&&todo?el('p',{},m.words):null,more),keys);return row}
 function reasons(list){return el('ul',{cls:'why'},list.map(r=>el('li',{},r.reason+' ',el('span',{cls:'small mute'},'@'+r.handle+' · '+when(r.created)))))}
 function commentRow(m,todo,kind){kind=kind||'comments';const what=kind==='results'?'result':'comment',row=el('div',{cls:'row'+(kind==='results'?'':' flat')});
   if(kind==='results')row.append(pic('results',m));
   row.append(el('div',{},el('p',{},m.words||(kind==='results'?'A result without words':'')),el('p',{cls:'small mute'},person(m.author),' on ',el('a',{href:'/g/'+enc(m.guide),target:'_blank',rel:'noopener'},m.title),m.created?' · '+when(m.created):'',m.hidden?' · ':'',m.hidden?el('span',{cls:'no'},todo?'Hidden automatically':'Taken down'):null)),
-    el('div',{cls:'keys'},m.hidden?key('Show again',()=>run(()=>act(kind+'/'+enc(m.id)+'/unhide','Shown again.'))):key('Take down',()=>run(()=>act(kind+'/'+enc(m.id)+'/hide','Taken down.',kind+'/'+enc(m.id)+'/unhide','Shown again.'))),
-      todo&&key('Reports are wrong',()=>run(()=>act(kind+'/'+enc(m.id)+'/clear-reports','The reports are cleared.'))),
+    el('div',{cls:'keys'},todo&&key('Keep',()=>run(()=>act(kind+'/'+enc(m.id)+'/clear-reports','Kept. The reports are cleared.'))),
+      m.hidden&&!todo?key('Show again',()=>run(()=>act(kind+'/'+enc(m.id)+'/unhide','Shown again.'))):key('Take down',()=>run(()=>act(kind+'/'+enc(m.id)+'/hide','Taken down.',kind+'/'+enc(m.id)+'/unhide','Shown again.'))),
       todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad')));
   return row}
 function personRow(m,todo){const row=el('div',{cls:'row flat'});
   row.append(el('div',{},todo?el('b',{},m.name):el('b',{},el('button',{cls:'open',type:'button',on:()=>go('people',m.handle)},m.name)),
     el('p',{cls:'small mute'},todo?person(m.author):'@'+m.handle,todo?(m.words?' · '+m.words:''):' · joined '+day(m.joined)+' · '+n(m.guides,'guide')+' · '+n(m.followers,'follower')+(m.reports?' · '+n(m.reports,'report'):''),m.banned?' · ':'',m.banned?el('span',{cls:'no'},'Banned'):null)));
   const h=todo?m.author:m.handle;
-  row.append(el('div',{cls:'keys'},todo&&key('Reports are wrong',()=>run(()=>act('people/'+enc(h)+'/clear-reports','The reports are cleared.'))),
+  row.append(el('div',{cls:'keys'},todo&&key('Keep',()=>run(()=>act('people/'+enc(h)+'/clear-reports','Kept. The reports are cleared.'))),
     m.banned?key('Unban',()=>run(()=>act('accounts/'+enc(h)+'/unban','@'+h+' is not banned any more.'))):key('Ban @'+h,()=>ban(row,h),'bad')));
   return row}
 const empty=w=>el('p',{cls:'empty'},w);
