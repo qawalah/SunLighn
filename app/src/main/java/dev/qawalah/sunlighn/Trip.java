@@ -109,6 +109,8 @@ final class Trip extends FrameLayout {
 
     /** What the trip needs from the map screen. */
     interface Host {
+        /** 6.40: the guides kept with People's bookmark. */
+        void savedGuides();
         /** The line on the map right now, or null. Its id is the trip line's id if it came from the trip. */
         Line mapLine();
         void showOnMap(Line l);
@@ -841,6 +843,23 @@ final class Trip extends FrameLayout {
             // 4.13 (audit: a paragraph before anything else): one short line, and only once there is something to tap
             // 6.39: no caption: a row opens, and its ⋯ has Rename (the words were the first thing on every visit)
             // The lines in this trip.
+            int guides = GuideSaves.list(c).size();              // 6.40: People's guides kept with the bookmark
+            if (guides > 0) {
+                LinearLayout g = row();
+                g.setMinimumHeight(Ui.dp(c, 56));
+                android.widget.ImageView ic = new android.widget.ImageView(c);
+                ic.setImageDrawable(Ui.icon(c, Ui.Icon.SAVED_ON, p.mark()));
+                g.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+                LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, -2, 1f);
+                gl.setMarginStart(Ui.dp(c, 12));
+                g.addView(Ui.text(c, "Guides you saved · " + guides, 16, 700, p.text), gl);
+                Ui.pressable(g);
+                Ui.asButton(g);
+                g.setClickable(true);
+                g.setContentDescription("Guides you saved, " + guides + ": open them");
+                g.setOnClickListener(v -> host.savedGuides());
+                body.addView(g, rowParams());
+            }
             if (removed != null) {
                 int n = removedReminders.size();
                 LinearLayout row = row();

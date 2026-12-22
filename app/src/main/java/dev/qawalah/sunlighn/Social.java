@@ -55,7 +55,7 @@ final class Social {
     static void setBase(Context c, String b) {
         b = b == null ? "" : b.trim();
         if (!b.isEmpty() && !b.contains("://")) b = "https://" + b;
-        prefs(c).edit().putString("social_base", b).apply();
+        prefs(c).edit().putString("social_base", b).remove("server_11").apply();
     }
 
     static String name(Context c) { return prefs(c).getString("social_name", ""); }
@@ -71,7 +71,7 @@ final class Social {
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("social_avatar").remove("social_since").remove("people_cache").remove("cameras_pulled").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("social_avatar").remove("social_since").remove("people_cache").remove("guide_saves_out").remove("results_out").remove("people_told").remove("people_notes").remove("cameras_pulled").apply();
         forgetAnswers(c);
     }
 
@@ -294,6 +294,19 @@ final class Social {
         }
     }
 
+    /** 6.40: an account so new that what it publishes waits before others see it. */
+    static boolean isNew(Context c) {
+        long since = prefs(c).getLong("social_since", 0);
+        return since > 0 && System.currentTimeMillis() / 1000L < since + HOLD_S;
+    }
+
+    /** 6.40: does this server know results, saves, replies and reports of a comment (0.11)? Its guides say so. */
+    static boolean newer(Context c) { return prefs(c).getBoolean("server_11", false); }
+
+    private static void seeServer(Context c, String path, String answer) {
+        if (answer.contains("\"results\":") && !newer(c)) prefs(c).edit().putBoolean("server_11", true).apply();
+    }
+
     /**
      * 6.40 (a new account's first guide looked lost): the server keeps a new account's guides from other people for ten
      * minutes. True while yours still waits: as the server said when it went up (0.11), else from the account's age.
@@ -449,6 +462,8 @@ final class Social {
             try {
                 syncCameras(c);                                     // 4.2: the cameras ride along, offline first too
                 if (SavedSync.sync(c, token(c))) moved = true;      // 5.18: the saved shots and trips, both ways
+                GuideSaves.sync(c, token(c));                       // 6.40: the guides kept, and the photos of others' guides
+                Results.sync(c, token(c));
             } catch (IOException offline) {
                 return moved;
             }
@@ -1000,11 +1015,12 @@ final class Social {
     /** A guide's comments, oldest first; anyone who may see the guide. */
     static void comments(Context c, String guide, Answer cb) { get(c, "/api/guides/" + enc(guide) + "/comments", cb, true); }
 
-    /** Writes a comment; answers with the guide's comments. */
-    static void comment(Context c, String guide, String text, Answer cb) {
+    /** {@code parent}: the comment it answers, or null. */
+    static void comment(Context c, String guide, String text, String parent, Answer cb) {
         JSONObject b = new JSONObject();
         try {
             b.put("text", text);
+            if (parent != null) b.put("parent", parent);
         } catch (JSONException ignored) {
         }
         act(c, "POST", "/api/guides/" + enc(guide) + "/comments", b, cb);
@@ -1025,6 +1041,33 @@ final class Social {
         } catch (JSONException ignored) {
         }
         act(c, "POST", "/api/guides/" + enc(guide) + "/report", b, cb);
+    }
+
+    /** 6.40: a comment, a result or a person reported ({@code kind}). */
+    static void report(Context c, String kind, String id, String reason, Answer cb) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("kind", kind).put("id", id).put("reason", reason);
+        } catch (JSONException ignored) {
+        }
+        act(c, "POST", "/api/report", b, cb);
+    }
+
+    static void deleteResult(Context c, String id, Answer cb) { act(c, "DELETE", "/api/results/" + enc(id), null, cb); }
+
+    /** Someone's photo of a guide ("/r/{id}.jpg"), or null. */
+    static void picture(Context c, String path, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                Reply r = call(app, "GET", path, null, null, null);
+                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+            } catch (IOException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> got.accept(bm));
+        });
     }
 
     static void search(Context c, String q, Answer cb) { get(c, "/api/people?q=" + urlEncode(q.trim()), cb); }
@@ -1135,6 +1178,7 @@ final class Social {
                 if (r.status == 200) {
                     json = parse(r.text());
                     remember(app, path, r.text());
+                    seeServer(app, path, r.text());
                     if (path.equals("/api/me") && json instanceof JSONObject)
                         prefs(app).edit().putString("social_handle", ((JSONObject) json).optString("handle"))
                                 .putLong("social_avatar", ((JSONObject) json).optLong("avatar")).apply();

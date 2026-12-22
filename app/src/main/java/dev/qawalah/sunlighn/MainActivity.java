@@ -5546,7 +5546,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     l.trip = t.id;
                     if (l.city == null || l.city.isEmpty()) l.city = city;
                     if (l.tool == Flow.HOME) l.tool = Flow.FIND;
-                    Trip.addShot(this, l);
+                    GuideSaves.made(this, Trip.addShot(this, l).id, g.optString("id"));   // 6.40: its photo may go under the guide
                 }
                 String words = (kept.size() == 1 ? "Saved to a new trip, " : "Saved " + kept.size() + " shots to a new trip, ")
                         + Fmt.days(this, first, last, tz) + "."
@@ -6135,7 +6135,21 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         @Override public void shareText(String words) { MainActivity.this.shareText(words); }
         @Override public void changed() { buildSheet(); }
         @Override public void allowNotes() { peopleNotes(true); }
+        @Override public void addToGuide(String guide, android.net.Uri photo) {
+            Social.guide(MainActivity.this, guide, (error, json, cached) -> {
+                if (json instanceof org.json.JSONObject) ResultSheet.open(MainActivity.this, p, (org.json.JSONObject) json, photo, MainActivity.this::pickPicture, () -> { });
+                else say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network to open that guide." : "That guide is gone.");
+            });
+        }
     };
+
+    /** 6.40: Saved's row, and its Back. */
+    @Override public void savedGuides() {
+        onTab(TabBar.PEOPLE);
+        if (people != null) people.openSaves();
+    }
+
+    @Override public void backToSaved() { onTab(TabBar.SAVED); }
 
     /** 6.40: a guide by its id, in People. */
     void showGuide(String id) {

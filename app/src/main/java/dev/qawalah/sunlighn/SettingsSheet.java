@@ -358,6 +358,11 @@ final class SettingsSheet extends FrameLayout {
             sp.edit().putBoolean("after_on", i == 0).apply();
             Notes.planLater(c);
         }));
+        named("Light at guides you saved", "The evening before the light is back at a guide you saved, within about 150 km of "
+                + "you or on a trip of yours. At most once a week.", Ui.segmented(c, p, new String[]{"On", "Off"}, LightBack.on(c) ? 0 : 1, i -> {
+            sp.edit().putBoolean("light_on", i == 0).apply();
+            Notes.planLater(c);
+        }));
         if (Social.signedIn(c)) named("Tell me about likes and comments", "What is new in People, as one quiet notification, at "
                 + "most twice a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, PeopleCheck.on(c) ? 0 : 1, i -> {
             if (c instanceof MainActivity) ((MainActivity) c).peopleNotes(i == 0);

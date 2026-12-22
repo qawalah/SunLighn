@@ -28,6 +28,7 @@ public final class Notes extends BroadcastReceiver {
     static void plan(Context c) {
         long now = System.currentTimeMillis();
         AfterShoot.plan(c, now);
+        LightBack.plan(c, now);
     }
 
     static void planLater(Context c) {
@@ -59,6 +60,7 @@ public final class Notes extends BroadcastReceiver {
 
     static void fire(Context c, String kind, long now) {
         if (AFTER.equals(kind)) AfterShoot.fire(c, now);
+        else if (LIGHT.equals(kind)) LightBack.fire(c, now);
         plan(c);
     }
 

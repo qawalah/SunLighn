@@ -2221,9 +2221,9 @@ public class ScreensTest {
             peopleScroll(0);
             // a guide saved as a trip of your own
             click(byDescription("Open the guide Khobar at sunset"));
-            waitFor("Save the shot to a trip");
+            waitFor("Plan it as a trip");
             shot("28b-people-top-guide");
-            click(find("Save the shot to a trip"));
+            click(find("Plan it as a trip"));
             for (int i = 0; i < 1500 && Trip.loadTrips(act).isEmpty(); i++) { Thread.sleep(20); idle(); }
             assertEquals("a new trip", 1, Trip.loadTrips(act).size());
             assertEquals("its shot", 1, Trip.loadLines(act).size());

@@ -506,6 +506,161 @@ public class PeopleStoryTest {
         find("Tell me about likes and comments");
     }
 
+    // ---- group 5: keep a guide, shoot it too, answer and report ----
+
+    private static JSONObject newer(JSONObject g, int results, String... by) throws Exception {
+        return g.put("results", results).put("resultBy", new JSONArray(java.util.Arrays.asList(by))).put("saves", 0).put("saved", false);
+    }
+
+    /** The bookmark keeps a guide with no account and no network; Saved has its row; Back is Saved again. */
+    @Test public void aGuideIsKeptAndFoundInSaved() throws Exception {
+        feeds(guide("guide-0001", "Khobar at sunset", "omar", 1));
+        open();
+        click(byDescription("People"));
+        waitForDescription("Save the guide Khobar at sunset");
+        click(byDescription("Save the guide Khobar at sunset"));
+        assertNotNull(described("Saved: let go of Khobar at sunset"));
+        click(byDescription("Saved"));
+        shot("s30-saved-guides-row");
+        click(byDescription("Guides you saved, 1: open them"));
+        waitFor("Guides you saved");
+        waitForDescription("Open the guide Khobar at sunset");
+        shot("s31-saved-guides");
+        click(byDescription("Open the guide Khobar at sunset"));
+        waitFor("Plan it as a trip");
+        assertNull("an old server keeps no photos of others", findOrNull("I shot this"));
+        act.onBackPressed();
+        idle();
+        waitFor("Guides you saved");
+        act.onBackPressed();
+        idle();
+        assertNotNull("Back is Saved", described("Guides you saved, 1: open them"));
+    }
+
+    /** What was kept goes up once there is an account; an old server is not asked again and again. */
+    @Test public void whatIsKeptGoesUp() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        feeds();
+        GuideSaves.set(c, guide("guide-0001", "Khobar at sunset", "omar", 0), true, false);
+        signIn();
+        Thread.sleep(200);                                   // (the pass the press started)
+        GuideSaves.sync(c, "tok");
+        int asked = srv.seen.size();
+        GuideSaves.sync(c, "tok");
+        assertTrue(srv.saw("POST /api/guides/guide-0001/save"));
+        assertEquals("not asked again today", asked, srv.seen.size());
+        prefs().edit().putBoolean("server_11", true).remove("guide_saves_no").commit();
+        srv.on("POST /api/guides/guide-0001/save", 200, "{\"saves\":1,\"saved\":true}");
+        GuideSaves.sync(c, "tok");
+        assertEquals("{}", prefs().getString("guide_saves_out", ""));
+        assertTrue(GuideSaves.has(c, "guide-0001"));
+        assertTrue(GuideSaves.merge(c, new JSONArray().put(guide("guide-0002", "Causeway", "dina", 0))));
+        assertEquals(2, GuideSaves.list(c).size());
+    }
+
+    @Test public void theLightIsBackTheEveningBefore() throws Exception {
+        long from = at(0, 12, 0);
+        JSONObject g = guide("guide-0001", "Khobar at sunset", "omar", 0);
+        java.util.List<JSONObject> one = java.util.Collections.singletonList(g);
+        double[] near = {LAT + 0.1, LON}, far = {51.5, -0.12};
+        LightBack.Due d = LightBack.next(one, near, java.util.Collections.emptyList(), from);
+        if (d != null) {
+            assertEquals(LightBack.eve(d.at), d.at);
+            assertEquals("the evening before", LightBack.eve(d.shot.timeMs - 86_400_000L), d.at);
+            assertTrue(d.at >= from);
+        }
+        assertNull("too far away", LightBack.next(one, far, java.util.Collections.emptyList(), from));
+        // the guide's own day is 2026-11-18: from that week it is due near by, and on a trip there from anywhere
+        long week = 1_795_000_000_000L - 4 * 86_400_000L;
+        d = LightBack.next(one, near, java.util.Collections.emptyList(), week);
+        assertNotNull(d);
+        assertEquals(11_000, d.metres, 400);
+        LightBack.Stay trip = new LightBack.Stay(LAT, LON, week, week + 7 * 86_400_000L);
+        assertNotNull(LightBack.next(one, far, java.util.Collections.singletonList(trip), week));
+    }
+
+    /** I shot this, against the new server: the photo goes up under the guide; others' photos open whole. */
+    @Test public void iShotThis() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        JSONObject g = newer(guide("guide-0001", "Khobar at sunset", "omar", 1), 2, "Dina", "Ali");
+        feeds(g);
+        srv.on("GET /api/guides/guide-0001/results", 200, "[{\"id\":\"res-00001\",\"shot\":1,\"handle\":\"dina\",\"name\":\"Dina\",\"avatar\":0,\"words\":\"Windy, worth it.\","
+                + "\"taken\":1795000000,\"created\":1795000100,\"photo\":\"/r/res-00001.jpg\",\"mine\":false,\"canDelete\":false},"
+                + "{\"id\":\"res-00002\",\"shot\":1,\"handle\":\"ali\",\"name\":\"Ali\",\"avatar\":0,\"words\":\"\",\"taken\":1795100000,\"created\":1795100100,"
+                + "\"photo\":\"/r/res-00002.jpg\",\"mine\":false,\"canDelete\":false}]")
+                .onBytes("GET /r/res-00001.jpg", picture(11)).onBytes("GET /r/res-00002.jpg", picture(140))
+                .on("POST /api/report", 200, "{\"ok\":true}");
+        prefs().edit().putBoolean("people_explore", true).commit();
+        open();
+        click(byDescription("People"));
+        waitFor("Shot by Dina and Ali");
+        click(byDescription("Open the guide Khobar at sunset"));
+        waitFor("Shot by 2 people");
+        find("I shot this");
+        shot("s32-guide-keys");
+        scroll(900);
+        shot("s33-shot-by");
+        click(byDescription("Photo by Dina: open it"));
+        waitFor("Windy, worth it.");
+        shot("s34-their-photo");
+        click(find("Report it"));
+        click(byDescription("Hurtful or hateful"));
+        waitUntil("no report", () -> srv.saw("POST /api/report"));
+        waitFor("Shot by Ali");
+        assertNull("gone for you at once", described("Photo by Dina: open it"));
+        assertTrue(bodyOf("POST /api/report").contains("\"kind\":\"result\""));
+
+        String id = Results.add(c, new java.io.ByteArrayInputStream(picture(60)), "guide-0001", 1, "Clear and cold.");
+        srv.on("PUT /api/results/" + id, 200, "{\"id\":\"" + id + "\"}").on("PUT /api/results/" + id + "/photo", 200, "{\"ok\":true}");
+        Results.sync(c, "tok");
+        assertFalse(Results.waiting(c, id));
+        JSONObject sent = new JSONObject(bodyOf("PUT /api/results/" + id));
+        assertEquals("guide-0001", sent.getString("guide"));
+        assertEquals("Clear and cold.", sent.getString("words"));
+        assertTrue(srv.saw("PUT /api/results/" + id + "/photo"));
+        click(byDescription("I shot this: add your photo to this guide"));
+        waitFor("How was it?");
+        shot("s35-i-shot-this");
+        act.onBackPressed();
+        idle();
+        assertFalse(OverPage.isOpen(act));
+    }
+
+    /** A comment's ⋯: Reply (one step in), Report, Block; on an old server only what it can do. */
+    @Test public void answersAndReportsOfComments() throws Exception {
+        signIn();
+        night();
+        feeds(newer(guide("guide-0001", "Khobar at sunset", "omar", 0), 0));
+        String list = "[{\"id\":\"c1\",\"handle\":\"dina\",\"name\":\"Dina\",\"avatar\":0,\"text\":\"Which side of the pier?\",\"created\":1795000000,\"parent\":null},"
+                + "{\"id\":\"c2\",\"handle\":\"ali\",\"name\":\"Ali\",\"avatar\":0,\"text\":\"Lovely.\",\"created\":1795000100,\"parent\":null},"
+                + "{\"id\":\"c3\",\"handle\":\"omar\",\"name\":\"Omar\",\"avatar\":0,\"text\":\"The north one.\",\"created\":1795000200,\"parent\":\"c1\"}]";
+        srv.on("GET /api/guides/guide-0001/comments", 200, list).on("POST /api/guides/guide-0001/comments", 200, list).on("POST /api/report", 200, "{\"ok\":true}");
+        java.util.List<JSONObject> order = PeopleScreen.inOrder(new JSONArray(list));
+        assertEquals("c3", order.get(1).getString("id"));
+        prefs().edit().putBoolean("people_explore", true).commit();
+        open();
+        click(byDescription("People"));
+        waitForDescription("2 comments: open them");
+        click(byDescription("2 comments: open them"));
+        waitFor("The north one.");
+        shot("s36-replies-night");
+        click(byDescription("More on Dina's comment"));
+        click(byDescription("Reply"));
+        waitFor("Replying to @dina");
+        field("Your reply").setText("Thank you!");
+        shot("s37-replying-night");
+        click(byDescription("Send the comment"));
+        waitUntil("no reply", () -> srv.saw("POST /api/guides/guide-0001/comments"));
+        assertEquals("c1", new JSONObject(bodyOf("POST /api/guides/guide-0001/comments")).getString("parent"));
+        waitFor("Lovely.");
+        click(byDescription("More on Ali's comment"));
+        click(byDescription("Report it"));
+        click(byDescription("Spam or an advert"));
+        waitUntil("no report", () -> srv.saw("POST /api/report"));
+        waitUntil("still there", () -> findOrNull("Lovely.") == null);
+    }
+
     // ---- the parts ----
 
     /** The phone knows where it is. */

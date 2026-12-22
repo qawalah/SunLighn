@@ -30,6 +30,8 @@ final class PublishSheet extends OverPage {
         void shareText(String words);
         /** Something of the shot changed (its photos, what is published): the screen under this draws itself again. */
         void changed();
+        /** The photo of a shot planned from someone's guide goes under that guide instead. */
+        void addToGuide(String guide, Uri photo);
         /** Tell me about likes and comments: the phone's own question comes now. */
         void allowNotes();
     }
@@ -130,6 +132,16 @@ final class PublishSheet extends OverPage {
             else publish();
         });
         foot.addView(main, under(a, 0));
+        // 6.40: planned from someone's guide: the photo may belong there (only a server that keeps such photos)
+        String from = shot == null || up || photos.isEmpty() || !Social.newer(a) ? null : GuideSaves.from(a, shot.id);
+        if (from != null) {
+            TextView under = Ui.button(a, p, "Add it to the guide it came from", false);
+            under.setOnClickListener(v -> {
+                close();
+                host.addToGuide(from, Uri.fromFile(photos.get(0)));
+            });
+            foot.addView(under, under(a, 8));
+        }
     }
 
     /** Four by five as a feed shows it, never more than half the window. */
