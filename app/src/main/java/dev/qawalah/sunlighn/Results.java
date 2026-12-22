@@ -56,6 +56,12 @@ final class Results {
 
     static synchronized boolean waiting(Context c, String id) { return prefs(c).getString(OUT, "[]").contains("\"" + id + "\""); }
 
+    /** It stays, and goes later: not signed in (that is said), too many at once, or the server is not well. */
+    private static boolean hold(int status) {
+        if (status == 401) Social.lastError = Social.SIGN_IN_AGAIN;
+        return status == 401 || status == 429 || status >= 500;
+    }
+
     /** What waits goes up, on this thread. What the server refuses is let go, and why is said ({@link Social#lastError}). */
     static void sync(Context c, String token) throws IOException {
         JSONArray a;
@@ -73,7 +79,7 @@ final class Results {
             } catch (JSONException ignored) {
             }
             Social.Reply r = Social.call(c, "PUT", path, token, b.toString().getBytes(StandardCharsets.UTF_8), "application/json");
-            if (r.status == 401 || r.status >= 500) return;
+            if (hold(r.status)) return;
             if (r.status < 300) {
                 File f = file(c, id);
                 byte[] jpeg = new byte[(int) f.length()];
@@ -84,9 +90,9 @@ final class Results {
                     jpeg = null;
                 }
                 if (jpeg != null) r = Social.call(c, "PUT", path + "/photo", token, jpeg, "image/jpeg");
-                if (r.status == 401 || r.status >= 500) return;
+                if (hold(r.status)) return;
             }
-            if (r.status >= 300) Social.lastError = r.error("The server did not take your photo.");
+            if (r.status >= 300) Social.refuse(id, r.error("The server did not take your photo."));
             synchronized (Results.class) {
                 try {
                     JSONArray now = new JSONArray(prefs(c).getString(OUT, "[]")), left = new JSONArray();

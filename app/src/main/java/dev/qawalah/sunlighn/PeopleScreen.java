@@ -31,13 +31,15 @@ final class PeopleScreen extends FrameLayout {
         void closePeople();
         void say(String words);
         /** Open a guide's shot in the app (its link code), offering to save it. */
-        void openShot(String code);
+        void openShot(String code, String guide);
         /** 5.23: the phone's picker for a picture (your avatar); the uri chosen, or nothing. */
-        void pickPicture(java.util.function.Consumer<Uri> got);
+        void pickPicture(String what, java.util.function.Consumer<Uri> got);
         /** 6.40: where the phone is; {@code ask}: Android may ask for it now. Null when it may not be known. */
         void myLocation(boolean ask, java.util.function.Consumer<double[]> got);
         /** 6.40: a landmark nobody has made a guide of: Where to stand for it. */
         void planPlace(Places.Place place);
+        /** 6.40: your own guide's publish page: its words, who sees it, take it down. */
+        void editGuide(JSONObject guide);
         /** 6.40: the publish page for a saved shot. */
         void publishShot(Trip.Line shot);
         /** 6.40: from the guides you saved, back to the Saved tab. */
@@ -463,8 +465,11 @@ final class PeopleScreen extends FrameLayout {
         r.addView(bell);
         if (atTop && !sub) {                         // 6.31: your picture at the title's end opens your profile
             FrameLayout me = new FrameLayout(c);
-            View av = avatar(Social.name(c), Social.handle(c), Social.avatarVersion(c), 32);
-            me.addView(av, new FrameLayout.LayoutParams(Ui.dp(c, 32), Ui.dp(c, 32), Gravity.CENTER));
+            View av = avatar(Social.name(c), Social.handle(c), Social.avatarVersion(c), 30);
+            me.addView(av, new FrameLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            TextView you = Ui.text(c, "You", 12, 600, p.text);     // 6.40 (a blind run found it by trial): it says whose it is
+            you.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            me.addView(you, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
             me.setClickable(true);
             Ui.pressable(me);
             me.setContentDescription("Your profile, your friends and your gear");
@@ -1271,19 +1276,22 @@ final class PeopleScreen extends FrameLayout {
         return f;
     }
 
+    void putAvatar(Uri uri) {
+        Context c = getContext();
+        host.say("Putting up your picture…");
+        new Thread(() -> {                                  // read and cut off the main thread
+            byte[] jpeg = Social.avatarJpeg(c, uri);
+            post(() -> {
+                if (jpeg == null) host.say("That picture could not be used.");
+                else Social.setAvatar(c, jpeg, then("Your picture is on your profile."));
+            });
+        }).start();
+    }
+
     /** Your avatar: choose a picture (cut to a square from its middle), or take it off. */
     private void avatarMenu(boolean has) {
         Context c = getContext();
-        Runnable choose = () -> host.pickPicture(uri -> {
-            host.say("Putting up your picture…");
-            new Thread(() -> {                                  // read and cut off the main thread
-                byte[] jpeg = Social.avatarJpeg(c, uri);
-                post(() -> {
-                    if (jpeg == null) host.say("That picture could not be used.");
-                    else Social.setAvatar(c, jpeg, then("Your picture is on your profile."));
-                });
-            }).start();
-        });
+        Runnable choose = () -> host.pickPicture("avatar", this::putAvatar);
         if (!has) {
             choose.run();
             return;
@@ -1924,9 +1932,9 @@ final class PeopleScreen extends FrameLayout {
             boolean following = rel.following.contains(handle);
             // 5.21: Follow is the main key until you follow; then the friend key, when it asks to be accepted
             LinearLayout k1 = iconKey(following ? Ui.Icon.PERSON_CHECK : Ui.Icon.PERSON_ADD, f[0], f[1], !following,
-                    rel.followAction(c, handle));
+                    () -> account("Make an account to follow", rel.followAction(c, handle)));
             LinearLayout k2 = iconKey(iconFor(fr[0]), "Ask to be friends".equals(fr[0]) ? "" : fr[0], fr[1],
-                    "Accept".equals(fr[0]), rel.friendAction(c, handle));
+                    "Accept".equals(fr[0]), () -> account("Make an account to be friends", rel.friendAction(c, handle)));
             Runnable block = () -> account("Make an account to block", () -> confirm("Block @" + handle
                     + "? You stop following each other and are no longer friends.", "Block", () -> Social.block(c, handle, (er, js, ca) -> {
                 if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
@@ -2199,7 +2207,7 @@ final class PeopleScreen extends FrameLayout {
             prefs.edit().putBoolean("people_explore", explore).apply();
             render();
         }), 12);
-        else add(Ui.text(c, "Where people stood, and when.", 15, 400, p.muted), 2);
+        else add(Ui.text(c, "Guides from photographers: where they stood, and when.", 15, 400, p.muted), 2);
         // 6.40: one strip at most before the first post: near you in Explore (6.31: the light this week in Following)
         LinearLayout strip = new LinearLayout(c);
         strip.setOrientation(LinearLayout.VERTICAL);
@@ -2410,6 +2418,7 @@ final class PeopleScreen extends FrameLayout {
                 if (gen != generation || found.isEmpty() || box.getParent() == null) return;
                 in(box, () -> {
                     heading(Ui.Icon.SUN, "Light this week", null);
+                    add(Ui.text(c, "When the light is back at these guides.", 14, 400, p.muted), 2);
                     android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(c);
                     strip.setHorizontalScrollBarEnabled(false);
                     LinearLayout tiles = row();
@@ -2763,16 +2772,19 @@ final class PeopleScreen extends FrameLayout {
         String handle = g.optString("authorHandle");
         boolean web = !"friends".equals(g.optString("level"));
         java.util.List<String> items = new java.util.ArrayList<>();
+        boolean mine = handle.equals(Social.handle(c));
+        if (mine) items.add("Edit or take down");
         if (web) items.add("Copy the link");
-        items.add("Report this guide");
-        if (!handle.isEmpty()) items.add("Block @" + handle);
+        if (!mine) items.add("Report this guide");
+        if (!mine && !handle.isEmpty()) items.add("Block @" + handle);
         new android.app.AlertDialog.Builder(c, Ui.dialogTheme(p)).setItems(items.toArray(new String[0]), (d, i) -> {
             String it = items.get(i);
             if (it.startsWith("Copy")) {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("SunWhere guide", g.optString("url")));
                 host.say("Link copied.");
-            } else if (it.startsWith("Report")) reportThing("guide", g.optString("id"), () -> { if (guideOpen == g) back(); });
+            } else if (it.startsWith("Edit")) host.editGuide(g);
+            else if (it.startsWith("Report")) reportThing("guide", g.optString("id"), () -> { if (guideOpen == g) back(); });
             else account("Make an account to block", () -> confirm("Block @" + handle + "? You stop following each other, are no longer friends, and stop seeing each other's guides.",
                     "Block", () -> Social.block(c, handle, (er, js, ca) -> {
                         if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
@@ -2827,6 +2839,22 @@ final class PeopleScreen extends FrameLayout {
 
     /** 6.40: a guide by its id (a link, See it after publishing, an activity's row): asked for, then opened. */
     void openGuideById(String id) { openGuideById(id, false); }
+
+    /** 6.40: something of yours went up, changed or came down: the page under it says so. */
+    void published() {
+        final JSONObject was = guideOpen;
+        if (was == null) {
+            render();
+            return;
+        }
+        Social.guide(getContext(), was.optString("id"), (error, json, cached) -> {
+            if (guideOpen != was || cached || Social.NEEDS_NETWORK.equals(error)) return;
+            if (json instanceof JSONObject) {
+                guideOpen = (JSONObject) json;
+                render();
+            } else back();                                     // it is down
+        });
+    }
 
     /** 6.40: a person by their handle: a link to their page. */
     void openPersonBy(String handle) {
@@ -3198,11 +3226,11 @@ final class PeopleScreen extends FrameLayout {
         actions.addView(likeKey(g));
         actions.addView(commentKey(g, whole));
         actions.addView(actionIcon(Ui.Icon.SHARE, "Share the guide " + g.optString("title"), () -> shareGuide(g)));
-        if (!mine && !g.optString("authorHandle").equals(Social.handle(c)))
-            actions.addView(actionIcon(Ui.Icon.MORE, "More: copy the link, report, block", () -> postMenu(g)));
+        boolean own = mine || g.optString("authorHandle").equals(Social.handle(c));
+        actions.addView(actionIcon(Ui.Icon.MORE, own ? "More: edit or take down" : "More: copy the link, report, block", () -> postMenu(g)));
         View fill = new View(c);
         actions.addView(fill, new LinearLayout.LayoutParams(0, 1, 1f));
-        if (!mine && !g.optString("authorHandle").equals(Social.handle(c))) actions.addView(bookmark(g));     // 6.40: in the month's place
+        if (!own) actions.addView(bookmark(g));     // 6.40: in the month's place
         col.addView(actions);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
@@ -3268,16 +3296,22 @@ final class PeopleScreen extends FrameLayout {
         // 6.31 (critique S-4, "the product's unique social action"): someone's guide becomes your own trip in one press
         JSONArray all = g.optJSONArray("shots");
         int count = all == null ? 0 : all.length();
-        if (count > 0) {
+        if (mine) {                              // 6.40: yours to change or take down, in sight (it was behind three pages)
+            TextView edit = Ui.button(c, p, "Edit or take down", false);
+            edit.setOnClickListener(v -> host.editGuide(g));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
+            el.topMargin = Ui.dp(c, 6);
+            card.addView(edit, el);
+        } else if (count > 0) {
             LinearLayout keys = row();
             TextView save = Ui.button(c, p, "Plan it as a trip", true);
             save.setContentDescription("Plan " + (count == 1 ? "this shot" : "these " + count + " shots") + " as a new trip of yours");
             save.setOnClickListener(v -> {
-                if (!mine) GuideSaves.set(c, g, true, true);       // 6.40: its author sees that it was of use
+                GuideSaves.set(c, g, true, true);       // 6.40: its author sees that it was of use
                 host.saveGuide(g);
             });
             keys.addView(save, new LinearLayout.LayoutParams(0, -2, 1f));
-            if (!mine && g.has("results")) {                       // 6.40: your own photo of it, where the server keeps them
+            if (g.has("results")) {                       // 6.40: your own photo of it, where the server keeps them
                 TextView shot = Ui.button(c, p, "I shot this", false);
                 shot.setContentDescription("I shot this: add your photo to this guide");
                 shot.setOnClickListener(v -> shotThis(g));
@@ -3329,7 +3363,8 @@ final class PeopleScreen extends FrameLayout {
     }
 
     private void shotThis(JSONObject g) {
-        account("Make an account to add yours", () -> ResultSheet.open((Activity) getContext(), p, g, null, host::pickPicture, this::render));
+        account("Make an account to add yours", () -> ResultSheet.open((Activity) getContext(), p, g, null,
+                got -> host.pickPicture("guide:" + g.optString("id"), got), this::render));
     }
 
     /** 6.40: under a guide's shots, the photos others took of it: who, and when; one opens whole. */
@@ -3547,9 +3582,12 @@ final class PeopleScreen extends FrameLayout {
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         f.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
         box.addView(f, new LinearLayout.LayoutParams(0, -2, 1f));
+        commentField = f;
         Ui.IconButton send = new Ui.IconButton(c, p, Ui.Icon.SEND, "Send the comment");
         answerTo = m -> {
             answer = m;
+            if (m == null) TYPED_TO.remove(g.optString("id"));
+            else TYPED_TO.put(g.optString("id"), m);
             to.removeAllViews();
             to.setVisibility(m == null ? GONE : VISIBLE);
             f.setHint(m == null ? "Add a comment" : "Your reply");
@@ -3558,8 +3596,16 @@ final class PeopleScreen extends FrameLayout {
             Ui.IconButton no = new Ui.IconButton(c, p, Ui.Icon.CLOSE, "Not a reply").small();
             no.setOnClickListener(x -> answerTo.accept(null));
             to.addView(no);
-            Ui.showKeyboard(f);
         };
+        String on = g.optString("id");                  // 6.40: what is typed stays until it is sent, whatever draws the page again
+        String was = TYPED.get(on);
+        if (was != null) f.setText(was);
+        if (TYPED_TO.get(on) != null) answerTo.accept(TYPED_TO.get(on));
+        f.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void onTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void afterTextChanged(android.text.Editable e) { TYPED.put(on, e.toString()); }
+        });
         send.setOnClickListener(v -> {
             String t = f.getText().toString().trim();
             if (t.isEmpty()) return;
@@ -3569,6 +3615,10 @@ final class PeopleScreen extends FrameLayout {
                 Ui.hideKeyboard(f);
                 account("Make an account to comment", () -> Social.comment(c, g.optString("id"), t, parent, (error, json, cached) -> {
                     if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network: the comment was not sent." : error);
+                    else {
+                        TYPED.remove(on);
+                        TYPED_TO.remove(on);
+                    }
                     toComments = true;
                     render();
                 }));
@@ -3577,6 +3627,10 @@ final class PeopleScreen extends FrameLayout {
             send.setEnabled(false);
             Social.comment(c, g.optString("id"), t, parent, (error, json, cached) -> {
                 send.setEnabled(true);
+                if (error == null) {
+                    TYPED.remove(on);
+                    TYPED_TO.remove(on);
+                }
                 if (gen != generation) return;
                 if (error != null) {
                     host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network: the comment was not sent." : error);
@@ -3591,6 +3645,10 @@ final class PeopleScreen extends FrameLayout {
         add(box, 12);
     }
 
+    /** Comments typed and not sent, by their guide; and whom each answers. */
+    private static final java.util.Map<String, String> TYPED = new java.util.HashMap<>();
+    private static final java.util.Map<String, JSONObject> TYPED_TO = new java.util.HashMap<>();
+    private EditText commentField;
     private JSONObject answer;                                          // the comment being answered, or null
     private java.util.function.Consumer<JSONObject> answerTo = m -> { };
 
@@ -3654,7 +3712,10 @@ final class PeopleScreen extends FrameLayout {
         boolean newer = g.has("results");
         if (newer) {
             items.add("Reply");
-            acts.add(() -> answerTo.accept(m));
+            acts.add(() -> {
+                answerTo.accept(m);
+                if (commentField != null) Ui.showKeyboard(commentField);
+            });
         }
         if (m.optBoolean("canDelete")) {
             items.add("Take it down");
@@ -3887,7 +3948,7 @@ final class PeopleScreen extends FrameLayout {
         card.setClickable(true);
         Ui.pressable(card);
         card.setContentDescription("Open the shot " + shot.optString("name"));
-        card.setOnClickListener(v -> host.openShot(code));
+        card.setOnClickListener(v -> host.openShot(code, guideOpen == null ? null : guideOpen.optString("id")));
         // 5.26: the planner's words for the shot (the picture it is), in full under it, when the guide carries them
         String about = shot.optString("about", "").trim();
         View shown = card;
@@ -3905,7 +3966,7 @@ final class PeopleScreen extends FrameLayout {
             TextView words = Ui.text(c, about, 14, 400, p.text);
             words.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 12));
             words.setLineSpacing(Ui.dp(c, 2), 1f);
-            words.setOnClickListener(v -> host.openShot(code));
+            words.setOnClickListener(v -> host.openShot(code, guideOpen == null ? null : guideOpen.optString("id")));
             shell.addView(words, new LinearLayout.LayoutParams(-1, -2));
             shown = shell;
         }
@@ -4037,7 +4098,7 @@ final class PeopleScreen extends FrameLayout {
         r.addView(chev, cl);
         r.setOnClickListener(v -> {
             if (l == null) host.say("This shot could not be opened.");
-            else host.openShot(code);
+            else host.openShot(code, guideOpen == null ? null : guideOpen.optString("id"));
         });
         add(r, 0);
         rise(r, cardsShown++);

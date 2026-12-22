@@ -60,6 +60,23 @@ final class NearLight {
         return best == null ? null : new double[]{best.getLatitude(), best.getLongitude()};
     }
 
+    /** Keeps where the phone is while the app is open (on this phone only): in the background it may not be asked. */
+    static void keep(Context c) {
+        double[] at = lastKnown(c);
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit();
+        if (at != null) e.putString("near_last", at[0] + "," + at[1]).apply();
+        else if (!mayLocate(c)) e.remove("near_last").apply();
+    }
+
+    /** Where the phone is, or was when the app was last open; null when not known or no longer allowed. */
+    static double[] lastSeen(Context c) {
+        if (!mayLocate(c)) return null;
+        double[] at = lastKnown(c);
+        if (at != null) return at;
+        String[] k = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("near_last", "").split(",");
+        return k.length == 2 ? new double[]{Double.parseDouble(k[0]), Double.parseDouble(k[1])} : null;
+    }
+
     /** The one strip Explore opens with, or null. On a worker thread. {@code here}: where you are, or null. */
     static Strip find(Context c, double[] here, long now) {
         JSONArray places = places(c);
@@ -81,12 +98,13 @@ final class NearLight {
         Strip s = new Strip();
         s.kind = NEAR;
         s.title = "Near you";
+        s.words = "Guides within " + (int) NEAR_KM + " km of where you are.";
         fill(c, s, nearest(places, here[0], here[1], NEAR_KM * 1000, 8), me, now, now + 14 * 86_400_000L, true);
         if (!s.tiles.isEmpty()) return s;
         s = new Strip();
         s.kind = FIRST;
         s.title = "Be the first near you";
-        s.words = "No guide yet for these.";
+        s.words = "Landmarks nobody has made a guide of.";
         s.tiles.addAll(unclaimed(landmarks(c, here, now), places, here, now));
         return s.tiles.isEmpty() ? null : s;
     }
