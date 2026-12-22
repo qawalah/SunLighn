@@ -2,7 +2,6 @@ package dev.qawalah.sunlighn;
 
 import android.app.Activity;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Point;
 import android.view.MotionEvent;
 import android.view.View;
@@ -14,13 +13,11 @@ import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.MapEventsOverlay;
 import org.osmdroid.views.overlay.Overlay;
-import org.osmdroid.views.overlay.ScaleBarOverlay;
 import org.osmdroid.views.overlay.TilesOverlay;
 
 /** The flat map (osmdroid): the screen tests, the 3D map turned off, and phones MapLibre cannot run on. */
 final class OsmMap extends GeoMap {
     private final MapView map;
-    private final ScaleBarOverlay scaleBar;
 
     OsmMap(Activity a, Ui.Palette p, Layer layer, Listener l) {
         map = new MapView(a);
@@ -38,23 +35,6 @@ final class OsmMap extends GeoMap {
                 return true;
             }
         }));
-        float sd = a.getResources().getDisplayMetrics().scaledDensity, d = a.getResources().getDisplayMetrics().density;
-        scaleBar = new ScaleBarOverlay(map);
-        scaleBar.setUnitsOfMeasure(ScaleBarOverlay.UnitsOfMeasure.metric);
-        scaleBar.setAlignBottom(true);
-        scaleBar.setLineWidth(2f);
-        scaleBar.setTextSize(11f * sd);
-        Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bar.setColor(p.text);
-        bar.setStyle(Paint.Style.STROKE);
-        bar.setStrokeWidth(2f * d);
-        scaleBar.setBarPaint(bar);
-        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
-        txt.setColor(p.text);
-        txt.setTextSize(11f * sd);
-        txt.setTypeface(Ui.font(a, 600));
-        scaleBar.setTextPaint(txt);
-        map.getOverlays().add(scaleBar);
         final GeoMap self = this;
         map.getOverlays().add(new Overlay() {
             @Override public boolean onTouchEvent(MotionEvent e, MapView mv) { return layer.onTouch(e, self); }
@@ -105,15 +85,16 @@ final class OsmMap extends GeoMap {
         map.setTileSource(look.osm);
         map.setBackgroundColor(look.bg);
         TilesOverlay tiles = map.getOverlayManager().getTilesOverlay();
-        tiles.setLoadingBackgroundColor(look.bg);   // no grey grid while tiles load
-        tiles.setLoadingLineColor(look.line);
+        // No grey grid while tiles load. 6.40: the filter grades this colour too, so it is the map's own land by day (the
+        // night's dark one was turned back into a pale blue); a photo is only dimmed, so it keeps the page's colour
+        int land = look.photo() ? look.bg : 0xFFF2EFE9;
+        tiles.setLoadingBackgroundColor(land);
+        tiles.setLoadingLineColor(land);
         tiles.setColorFilter(look.filter);
         map.invalidate();
     }
 
     @Override void redraw() { map.invalidate(); }
-
-    @Override void setScaleOffset(int x, int y) { scaleBar.setScaleBarOffset(x, y); }
 
     @Override void onResume() { map.onResume(); }
 

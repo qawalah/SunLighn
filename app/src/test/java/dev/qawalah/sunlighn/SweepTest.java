@@ -322,6 +322,7 @@ public class SweepTest {
         assertNull("Back closed the list", findOrNull("Dark"));
         assertNotNull("Settings still open", byDescription("Theme: Light"));
         for (String g : new String[]{"Guide: A street", "Guide: Compose it yourself", "Guide: The viewfinder"}) {
+            if (walk(root(), g, false, true) == null) click(byDescription("Show the guides and tours"));   // 6.40: one row opens the list
             View row = walk(root(), g, false, true);
             assertNotNull("no row " + g, row);
             click(row);
@@ -381,7 +382,8 @@ public class SweepTest {
         idle();
         assertNull(walk(root(), "Joystick: push to walk", false, true));
         assertNotNull(ofType(root(), FrameScreen.class));
-        click(byDescription("Help: how the viewfinder works"));
+        click(byDescription("More: turn the camera, help"));
+        click(describedFrom(root(), "Help · "));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();
         idle();
@@ -859,6 +861,7 @@ public class SweepTest {
     @Test public void guideFromSettingsBackReturnsToSettings() throws Exception {
         launch(null, null, null);
         click(byDescription("Settings"));
+        click(byDescription("Show the guides and tours"));
         click(byDescription("Guide: Compose it yourself"));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();
@@ -1155,9 +1158,9 @@ public class SweepTest {
         assertEquals(1, Trip.loadLines(act).size());
         assertEquals(1, Reminders.all(act).size());
         // the Trip tab, and a moment's bell
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject", " behind Big Ben");
+        waitUntil(() -> walk(root(), "Place 1", false, true) != null, 30000);
         View planned = walk(root(), "Reminder set. Press to take it off", false, true);
         assertNotNull("the reminder set on the shot shows lit on its moment in Trip", planned);
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf first
@@ -1207,7 +1210,7 @@ public class SweepTest {
         return null;
     }
 
-    private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trip", false, false) != null; }
+    private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trips", false, false) != null; }
 
     private void assertBackLeavesToHomeOnly() {
         goHome();
@@ -1302,8 +1305,7 @@ public class SweepTest {
             for (int i = 0; i < 40; i++) { View w = walk(root(), "Longer lens", false, true); if (w != null) w.performClick(); }
             idle();
             assertNotNull("layout " + layout + ": still in the viewfinder after the longest lens", ofType(root(), FrameScreen.class));
-            for (String key : new String[]{"Turn the camera: landscape or portrait", "Now: show the sky as it is now",
-                    "Sun lined up", "Turn the camera: landscape or portrait"}) {
+            for (String key : new String[]{"Now: show the sky as it is now", "Sun lined up"}) {
                 View k = walk(root(), key, false, true);
                 if (k == null) continue;
                 k.performClick();
@@ -1422,7 +1424,7 @@ public class SweepTest {
     @Test public void tripDaysAtBothEnds() throws Exception {
         launch(YOU, SUB, null);
         click(byDescription("Saved"));
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         // 4.12: the days are one key: the first day, then the last (never more than 14 days)
         for (int end = 0; end < 2; end++) {
@@ -1676,7 +1678,7 @@ public class SweepTest {
             idle();
             click(byDescription("Saved"));
             idle();
-            click(tab("Trip"));
+            click(tab("Trips"));
             idle();
             for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
         }

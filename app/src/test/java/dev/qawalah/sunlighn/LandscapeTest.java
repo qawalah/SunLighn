@@ -201,10 +201,10 @@ public class LandscapeTest {
         assertTrue("Settings beside the rail", at(title)[0] >= Ui.dp(act, TabBar.RAIL_DP));
         // 6.34 (audit: one column stretched 700 dp across): two columns on a phone on its side
         assertTrue("Claude beside Look", at(topmostText(page, "Claude"))[0] > at(topmostText(page, "Look"))[0] + root().getWidth() / 4);
-        assertNotNull(find("Screen"));
+        assertNotNull(find("Turn with the phone"));
         // 5.1.1 (owner: the ? keys badly aligned, even upright): each ? right after its setting's name
-        View theme = walk(page, "Theme", false);
-        View q = byDescription("What Theme does");
+        View theme = walk(page, "Design", false);
+        View q = byDescription("What Design does");
         assertNotNull(theme);
         assertTrue("the ? just after the name", at(q)[0] >= at(theme)[0] + theme.getWidth()
                 && at(q)[0] < at(theme)[0] + theme.getWidth() + Ui.dp(act, 12));
@@ -246,14 +246,14 @@ public class LandscapeTest {
                 .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
         click(byDescription("Saved"));
         idle();
-        if (find("Day 1 · ", true) == null) click(describedFrom("Open the trip "));
+        if (find("Day 2 · ", true) == null) click(describedFrom("Open the trip "));
         idle();
-        for (int i = 0; i < 20 && find("Day 1 · ", true) == null; i++) {
+        for (int i = 0; i < 20 && find("Day 2 · ", true) == null; i++) {
             Thread.sleep(100);
             idle();
         }
         shot("L09b-trip-booklet");
-        View title = find("London, three days"), day = find("Day 1 · ", true), replan = find("Change the plan");
+        View title = find("London, three days"), day = find("Day 2 · ", true), replan = find("Change the plan");
         assertNotNull(title);
         assertNotNull(day);
         assertTrue("the days on the right page", at(day)[0] > at(title)[0] + Ui.dp(act, 200));
@@ -261,13 +261,13 @@ public class LandscapeTest {
         assertTrue("Change the plan on the left page", at(replan)[0] < at(day)[0]);
         act.onBackPressed();
         idle();
-        org.junit.Assert.assertNull("Back closes the book onto the shelf", find("Day 1 · ", true));
+        org.junit.Assert.assertNull("Back closes the book onto the shelf", find("Day 2 · ", true));
         shot("L09c-trip-shelf");
     }
 
     @Test public void aGuideLaysItsPictureBesideItsWords() throws Exception {
         open(false);
-        click(find("How it works"));
+        click(byDescription("How it works"));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
         shot("L12-guide");

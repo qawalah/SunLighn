@@ -628,8 +628,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sideKeys.setLayoutParams(sk);
             fitKeys(keysWant);
         }
-        // 3.9: the credit and the scale sit at the foot of the map, above the sheet (they crowded the top, "messy").
-        map.setScaleOffset(Ui.dp(this, 16), Ui.dp(this, 52));
         map.redraw();
         sheetBottom = -1;
         if (tabs != null) tabs.setInsetBottom(insetBottom);
@@ -1007,7 +1005,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void applyStyle() {
         MapStyle st = styles[style];
-        map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg, p.line));
+        map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg));
         showCredit();
         map.redraw();
     }
@@ -2781,7 +2779,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.30: the credit goes with the map: hidden while the sheet leaves it no room to be seen
         if (credit != null && topBar != null) {
             int seen = root.getHeight() - want - (topBar.getVisibility() == View.VISIBLE ? topBar.getBottom() : 0);
-            int show = root.getHeight() == 0 || seen >= Ui.dp(this, 96) ? View.VISIBLE : View.INVISIBLE;
+            int show = root.getHeight() == 0 || seen >= Ui.dp(this, 62) ? View.VISIBLE : View.INVISIBLE;
             if (credit.getVisibility() != show && !underPage.contains(credit)) credit.setVisibility(show);
         }
         if (l.bottomMargin == want) return;
@@ -2810,7 +2808,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sideKeys.setRoom(room);
         // 6.28 (critique P3-11): the Shot planner's question asks nothing of the map, so its keys step aside
         boolean ask = flow != null && flow.tool == Flow.ONE && flow.current() == Flow.ASK;
-        sideKeys.setVisibility(room >= Ui.dp(this, 52) && !ask ? View.VISIBLE : View.INVISIBLE);
+        // 6.40: on a strip of map under 120 dp tall there are none (three crammed over it hid what was left)
+        boolean strip = room < Ui.dp(this, 120);
+        sideKeys.setVisibility(!strip && !ask ? View.VISIBLE : View.INVISIBLE);
     }
 
     /** With the sheet at rest, the line is fitted again into the map's room (the steps after the points). */
@@ -10100,10 +10100,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             float edge = 34 * k;
             float left = edge, right = mv.view().getWidth() - edge, topY = (topBar != null ? topBar.getBottom() : 0) + edge + 20 * k;
             // 5.1.6 (critique: the badge sat on the credit and scale at the map's foot): it stops above them
-            // 6.34 (tablet and landscape audit: on a map beside the side panel "Sun 3:45 PM" sat on the scale's "km"): the
-            // scale is drawn 52 dp up from the map's foot and stands about 24 dp tall, so the badge's ring (19 dp) stops
-            // a little above its top
-            float bottom = mv.view().getHeight() - 100 * k;
+            // (6.40: the scale is gone; the credit's top is about 54 dp up, the badge's ring 19 dp)
+            float bottom = mv.view().getHeight() - 78 * k;
             float reach = Float.MAX_VALUE;
             if (vx > 1e-3f) reach = Math.min(reach, (right - sx) / vx);
             if (vx < -1e-3f) reach = Math.min(reach, (left - sx) / vx);
@@ -10531,7 +10529,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (map != null && !wide && sheet != null && sheet.getVisibility() == View.VISIBLE) {
                 float foot = Math.min(map.view().getHeight() - Ui.dp(MainActivity.this, 22), sheet.getY() - map.view().getY()) - 2 * k;
                 float head = topBar != null && topBar.getVisibility() == View.VISIBLE ? topBar.getBottom() - map.view().getTop() + 2 * k : 0;
-                if (foot - head < h + 16 * k) return;   // 6.30: no map to be seen: no label over the masthead's edge
+                if (foot - head < 120 * k) return;   // 6.30, 6.40: a strip of map holds the points alone, no labels
                 if (foot > 0 && y > foot) y = Math.max(head + h, foot);
             }
             // 6.29 (the 6.27 review): on a short map a label at its foot lay over the credit; it goes beside it, else above

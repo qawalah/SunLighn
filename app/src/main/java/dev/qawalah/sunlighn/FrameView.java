@@ -695,8 +695,8 @@ final class FrameView extends View {
         float yH = hz == null ? (pitch > 0 ? h + 1000 : -1000) : hz[1];
         if (!ar) drawStars(c);
         if (compose) drawImpossible(c, w, h);
-        if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun()); unfade(c, fl); }
-        if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true); unfade(c, fl); }
+        if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun(), moonAz, moonAlt); unfade(c, fl); }
+        if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true, sunAz, sunAlt); unfade(c, fl); }
         if (!compose && !still && !free) drawLine(c, yH);
 
         float[] sun = at(sunAz, sunAlt), moon = at(moonAz, moonAlt);
@@ -714,7 +714,6 @@ final class FrameView extends View {
             if (!free && !hideSubject) drawSubject(c, yH);
             if (!free) drawExtras(c, yH);         // 6.3: the other subjects named in Describe it
             drawBuildings(c, false);              // between you and the subject: in front of it
-            for (Object[] o : names) label(c, (String) o[0], (Float) o[1], (Float) o[2], 0xF2FFFFFF, 12);
         } else if (!free) {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
         }
@@ -744,7 +743,11 @@ final class FrameView extends View {
             if (drawsMoon()) { int fl = faded(c, moonFade); tag(c, "Moon", moonAz, moonAlt, moon, moonR, 0xFFD9DEF2, drawsSun() ? 1 : 0); unfade(c, fl); }
         }
 
-        if (!ar) drawOutside(c, w, h);
+        if (!ar) {
+            drawOutside(c, w, h);
+            // after the dimming (6.40): a name just under the picture read as switched off
+            for (Object[] o : names) label(c, (String) o[0], (Float) o[1], (Float) o[2], 0xF2FFFFFF, 12);
+        }
         if (cross) drawCross(c);
         if (still) return;
         if (!compose || composeSolved) drawCompass(c, w);
@@ -893,7 +896,7 @@ final class FrameView extends View {
     }
 
     /** Where a body travels: a fine dashed curve with a dot and the time on every full hour. */
-    private void drawPath(Canvas c, double[] az, double[] alt, int color, boolean labels) {
+    private void drawPath(Canvas c, double[] az, double[] alt, int color, boolean labels, double bodyAz, double bodyAlt) {
         if (az == null) return;
         path.reset();
         boolean pen = false;
@@ -911,7 +914,17 @@ final class FrameView extends View {
         paint.setPathEffect(null);
         text.setTextSize(sp(11f));
         text.setTextAlign(Paint.Align.CENTER);
-        float[] now = at(sunAz, sunAlt);         // no hour beside the sun itself: its own label goes there (once a draw)
+        // 6.40 (visual audit 7): no hour beside the body itself (this path's own: it was measured to the sun, so the moon's
+        // ring had "4:00 AM" written through it)
+        float[] now = at(bodyAz, bodyAlt);
+        boolean tight = hoursTight(az, alt);
+        int wrote = hours(c, az, alt, color, labels, now, tight ? 0 : -1);
+        if (labels && tight && wrote == 0) hours(c, az, alt, color, true, now, 1);
+    }
+
+    /** The dots and names of the hours on a path: {@code which} -1 all of them, 0 the even ones, 1 the odd. How many were named. */
+    private int hours(Canvas c, double[] az, double[] alt, int color, boolean labels, float[] now, int which) {
+        int wrote = 0;
         for (int i = 0; i < az.length; i++) {
             if (pLabels == null || pLabels[i] == null || alt[i] < 0) continue;
             if (Math.abs(FrameMath.diff(az[i], azCenter)) > 85) continue;
@@ -920,16 +933,56 @@ final class FrameView extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.withAlpha(color, 230));
             c.drawCircle(q[0], q[1], 2.6f * k, paint);
-            // No hour under the keys or over the compass along the picture's top (they ran into "Back", audit 3.2.2)
-            boolean clear = q[1] - 8 * k > Math.max(topInset + headroomDp * k, frame.top + 30 * k)    // below the compass strip
-                    && !(q[0] > frame.right - 64 * k && q[0] < frame.right + 40 * k);           // and off the height scale
-            // 5.1.5 (critique: "1:00 PM" cut at the picture's edge, "3:00 PM" under the "Lined up" tag): whole or none
-            float half = text.measureText(pLabels[i]) / 2 + 4 * k;
-            clear = clear && q[0] - half > frame.left && q[0] + half < frame.right;
-            if (labels && clear && (now == null || Math.hypot(q[0] - now[0], q[1] - now[1]) > 84 * k)) {
-                label(c, pLabels[i], q[0], q[1] - 8 * k, Ui.withAlpha(color, 240), 11);
+            if (!labels || which >= 0 && evenHour(pLabels[i]) != (which == 0)) continue;
+            // 6.40: the words stand off the path, on the side it falls away from (8 dp over the dot, the path struck them out)
+            float[] a = at(az[Math.max(0, i - 1)], alt[Math.max(0, i - 1)]), b = at(az[Math.min(az.length - 1, i + 1)], alt[Math.min(az.length - 1, i + 1)]);
+            float nx = 0, ny = -1;
+            if (a != null && b != null) {
+                float dx = b[0] - a[0], dy = b[1] - a[1], len = (float) Math.hypot(dx, dy);
+                if (len > 0.5f) {
+                    nx = dy / len;
+                    ny = -dx / len;
+                    if (ny > 0) { nx = -nx; ny = -ny; }          // the upper side of the path
+                }
             }
+            float half = text.measureText(pLabels[i]) / 2, tall = sp(5f);
+            float off = 7 * k + Math.abs(nx) * half + Math.abs(ny) * tall;
+            float x = q[0] + nx * off, y = q[1] + ny * off;
+            // No hour under the keys, over the compass or the chip along the picture's top, or over the heights on its
+            // right (audit 3.2.2); whole inside the picture or not at all (5.1.5)
+            float top = Math.max(topInset + headroomDp * k, frame.top + 30 * k);
+            boolean clear = y - tall > top && x + half < frame.right - 46 * k && x - half > frame.left + 4 * k;
+            if (chip && linedChipShown() && y - tall < frame.top + 66 * k && x - half < frame.left + 104 * k) clear = false;
+            // clear of the body's ring, and of its name to the right of it
+            if (now != null && x + half > now[0] - 26 * k && x - half < now[0] + 48 * k && Math.abs(y - now[1]) < 26 * k + tall) clear = false;
+            if (!clear) continue;
+            label(c, pLabels[i], x, y, Ui.withAlpha(color, 240), 11);
+            wrote++;
         }
+        return wrote;
+    }
+
+    /** 6.40: the hours come closer than 60 dp together near the picture's middle: only every second one is written. */
+    private boolean hoursTight(double[] az, double[] alt) {
+        float[] last = null;
+        int at = -1;
+        for (int i = 0; i < az.length; i++) {
+            if (pLabels == null || pLabels[i] == null || alt[i] < 0 || Math.abs(FrameMath.diff(az[i], azCenter)) > 85) continue;
+            float[] q = at(az[i], alt[i]);
+            if (q == null) continue;
+            boolean in = frame.contains(q[0], q[1]);
+            if (last != null && i - at <= 6 && (in || frame.contains(last[0], last[1])) && Math.hypot(q[0] - last[0], q[1] - last[1]) < 60 * k) return true;
+            last = q;
+            at = i;
+        }
+        return false;
+    }
+
+    /** "4:00 AM", "16:00": an even hour? (the same ones however the path moves on with the time) */
+    static boolean evenHour(String label) {
+        int h = 0;
+        for (int i = 0; i < label.length() && Character.isDigit(label.charAt(i)); i++) h = h * 10 + Character.digit(label.charAt(i), 10);
+        return h % 2 == 0;
     }
 
     /** Your line, standing up from the horizon: where the sun or moon has to be. */
@@ -1188,16 +1241,21 @@ final class FrameView extends View {
             }
         }
         // A small marker so the subject is found even when it is a speck, or has no height yet.
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFFFFF);
-        c.drawCircle(x, y, 4.5f * k, paint);
-        paint.setColor(Ui.ROUTE_BLUE);
-        c.drawCircle(x, y, 3 * k, paint);
+        subjectDot(c, paint, x, y, k * 0.75f);
         // Its name sits under its feet, out of the sky where the sun and moon are.
         String label = labelOverride != null ? labelOverride
                 : subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
         // 6.39: written after the buildings between you and it, which cut its name
         names.add(new Object[]{label, x, Math.min(getHeight() - bottomInset + 40 * k, y + 24 * k)});
+    }
+
+    /** 6.40 (visual audit 10): the subject's mark on every map and in the picture: an ink dot in a white ring (blue is You). */
+    static void subjectDot(Canvas c, Paint paint, float x, float y, float k) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFFFFF);
+        c.drawCircle(x, y, 7 * k, paint);
+        paint.setColor(0xFF1C1B19);
+        c.drawCircle(x, y, 5 * k, paint);
     }
 
     /** The land rising from the horizon to the subject's foot: a soft hill as wide as it is gentle. */
@@ -1284,7 +1342,8 @@ final class FrameView extends View {
         // 6.26.1 (owner: "move the lined up pill, keep it on the side, it is covering the view"): a small chip at a fixed
         // place, the picture's top left just under the compass, never over the subject or the body
         // 6.28 (critique P1-1): not on a small still picture (Your shot, Where to stand): the ring says it, the sheet too
-        if (still) return;
+        // 6.40 (visual audit 6): nor under the Answer band, which says "Lined up" itself
+        if (still || !chip) return;
         text.setTextSize(sp(12f));
         String s = "\u25cf Lined up";
         float w = text.measureText(s) + 20 * k;
@@ -1293,8 +1352,13 @@ final class FrameView extends View {
 
     /** 6.26.1: the Lined up chip holds the top left slot, so a chip pointing left starts below it. */
     private boolean linedChipShown() {
-        return !still && (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt)) || !still && (drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
+        return chip && !still && (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt) || drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
     }
+
+    private boolean chip;
+
+    /** Whether the picture says "Lined up" itself (the Camera layout: nothing else there does). */
+    void setChip(boolean on) { chip = on; }
 
     /**
      * The name beside a body when it is small, or which way to turn when it is out of sight. 6.24 (owner: the pills "are

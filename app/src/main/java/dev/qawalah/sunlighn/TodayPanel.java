@@ -205,7 +205,7 @@ final class TodayPanel extends LinearLayout {
                 float x = w * hr / 24f;
                 line.setColor(Ui.withAlpha(p.text, 40));
                 cv.drawLine(x, y1, x, y1 + Ui.dp(c, 4), line);
-                if (hr % 6 == 0) cv.drawText(Fmt.time(c, dayStart + hr * 3_600_000L, tz), x, y1 + Ui.dp(c, 16), label);
+                if (hr % 6 == 0) cv.drawText(DayChart.hourWord(c, hr), x, y1 + Ui.dp(c, 16), label);
             }
             // the moon, dashed, then the sun over it
             curve(cv, moonAlt, p.violet, true, w, y0, y1);

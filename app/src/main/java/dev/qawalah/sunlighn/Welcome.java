@@ -28,7 +28,7 @@ import java.util.List;
  * The first start (6.9, owner: "make a proper fresh install startup process, asking the user to sign up, setting up his
  * gear, a skip signup option, setting his gear then sign up while still keeping his changes and shots, playing the
  * tutorial once at home, an animated startup screen at the sign up option"). A page of its own over everything, shown
- * once on a fresh install: **Welcome** (an animated picture, Make an account, I have an account, Skip for now), the
+ * once on a fresh install: **Welcome** (an animated picture, Start, Make an account, I have an account), the
  * account's form on the same page, then **Your gear**, then Home (where How it works plays once). Nothing here is lost
  * on a later sign-up: the shots and trips merge into the account (`SavedSync`), and so does the gear (`Cameras.merge`).
  */
@@ -184,7 +184,7 @@ final class Welcome extends FrameLayout {
         TextView name = Ui.text(c, "SunWhere", 36, 700, p.text);
         heading(name);
         add(name, 0);
-        TextView line = Ui.text(c, "Know where to stand, and when the sun or the moon will sit right there.", 17, 400, p.muted);
+        TextView line = Ui.text(c, "Where to stand, and when, to get the sun or moon exactly where you want it.", 17, 400, p.muted);
         line.setLineSpacing(0, 1.15f);
         add(line, 6);
         View fill = new View(c);
@@ -196,16 +196,16 @@ final class Welcome extends FrameLayout {
             add(on, 10);
             return;
         }
-        TextView first = Ui.button(c, p, "Skip for now", true);       // 6.15: the way in first; an account is optional
+        TextView first = Ui.button(c, p, "Start", true);       // 6.15: the way in first; 6.40: named for what it does
         // 6.25 (review W6: "skip didn't skip"): straight Home; the planner asks for the gear when it needs it
         first.setOnClickListener(v -> finish());
         add(first, 24);
-        TextView why = Ui.text(c, "An account is optional: it keeps your shots and gear on every phone, and lets you share guides.", 13, 400, p.muted);
-        why.setGravity(Gravity.CENTER_HORIZONTAL);
-        add(why, 14);
         TextView make = Ui.button(c, p, "Make an account", false);
         make.setOnClickListener(v -> go(MAKE));
-        add(make, 8);
+        add(make, 10);
+        TextView why = Ui.text(c, "Optional: keeps your shots on every phone.", 13, 400, p.muted);
+        why.setGravity(Gravity.CENTER_HORIZONTAL);
+        add(why, 6);
         TextView have = Ui.text(c, "I have an account", 15, 600, p.text);
         have.setGravity(Gravity.CENTER);
         have.setMinHeight(Ui.dp(c, 48));
@@ -241,7 +241,8 @@ final class Welcome extends FrameLayout {
         add(name, 12);
         HandleField handle = signIn ? null : new HandleField(c, p, name);    // 6.31 (critique S-12): the handle, checked as typed
         if (handle != null) {
-            handle.field.setText(typedHandle.isEmpty() ? HandleField.suggest(typedName) : typedHandle);
+            if (typedHandle.isEmpty()) handle.fill(HandleField.suggest(typedName));
+            else handle.field.setText(typedHandle);
             handle.field.setImeOptions(EditorInfo.IME_ACTION_NEXT);
             add(handle.view, 8);
         }

@@ -154,9 +154,9 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         idle();
-        assertNotNull("a phone with no trip shows none", find("No trip yet. Make one, or let the Trip planner make one."));
+        assertNotNull("a phone with no trip shows none", find("No trip yet. The Trip planner makes one too."));
         assertTrue("no trip was made by itself", Trip.loadTrips(app).isEmpty());
         act.onBackPressed();
         idle();
@@ -215,7 +215,7 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
-        click(find("New trip…"));
+        click(find("New trip"));
         idle();
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertNotNull(d);
@@ -270,7 +270,7 @@ public class ScreensTest {
                 .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         View title = find("Riyadh");   // 5.22: said without the dates in its name
@@ -781,7 +781,8 @@ public class ScreensTest {
         shot("3-frame");
         click(byDescription("Longer lens"));
         waitForPrefix("50 mm");
-        click(byDescription("Turn the camera: landscape or portrait"));
+        click(byDescription("More: turn the camera, help"));     // 6.40: Turn and Help share the three dots
+        click(describedFrom("Turn the camera"));
         click(byDescription("Sun lined up"));
         waitForPrefix("Lined up · ");                     // 6.6: the band says the time on screen, "Lined up" at the moment
         shot("4-frame-portrait-50mm");
@@ -833,7 +834,9 @@ public class ScreensTest {
         waitForPrefix("Sun behind subject");
         useSoonest();
         click(byDescription("Viewfinder: see the shot as the camera will"));
-        waitForPrefix("● Lined up");
+        FrameScreen fs = (FrameScreen) ofType(root(), FrameScreen.class);
+        for (int i = 0; i < 100 && !fs.linedUp(); i++) idle();
+        assertTrue("it opens at the moment", fs.linedUp());
         shot("6c-frame-camera");
         assertNotNull("the shutter is Take the shot (3.19.6)", walk(root(), "Take the shot", false, false));
         assertNull("Save is the shutter now, not a key on top", walk(ofType(root(), FrameScreen.class), "Save", false, false));
@@ -851,10 +854,10 @@ public class ScreensTest {
         ((TimeRuler) ofType(root(), TimeRuler.class)).dragBy(-200);                         // the time moves on: the key turns to a ring and says how far
         idle();
         assertNull("6.6.1: no second clock time", walk(root(), "Lined up at ", true, false));
-        assertNull("off the moment", walk(root(), "● Lined up", true, false));
+        assertFalse("off the moment", ((FrameScreen) ofType(root(), FrameScreen.class)).linedUp());
         shot("6d-frame-camera-later");
         click(byDescription("Sun lined up"));
-        waitForPrefix("● Lined up");
+        assertTrue("at the moment", ((FrameScreen) ofType(root(), FrameScreen.class)).linedUp());
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
@@ -867,7 +870,7 @@ public class ScreensTest {
         click(byDescription("Viewfinder: see the shot as the camera will"));
         waitForPrefix("Lined up · ");
         assertNotNull(walk(root(), "Sun lined up", false, true));
-        assertNull("no camera key in the band layout", walk(root(), "● Lined up", true, false));
+        assertNull("no camera key in the band layout", walk(root(), "Take the shot", false, false));
         assertEquals(Ui.VF_BAND, Ui.viewfinder(act));
         prefs().edit().putInt("viewfinder", Ui.VF_CAMERA).apply();
         assertEquals(Ui.VF_CAMERA, Ui.viewfinder(act));
@@ -1063,7 +1066,7 @@ public class ScreensTest {
                 .putBoolean("trip_reading", false).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         assertNotNull(find("To plan"));
@@ -1179,7 +1182,7 @@ public class ScreensTest {
         sheetTo(Sheet.HALF);                                   // Back from a full sheet only lowers it
         act.onBackPressed();                                   // back to Saved
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         assertNotNull(byDescription("Share the trip"));   // 4.17: one Share key in the trip's head
@@ -1202,7 +1205,7 @@ public class ScreensTest {
         assertNotNull("Back is the trip", byDescription("Share the trip"));
         // 4.21 (owner: "edit each shot … and save in the same trip"): Edit on a shot's card, change it, save it back
         String before = Trip.loadLines(act).get(0).id;
-        click(describedFrom("Edit "));
+        fromCard("Edit");
         idle();
         assertNotNull(find("Edit the shot"));
         click(find("More choices ▾"));                  // 4.30: the sliders are folded under More choices
@@ -1242,7 +1245,7 @@ public class ScreensTest {
         idle();
         assertNotNull("saved, back in the trip", byDescription("Share the trip"));
         assertEquals("the same shot, kept in the trip", before, Trip.loadLines(act).get(0).id);
-        click(describedFrom("Edit "));
+        fromCard("Edit");
         idle();
         act.onBackPressed();                                   // Back from the edit page: the trip, nothing changed
         idle();
@@ -1384,7 +1387,7 @@ public class ScreensTest {
         idle();
         click(byDescription("A7C, not ticked. Press to tick it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
-        assertNotNull(findOrNull("Together: 14 to 200 mm full frame. Each shot says which camera to take."));
+        assertNotNull(findOrNull("Together 14 to 200 mm, full frame."));
         shot("41c-planner-cameras");
         click(byDescription("My phone, ticked. Press to leave it out"));
         click(byDescription("A7C, ticked. Press to leave it out"));
@@ -1400,19 +1403,21 @@ public class ScreensTest {
         assertNotNull(find("Look"));
         assertNotNull(find("Map"));
         assertNotNull(find("Claude"));
-        assertNotNull(find("Guides"));
+        assertNotNull(find("Guides and tours"));
         shot("54-settings-top");
-        click(byDescription("What Theme does"));
+        click(byDescription("What Design does"));
         assertNotNull("a bubble opens", Ui.openBubble);
         assertTrue(Ui.openBubble.isShowing());
         Ui.openBubble.dismiss();
         idle();
         android.widget.ScrollView sv = null;
-        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown() && walk(v, "Guides", false, false) != null) sv = (android.widget.ScrollView) v;
+        for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown() && walk(v, "Guides and tours", false, false) != null) sv = (android.widget.ScrollView) v;
         assertNotNull(sv);
         sv.scrollTo(0, 100000);
         idle();
         shot("55-settings-bottom");
+        click(byDescription("Show the guides and tours"));
+        shot("55b-settings-guides");
         act.onBackPressed();
         idle();
         assertNotNull(byDescription("Shot planner"));
@@ -1596,7 +1601,7 @@ public class ScreensTest {
             // 4.11 (owner): one list in time order under day headings, not split by sun and moon
             assertNull(walk(root(), "Sun shots", true, false));
             assertNotNull("a heading per day", describedFrom("Day: "));
-            View moon = walk(root(), "Moon · ", true, false);
+            View moon = walk(root(), "Moon", true, false);
             View left = walk(root(), "Left out", false, false);
             assertTrue("the moon idea is planned or said left out", moon != null || left != null);
             View rm = walk(root(), "Remove London Eye", false, true);
@@ -1645,6 +1650,29 @@ public class ScreensTest {
         }
     }
 
+    /** 6.40: a ready choice of the first day sets how many days too: a weekend is two, a week seven. */
+    @Test public void aWeekendIsTwoDays() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putInt("plan_days", 3).commit();
+        goHome();
+        click(byDescription("Trip planner"));
+        idle();
+        for (String[] want : new String[][]{{"Next week", "7"}, {"weekend", "2"}, {"Tomorrow", "2"}}) {
+            click(describedFrom("First day"));
+            idle();
+            View row = null;
+            for (View v : allViews(root().findViewWithTag("pick-sheet")))
+                if (row == null && v.isClickable() && v.getContentDescription() != null
+                        && v.getContentDescription().toString().contains(want[0])) row = v;
+            if (row == null) shot("41e-planner-first-day");
+            assertNotNull(want[0], row);
+            if (want[1].equals("7")) shot("41e-planner-first-day");
+            click(row);
+            idle();
+            assertEquals(want[0], Integer.parseInt(want[1]), prefs().getInt("plan_days", 0));
+        }
+    }
+
     /**
      * 4.30 (owner: "all recommendations": test the flow before each release): a sunset asked of the planner, saved as a
      * trip, opened from its book and back, edited and back, and found in Saved's Shots under its trip, not loose.
@@ -1667,7 +1695,7 @@ public class ScreensTest {
             idle();
             View card = describedFrom("Big Ben, Sunset");
             assertNotNull("the trip's book shows the sunset", card);
-            assertNotNull("the trip's card says it the same way", walk(root(), "Sunset · ", true, false));
+            assertNotNull("the trip's card says it the same way", findOrNull("Sunset"));
             // 5.26 (owner: "maintained after the plan is fixed, to be shown in the guide"): the planner's words, in full
             assertNotNull("5.26: the planner's words stay on the trip's card", find("The sun going down by the tower."));
             shot("45-flow-book");
@@ -1676,7 +1704,7 @@ public class ScreensTest {
             act.onBackPressed();                                  // Your shot: back to the book
             idle();
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
-            click(byDescription("Edit Big Ben"));
+            fromCard("Edit");
             idle();
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
             assertNotNull(find("More choices ▾"));
@@ -1697,7 +1725,7 @@ public class ScreensTest {
             idle();
             assertNotNull(find("Fewer choices ▴"));
             act.onBackPressed();                                  // the edit page: back to the book, nothing changed
-            idle();
+            waitForDescribed("Big Ben, Sunset");                  // worked out off the main thread
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
             act.onBackPressed();                                  // the book closes onto the shelf
             idle();
@@ -2606,7 +2634,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("Saved"));
-        waitForPrefix("No shots yet");                    // one way to save: Save on Your shot (audit 3.2.2)
+        waitForPrefix("Shots you save show here.");       // one way to save: Save on Your shot (audit 3.2.2)
         shot("12-saved-empty");
         act.onBackPressed();
         idle();
@@ -2623,9 +2651,9 @@ public class ScreensTest {
         goHome();
         click(byDescription("Saved"));
         waitFor("Shot 1");
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject");
+        waitForDescribed("Place 1");
         shot("13-saved-trip");
 
         // A bell sets a reminder and an alarm.
@@ -2635,7 +2663,7 @@ public class ScreensTest {
         assertNotNull(shadowOf(am).getNextScheduledAlarm());
 
         // 4.30: in a trip, the shot is removed from its book (asked first), its reminder with it
-        click(byDescription("Remove Shot 1"));
+        fromCard("Remove");
         idle();
         assertNotNull("5.0: removed at once, with Undo", find("Undo"));
         assertEquals(0, Reminders.all(act).size());
@@ -2883,13 +2911,10 @@ public class ScreensTest {
         waitForPrefix("at Big Ben");
         act.onBackPressed();
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject");
-        View moment = null;
-        for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject") && t.isClickable()) moment = t;
-        if (moment == null) for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject")) moment = (View) t.getParent();
-        click(moment);
+        waitForDescribed("Place 1");
+        click(describedFrom("Big Ben, "));
         idle();
         // 4.17.1 (owner): a shot opens Your shot, with its map, not the viewfinder
         assertTrue(stepBar().contains("Your shot"));
@@ -2899,7 +2924,7 @@ public class ScreensTest {
         assertNotNull("back in the open trip", byDescription("Back to your trips"));
         act.onBackPressed();                              // 4.19: Back closes the book onto the shelf
         idle();
-        assertNotNull(tab("Trip"));
+        assertNotNull(tab("Trips"));
         assertNotNull(describedFrom("Open the trip "));
     }
 
@@ -3117,7 +3142,7 @@ public class ScreensTest {
         long noon = 1781956800000L;                        // 2026-06-20 12:00 UTC: the sun high over London
         f.calClockMs = noon;
         click(byDescription("Calibrate the compass"));
-        assertNotNull("the sun up, so it is offered first", walk(root(), "Point the cross at the real sun.", false, false));
+        assertNotNull("the sun up, so it is offered first", walk(root(), "Point the cross at the real sun, then Set.", false, false));
         assertNull("no map for the sun", walk(root(), "Map: tap a landmark you can see", false, true));
         shot("25b-ar-calibrate-sun");
         double you0 = Double.parseDouble(prefs().getString("you_lat", "0")), you1 = Double.parseDouble(prefs().getString("you_lon", "0"));
@@ -3456,8 +3481,9 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
-        assertNotNull("Back closed the guide, not the viewfinder", byDescription("Help: how the viewfinder works"));
-        click(byDescription("Help: how the viewfinder works"));
+        assertNotNull("Back closed the guide, not the viewfinder", byDescription("More: turn the camera, help"));
+        click(byDescription("More: turn the camera, help"));
+        click(describedFrom("Help"));
         idle();
         assertNotNull(find("Skip"));
         act.onBackPressed();
@@ -3547,8 +3573,8 @@ public class ScreensTest {
         assertNotNull(find("Forgot password"));
         act.onBackPressed();
         idle();
-        // 6.25 (review W6: "skip didn't skip"): Skip for now goes straight Home, the phone kept as the gear
-        click(find("Skip for now"));
+        // 6.25 (review W6: "skip didn't skip"): Start (was Skip for now) goes straight Home, the phone kept as the gear
+        click(find("Start"));
         idle();
         assertNull(act.welcomeForTest());
         assertEquals("the phone is the gear now", 1, Cameras.load(act).size());
@@ -3586,6 +3612,9 @@ public class ScreensTest {
             fields[0].setText("Sara");
             idle();
             assertEquals("sara", fields[1].getText().toString());
+            fields[1].requestFocus();                      // 6.40: a touch selects the filled handle, so typing replaces it
+            assertEquals("all selected", "sara", fields[1].getText().toString().substring(
+                    fields[1].getSelectionStart(), fields[1].getSelectionEnd()));
             fields[2].setText("a long password");
             fields[3].setText("sara@example.com");
             click(find("Make my account"));
@@ -3716,6 +3745,14 @@ public class ScreensTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
+    /** 6.40: a trip card's Edit and Remove are behind its ⋯. */
+    private void fromCard(String what) throws Exception {
+        click(describedFrom("More for "));
+        idle();
+        click(walk(root().findViewWithTag("pick-sheet"), what, false, true));
+        idle();
+    }
+
     /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */
     private void openTrip() throws Exception {
         View cover = null;                               // already open (it comes back open): nothing to do
@@ -3736,7 +3773,7 @@ public class ScreensTest {
             idle();
             click(byDescription("Saved"));
             idle();
-            click(tab("Trip"));
+            click(tab("Trips"));
             idle();
             for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
         }

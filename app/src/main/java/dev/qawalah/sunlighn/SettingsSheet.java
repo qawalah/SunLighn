@@ -10,7 +10,7 @@ import android.widget.TextView;
 /**
  * Settings, a page of its own (4.9, owner: "the settings should be a full page, and need cleanup: group as cards, move most
  * of the descriptions to a ? info bubble"; was a sheet over the map since 2.0). Cards: Look, Map, Buildings, Claude, Sharing
- * online, Guides. Each setting is its control and a ? that opens what it does in a bubble. Back or Close: Home.
+ * online, Guides. Each setting is its name and its control, and a ? where the name does not say it. Back or Close: Home.
  */
 final class SettingsSheet extends FrameLayout {
     interface Listener {
@@ -98,7 +98,10 @@ final class SettingsSheet extends FrameLayout {
     // ---- the page's parts ----
 
     /** A card: its title, then its settings. */
-    private void card(String title) {
+    private void card(String title) { card(title, null); }
+
+    /** {@code info}: a card of one setting has its ? beside the card's own name, which is not said twice (6.40). */
+    private void card(String title, String info) {
         Context c = getContext();
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -116,9 +119,13 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
         tl.setMarginStart(Ui.dp(c, 10));
         head.addView(t, tl);
+        if (info != null) {
+            head.addView(infoKey(title, info));
+            card.setPadding(Ui.dp(c, 16), Ui.dp(c, 2), Ui.dp(c, 16), Ui.dp(c, 16));   // the ? is 48 dp tall
+        }
         card.addView(head);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(c, 14);
+        l.topMargin = Ui.dp(c, 12);
         (target != null ? target : content).addView(card, l);
     }
 
@@ -153,22 +160,14 @@ final class SettingsSheet extends FrameLayout {
     /**
      * 5.1.1 (owner: "a lot of bad alignments for the info bubble, even in portrait"): every setting has one shape. Its
      * name on a line, the ? right after the name (never in a column of its own beside a control, where it met the
-     * control's edge), then the control across the whole card. A control with no name (Remove the key) is the control.
+     * control's edge), then the control across the whole card. 6.40: a ? only where the name does not say it.
      */
-    private void row(android.view.View control, String name, String info) {
-        if (info == null) {
-            card.addView(control, full(10));
-            return;
-        }
-        named(name, info, control);
-    }
-
-    /** A setting: its name and ?, then its control. */
     private void named(String name, String info, android.view.View control) {
         Context c = getContext();
-        card.addView(nameLine(name, info), full(14));
+        // 6.40: a name with a ? is 48 dp tall already, so it takes no room of its own; without one, 6 dp to the control
+        card.addView(nameLine(name, info), full(info == null ? 12 : 2));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.topMargin = Ui.dp(c, 6);
+        cl.topMargin = info == null ? Ui.dp(c, 6) : -Ui.dp(c, 6);
         card.addView(control, cl);
     }
 
@@ -217,8 +216,7 @@ final class SettingsSheet extends FrameLayout {
         named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
                 Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.designIndex(Ui.design(c)), i -> listener.onDesign(Ui.DESIGN_VALUES[i])));
         int theme = Ui.theme(c);
-        row(Ui.unlabelled(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme)), "Theme",
-                "Light or dark. System follows the phone, so the app turns dark when the phone does.");
+        named("Theme", null, Ui.unlabelled(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme)));
         boolean moon = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("moon", false);
         String[] names = new String[Ui.ACCENT_NAMES.length + 1];
         int[] colours = new int[names.length];
@@ -228,30 +226,24 @@ final class SettingsSheet extends FrameLayout {
             names[i + 1] = Ui.ACCENT_NAMES[i];
             colours[i + 1] = Ui.accentColor(i, p.night);
         }
-        row(Ui.unlabelled(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1))), "Accent",
-                "The one colour for the main key, what is chosen and what is happening. Sun and moon: amber for the sun, "
-                        + "violet for the moon.");
-        row(Ui.unlabelled(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
+        named("Accent", null, Ui.unlabelled(Ui.dropdown(c, p, "Accent", names, colours, Ui.accentIndex(c) + 1, i -> listener.onAccent(i - 1))));
+        named("Viewfinder", null, Ui.unlabelled(Ui.dropdown(c, p, "Viewfinder", Ui.VIEWFINDER_NAMES, Ui.viewfinder(c), i -> {
             c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("viewfinder", i).apply();
             build();
-        })), "Viewfinder", "Answer band: the lined-up moment in a band over the picture, a scale for the time. Camera: the "
-                + "picture on the whole screen, one Lined up key. Seen the next time the viewfinder opens.");
+        })));
         // 5.1 (owner: "a landscape mode"): the screen turns with the phone, or stays upright
         boolean upright = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("portrait_only", false);
-        named("Screen", "Turns: the app lies on its side with the phone (unless the phone's rotation is locked); the map "
-                + "and its panel sit side by side, the viewfinder's picture goes wide. Upright: always portrait, on a phone (a tablet, an opened fold or a split screen follows its own shape).",
-                Ui.segmented(c, p, new String[]{"Turns", "Upright"}, upright ? 1 : 0, i -> {
+        named("Turn with the phone", null,
+                Ui.segmented(c, p, new String[]{"On", "Off"}, upright ? 1 : 0, i -> {
                     c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("portrait_only", i == 1).apply();
                     if (c instanceof MainActivity) ((MainActivity) c).applyTurning();
                 }));
 
         // ---- Map ----
         card("Map");
-        row(Ui.unlabelled(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle)), "Map look",
-                "The map's pictures: Map, Terrain, Clear streets or Satellite. The layers key on the map changes it too.");
+        named("Map look", null, Ui.unlabelled(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle)));
         int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
-        row(Ui.unlabelled(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours)), "Map colours",
-                "How the map's colours are graded: Soft (the design's own), Natural, Paper, Grey or Dark.");
+        named("Map colours", null, Ui.unlabelled(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours)));
         if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
             named("3D map", "On: the map tilts with two fingers or the 3D key, turns, and stands the buildings up. Off: the "
                     + "flat map. The screen restarts to change it.", Ui.segmented(c, p, new String[]{"On", "Off"},
@@ -268,22 +260,20 @@ final class SettingsSheet extends FrameLayout {
                 }));
 
         // ---- Buildings ----
-        card("Buildings");
-        named("Buildings", "Counted: buildings in the way leave out the times the sun or moon is behind them, a spot where "
+        card("Buildings", "Counted: buildings in the way leave out the times the sun or moon is behind them, a spot where "
                 + "a building hides the subject is not suggested, and the viewfinder draws them. Where a height is not "
-                + "mapped, about three floors is guessed. From OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.",
-                Ui.segmented(c, p, new String[]{"Count them", "Leave out"},
+                + "mapped, about three floors is guessed. From OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.");
+        card.addView(Ui.segmented(c, p, new String[]{"Count them", "Leave out"},
                         c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("buildings", true) ? 0 : 1, i -> {
                             Buildings.set(c, i == 0);
                             build();
                         }));
 
         // ---- Weather (4.22) ----
-        card("Weather");
-        named("Forecast", "The sky at each planned shot's hour, in the Trip planner and the trip: clouds low and high, the "
+        card("Weather", "The sky at each planned shot's hour, in the Trip planner and the trip: clouds low and high, the "
                 + "chance of rain, the temperature; green when it helps, red when it may spoil the shot. Up to 16 days ahead, "
-                + "fetched again every hour. From Open-Meteo, free, no key.",
-                Ui.segmented(c, p, new String[]{"Show", "Hide"}, Weather.on(c) ? 0 : 1, i -> {
+                + "fetched again every hour. From Open-Meteo, free, no key.");
+        card.addView(Ui.segmented(c, p, new String[]{"Show", "Hide"}, Weather.on(c) ? 0 : 1, i -> {
                     Weather.set(c, i == 0);
                     build();
                 }));
@@ -305,9 +295,9 @@ final class SettingsSheet extends FrameLayout {
         TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
         key.setContentDescription(has ? "Change the Anthropic key" : "Enter the Anthropic key");
         key.setOnClickListener(v -> Covers.askKey(c, p, this::build, false));
-        row(key, "Your own key (optional)", "Without a key, the Trip planner and City covers ask Claude through SunWhere's "
+        named("Your own key (optional)", "Without a key, the Trip planner and City covers ask Claude through SunWhere's "
                 + "server, a few times a day. Your own Anthropic API key has no such limit: it is kept only on this phone, "
-                + "sent only to Anthropic, and spends a little of its credit (not a chat plan).");
+                + "sent only to Anthropic, and spends a little of its credit (not a chat plan).", key);
         if (has) {
             TextView clear = Ui.button(c, p, "Remove the key", false);
             clear.setOnClickListener(v -> {
@@ -315,7 +305,7 @@ final class SettingsSheet extends FrameLayout {
                 Covers.setSource(c, Covers.OFF);
                 build();
             });
-            row(clear, "Remove the key", null);
+            card.addView(clear, full(10));
         }
         boolean claude = Covers.source(c) == Covers.CLAUDE;
         named("City covers", "A cover over each city in Saved, like a pocket map's: Claude designs the skyline and the app "
@@ -352,7 +342,7 @@ final class SettingsSheet extends FrameLayout {
                 Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
                         c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
         if (Social.signedIn(c)) {
-            card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots and trips are kept in your account too (not photos)"), full(8));
+            card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots are kept in your account too."), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
             mail.setContentDescription(Social.email(c).isEmpty() ? "Add an email" : "Change the email");
             mail.setOnClickListener(v -> askEmail(c));
@@ -612,8 +602,29 @@ final class SettingsSheet extends FrameLayout {
      * The guides, at the foot (owner, 3.26: "make the guides at the bottom"): the settings come first, the guides are
      * there to see again. How it works heads the list, the way the first start opens with it.
      */
+    private boolean guidesOpen;
+
     private void addGuides(Context c) {
-        card("Guides");
+        card("Guides and tours");
+        // 6.40: one row that opens the list (18 rows were longer than all the settings together)
+        LinearLayout head = (LinearLayout) card.getChildAt(0);
+        head.setMinimumHeight(Ui.dp(c, 48));
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, guidesOpen ? 12 : 4));
+        head.addView(new android.view.View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        android.widget.ImageView fold = new android.widget.ImageView(c);
+        fold.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.muted));
+        fold.setRotation(guidesOpen ? 180 : 0);
+        head.addView(fold, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        head.setClickable(true);
+        Ui.pressable(head);
+        Ui.asButton(head);
+        head.setContentDescription(guidesOpen ? "Hide the guides and tours" : "Show the guides and tours");
+        head.setOnClickListener(v -> {
+            guidesOpen = !guidesOpen;
+            build();
+            if (guidesOpen) scroll.post(() -> scroll.smoothScrollBy(0, Ui.dp(c, 320)));
+        });
+        if (!guidesOpen) return;
         LinearLayout guides = new LinearLayout(c);
         guides.setOrientation(LinearLayout.VERTICAL);
         // 3.24.2: one guide per thing, each said once
@@ -621,7 +632,7 @@ final class SettingsSheet extends FrameLayout {
         Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.TRIP, Tutorial.Kind.ONE,
                 Tutorial.Kind.DESCRIBE, Tutorial.Kind.FIND, Tutorial.Kind.BUILD, Tutorial.Kind.LINE, Tutorial.Kind.STAND,
                 Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
-        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_PLAN,
+        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.CAMERA, Ui.Icon.MIC,
                 Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE, Ui.Icon.NOW,
                 Ui.Icon.LAYERS, Ui.Icon.SAVED, Ui.Icon.VIEWFINDER};
         for (int i = 0; i < kinds.length; i++) {
@@ -629,7 +640,8 @@ final class SettingsSheet extends FrameLayout {
             String title = kind == Tutorial.Kind.INTRO ? "How it works" : Tutorial.title(kind);
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10));
+            row.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
+            row.setMinimumHeight(Ui.dp(c, 48));
             android.widget.ImageView ic = new android.widget.ImageView(c);
             ic.setImageDrawable(Ui.icon(c, icons[i], p.accent));
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
@@ -647,12 +659,13 @@ final class SettingsSheet extends FrameLayout {
             guides.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         // 6.11 (owner: "a step by step tour to make the first shots, from start to finish"): the tours, after the guides
-        guides.addView(Ui.text(c, "Tours: your first shot, step by step", 13, 600, p.muted), full(14));
+        guides.addView(Ui.text(c, "Tours of a first shot", 13, 600, p.muted), full(14));
         for (int i = 0; i < Tour.NAMES.length; i++) {
             final int which = i;
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10));
+            row.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
+            row.setMinimumHeight(Ui.dp(c, 48));
             android.widget.ImageView ic = new android.widget.ImageView(c);
             ic.setImageDrawable(Ui.icon(c, Tour.ICONS[i], p.accent));
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
@@ -677,13 +690,4 @@ final class SettingsSheet extends FrameLayout {
         return l;
     }
 
-    private void section(String title) {
-        (target != null ? target : content).addView(Ui.text(getContext(), title, 16, 700, p.text), below(20));
-    }
-
-    private LinearLayout.LayoutParams below(int dp) {
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
-        l.topMargin = Ui.dp(getContext(), dp);
-        return l;
-    }
 }
