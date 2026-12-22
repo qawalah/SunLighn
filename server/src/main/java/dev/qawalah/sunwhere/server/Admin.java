@@ -181,6 +181,10 @@ final class Admin {
         for (Map<String, Object> r : store.rows("SELECT f.kind AS kind, f.target AS target, f.reason AS reason, f.created AS created, a.handle AS handle, a.name AS name, a.created AS joined"
                 + " FROM flag f JOIN account a ON a.id=f.account WHERE f.done=0 ORDER BY f.created DESC LIMIT 1000"))
             by.computeIfAbsent(r.remove("kind") + " " + r.remove("target"), k -> new ArrayList<>()).add(r);
+        Map<String, Integer> signed = new java.util.HashMap<>();       // reports without an account come after, however many
+        by.forEach((k, l) -> signed.put(k, l.size()));
+        for (Map<String, Object> r : store.rows("SELECT guide AS target, reason, created, 1 AS web FROM web_report ORDER BY created DESC LIMIT 1000"))
+            by.computeIfAbsent("guide " + r.remove("target"), k -> new ArrayList<>()).add(r);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map.Entry<String, List<Map<String, Object>>> e : by.entrySet()) {
             String kind = e.getKey().substring(0, e.getKey().indexOf(' ')), id = e.getKey().substring(kind.length() + 1);
@@ -213,7 +217,8 @@ final class Admin {
             m.put("reports", e.getValue());
             items.add(m);
         }
-        items.sort((x, y) -> ((List<?>) y.get("reports")).size() - ((List<?>) x.get("reports")).size());
+        items.sort(java.util.Comparator.comparingInt((Map<String, Object> m) -> -signed.getOrDefault(m.get("kind") + " " + m.get("id"), 0))
+                .thenComparingInt(m -> -((List<?>) m.get("reports")).size()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
         out.put("warnings", warnings());
@@ -328,7 +333,7 @@ final class Admin {
         m.put("pending_requests", store.count("SELECT COUNT(*) FROM friend WHERE state='pending'"));
         m.put("blocks", store.count("SELECT COUNT(*) FROM block"));
         m.put("ratings", store.count("SELECT COUNT(*) FROM rating"));
-        m.put("open_reports", store.count("SELECT COUNT(*) FROM flag WHERE done=0"));
+        m.put("open_reports", store.count("SELECT (SELECT COUNT(*) FROM flag WHERE done=0)+(SELECT COUNT(*) FROM web_report)"));
         List<Map<String, Object>> cities = new ArrayList<>();
         for (String[] c : store.topCities(10)) cities.add(Map.of("name", c[0], "guides", Integer.parseInt(c[1])));
         m.put("top_cities", cities);

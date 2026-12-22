@@ -112,7 +112,11 @@ final class Reports {
         if (!kind.equals("person")) show(kind, id);
     }
 
-    void done(String kind, String id) { store.update("UPDATE flag SET done=1 WHERE kind=? AND target=?", kind, id); }
+    /** What was said about it has been looked at; so have the reports from its web page (Pages, no account, never hide anything). */
+    void done(String kind, String id) {
+        store.update("UPDATE flag SET done=1 WHERE kind=? AND target=?", kind, id);
+        if (kind.equals("guide")) store.update("DELETE FROM web_report WHERE guide=?", id);
+    }
 
     private static String table(String kind) {
         if (kind.equals("comment") || kind.equals("result")) return kind;

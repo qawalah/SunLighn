@@ -158,6 +158,27 @@ class ReportsTest extends Rig {
         assertEquals("0.11", h.get("version").asText());
     }
 
+    /** From a guide's web page, without an account: the admin reads them, and they hide nothing. */
+    @Test
+    void reportsFromTheWebPage() throws Exception {
+        String o = account("owner");
+        publish(o, "guide-0001", "public", "London");
+        publish(o, "guide-0002", "public", "London");
+        for (int i = 0; i < 5; i++)
+            assertEquals(200, call("POST", "/g/guide-0001/report", null, "reason=Not+there", "Content-Type", "application/x-www-form-urlencoded").status());
+        report(account("aya"), "guide", "guide-0002");
+        assertEquals(200, call("GET", "/g/guide-0001", null, null).status());
+        JsonNode l = admin("GET", "reports", null).j().get("items");
+        assertEquals("guide-0002", l.get(0).get("id").asText(), "one with a name before five without");
+        assertEquals(5, l.get(1).get("reports").size());
+        assertTrue(l.get(1).get("reports").get(0).has("web"));
+        assertEquals("Not there", l.get(1).get("reports").get(0).get("reason").asText());
+        assertEquals(6, admin("GET", "stats", null).j().get("open_reports").asInt());
+        assertEquals(204, admin("POST", "guides/guide-0001/clear-reports", null).status());
+        assertEquals(1, admin("GET", "reports", null).j().get("items").size());
+        assertEquals(200, call("GET", "/g/guide-0001", null, null).status());
+    }
+
     /** M4. */
     @Test
     void wrongTokensAreCounted() throws Exception {

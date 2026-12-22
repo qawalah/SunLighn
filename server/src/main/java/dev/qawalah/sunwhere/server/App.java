@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 public final class App {
     private final Config cfg;
     final Store store;
-    private final Pages pages;
+    final Pages pages;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
     private final Mailer mailer;
@@ -54,7 +54,7 @@ public final class App {
     public App(Config cfg) throws SQLException, IOException {
         this.cfg = cfg;
         this.store = new Store(cfg.dataDir);
-        this.pages = new Pages(cfg);
+        this.pages = new Pages(this, cfg);
         this.mailer = new Mailer(cfg);
         this.media = new Media(cfg);
         this.backup = new Backup(store);
@@ -72,6 +72,7 @@ public final class App {
             });
         });
         routes();
+        pages.routes(web);
         discover.routes(web);                               // before People: "suggested" is not a handle
         people.routes(web);
         new Likes(this).routes(web);
@@ -85,6 +86,7 @@ public final class App {
     public App start() {
         web.start(cfg.port);
         chores.scheduleAtFixedRate(limits::sweep, 1, 1, TimeUnit.HOURS);
+        pages.start(chores);
         chores.scheduleAtFixedRate(() -> quietly(store::tidy), 1, 24, TimeUnit.HOURS);
         chores.scheduleAtFixedRate(() -> quietly(admin::keepCount), 5, 5, TimeUnit.MINUTES);
         // 0.11: soon after every start and then every hour, made only when the newest is 20 hours old
@@ -97,6 +99,7 @@ public final class App {
     public void stop() {
         web.stop();
         chores.shutdownNow();
+        pages.stop();
         quietly(admin::keepCount);
     }
 
@@ -116,7 +119,7 @@ public final class App {
         web.exception(ApiError.class, (e, ctx) -> {
             ctx.status(e.status);
             if (ctx.path().startsWith("/api/")) ctx.json(Map.of("error", e.getMessage()));
-            else ctx.contentType("text/html; charset=utf-8").result(e.status == 404 ? pages.notFound() : e.getMessage());
+            else pages.error(ctx, e.status, e.getMessage());
         });
         web.exception(io.javalin.http.HttpResponseException.class, (e, ctx) -> {
             ctx.status(e.getStatus());
@@ -124,7 +127,8 @@ public final class App {
         });
         web.exception(Exception.class, (e, ctx) -> {
             Errors.add("error on " + ctx.method() + " " + ctx.matchedPath() + ": " + e);
-            ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            if (ctx.path().startsWith("/api/")) ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            else pages.error(ctx, 500, "Try again in a minute.");
         });
 
         // 0.11: it asks the database; a disk nearly full is said, not a failure (the pages still open)
@@ -140,36 +144,6 @@ public final class App {
             byte[] raw = bytes(ctx, Claude.MAX_BODY, "The request is too big.");
             claude.messages(ctx, raw, me != null ? "a:" + me : "n:" + Text.hash(Claude.today() + net(ctx)).substring(0, 16), me != null);
         });
-        web.get("/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
-        web.get("/sitemap.xml", this::sitemap);
-
-        // The page a shared shot's link opens (5.3.1): it hands the code after the # to the app; the code never reaches the server.
-        web.get("/s/", this::openPage);
-        web.get("/s", this::openPage);
-        web.get("/", ctx -> html(ctx, pages.home(store.cities(holdBefore()))));
-        web.get("/c/{slug}", ctx -> {
-            String slug = ctx.pathParam("slug");
-            List<Store.Guide> gs = store.listed(slug, holdBefore(), 300);
-            if (gs.isEmpty()) throw ApiError.notFound();
-            html(ctx, pages.city(slug, gs.get(0).city, gs));
-        });
-        web.get("/u/{handle}", ctx -> {
-            Store.Account a = store.byHandle(ctx.pathParam("handle"));
-            if (a == null || a.banned) throw ApiError.notFound();
-            html(ctx, pages.profile(a, store.stats(a.id), store.publicOf(a.id, holdBefore())));
-        });
-        web.get("/g/{id}", ctx -> {
-            Store.Guide g = visible(ctx.pathParam("id"), null);
-            html(ctx, pages.guide(g, Files.isRegularFile(media(g.id, "card.png")), g.photos(), store.likeCounts(g.id)[0]));
-        });
-        web.get("/g/{id}/card.png", ctx -> serve(ctx, media(visible(ctx.pathParam("id"), null).id, "card.png"), "image/png"));
-        web.get("/g/{id}/photo/{file}", ctx -> {
-            String f = ctx.pathParam("file");
-            if (!f.matches("([1-9]|1[0-9]|20)\\.jpg")) throw ApiError.notFound();
-            Store.Guide g = visible(ctx);                     // 0.6: a friends-only guide's photos for its friends (the app sends its token)
-            Media.send(ctx, media(g.id, "photo-" + f), "image/jpeg", !"friends".equals(g.level) && !g.hidden);
-        });
-
         web.post("/api/accounts", this::createAccount);
         // 0.9 (critique S-12, a handle on sign-up): whether a handle can be had, as it is typed: {free, reason}
         web.get("/api/handles/{h}", ctx -> {
@@ -535,8 +509,8 @@ public final class App {
             if (photo >= 1 && photo <= PHOTO_MAX) o.put("photo", photo);
             String about = clip(s.path("about").asText("").trim(), 400);   // 0.7: the picture the shot is, in words
             if (!about.isEmpty()) o.put("about", about);
-            String zone = Text.zone(s.path("zone").asText(""));      // 0.11: the place's time zone
-            if (!zone.isEmpty()) o.put("zone", zone);
+            java.time.ZoneId zone = Zones.clean(s.path("zone").asText(""));      // 0.11: the place's time zone
+            if (zone != null) o.put("zone", zone.getId());
         }
         g.shotsJson = clean.toString();
         double[] at = Where.subject(clean.get(0).path("code").asText());
@@ -568,7 +542,7 @@ public final class App {
         return g;
     }
 
-    private Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
+    Store.Guide visible(Context ctx) { return visible(ctx.pathParam("id"), viewer(ctx)); }
 
     /** Hidden guides are for their owner (0.11: who is told why); friends-level ones for the owner and (task 3) the owner's friends. */
     boolean canSee(Store.Guide g, String viewer) {
@@ -682,32 +656,9 @@ public final class App {
         return m;
     }
 
-    // ------------------------------------------------------------------ pages and media
+    // ------------------------------------------------------------------ media
 
-    private void sitemap(Context ctx) {
-        StringBuilder b = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        b.append("<url><loc>").append(cfg.publicUrl).append("/</loc></url>");
-        for (String[] c : store.cities(holdBefore()))
-            b.append("<url><loc>").append(Text.esc(cfg.publicUrl + "/c/" + Text.url(c[0]))).append("</loc></url>");
-        for (Store.Guide g : store.listed(null, holdBefore(), 5000))
-            b.append("<url><loc>").append(cfg.publicUrl).append("/g/").append(g.id).append("</loc></url>");
-        ctx.contentType("application/xml").result(b.append("</urlset>").toString());
-    }
-
-    private void openPage(Context ctx) throws IOException {
-        try (java.io.InputStream in = App.class.getResourceAsStream("/open.html")) {
-            if (in == null) throw ApiError.notFound();
-            ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=300").result(in.readAllBytes());
-        }
-    }
-
-    private static void html(Context ctx, String page) {
-        ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "public, max-age=60").result(page);
-    }
-
-    private static void serve(Context ctx, Path p, String type) throws IOException { Media.send(ctx, p, type, true); }
-
-    private Path media(String guide, String name) { return media.guide(guide, name); }
+    Path media(String guide, String name) { return media.guide(guide, name); }
 
     // ------------------------------------------------------------------ small things
 
@@ -720,7 +671,7 @@ public final class App {
     /** The network a request comes from (RateLimit.net): what every limit without an account counts. */
     String net(Context ctx) { return RateLimit.net(ip(ctx)); }
 
-    private String ip(Context ctx) {
+    String ip(Context ctx) {
         if (cfg.trustProxy) {
             String f = ctx.header(cfg.clientIpHeader);
             if (f != null && !f.isBlank()) return f.trim();

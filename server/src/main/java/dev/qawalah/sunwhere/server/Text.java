@@ -88,16 +88,6 @@ final class Text {
         return h != null && h.matches("^[a-z0-9_]{3,20}$") && !RESERVED.contains(h);
     }
 
-    /** 0.11: a time zone as Java knows it ("Europe/London"), or "" for anything else. */
-    static String zone(String id) {
-        if (id == null || id.isBlank() || id.length() > 60) return "";
-        try {
-            return java.time.ZoneId.of(id.trim()).getId();
-        } catch (java.time.DateTimeException e) {
-            return "";
-        }
-    }
-
     /** A first guess at a handle from a display name: Latin letters and digits only, never shorter than 3. */
     static String handleFrom(String name) {
         String n = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFKD).replaceAll("\\p{M}+", "")

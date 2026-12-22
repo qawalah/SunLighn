@@ -92,7 +92,7 @@ function guideRow(m,todo){const row=el('div',{cls:'row'});
     m.hidden&&!todo?key('Show again',()=>run(()=>act('guides/'+enc(m.id)+'/unhide','Shown again.'))):key('Hide',()=>hide(row,'guides',m.id,'guide')),
     todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad'));
   row.append(pic('guides',m),el('div',{},el('b',{},m.title),line,m.words&&todo?el('p',{},m.words):null,more),keys);return row}
-function reasons(list){return el('ul',{cls:'why'},list.map(r=>el('li',{},r.reason+' ',el('span',{cls:'small mute'},'@'+r.handle+' · '+when(r.created)))))}
+function reasons(list){return el('ul',{cls:'why'},list.map(r=>el('li',{},r.reason+' ',el('span',{cls:'small mute'},(r.web?'from the web page':'@'+r.handle)+' · '+when(r.created)))))}
 function commentRow(m,todo,kind){kind=kind||'comments';const what=kind==='results'?'result':'comment',row=el('div',{cls:'row'+(kind==='results'?'':' flat')});
   if(kind==='results')row.append(pic('results',m));
   row.append(el('div',{},el('p',{},m.words||(kind==='results'?'A result without words':'')),el('p',{cls:'small mute'},person(m.author),' on ',el('a',{href:'/g/'+enc(m.guide),target:'_blank',rel:'noopener'},m.title),m.created?' · '+when(m.created):'',m.hidden?' · ':'',m.hidden?el('span',{cls:'no'},todo?'Hidden automatically':'Taken down'):null)),

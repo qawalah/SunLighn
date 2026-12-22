@@ -201,11 +201,10 @@ class ServerTest {
 
         R page = call("GET", "/g/guide-0001", null, null);
         assertEquals(200, page.status());
-        assertTrue(page.body().contains("<meta property=\"og:title\" content=\"Khobar at sunset · Al Khobar · SunWhere\">"), page.body());
+        assertTrue(page.body().contains("<meta property=\"og:title\" content=\"Khobar at sunset: when the sun lines up, Al Khobar · SunWhere\">"), page.body());
         assertTrue(page.body().contains("twitter:card\" content=\"summary_large_image\""));
-        assertTrue(page.body().contains(base + "/g/guide-0001/card.png?v="));
+        assertTrue(page.body().contains(base + "/g/guide-0001/card.jpg?v="));
         assertTrue(page.body().contains("/g/guide-0001/photo/1.jpg"));
-        assertTrue(page.body().contains("#AbC_123-xyz"), "the key that opens the app carries the shot's code");
         R card = call("GET", "/g/guide-0001/card.png", null, null);
         assertArrayEquals(png(), card.bytes());
         assertEquals("image/png", card.headers().firstValue("content-type").orElse(""));

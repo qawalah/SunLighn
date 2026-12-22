@@ -301,9 +301,17 @@ final class Store {
 
     /** 0.1 guides had a listed flag; 0.2 has a level (link, public, friends). */
     private void migrateGuides(Connection c) throws SQLException {
-        boolean has = false;
+        boolean has = false, spot = false;
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("PRAGMA table_info(guide)")) {
-            while (r.next()) if ("level".equals(r.getString("name"))) has = true;
+            while (r.next()) {
+                if ("level".equals(r.getString("name"))) has = true;
+                if ("spot".equals(r.getString("name"))) spot = true;
+            }
+        }
+        if (!spot) {
+            try (Statement s = c.createStatement()) {
+                s.execute("ALTER TABLE guide ADD COLUMN spot INTEGER NOT NULL DEFAULT 0");
+            }
         }
         if (!has) {
             try (Statement s = c.createStatement()) {

@@ -168,6 +168,7 @@ class SharingTest extends Rig {
         assertEquals(51.5, j.get("lat").asDouble());
         assertEquals(-0.12, j.get("lon").asDouble());
         assertFalse(j.has("held") || j.has("state"));
+        assertTrue(j.get("spot").asBoolean());
         assertEquals("Europe/London", j.get("shots").get(0).get("zone").asText());
         assertFalse(j.get("shots").get(1).has("zone"));
         publish(o, "guide-0002", "link", "Paris", PARIS);
