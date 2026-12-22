@@ -2007,7 +2007,7 @@ final class Trip extends FrameLayout {
             List<Runnable> acts = new ArrayList<>();
             if (l.timeMs > 0) { names.add("Reschedule"); acts.add(() -> reschedule(l)); }
             // 6.40 (a blind run: 24 steps to take a guide down): said where the shot is
-            if (Social.published(c, l.id)) { names.add("Published: edit or take down"); acts.add(() -> host.publishShot(l)); }
+            if (Social.published(c, l.id) || Social.waiting(c, l.id)) { names.add("Published: edit or take down"); acts.add(() -> host.publishShot(l)); }
             names.add("Rename"); acts.add(() -> askRename(l));
             names.add("Remove"); acts.add(() -> remove(l));
             PickSheet.open((android.app.Activity) c, p, l.name, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
