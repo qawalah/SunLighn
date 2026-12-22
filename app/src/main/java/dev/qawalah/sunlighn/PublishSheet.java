@@ -1,0 +1,312 @@
+package dev.qawalah.sunlighn;
+
+import android.app.Activity;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * 6.40 (publishing was a list of three levels, with no photo, no words, and nothing said of what goes up): the page a
+ * shot or a trip is published from: the photo first, a line of your own words, who sees it, what it shows, Publish. With no
+ * account the account's fields stand on the same page. Then the same page says what happened, with See it and Share.
+ */
+final class PublishSheet extends OverPage {
+    interface Host {
+        void pickPicture(Consumer<Uri> got);
+        /** Open the guide in People. */
+        void openGuide(String id);
+        void shareText(String words);
+        /** Something of the shot changed (its photos, what is published): the screen under this draws itself again. */
+        void changed();
+        /** Tell me about likes and comments: the phone's own question comes now. */
+        void allowNotes();
+    }
+
+    private static final String[] WHO = {"Everyone", "Friends", "Anyone with the link"};
+    private static final String[] LEVELS = {Social.LISTED, Social.FRIENDS, Social.LINK};
+    /** Words written and not published yet, kept when the page closes. */
+    private static final Map<String, String> DRAFTS = new HashMap<>();
+
+    private final Host host;
+    private final String id;                      // the shot's id, or the trip's key
+    private final Trip.Line shot;                 // null for a trip
+    private final Trip.TripDef trip;
+    private final List<Trip.Line> shots;
+    private final String dates;
+    private int level;
+    private String words;
+    private AccountFields account;
+    private TextView main;
+
+    private PublishSheet(Activity a, Ui.Palette p, Host host, String id, Trip.Line shot, Trip.TripDef trip, List<Trip.Line> shots, String dates) {
+        super(a, p, trip != null ? "Publish the trip" : "Publish the shot", false);
+        this.host = host;
+        this.id = id;
+        this.shot = shot;
+        this.trip = trip;
+        this.shots = shots;
+        this.dates = dates;
+        String lv = Social.levelOf(a, id);
+        for (int i = 0; i < LEVELS.length; i++) if (LEVELS[i].equals(lv)) level = i;
+        String kept = DRAFTS.get(id);
+        words = kept != null ? kept : Social.words(a, id);
+        form();
+    }
+
+    static void shot(Activity a, Ui.Palette p, Trip.Line shot, Host host) {
+        List<Trip.Line> one = new ArrayList<>();
+        one.add(shot);
+        new PublishSheet(a, p, host, shot.id, shot, null, one, "").show();
+    }
+
+    static void trip(Activity a, Ui.Palette p, Trip.TripDef trip, List<Trip.Line> shots, String dates, Host host) {
+        new PublishSheet(a, p, host, Social.tripKey(trip.id), null, trip, shots, dates).show();
+    }
+
+    private void form() {
+        body.removeAllViews();
+        foot.removeAllViews();
+        boolean up = Social.levelOf(a, id) != null;
+        List<File> photos = new ArrayList<>();
+        for (Trip.Line l : shots) for (File f : Social.sharedPhotos(a, l.id)) photos.add(f);
+        if (!photos.isEmpty()) body.addView(photo(photos), new LinearLayout.LayoutParams(-1, photoHeight()));
+        else if (shot != null) {
+            body.addView(addPhoto(a, p, "Add your photo", this::pick), new LinearLayout.LayoutParams(-1, Ui.dp(a, 176)));
+            TextView or = Ui.text(a, "Or publish the plan without one.", 14, 400, p.muted);
+            or.setGravity(Gravity.CENTER);
+            body.addView(or, under(a, 8));
+        } else body.addView(Ui.note(a, p, Ui.Icon.PHOTO, "No photos yet: add them on each shot."), under(a, 4));
+
+        body.addView(wordsField(a, p, "Say something about it", "Where to park, which lens, what was in the way.", 300, words, t -> {
+            words = t;
+            DRAFTS.put(id, t);
+        }), under(a, 18));
+
+        LinearLayout holder = new LinearLayout(a);
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            holder.removeAllViews();
+            holder.addView(Ui.dropdown(a, p, "Who sees it", WHO, level, i -> {
+                level = i;
+                paint[0].run();
+            }), new LinearLayout.LayoutParams(-1, -2));
+        };
+        paint[0].run();
+        body.addView(holder, under(a, 14));
+        body.addView(Ui.note(a, p, Ui.Icon.LOCATE, "It shows where you stand, to a few metres."), under(a, 12));
+        body.addView(Ui.note(a, p, Ui.Icon.HOME, "Your own photos, and nobody's home."), under(a, 6));
+        if (up) {
+            TextView down = Ui.button(a, p, "Take it down", false);
+            down.setOnClickListener(v -> {
+                Social.unpublish(a, id, host::changed);
+                DRAFTS.remove(id);
+                done("Taken down", "Nobody sees it any more. Your " + (trip != null ? "trip" : "shot") + " stays on this phone.", false);
+            });
+            body.addView(down, under(a, 18));
+        }
+        account = null;
+        if (!Social.signedIn(a)) {
+            TextView who = Ui.text(a, "Published as you", 18, 700, p.text);
+            Ui.asHeading(who);
+            body.addView(who, under(a, 24));
+            account = new AccountFields(a, p, () -> main.setText(account.signIn ? "Sign in and publish" : "Make an account and publish"));
+            body.addView(account.view, under(a, 4));
+        }
+        main = Ui.button(a, p, account != null ? "Make an account and publish" : up ? "Publish the changes" : "Publish", true);
+        main.setOnClickListener(v -> {
+            if (account != null) account.go(this::publish);
+            else publish();
+        });
+        foot.addView(main, under(a, 0));
+    }
+
+    /** Four by five as a feed shows it, never more than half the window. */
+    private int photoHeight() {
+        android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
+        return Math.min(Math.round(m.heightPixels * 0.46f), Math.round((Math.min(m.widthPixels, Ui.dp(a, Ui.PAGE_MAX_DP)) - Ui.dp(a, 32)) * 1.25f));
+    }
+
+    private View photo(List<File> photos) {
+        FrameLayout f = framed(a, p, Photos.decode(photos.get(0), 1080));
+        f.setContentDescription(photos.size() == 1 ? "Your photo" : "The first of " + photos.size() + " photos");
+        if (photos.size() > 1) {
+            TextView n = Ui.text(a, photos.size() + " photos", 13, 600, 0xFFFFFFFF);
+            n.setPadding(Ui.dp(a, 10), Ui.dp(a, 4), Ui.dp(a, 10), Ui.dp(a, 4));
+            n.setBackground(Ui.shape(a, 0x99000000, 0, 10, false));
+            FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            l.setMargins(0, Ui.dp(a, 10), Ui.dp(a, 10), 0);
+            f.addView(n, l);
+        }
+        return f;
+    }
+
+    static FrameLayout framed(Activity a, Ui.Palette p, android.graphics.Bitmap b) {
+        FrameLayout f = new FrameLayout(a);
+        f.setBackground(Ui.shape(a, p.raised, 0, 16, false));
+        f.setClipToOutline(true);
+        ImageView img = new ImageView(a);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setImageBitmap(b);
+        img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        f.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        return f;
+    }
+
+    /** The place a photo goes: a dashed frame that is a key. */
+    static View addPhoto(Activity a, Ui.Palette p, String label, Runnable go) {
+        LinearLayout f = column(a);
+        f.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = Ui.shape(a, p.panel, 0, 16, false);
+        g.setStroke(Math.max(1, Ui.dp(a, 1.5f)), p.muted, Ui.dp(a, 7), Ui.dp(a, 5));
+        f.setBackground(g);
+        ImageView ic = new ImageView(a);
+        ic.setImageDrawable(Ui.icon(a, Ui.Icon.PHOTO, p.text));
+        f.addView(ic, new LinearLayout.LayoutParams(Ui.dp(a, 32), Ui.dp(a, 32)));
+        TextView t = Ui.text(a, label, 17, 700, p.text);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.topMargin = Ui.dp(a, 8);
+        f.addView(t, tl);
+        f.setClickable(true);
+        Ui.pressable(f);
+        Ui.asButton(f);
+        f.setContentDescription(label);
+        f.setOnClickListener(v -> go.run());
+        return f;
+    }
+
+    /** A box to write in, its name over it. */
+    static LinearLayout wordsField(Activity a, Ui.Palette p, String label, String hint, int most, String has, Consumer<String> typed) {
+        LinearLayout col = column(a);
+        col.addView(Ui.text(a, label, 15, 700, p.text));
+        EditText f = new EditText(a);
+        Ui.ink(f, p);
+        f.setBackground(Ui.shape(a, p.panel, p.line, 12, false));
+        f.setPadding(Ui.dp(a, 14), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 12));
+        f.setTextSize(15);
+        f.setHint(hint);
+        f.setContentDescription(label);
+        f.setMinLines(2);
+        f.setMaxLines(6);
+        f.setGravity(Gravity.TOP);
+        f.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        f.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(most)});
+        f.setText(has);
+        f.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void onTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void afterTextChanged(android.text.Editable e) { typed.accept(e.toString().trim()); }
+        });
+        col.addView(f, under(a, 8));
+        return col;
+    }
+
+    private void pick() {
+        host.pickPicture(uri -> {
+            new Thread(() -> {
+                File f = Photos.add(a, shot.id, uri);
+                a.runOnUiThread(() -> {
+                    if (f == null) android.widget.Toast.makeText(a, "That could not be used as a photo.", android.widget.Toast.LENGTH_LONG).show();
+                    host.changed();
+                    form();
+                });
+            }).start();
+        });
+    }
+
+    private void publish() {
+        boolean first = !a.getSharedPreferences("sunlighn", Activity.MODE_PRIVATE).getBoolean("notes_asked", false);
+        DRAFTS.remove(id);
+        done("Publishing…", "Your photo and your words go with it.", first);
+        Runnable after = () -> {
+            host.changed();
+            if (getParent() != null) result(first);
+        };
+        if (trip != null) Social.publishTrip(a, trip.id, trip.name, dates, shots, LEVELS[level], words, after);
+        else Social.publish(a, shot, LEVELS[level], words, after);
+    }
+
+    /** What came of it: up (and when others see it), waiting for a network, or why not. */
+    private void result(boolean first) {
+        String st = Social.status(a, id);
+        if (Social.waiting(a, id)) {
+            done(Social.lastError == null ? "It waits for a network" : "It is not up yet",
+                    Social.lastError == null ? "It goes up by itself when you have one." : Social.lastError, first);
+            return;
+        }
+        if (st == null) return;
+        String city = shots.isEmpty() || shots.get(0).city == null ? "" : shots.get(0).city;
+        String where = level == 0 ? (city.isEmpty() ? "It is in Explore." : "It is in " + city + "'s guides.")
+                : level == 1 ? "Your friends see it." : "Anyone with the link sees it.";
+        done("Published", Social.held(a, id) ? "Others see it in about 10 minutes." : where, first);
+        TextView see = Ui.button(a, p, "See it", true);
+        see.setOnClickListener(v -> {
+            String g = Social.guideOf(a, id);
+            close();
+            host.openGuide(g);
+        });
+        foot.removeAllViews();
+        foot.addView(see, under(a, 0));
+        String url = Social.url(a, id);
+        if (url != null && level != 1) {
+            TextView share = Ui.button(a, p, "Share", false);
+            share.setOnClickListener(v -> host.shareText((trip != null ? trip.name : shot.name) + " on SunWhere: " + url));
+            foot.addView(share, under(a, 8));
+        }
+    }
+
+    private void done(String title, String line, boolean ask) {
+        title(title);
+        body.removeAllViews();
+        foot.removeAllViews();
+        TextView t = Ui.text(a, line, 17, 400, p.text);
+        t.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        body.addView(t, under(a, 0));
+        if (ask) askNotes();
+        TextView ok = Ui.button(a, p, "Done", false);
+        ok.setOnClickListener(v -> close());
+        foot.addView(ok, under(a, 0));
+    }
+
+    /** Once, after the first publish: shall the phone tell you when something comes back? */
+    private void askNotes() {
+        if (a.getSharedPreferences("sunlighn", Activity.MODE_PRIVATE).getBoolean("notes_asked", false)) return;
+        LinearLayout box = column(a);
+        box.setBackground(Ui.shape(a, p.panel, p.line, 16, false));
+        box.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 14));
+        box.addView(Ui.text(a, "Tell you when someone likes it?", 16, 700, p.text));
+        box.addView(Ui.text(a, "At most twice a day.", 14, 400, p.muted), under(a, 2));
+        LinearLayout keys = new LinearLayout(a);
+        TextView yes = Ui.smallButton(a, p, "Allow"), no = Ui.smallButton(a, p, "Not now");
+        for (TextView k : new TextView[]{yes, no}) {
+            k.setMinHeight(Ui.dp(a, 48));
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+            if (k == no) l.setMarginStart(Ui.dp(a, 10));
+            keys.addView(k, l);
+        }
+        android.content.SharedPreferences prefs = a.getSharedPreferences("sunlighn", Activity.MODE_PRIVATE);
+        yes.setOnClickListener(v -> {
+            prefs.edit().putBoolean("notes_asked", true).apply();
+            box.setVisibility(GONE);
+            host.allowNotes();
+        });
+        no.setOnClickListener(v -> {
+            prefs.edit().putBoolean("notes_asked", true).apply();
+            box.setVisibility(GONE);
+        });
+        box.addView(keys, under(a, 12));
+        body.addView(box, under(a, 24));
+    }
+}

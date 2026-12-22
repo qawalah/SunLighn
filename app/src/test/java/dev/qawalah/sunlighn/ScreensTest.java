@@ -1264,10 +1264,15 @@ public class ScreensTest {
         shot("17e-share-list");
         click(describedFrom("Publish online"));                  // 6.39: the app's own list
         idle();
-        android.app.AlertDialog dlg = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
-        assertNotNull(dlg);
-        dlg.getListView().performItemClick(null, 2, 2);          // Link only
-        idle();
+        // 6.40: a page of its own: the photo, the words, who sees it, Publish
+        waitFor("Say something about it");
+        shot("17f-publish-page");
+        click(byDescription("Who sees it: Everyone"));
+        click(byDescription("Anyone with the link"));
+        click(find("Publish"));
+        waitFor("It waits for a network");
+        shot("17g-publish-waits");
+        click(find("Done"));
         String id = Trip.loadLines(act).get(0).id;
         for (int i = 0; i < 100 && Social.status(act, id) == null; i++) Thread.sleep(20);
         assertEquals("Waiting for a network to publish.", Social.status(act, id));

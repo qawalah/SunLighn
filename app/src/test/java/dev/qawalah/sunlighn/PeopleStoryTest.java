@@ -154,6 +154,129 @@ public class PeopleStoryTest {
         assertTrue(new JSONObject(bodyOf("PUT /api/guides/" + id)).getBoolean("spot"));
     }
 
+    // ---- group 2: the publish page ----
+
+    private Trip.Line mine(Context c, long timeMs) {
+        Trip.Line l = new Trip.Line("s1", "Water tower", LAT - 0.004, LON - 0.004, LAT, LON, 0);
+        l.subjectName = "Water tower";
+        l.timeMs = timeMs;
+        l.city = "Al Khobar";
+        l.height = 90;
+        l.kind = 4;
+        l.tool = Flow.FIND;
+        Trip.saveLines(c, new java.util.ArrayList<>(java.util.Collections.singletonList(l)));
+        return l;
+    }
+
+    private void openMine() {
+        click(byDescription("Saved"));
+        View v = walk(root(), x -> said(x).startsWith("Open Water tower") || said(x).startsWith("Water tower"));
+        assertNotNull("the shot's row", v);
+        click(v);
+    }
+
+    /** Signed out, a shot with a photo: the account is made on the publish page, the guide goes up with the words, the spot said. */
+    @Test public void publishMakesTheAccountInPlace() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        mine(c, System.currentTimeMillis() - 3 * 3600_000L);
+        photo(c, "s1", 0xFF884422);
+        String id = guideId(c, "s1");
+        feeds(guide(id, "Water tower", "sara", 1));
+        acceptGuide(id, 1);
+        srv.on("POST /api/accounts", 201, "{\"token\":\"tok-tok-tok-tok-tok-tok\",\"name\":\"Sara\",\"handle\":\"sara\"}")
+                .on("GET /api/handles/sara", 200, "{\"handle\":\"sara\",\"free\":true}");
+        srv.on("GET /api/guides/" + id, 200, guide(id, "Water tower", "sara", 1).put("held", true).toString());
+        open();
+        openMine();
+        shot("s02-your-shot-with-a-photo");
+        click(byDescription("Publish this shot with your photo"));
+        waitFor("Say something about it");
+        shot("s03-publish-signed-out");
+        field("Where to park").setText("Park by the old pier. 200 mm.");
+        act.onBackPressed();                                            // Back loses nothing
+        idle();
+        assertFalse(OverPage.isOpen(act));
+        click(byDescription("Publish this shot with your photo"));
+        assertEquals("Park by the old pier. 200 mm.", field("Where to park").getText().toString());
+        click(find("Make an account and publish"));
+        waitForPrefix("A name is 2 to 30");
+        field("Your name").setText("Sara");
+        field("A password").setText("golden-hour");
+        click(find("Make an account and publish"));
+        waitFor("Published");
+        waitFor("Others see it in about 10 minutes.");
+        shot("s04-published");
+        JSONObject sent = new JSONObject(bodyOf("PUT /api/guides/" + id));
+        assertEquals("Park by the old pier. 200 mm.", sent.getString("summary"));
+        assertTrue(sent.getBoolean("spot"));
+        assertEquals("public", sent.getString("level"));
+        assertTrue(srv.saw("PUT /api/guides/" + id + "/photos/1"));
+        assertNotNull(findOrNull("Tell you when someone likes it?"));
+        click(find("Not now"));
+        click(find("See it"));
+        waitFor("Two evenings on the corniche.");
+        assertFalse(OverPage.isOpen(act));
+    }
+
+    /** A trip is one guide: its shots' photos numbered, its own words, and gone photos taken down. */
+    @Test public void aTripIsPublishedWithItsWords() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        long now = System.currentTimeMillis();
+        Trip.TripDef t = Trip.addTrip(c, "Khobar weekend", now - 86_400_000L, 3);
+        java.util.List<Trip.Line> two = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            Trip.Line l = new Trip.Line("t" + i, "Tower " + i, LAT - 0.004, LON - 0.004, LAT + i * 0.01, LON, 0);
+            l.timeMs = now + i * 3600_000L;
+            l.city = "Al Khobar";
+            l.trip = t.id;
+            two.add(l);
+        }
+        Trip.saveLines(c, two);
+        photo(c, "t0", 0xFF884422);
+        photo(c, "t1", 0xFF224488);
+        feeds();
+        String key = Social.tripKey(t.id), id = guideId(c, key);
+        acceptGuide(id, 2);
+        open();
+        PublishSheet.trip(act, new Ui.Palette(act), t, two, "Dec 20 to 22", null);
+        idle();
+        shot("s06-publish-trip");
+        assertNotNull(findOrNull("2 photos"));
+        act.onBackPressed();
+        idle();
+        Social.publishTrip(c, t.id, t.name, "Dec 20 to 22", two, Social.LISTED, "Two evenings by the sea.", null);
+        sync(c);
+        JSONObject sent = new JSONObject(bodyOf("PUT /api/guides/" + id));
+        assertEquals("Two evenings by the sea.", sent.getString("summary"));
+        assertEquals(2, sent.getJSONArray("shots").getJSONObject(1).getInt("photo"));
+        Photos.removeAll(c, "t1");
+        assertTrue(Social.inGuide(c, "t1"));                       // its trip's guide follows too
+        Social.photosChanged(c, "t1", null);
+        sync(c);
+        assertTrue(srv.saw("DELETE /api/guides/" + id + "/photos/2"));
+        assertEquals("Two evenings by the sea.", new JSONObject(bodyOf("PUT /api/guides/" + id)).getString("summary"));
+    }
+
+    @Test public void publishPageSignedInByNight() throws Exception {
+        signIn();
+        night();
+        Context c = RuntimeEnvironment.getApplication();
+        mine(c, System.currentTimeMillis() - 3 * 3600_000L);
+        feeds();
+        String id = guideId(c, "s1");
+        acceptGuide(id, 0);
+        open();
+        openMine();
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        click(walk(root(), v -> said(v).startsWith("Publish online")));
+        waitFor("Add your photo");
+        shot("s05-publish-no-photo-night");
+        click(find("Publish"));
+        waitFor("Published");
+        waitFor("It is in Al Khobar's guides.");
+    }
+
     // ---- the parts ----
 
     static final double LAT = 26.31, LON = 50.21;

@@ -528,13 +528,7 @@ final class PeopleScreen extends FrameLayout {
         String guide = a.optString("guide");
         r.setOnClickListener(v -> {
             if (!guide.isEmpty()) {
-                Social.guide(c, guide, (error, json, cached) -> {
-                    if (error != null || !(json instanceof JSONObject)) {
-                        host.say(error == null ? "That guide is gone." : Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error);
-                        return;
-                    }
-                    openGuide((JSONObject) json, "comment".equals(kind));
-                });
+                openGuideById(guide, "comment".equals(kind));
             } else {
                 try {
                     openPerson(new JSONObject().put("handle", handle).put("name", name));
@@ -2351,6 +2345,16 @@ final class PeopleScreen extends FrameLayout {
         toComments = comments;
         atTop();
         render();
+    }
+
+    /** 6.40: a guide by its id (a link, See it after publishing, an activity's row): asked for, then opened. */
+    void openGuideById(String id) { openGuideById(id, false); }
+
+    private void openGuideById(String id, boolean comments) {
+        Social.guide(getContext(), id, (error, json, cached) -> {
+            if (json instanceof JSONObject) openGuide((JSONObject) json, comments);
+            else host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : "That guide is gone.");
+        });
     }
 
     /**

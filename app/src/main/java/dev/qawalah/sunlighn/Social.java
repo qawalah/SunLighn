@@ -256,7 +256,7 @@ final class Social {
     /** 6.40: with a line of your own words ({@code words} null: the ones it was published with stay). */
     static void publish(Context c, Trip.Line shot, String level, String words, Runnable changed) {
         queue(c, shot.id, "put", level, words);
-        sync(c, changed);
+        send(c, changed);
     }
 
     /** 6.40: the words a shot or a trip was published with (or waits to be), "" for none. */
@@ -284,6 +284,13 @@ final class Social {
         synchronized (LOCK) {
             JSONObject d = done(c).optJSONObject(id);
             return d == null ? null : d.optString("guide", null);
+        }
+    }
+
+    /** Is something of it still in the outbox? */
+    static boolean waiting(Context c, String id) {
+        synchronized (LOCK) {
+            return find(outbox(c), id) != null;
         }
     }
 
@@ -378,7 +385,7 @@ final class Social {
             }
             prefs(c).edit().putString("social_outbox", keep.toString()).apply();
         }
-        sync(c, changed);
+        send(c, changed);
     }
 
     static void queue(Context c, String shotId, String action, String level) { queue(c, shotId, action, level, null); }
@@ -410,6 +417,15 @@ final class Social {
         Context app = c.getApplicationContext();
         async(() -> {
             if (syncNow(app) && changed != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(changed);
+        });
+    }
+
+    /** The outbox now; {@code after} runs whatever came of it (6.40: the publish page says what did). */
+    private static void send(Context c, Runnable after) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            syncNow(app);
+            if (after != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(after);
         });
     }
 
