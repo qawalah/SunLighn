@@ -231,45 +231,45 @@ public class SweepTest {
     @Test public void lineUpBackAndRestartAtEveryStep() throws Exception {
         launch(null, null, null);
         startTool(Flow.LINE);
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
         recreate();
-        assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 3"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
-        assertTrue(stepBar(), stepBar().startsWith("Step 2 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 2 of 3"));
         recreate();
-        assertTrue("restart on step 2: " + stepBar(), stepBar().startsWith("Step 2 of 4"));
+        assertTrue("restart on step 2: " + stepBar(), stepBar().startsWith("Step 2 of 3"));
         processDeath();
-        assertTrue("process death on step 2: " + stepBar(), stepBar().startsWith("Step 2 of 4"));
+        assertTrue("process death on step 2: " + stepBar(), stepBar().startsWith("Step 2 of 3"));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
         click(find("Next"));
         act.tapMap(new GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
         waitForPrefix(" at the far end", " at Big Ben");
         recreate();
-        assertTrue("restart on When: " + stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue("restart on When: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
         processDeath();
-        assertTrue("process death on When: " + stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue("process death on When: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
         waitForPrefix(" at the far end", " at Big Ben");
         click(seeIt());
         assertNotNull("the viewfinder opened", ofType(root(), FrameScreen.class));
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
-        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         recreate();
-        assertTrue("restart on Your shot: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue("restart on Your shot: " + stepBar(), stepBar().equals("Step Your shot"));
         processDeath();
-        assertTrue("process death on Your shot: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue("process death on Your shot: " + stepBar(), stepBar().equals("Step Your shot"));
         waitFor("Open the viewfinder");
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
         assertBackLeaves("Line up a street");
     }
 
@@ -277,9 +277,9 @@ public class SweepTest {
     @Test public void buildBackAndRestartAtEveryStep() throws Exception {
         launch(clean().putBoolean("drone", true), null, null, null);
         startTool(Flow.BUILD);
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 2"));
         recreate();
-        assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 3"));
+        assertTrue("restart on step 1: " + stepBar(), stepBar().startsWith("Step 1 of 2"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -296,15 +296,15 @@ public class SweepTest {
         waitForPrefix(" of Big Ben", " of the subject");
         waitFor("Fly here");
         clickWhenReady("Fly here");
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         recreate();
-        assertTrue("restart on Your shot: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
+        assertTrue("restart on Your shot: " + stepBar(), stepBar().equals("Step Your shot"));
         act.onBackPressed();
         idle();
         assertNotNull("Back from Your shot: the compose view", ofType(root(), ComposeScreen.class));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 2"));
         assertBackLeaves("Build the shot");
     }
 
@@ -346,24 +346,24 @@ public class SweepTest {
         click(byDescription("Map look"));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
         click(byDescription("Sun or moon: Sun"));
         act.onBackPressed();
         idle();
-        assertTrue("Back closed the body list, still on When: " + stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue("Back closed the body list, still on When: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
         assertNotNull(byDescription("Sun or moon: Sun"));
         // Search from the subject step
         act.onBackPressed();
         idle();
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
         click(byDescription("Search a place"));
         assertNotNull(byDescription("Search for a place"));
         act.onBackPressed();
         idle();
         assertNull(walk(root(), "Search for a place", false, true));
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
         // The viewfinder: Height dialog, Move joystick, Help guide
         click(find("Next"));
         click(find("Next"));
@@ -389,7 +389,7 @@ public class SweepTest {
         assertNotNull("Back from its guide: the viewfinder stays", ofType(root(), FrameScreen.class));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         assertBackLeaves("layers");
     }
 
@@ -411,14 +411,14 @@ public class SweepTest {
         click(seeIt());
         click(byDescription("Move: walk where you stand"));
         recreate();
-        assertTrue("restart in the viewfinder: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue("restart in the viewfinder: " + stepBar(), stepBar().equals("Step Your shot"));
         assertBackLeaves("restart in the viewfinder");
 
         launch(YOU, SUB, "1,0,0");
         click(describedFrom("Continue"));
         click(byDescription("Search a place"));
         recreate();
-        assertTrue("restart in search: " + stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue("restart in search: " + stepBar(), stepBar().startsWith("Step 1 of 3"));
         assertBackLeaves("restart in search");
     }
 
@@ -441,11 +441,11 @@ public class SweepTest {
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         doubleTap(find("Next"));
-        assertTrue("one step: " + stepBar(), stepBar().startsWith("Step 2 of 4"));
+        assertTrue("one step: " + stepBar(), stepBar().startsWith("Step 2 of 3"));
         act.tapMap(new GeoPoint(YOU_LAT, YOU_LON));
         idle();
         doubleTap(find("Next"));
-        assertTrue("one step: " + stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue("one step: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
         assertNull("When shows no Your shot underneath", ofType(root(), FrameScreen.class));
         assertBackLeaves("double Next");
     }
@@ -460,7 +460,7 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertNull("one Back closes the viewfinder (not two stacked)", ofType(root(), FrameScreen.class));
-        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         doubleTap(byDescription("Save this shot"));
         assertEquals("a double Save saves one shot", 1, Trip.loadLines(act).size());
         View bell = byDescription("Remind me 30 minutes before");
@@ -483,7 +483,7 @@ public class SweepTest {
         assertNotNull("the answer is back", find("Fly here"));
         assertNull("settings folded", walk(root(), "Done: show the answer", false, true));
         doubleTap(find("Fly here"));
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         act.onBackPressed();
         idle();
         assertNotNull("one Back: the compose view", ofType(root(), ComposeScreen.class));
@@ -496,7 +496,7 @@ public class SweepTest {
         click(describedFrom("Continue"));
         waitFor("Line it up");
         doubleTap(find("Line it up"));
-        waitForPrefix("Moved where you stand");
+        waitForPrefix("Moved your spot");
         click(find("Undo"));
         idle();
         assertEquals("Undo puts You back where it was", 51.4980, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
@@ -563,7 +563,7 @@ public class SweepTest {
                 stand.isEnabled() || walk(root(), "No spot ", true, false) != null);
         if (stand.isEnabled()) {
             click(stand);
-            assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
+            assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         }
         assertBackLeaves("no network, Build the shot");
     }
@@ -589,7 +589,7 @@ public class SweepTest {
         assertTrue("search with no network says why there are no results", said);
         act.onBackPressed();
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 1 of 3"));
     }
 
     // ---------------------------------------------------------------- odd places
@@ -602,7 +602,7 @@ public class SweepTest {
             waitUntil(() -> walk(root(), "Working it out", true, false) == null, 15000);
             Thread.sleep(200);
             idle();
-            assertNotNull(where + ": When has a step bar", describedFrom(root(), "Step 3 of 4"));
+            assertNotNull(where + ": When has a step bar", describedFrom(root(), "Step 3 of 3"));
             shot("place-" + where.replace(' ', '_') + (moon == 1 ? "-moon" : "-sun") + "-when");
             assertWhenHasAWayOn(where + (moon == 1 ? " (moon)" : " (sun)"));
             click(tab("Day chart"));
@@ -629,7 +629,7 @@ public class SweepTest {
             View fly = findOrNull("Fly here");
             if (fly != null && fly.isEnabled()) {
                 click(fly);
-                assertTrue(where + ": " + stepBar(), stepBar().startsWith("Step 3 of 3"));
+                assertTrue(where + ": " + stepBar(), stepBar().equals("Step Your shot"));
                 waitUntil(() -> findOrNull("Open the viewfinder") != null, 5000);
                 shot("place-" + where.replace(' ', '_') + (moon == 1 ? "-moon" : "-sun") + "-shot");
             }
@@ -814,6 +814,7 @@ public class SweepTest {
         View row = anyDescribedEnding(root(), ", set as You");
         assertNotNull("typed coordinates give a result", row);
         click(row);
+        if (findOrNull("Next") == null) return;              // 6.40: refused, no point set: the step still asks for it
         View next = find("Next");
         shot("you-on-the-subject-step");
         assertFalse("You placed on the subject itself (0 m): Next should refuse and say why", next.isEnabled() && next.getAlpha() == 1f);
@@ -822,7 +823,7 @@ public class SweepTest {
         Thread.sleep(300);
         idle();
         shot("you-on-the-subject");
-        if (stepBar().startsWith("Step 2 of 4")) return;   // Next refused: fine
+        if (stepBar().startsWith("Step 2 of 3")) return;   // Next refused: fine
         View fix = findOrNull("Line it up");
         if (fix != null) {
             double lat = Double.parseDouble(prefs().getString("you_lat", "0")), lon = Double.parseDouble(prefs().getString("you_lon", "0"));
@@ -848,7 +849,7 @@ public class SweepTest {
         click(byDescription("Saved"));
         waitFor("Big Ben");
         click(describedFrom("Open Big Ben"));
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         recreate();
         act.onBackPressed();
         idle();
@@ -923,7 +924,7 @@ public class SweepTest {
         View fly = find("Fly here");
         if (fly.isEnabled()) {
             click(fly);
-            assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
+            assertTrue(stepBar(), stepBar().equals("Step Your shot"));
         }
         assertBackLeaves("every setting" + (moon ? " (moon)" : ""));
     }
@@ -1076,7 +1077,7 @@ public class SweepTest {
         click(describedFrom("Continue"));
         waitFor("Line it up");
         click(find("Line it up"));
-        waitForPrefix("Moved where you stand");
+        waitForPrefix("Moved your spot");
         double movedLat = Double.parseDouble(prefs().getString("you_lat", "0"));
         // the card is the answer for the new spot: Line it up again must not be offered when it now lines up
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 15000);
@@ -1086,10 +1087,10 @@ public class SweepTest {
         assertEquals(51.4980, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
         waitFor("Line it up");
         click(find("Line it up"));
-        waitForPrefix("Moved where you stand");
-        assertEquals("Line it up is the same move each time", movedLat, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-6);
+        waitForPrefix("Moved your spot");
+        assertEquals("Line it up is the same move each time", movedLat, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-4);    // within 10 m: near a solstice the closest day shifts with the clock
         recreate();
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
     }
 
     // ---------------------------------------------------------------- Saved
@@ -1134,10 +1135,10 @@ public class SweepTest {
         click(byDescription("Remind me 30 minutes before"));
         // open it: Your shot at its moment, the name kept
         click(describedFrom("Open Thames sunset"));
-        assertTrue(stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
-        assertNotNull("Your shot knows it is saved under its new name", describedFrom(root(), "Saved as Thames sunset"));
+        assertTrue(stepBar(), stepBar().equals("Step Your shot"));
+        assertNotNull("Your shot knows it is saved under its new name", describedFrom(root(), "Done: saved as Thames sunset"));
         recreate();
-        assertTrue("restart on a shot opened from Saved: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue("restart on a shot opened from Saved: " + stepBar(), stepBar().equals("Step Your shot"));
         act.onBackPressed();
         idle();
         // remove it, and its reminder; Undo
@@ -1209,6 +1210,11 @@ public class SweepTest {
 
     private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trip", false, false) != null; }
 
+    private View visible(String d) {
+        View v = walk(root(), d, false, true);
+        return v != null && v.isShown() ? v : null;
+    }
+
     private void assertBackLeavesToHomeOnly() {
         goHome();
     }
@@ -1222,7 +1228,7 @@ public class SweepTest {
         Reveal.finishAll();
         idle();
         startTool(Flow.LINE);
-        assertNotNull(byDescription("Sun or moon: Moon"));
+        assertNull("6.40: no body key where it changes nothing", visible("Sun or moon: Moon"));
         act.tapMap(new GeoPoint(SUB_LAT, SUB_LON));
         idle();
         click(find("Next"));
@@ -1243,14 +1249,6 @@ public class SweepTest {
             act.onBackPressed();
             idle();
             waitFor("Open the viewfinder");
-            View other = walk(root(), "Compose it yourself", false, false);
-            if (other != null) {
-                while (other != null && !other.isClickable()) other = (View) other.getParent();
-                click(other);
-                assertNotNull("Build the shot from Your shot", ofType(root(), ComposeScreen.class));
-                waitUntil(() -> walk(root(), "Working it out", true, false) == null, 20000);
-                assertNotNull(walk(root(), "How full: ", true, true) == null ? describedFrom(root(), "Settings: Moon") : null);
-            }
         }
         assertBackLeaves("moon");
     }
@@ -1464,7 +1462,7 @@ public class SweepTest {
             assertNotNull("a dialog offers to save the shared shot", d);
             ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
             idle();
-            assertTrue("Your shot opens: " + stepBar(), (stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+            assertTrue("Your shot opens: " + stepBar(), stepBar().equals("Step Your shot"));
         }
         assertEquals("the same link opened twice: two shots (or one, if the app notices)", true, Trip.loadLines(act).size() >= 1);
         assertBackLeaves("shared link");
@@ -1482,10 +1480,10 @@ public class SweepTest {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));   // hung here before the fix
         }
         shot("when-sheet-full");
-        assertNotNull(describedFrom(root(), "Step 3 of 4"));
+        assertNotNull(describedFrom(root(), "Step 3 of 3"));
         act.onBackPressed();       // full goes back to half
         idle();
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
     }
 
     /** A saved shot with no time ("Any time", as 2.1's lines became) opened from Saved, on the flat map. */
@@ -1496,7 +1494,7 @@ public class SweepTest {
         click(byDescription("Saved"));
         waitFor("Old line");
         click(describedFrom("Open Old line"));      // hung here (osmdroid zoomToBoundingBox) before the fix
-        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
         assertBackLeaves("any-time shot from Saved");
     }
 
@@ -1563,15 +1561,17 @@ public class SweepTest {
         click(describedFrom("Continue"));
         for (int step = 0; step < 4; step++) {
             String before = stepBar();
-            click(byDescription("Sun or moon: Sun"));
-            click(byDescription("Moon"));
-            Reveal.finishAll();
-            idle();
-            assertNotNull(before + ": the bar says Moon", walk(root(), "Sun or moon: Moon", false, true));
-            click(byDescription("Sun or moon: Moon"));
-            click(byDescription("Sun"));
-            Reveal.finishAll();
-            idle();
+            if (visible("Sun or moon: Sun") != null) {      // 6.40: only where the body changes the answer
+                click(byDescription("Sun or moon: Sun"));
+                click(byDescription("Moon"));
+                Reveal.finishAll();
+                idle();
+                assertNotNull(before + ": the bar says Moon", walk(root(), "Sun or moon: Moon", false, true));
+                click(byDescription("Sun or moon: Moon"));
+                click(byDescription("Sun"));
+                Reveal.finishAll();
+                idle();
+            } else assertFalse("When has it", before.contains("When"));
             if (step < 3) {
                 View next = findOrNull("Next");
                 if (next != null) click(next);

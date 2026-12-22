@@ -112,11 +112,18 @@ public class ToolsTest {
         assertNull("6.7: the picture is a choice on How you want it", walk(root(), "A picture", false, true));
         shot("43-path-question");
         click(byDescription("A street"));
-        assertEquals("Step 2 of 5 · The street", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 4 · The street", describedFrom("Step ").getContentDescription().toString());
+        // 6.40: the search is up at once; Back from it is the step, Back again the question
+        assertNotNull("the search opens at once", ofType(root(), SearchScreen.class));
+        assertNotNull(byDescription("Tap the map instead"));
+        shot("43d-search-at-once");
+        back();
+        assertNull(ofType(root(), SearchScreen.class));
+        assertNotNull("the step's own two keys", find("Tap the map"));
         back();
         assertNotNull("back on the question", byDescription("A street"));
         click(byDescription("Where I'll stand"));
-        assertEquals("Step 2 of 3 · Where you stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 3 · Your spot", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
@@ -225,17 +232,29 @@ public class ToolsTest {
         st.stretches.add(new double[]{51.5152, -0.1440, 51.5154, -0.1400});
         act.placePicked(st, false);
         idle();
-        assertEquals("Step 2 of 4 · Where you stand", describedFrom("Step ").getContentDescription().toString());
-        assertNotNull(find("You look down Oxford Street"));
+        // 6.40: straight to the times, both ways worked out, on the sooner one (a December or January sun: whichever it is)
+        assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
+        waitForPrefix("end of Oxford Street");
+        if (Double.parseDouble(read().getString("you_lon", "0")) < -0.145) click(find("Looking west"));
+        idle();
         assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
         assertEquals(-0.1500, Double.parseDouble(read().getString("subject_lon", "0")), 1e-6);
         shot("41b-street-both-ends");
-        click(find("Turn round"));
+        click(find("Looking east"));
         idle();
         assertEquals(-0.1500, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
-        click(find("Next"));
-        waitForPrefix("at Oxford Street");
+        assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
+        for (int i = 0; i < 60; i++) {                 // the answers coming in never turn it back
+            Thread.sleep(50);
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+        }
+        assertEquals("your choice stays", -0.1500, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
+        assertNotNull(find("Looking west"));
         shot("41c-street-when");
+        back();
+        assertEquals("Back: the street", "Step 1 of 2 · The street", describedFrom("Step ").getContentDescription().toString());
+        click(find("Next"));
+        assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
     }
 
     /** 6.39 (Ali, round 2): the street's article has no line, so the map is asked for it after the pick. */
@@ -252,8 +271,9 @@ public class ToolsTest {
             st.wiki = true;
             st.type = "major street";
             act.placePicked(st, false);
-            waitForPrefix("You look down Oxford Street");
-            assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
+            waitForPrefix("end of Oxford Street");
+            double at = Double.parseDouble(read().getString("you_lon", "0"));
+            assertTrue("at one of its ends: " + at, Math.abs(at + 0.1400) < 1e-6 || Math.abs(at + 0.1500) < 1e-6);
         } finally {
             Places.lineForTest = null;
         }
@@ -283,27 +303,27 @@ public class ToolsTest {
     @Test public void lineUpAStreetIsALine() throws Exception {
         open(prefs());
         startTool(Flow.LINE);
-        assertEquals("Step 1 of 4 · The street", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 1 of 3 · The street", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Which street?"));
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
-        assertNotNull(find("The far end is on the map"));
+        assertNotNull(find("The street's far end"));
         assertNull("no subject kind for a street's end", findOrNull("What is it?"));
         shot("41-line-far-end");
         click(find("Next"));
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
-        assertEquals("Step 3 of 4 · When", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 3 · When", describedFrom("Step ").getContentDescription().toString());
         waitForPrefix("at the far end");
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
+        assertNull("6.40: what narrows the answer is folded", findOrNull("At the far end"));
+        assertNull("no pictures of where it sits on a subject", findOrNull("Middle"));
+        click(describedFrom("More choices: "));
+        idle();
         assertNotNull(find("At the far end"));
         assertNotNull(find("Sun height"));
-        assertNotNull(find("Any height"));
-        assertNull("no pictures of where it sits on a subject", findOrNull("Middle"));
-        click(describedFrom("Sun height: "));                    // 6.39: folded under its row
-        idle();
         shot("42-line-when");
         // a height picked on the slider; Any height brings every time back
         RangeBar bar = (RangeBar) byDescription("Sun height range");
@@ -316,7 +336,7 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
         idle();
         back();
-        assertEquals("Step 2 of 4 · Where you stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 2 of 3 · Your spot", describedFrom("Step ").getContentDescription().toString());
         back();
         back();
         assertNotNull(byDescription("Shot planner"));
@@ -329,13 +349,13 @@ public class ToolsTest {
     @Test public void findTheSpot() throws Exception {
         open(prefs());
         click(byDescription("Shot planner"));
-        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
-        assertEquals("Step 2 of 5 · Your subject", describedFrom("Step ").getContentDescription().toString());
+        askSubject();
+        assertEquals("Step 2 of 4 · Your subject", describedFrom("Step ").getContentDescription().toString());
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
         assertNotNull(findOrNull("What is it?"));
         click(find("Next"));
-        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("How do you want the sun?"));
         assertEquals("6.33: it opens pulled up", Sheet.FULL, ((Sheet) ofType(root(), Sheet.class)).stop());
         idle();
@@ -351,7 +371,7 @@ public class ToolsTest {
         assertNull("no folded settings", describedFrom(root(), "Settings: "));
         for (String t : new String[]{"Where the sun is", "Where it sits", "Sun height", "Distance from the subject",
                 "Lens", "How you get there"}) assertNotNull(t, find(t));
-        assertNotNull(byDescription("Light: Any"));
+        assertNotNull(describedFrom("Light: Any light"));
         assertNotNull(byDescription("Lens range"));
         shot("43-find-how-you-want-the-sun");
         // 6.33 (owner: "more separation between the options, more visual cues"): each choice a card of its own
@@ -378,7 +398,6 @@ public class ToolsTest {
         assertNotNull("the distances worked out from 6° to 10° on top of a 30 m building",
                 walk(root(), Fmt.distance(Spots.distanceFor(Spots.ON_TOP, 30, 10)) + " to "
                         + Fmt.distance(Spots.distanceFor(Spots.ON_TOP, 30, 6)), true, false));
-        assertNotNull(walk(root(), "On a phone: 1x is about 24 mm", true, false));
         click(find("Fixed"));
         assertTrue(read().getBoolean("find_fixed", false));
         RangeBar dist = (RangeBar) byDescription("Distance range");
@@ -396,8 +415,8 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
         idle();
         click(find("Next"));
-        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
-        waitFor("Next");
+        assertEquals("Step 4 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        waitFor("Open the viewfinder");
         shot("44-find-spots");
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
@@ -412,7 +431,7 @@ public class ToolsTest {
         assertNotNull(descriptionEndsWith(", picked"));
         // Change goes back to how you want the sun
         click(byDescription("Change how you want the sun"));
-        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         // the Thames: on foot the spot can be on water (said, and refused); a drone can stand anywhere
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
@@ -420,23 +439,29 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.HALF, false);
         idle();
         click(find("Next"));
-        waitFor("Next");
-        click(find("Next"));
-        assertEquals("Step 5 of 5 · Your shot", describedFrom("Step ").getContentDescription().toString());
+        waitFor("Open the viewfinder");
+        assertNull("6.40: no Next, no Close: the answer has the viewfinder and Save", findOrNull("Next"));
+        assertNull(findOrNull("Close"));
+        click(find("Open the viewfinder"));
+        assertNotNull(ofType(root(), FrameScreen.class));
+        back();
+        assertEquals("Step Your shot", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("Open the viewfinder"));
-        assertNotNull("the other tool", byDescription("Compose it yourself: another tool, with this subject"));
+        assertNull("6.40: Compose has one door, How you want it", walk(root(), "Compose it yourself", true, false));
         shot("46-find-your-shot");
         back();
-        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 4 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
         // 6.35.1 (Ali): Where to stand's Save went to Your shot and saved nothing (the step was read by its place)
         click(byDescription("Save this spot's shot"));
         idle();
-        assertEquals("Step 5 of 5 · Your shot", describedFrom("Step ").getContentDescription().toString());
-        assertNotNull("saved from Where to stand", describedFrom("Saved as"));
+        assertEquals("Step Your shot", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull("saved from Where to stand", describedFrom("Done: saved as"));
+        assertNotNull("Save became Done", find("Done"));
+        shot("46b-find-saved");
         back();
-        assertEquals("Step 4 of 5 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 4 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
         back();
-        assertEquals("Step 3 of 5 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertEquals("Step 3 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         back();
         back();                                               // 6.1: A subject's first step goes back to the question
         assertNotNull("back on the question", byDescription("Where I'll stand"));
@@ -452,7 +477,7 @@ public class ToolsTest {
         waitFor("Not in the coming year");
         shot("47-find-never");
         click(find("Put the sun on the horizon"));
-        waitFor("Next");
+        waitFor("Open the viewfinder");
     }
 
     /**
@@ -483,7 +508,7 @@ public class ToolsTest {
         back();                                                    // Home
         // the second mode: a tip of its own, no guide over the map
         click(byDescription("Shot planner"));
-        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
+        askSubject();
         idle();
         assertNull(ofType(root(), Tutorial.class));
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
@@ -497,7 +522,7 @@ public class ToolsTest {
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         assertTrue(read().getBoolean("guide_shot", false));
         // Settings lists each guide; Which mode? on Home
-        click(byDescription("Close: back to Home"));
+        for (int i = 0; i < 6 && walk(root(), "Shot planner", false, true) == null; i++) back();
         click(byDescription("Settings"));
         for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "A street", "A subject",
                 "Compose it yourself", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
@@ -540,24 +565,22 @@ public class ToolsTest {
         for (String a : new String[]{"Describe it", "A subject", "A street", "Where I'll stand"})
             assertNotNull(a, byDescription("Guide: " + a));
         shot("43c-question-guides");
-        // 6.12: a book glows until it is used; 6.28: one at a time, the first not yet opened (Describe it's)
-        org.junit.Assert.assertTrue("the first book glows", byDescription("Guide: Describe it").getBackground() instanceof Ui.Glow);
+        // 6.40: only Home's Take the tour glows
+        org.junit.Assert.assertFalse("no book glows", byDescription("Guide: Describe it").getBackground() instanceof Ui.Glow);
         View book = byDescription("Guide: A subject");
-        org.junit.Assert.assertFalse("only one glows", book.getBackground() instanceof Ui.Glow);
         click(book);
-        assertTrue(read().getBoolean("book_used_FIND", false));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
         assertEquals(Tutorial.Kind.FIND, t.kind());
         assertNotNull("the Which mode? card first", find("For a building, a peak, a tree."));
         assertNotNull("its trade panel", walk(root(), " your subject, and how the sun should sit on it.", true, false));
-        View pointText = walk(root(), "Pick a ready-made picture.", false, false);
+        View pointText = walk(root(), "Light and Days, over the pictures.", false, false);
         assertNotNull("the point", pointText);
         View point = (View) pointText.getParent();
-        assertEquals("Pick a ready-made picture. Tap for more.", String.valueOf(point.getContentDescription()));
+        assertEquals("Light and Days, over the pictures. Tap for more.", String.valueOf(point.getContentDescription()));
         ViewGroup panel = (ViewGroup) point.getParent();
         TextView more = (TextView) panel.getChildAt(panel.indexOfChild(point) + 1);
-        assertTrue(more.getText().toString().replace("\u00a0·", " ·").startsWith("Sun on top, Silhouette"));
+        assertTrue(more.getText().toString().replace("\u00a0·", " ·").startsWith("Sunset or Sunrise"));
         assertEquals(View.GONE, more.getVisibility());
         click(point);
         assertEquals("pressed, it says more", View.VISIBLE, more.getVisibility());
@@ -648,7 +671,7 @@ public class ToolsTest {
         assertNotNull(tour);
         tick(tour);
         assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Tap A subject"));
-        click(byDescription("A subject"));
+        askSubject();
         tick(tour);
         assertTrue(tour.wordsForTest(), tour.wordsForTest().startsWith("Find your subject"));
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
@@ -662,6 +685,93 @@ public class ToolsTest {
         assertNull(act.tourForTest());
     }
 
+    /** The question's A subject, then the map instead of the search that opens at once (6.40). */
+    private void askSubject() {
+        click(byDescription("A subject"));
+        click(byDescription("Tap the map instead"));
+    }
+
+    private int presses;
+
+    private void press(View v) {
+        presses++;
+        click(v);
+    }
+
+    /**
+     * 6.40 (owner: fewer steps): from Home to a saved shot, a subject by its name takes six presses and a street by its
+     * name five (the search's own key and its row counted: there is no network here, so the row is handed in).
+     */
+    @Test public void sixPressesToASavedShot() throws Exception {
+        open(prefs());
+        press(byDescription("Shot planner"));
+        press(byDescription("A subject"));
+        assertNotNull("the search is up", ofType(root(), SearchScreen.class));
+        presses += 2;                                       // Search, and the row
+        Places.Place ben = new Places.Place("Big Ben", "London", SUB_LAT, SUB_LON);
+        ben.kind = 4;
+        ben.height = 96;
+        act.placePicked(ben, false);
+        idle();
+        assertEquals("Step 3 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
+        assertNotNull(find("How do you want the sun at Big Ben?"));
+        assertNotNull("its height is said", describedFrom("What is it?: Tower · 96 m"));
+        assertNull("no Next before a picture is picked", findOrNull("Next"));
+        shot("62-picture-is-the-answer");
+        press(describedFrom("Silhouette"));
+        assertEquals("Step 4 of 4 · Where to stand", describedFrom("Step ").getContentDescription().toString());
+        waitFor("Open the viewfinder");
+        press(byDescription("Save this spot's shot"));
+        assertTrue("saved: " + read().getString("trip_lines", ""), read().getString("trip_lines", "").contains("Big Ben"));
+        assertEquals("a subject by name", 6, presses);
+        // finished: Continue has nothing to go on with
+        click(find("Done"));
+        assertNotNull("Home", byDescription("Shot planner"));
+        assertNull("a saved shot is not unfinished", describedFrom(root(), "Continue"));
+
+        presses = 0;
+        press(byDescription("Shot planner"));
+        assertNull("the book goes once a shot was saved that way", walk(root(), "Guide: A subject", false, true));
+        press(byDescription("A street"));
+        presses += 2;
+        Places.Place st = new Places.Place("Oxford Street", "London", 51.5152, -0.1440);
+        st.road = true;
+        st.stretches.add(new double[]{51.5150, -0.1500, 51.5152, -0.1440});
+        st.stretches.add(new double[]{51.5152, -0.1440, 51.5154, -0.1400});
+        act.placePicked(st, false);
+        waitForPrefix("end of Oxford Street");
+        press(byDescription("Save the soonest"));
+        assertEquals("a street by name", 5, presses);
+        assertTrue(read().getString("trip_lines", "").contains("Oxford Street"));
+    }
+
+    /** 6.40 (audit): what Describe it read (its days, drone, a full moon) never leaks into the next subject. */
+    @Test public void aNewShotStartsClean() throws Exception {
+        open(prefs().putInt("find_full", 3).putInt("find_sky", 2).putBoolean("find_beside", true).putFloat("find_lo", 20).putFloat("find_hi", 40)
+                .putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("subject_name", "Big Ben")
+                .putString("flow", "4,0,1+"));
+        assertNotNull(describedFrom("Continue"));
+        click(byDescription("Shot planner"));              // a look at the question loses nothing
+        back();
+        assertEquals("Big Ben", read().getString("subject_name", ""));
+        assertEquals(3, read().getInt("find_full", 0));
+        assertNotNull("Continue still offers it", describedFrom("Continue"));
+        click(byDescription("Shot planner"));              // so does another answer, until it has a point
+        askSubject();
+        back();
+        back();
+        assertEquals("Big Ben", read().getString("subject_name", ""));
+        assertNotNull(describedFrom("Continue"));
+        click(byDescription("Shot planner"));
+        askSubject();
+        act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
+        idle();
+        assertEquals("a new subject has its own terms", 1, read().getInt("find_full", 0));
+        assertEquals(0, read().getInt("find_sky", 0));
+        assertTrue(!read().getBoolean("find_beside", false));
+        assertTrue(read().getFloat("find_lo", 0) < 20);
+    }
+
     private void tick(Tour t) {
         idle();
         t.step();
@@ -672,7 +782,7 @@ public class ToolsTest {
     @Test public void findTheSpotGuide() throws Exception {
         open(prefs().putBoolean("guide_find", false));
         click(byDescription("Shot planner"));
-        click(byDescription("A subject"));       // 6.1: Plan one shot asks first
+        askSubject();
         idle();
         // 6.10: no tip bar; the three dots' How … works opens the guide
         assertNull(ofType(root(), Tutorial.class));
@@ -745,16 +855,19 @@ public class ToolsTest {
             open(prefs());
             click(byDescription("Shot planner"));
             click(byDescription("Describe it"));
-            assertEquals("Step 2 of 4 · Describe it", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 2 of 3 · Describe it", describedFrom("Step ").getContentDescription().toString());
             ((android.widget.EditText) byDescription("The shot in your words")).setText("The sun setting between the two towers");
             click(find("Find it"));
             waitForPrefix("Sunset · ");
-            assertEquals("Step 3 of 4 · The days", describedFrom("Step ").getContentDescription().toString());
+            assertEquals("Step 3 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
             shot("44-describe-found");
-            click((View) walk(root(), "Sunset · ", true, false).getParent());
-            assertEquals("Step 4 of 4 · Your shot", describedFrom("Step ").getContentDescription().toString());
+            click(describedFrom("Next: the soonest"));             // 6.40: the way on
+            assertEquals("Step Your shot", describedFrom("Step ").getContentDescription().toString());
             back();
-            assertEquals("Step 3 of 4 · The days", describedFrom("Step ").getContentDescription().toString());
+            click((View) walk(root(), "Sunset · ", true, false).getParent());
+            assertEquals("Step Your shot", describedFrom("Step ").getContentDescription().toString());
+            back();
+            assertEquals("Step 3 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
             back();
             back();
             assertNotNull("back on the question", byDescription("Where I'll stand"));
@@ -780,7 +893,7 @@ public class ToolsTest {
             click(byDescription("Describe it"));
             ((android.widget.EditText) byDescription("The shot in your words")).setText("A full moon high next to a flag pole");
             click(find("Find it"));
-            for (int i = 0; i < 600 && !"Step 3 of 4 · Where to stand".equals(String.valueOf(
+            for (int i = 0; i < 600 && !"Step 3 of 3 · Where to stand".equals(String.valueOf(
                     describedFrom("Step ") == null ? "" : describedFrom("Step ").getContentDescription())); i++) {
                 Thread.sleep(50);
                 idle();
@@ -804,7 +917,6 @@ public class ToolsTest {
             assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
             assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
             shot("45-describe-full-moon");
-            click(find("Next"));
             View see = findOrNull("Open the viewfinder");
             if (see != null) {
                 click(see);
@@ -829,7 +941,7 @@ public class ToolsTest {
             click(byDescription("Describe it"));
             ((android.widget.EditText) byDescription("The shot in your words")).setText("Sunset behind Big Ben, sun on top");
             click(find("Find it"));
-            for (int i = 0; i < 600 && !"Step 3 of 4 · Where to stand".equals(String.valueOf(
+            for (int i = 0; i < 600 && !"Step 3 of 3 · Where to stand".equals(String.valueOf(
                     describedFrom("Step ") == null ? "" : describedFrom("Step ").getContentDescription())); i++) {
                 Thread.sleep(50);
                 idle();
@@ -849,7 +961,7 @@ public class ToolsTest {
             shot("45c-describe-sunset");
             // 6.37 (Ali: Change went back to the words): Change opens How you want it, set as read; Back, the words
             click(byDescription("Change how you want the sun"));
-            assertNotNull("How you want it", describedFrom("Step 3 of 5 · The sun"));
+            assertNotNull("How you want it", describedFrom("Step 3 of 4 · The sun"));
             assertTrue("its choices kept", read().getFloat("find_hi", 99) <= 6.5f);
             shot("45d-describe-change");
             back();

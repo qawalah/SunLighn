@@ -4541,7 +4541,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.38 (Ali, 6.37 round 2: "Oxford Street" picked, then "you are on Great Marlborough Street, not Regent
             // Street"): a street picked from the search is that street, whatever the map names at its point (a junction)
             if (flow.tool == Flow.LINE && Places.isStreet(place) && place.name != null) setRoad(g, place.name);
-            else if (flow.tool != Flow.LINE) lookUpHeight(g);
+            else if (flow.tool != Flow.LINE && place.kind < 0 && place.height <= 0) lookUpHeight(g);   // 6.40: a known height was
+            // looked up again and lost to a small building under the pin
             // 6.39 (Ali, every run: A street was the hardest task, guessing where it points and where to stand on it): the
             // map knows the street's line, so both ends are set and the step after shows them
             double[] e = flow.tool == Flow.LINE && Places.isStreet(place) ? Street.ends(place.stretches, place.lat, place.lon) : null;

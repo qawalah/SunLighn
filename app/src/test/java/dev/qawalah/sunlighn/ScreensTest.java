@@ -236,6 +236,7 @@ public class ScreensTest {
         fresh(null, null, null);
         click(byDescription("Shot planner"));
         click(byDescription("A subject"));       // 6.1: Plan one shot asks first
+        click(byDescription("Tap the map instead"));   // 6.40: the search opens at once
         idle();
         java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class);
         say.setAccessible(true);
@@ -353,14 +354,13 @@ public class ScreensTest {
         waitForPrefix("Sun at ");
         sheetTo(Sheet.FULL);
         assertNull("no pictures of a subject's top", findOrNull("On top"));
-        assertNotNull(find("Any height"));
         shot("31a-when-height-folded");
-        click(describedFrom("Sun height: "));                    // 6.39: a filter, folded under its row
+        click(describedFrom("More choices: "));                    // 6.39: a filter, folded under its row
         idle();
         shot("31-line-up-any-height");
         // 3.19.4: the slider says what its ticks and red mean (the heights the sun really lines up at), never silent
         assertTrue("the slider explains its shading",
-                walk(root(), "Shaded:", true, false) != null || walk(root(), "No time in the coming year", true, false) != null);
+                walk(root(), "Shaded:", true, false) != null);
         // 3.18: the sun's height picked as a range on the slider (two thumbs); no picture lit
         RangeBar rb = (RangeBar) byDescription("Sun height range");
         rb.commit(2.0, 5.0);
@@ -591,7 +591,7 @@ public class ScreensTest {
                 .putFloat("el_" + Math.round(SUB_LAT * 1e4) + "_" + Math.round(SUB_LON * 1e4), 25f).apply();
         waitForPrefix("Sun at the far end");
         useSoonest();
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         assertNotNull("Your shot names the difference of ground", walk(root(), "20 m lower than the ground at the far end", true, false));
         click(find("Open the viewfinder"));
         shot("24-viewfinder-subject-on-higher-ground");
@@ -630,7 +630,7 @@ public class ScreensTest {
             waitForPrefix("Sun at Big Ben");
             // 6.39: the head says it in a line; which building, and how high, is under Sun height
             assertNotNull("When says a building hides them", walk(root(), "A building hides the sooner times", true, false));
-            click(describedFrom("Sun height: "));
+            click(describedFrom("More choices: "));
             idle();
             assertNotNull("When names the building", walk(root(), "120 m tall, hides the sun below", true, false));
             shot("40-when-a-building-hides-the-sun");
@@ -661,7 +661,7 @@ public class ScreensTest {
     @Test public void backStepsThroughEveryTool() throws Exception {
         fresh(null, null, null);
         startTool(Flow.BUILD);
-        assertTrue(stepBar().startsWith("Step 1 of 3"));
+        assertTrue(stepBar().startsWith("Step 1 of 2"));
         shot("02-build-subject-step");
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -672,7 +672,7 @@ public class ScreensTest {
         assertNotNull(ofType(root(), ComposeScreen.class));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 1 of 3"));
+        assertTrue(stepBar().startsWith("Step 1 of 2"));
         assertTrue(prefs().contains("subject_lat"));
         act.onBackPressed();
         idle();
@@ -683,7 +683,7 @@ public class ScreensTest {
         // Line up a street starts from the subject too (3.8), then where you stand
         fresh(null, null, null);
         startTool(Flow.LINE);
-        assertTrue(stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar().startsWith("Step 1 of 3"));
         waitFor("Which street?");             // 3.24: the far end of a street, not a subject
         act.tapMap(new org.osmdroid.util.GeoPoint(SUB_LAT, SUB_LON));
         idle();
@@ -692,12 +692,12 @@ public class ScreensTest {
         act.tapMap(new org.osmdroid.util.GeoPoint(YOU_LAT, YOU_LON));
         idle();
         click(find("Next"));
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().startsWith("Step 3 of 3"));
         act.onBackPressed();
         idle();
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar().startsWith("Step 1 of 3"));
         assertTrue(prefs().contains("you_lat") && prefs().contains("subject_lat"));
     }
 
@@ -710,7 +710,7 @@ public class ScreensTest {
         assertNull(findOrNull("Sun"));          // no sun section heading
         shot("04-when-moon");
         click(tab("Day chart"));
-        waitForPrefix("The curve is the moon");
+        waitForPrefix("Drag the chart to change the time.");
         shot("04b-when-day-moon");
     }
 
@@ -723,7 +723,7 @@ public class ScreensTest {
         click(byDescription("Sun"));
         waitForPrefix("Sun at Big Ben");
         assertNull(walk(root(), "Moon at ", true, false));
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().startsWith("Step 3 of 3"));
     }
 
     /** 3.8: "See it in the viewfinder" opens the soonest moment at once; Back shows Your shot, then When. */
@@ -733,12 +733,12 @@ public class ScreensTest {
         idle();
         assertNotNull("the viewfinder opens at once", ofType(root(), FrameScreen.class));
         closeFrameIfOpen();
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         assertTrue(prefs().getLong("shot_ms", 0) > System.currentTimeMillis());
         waitFor("Open the viewfinder");
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().startsWith("Step 3 of 3"));
     }
 
     /**
@@ -748,7 +748,7 @@ public class ScreensTest {
     @Test public void restartOffersContinue() throws Exception {
         fresh(null, SUB, "2,0,2");
         assertNotNull(describedFrom("Continue"));
-        waitForPrefix("Compose it yourself");
+        waitForPrefix("Big Ben · ");
         click(describedFrom("Continue"));
         assertNotNull(ofType(root(), ComposeScreen.class));
         assertEquals("3,0,1", prefs().getString("flow", null));
@@ -759,6 +759,7 @@ public class ScreensTest {
         waitFor("All times");
         waitForPrefix("Sun at the far end");
         shot("1-answer");
+        click(describedFrom("More choices: "));              // 6.40: folded
         assertNotNull(find("At the far end"));
         assertNotNull(find("Pick a date"));
         click(byDescription("Pull the sheet up or down"));   // half to full: the whole list of answers
@@ -768,7 +769,7 @@ public class ScreensTest {
         click(byDescription("Pull the sheet up or down"));
 
         click(tab("Day chart"));
-        waitForPrefix("The curve is the sun");
+        waitForPrefix("Drag the chart to change the time.");
         assertNull(walk(root(), "Moon at ", true, false));
         shot("2-day");
         click(tab("All times"));
@@ -791,10 +792,10 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(walk(root(), "Sun lined up", false, true));
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().startsWith("Step 3 of 3"));
         assertFalse(act.isFinishing());
     }
 
@@ -877,15 +878,15 @@ public class ScreensTest {
     @Test public void pointStepsSayTheyAreSet() throws Exception {
         act.onBackPressed();                              // from When to Your subject, both points set
         idle();
-        assertTrue(stepBar().startsWith("Step 2 of 4"));
+        assertTrue(stepBar().startsWith("Step 2 of 3"));
         assertNull(findOrNull("Where will you stand?"));
-        assertNotNull(walk(root(), "Next shows when the sun lines up", true, false));
+        assertNotNull(walk(root(), "You stand ", true, false));          // 6.40: said once, in the title
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar().startsWith("Step 1 of 3"));
         assertNull(findOrNull("Which street?"));
-        assertNotNull(walk(root(), "The far end", true, false));      // 3.24: a street's far end, not a subject
-        assertNotNull(walk(root(), "Next: where you stand", true, false));
+        assertNotNull(walk(root(), "The street's far end", true, false));      // 3.24: a street's far end, not a subject
+        assertNotNull(find("Next"));
     }
 
     /** Your shot shows the shot as a picture; a tap opens the viewfinder. Also for the moon and Behind you. */
@@ -904,6 +905,7 @@ public class ScreensTest {
         idle();
         click(byDescription("Sun or moon: Sun"));
         click(byDescription("Moon"));
+        click(describedFrom("More choices: "));             // 6.40: folded
         click(find("Behind you"));
         waitForPrefix(" behind you");
         View use = seeItOrNull();
@@ -918,18 +920,6 @@ public class ScreensTest {
             float[] mq = moonPic.moonOnScreen();
             assertTrue("the moon is at your back, not in the picture", mq == null || !moonPic.frameRect().contains(mq[0], mq[1]));
         }
-    }
-
-    /** From a line: "Build the shot" keeps the subject and builds the shot from it; Back steps back. */
-    @Test public void buildTheShotFromALine() throws Exception {
-        waitForPrefix(" at the far end");
-        useSoonest();                                      // 3.8: the other tool is on the last page, Your shot
-        click(describedFrom("Compose it yourself: another tool"));
-        assertNotNull(ofType(root(), ComposeScreen.class));
-        act.onBackPressed();
-        idle();
-        assertTrue(stepBar().startsWith("Step 1 of 3"));
-        assertTrue(prefs().contains("subject_lat"));
     }
 
     /** The moon has one more setting in Build the shot: how full it must be (3.6, from Where to stand). */
@@ -1080,7 +1070,7 @@ public class ScreensTest {
         long[] w = (long[]) win.invoke(act);
         assertNotNull(w);
         assertTrue("five days at most: " + w[1], w[1] <= 5);
-        click(find("Next"));
+        click(findOrNull("Next") != null ? find("Next") : describedFrom("Sun on top"));   // 6.40: the picture is the answer
         for (int i = 0; i < 400 && walk(root(), "Working it out", true, false) != null; i++) idle();
         java.lang.reflect.Field runs = MainActivity.class.getDeclaredField("findRuns");
         runs.setAccessible(true);
@@ -1512,10 +1502,13 @@ public class ScreensTest {
         // not be next to Look through the camera"): no pull line, the notes behind a ?, Now in the day's row
         assertNull("5.26: no 'Pull up' line on Now", walk(root(), "Pull up", true, false));
         assertNull("5.26: the notes are not on the sheet", walk(root(), "Tap the map to look from somewhere else.", true, false));
+        assertNull("6.40: nothing to go back to while it is now", walk(root(), "Back to the time now", false, true));
+        click(byDescription("Next day"));
         View now = byDescription("Back to the time now");
         View cam = find("Look through the camera");
         assertTrue("5.26: Now is not in the camera's row", cam.getParent() != now.getParent());
         assertNotNull("5.26: the notes' ?", byDescription("What the day chart means"));
+        click(now);
         shot("56-now-both-half");
         click(byDescription("What the day chart means"));
         idle();
@@ -1662,12 +1655,12 @@ public class ScreensTest {
             click(find("Make the plan"));
             waitForPrefix("Save the trip · ");
             // one answer card: the plan's card says the shot in Fmt.shotLine's words
-            assertNotNull("the plan card says Sunset", walk(root(), "Sunset · ", true, false));
+            assertNotNull("the plan card says Sunset", walk(root(), "Sunset, ", true, false));
             click(walk(root(), "Save the trip · ", true, false));
             idle();
             View card = describedFrom("Big Ben, Sunset");
             assertNotNull("the trip's book shows the sunset", card);
-            assertNotNull("the trip's card says it the same way", walk(root(), "Sunset · ", true, false));
+            assertNotNull("the trip's card says it the same way", walk(root(), "Sunset, ", true, false));
             // 5.26 (owner: "maintained after the plan is fixed, to be shown in the guide"): the planner's words, in full
             assertNotNull("5.26: the planner's words stay on the trip's card", find("The sun going down by the tower."));
             shot("45-flow-book");
@@ -2100,7 +2093,7 @@ public class ScreensTest {
             assertTrue(byDescription("People").isShown());
             click(byDescription("Open the shot Corniche mosque"));
             idle();
-            click(find("Close"));
+            act.onBackPressed();
             idle();
             waitFor("Two evenings on the corniche.");
             act.onBackPressed();                                          // then the guide closes onto its list
@@ -2441,9 +2434,7 @@ public class ScreensTest {
         shot("08-your-shot-saved");
         assertEquals(1, Trip.loadLines(act).size());
         assertEquals(prefs().getLong("shot_ms", 0), Trip.loadLines(act).get(0).timeMs);
-        assertNotNull(byDescription("Saved as Shot 1"));          // the key says it is saved; a second press saves nothing new
-        click(byDescription("Saved as Shot 1"));
-        assertEquals(1, Trip.loadLines(act).size());
+        assertNotNull(byDescription("Done: saved as Shot 1"));    // 6.40: saved, the key is the way out
 
         click(byDescription("Remind me 30 minutes before"));
         assertEquals(1, Reminders.all(act).size());
@@ -2460,7 +2451,7 @@ public class ScreensTest {
         shot("09-saved-shots");
         assertNotNull(byDescription("Reminder set. Press to take it off"));
         click(describedFrom("Open Shot 1"));
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         act.onBackPressed();                               // back to Saved, where it was opened (audit 3.2.2)
         idle();
         assertNotNull(describedFrom("Open Shot 1"));
@@ -2502,19 +2493,19 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(ofType(root(), FrameScreen.class));
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
     }
 
     // ---- fixes from the whole-branch review ----
 
-    /** Review 1: switching the body on Your shot goes back a step, so no sun moment is shown as a moon shot. */
-    @Test public void switchBodyOnYourShotStepsBack() throws Exception {
+    /** Review 1, 6.40: Your shot is one body's moment: the bar offers no Sun / Moon there (it threw you back a step). */
+    @Test public void yourShotHasNoBodySwitch() throws Exception {
         waitForPrefix("Sun at the far end");
+        assertNotNull(describedFrom("Sun or moon: Sun"));
         useSoonest();
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
-        click(byDescription("Sun or moon: Sun"));
-        click(byDescription("Moon"));
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().equals("Step Your shot"));
+        View body = walk(root(), "Sun or moon: Sun", false, true);
+        assertTrue("no body key on Your shot", body == null || !body.isShown());
     }
 
     /** Review 2: a moon moment opened from the trip opens as a moon shot. */
@@ -2533,14 +2524,14 @@ public class ScreensTest {
         waitForPrefix("Sun at the far end");
         useSoonest();
         click(byDescription("Save this shot"));
-        assertNotNull(describedFrom("Saved as "));
+        assertNotNull(describedFrom("Done: saved as "));
         // You moved by a way that does not go through the map's tap (a drag, Line it up, a new spot): simulated
         // by changing where You is saved and opening the screen again.
         prefs().edit().putString("you_lat", "" + (YOU_LAT + 0.002)).apply();
         ctl.recreate();
         act = ctl.get();
         idle();
-        assertTrue((stepBar().startsWith("Step 4 of 4") || stepBar().equals("Step Your shot")));
+        assertTrue(stepBar().equals("Step Your shot"));
         assertNotNull(byDescription("Save this shot"));
     }
 
@@ -2554,7 +2545,7 @@ public class ScreensTest {
         waitFor("Fly here");
         waitForPrefix(" of Big Ben");
         clickWhenReady("Fly here");
-        assertTrue(stepBar().startsWith("Step 3 of 3"));
+        assertTrue(stepBar().equals("Step Your shot"));
         act.onBackPressed();
         idle();
         // 3.22: the settings are folded once Done is pressed; the row that names them says the light was kept
@@ -2598,7 +2589,7 @@ public class ScreensTest {
         ctl.recreate();
         act = ctl.get();
         idle();
-        assertTrue(stepBar().startsWith("Step 3 of 4"));
+        assertTrue(stepBar().startsWith("Step 3 of 3"));
     }
 
     /** Saved: empty, then a shot saved on Your shot, its moments in the trip, plan one, remove it with Undo, Back. */
@@ -2657,7 +2648,7 @@ public class ScreensTest {
         waitFor("All times");
         waitForPrefix("Sun at the far end");
         click(tab("Day chart"));
-        waitForPrefix("The curve is the sun");
+        waitForPrefix("Drag the chart to change the time.");
         java.lang.reflect.Field lf = MainActivity.class.getDeclaredField("lineOverlay");
         lf.setAccessible(true);
         Object layer = lf.get(act);
@@ -2956,7 +2947,7 @@ public class ScreensTest {
     @Test public void aToolStartsClean() throws Exception {
         goHome();
         startTool(Flow.LINE);
-        assertTrue(stepBar().startsWith("Step 1 of 4"));
+        assertTrue(stepBar().startsWith("Step 1 of 3"));
         assertNull("no old You", prefs().getString("you_lat", null));
         assertNull("no old subject", prefs().getString("subject_lat", null));
         assertNull("no Use the last bar (owner, 3.8)", findOrNull("Use the last"));
@@ -3384,12 +3375,12 @@ public class ScreensTest {
         assertNotNull(describedFrom("Settings: Sunset ·"));
         clickWhenReady("Fly here");
         assertTrue(prefs().contains("you_lat"));
-        assertTrue(stepBar().startsWith("Step 3 of 3"));
+        assertTrue(stepBar().equals("Step Your shot"));
         waitFor("Open the viewfinder");
         shot("19-plan-a-frame-result");
         act.onBackPressed();
         idle();
-        assertTrue(stepBar().startsWith("Step 2 of 3"));
+        assertTrue(stepBar().startsWith("Step 2 of 2"));
         waitForPrefix(" of Big Ben");
     }
 
@@ -3402,7 +3393,7 @@ public class ScreensTest {
         click(byDescription("Pull the sheet up or down"));
         shot("20-never-lines-up");
         click(find("Line it up"));
-        waitForPrefix("Moved where you stand");
+        waitForPrefix("Moved your spot");
         assertFalse(Math.abs(Double.parseDouble(prefs().getString("you_lat", "0")) - 51.498) < 1e-6);
         click(find("Undo"));
         assertEquals(51.498, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
@@ -3428,7 +3419,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull("Back closes the guide", findOrNull("Skip"));
-        assertTrue("the tool is still open", stepBar().startsWith("Step 1 of 4"));
+        assertTrue("the tool is still open", stepBar().startsWith("Step 1 of 3"));
         act.onBackPressed();   // Home
         idle();
         startTool(Flow.LINE);
