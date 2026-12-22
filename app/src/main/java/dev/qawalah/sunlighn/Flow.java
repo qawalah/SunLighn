@@ -137,6 +137,23 @@ final class Flow {
         return title(tool, current());
     }
 
+    /** 6.40: the step in the middle of a sentence, for Home's Continue: "Big Ben \u00b7 how you want the sun". */
+    String goOn() {
+        switch (current()) {
+            case SUBJECT: return tool == LINE ? "the street" : "your subject";
+            case YOU: return "your spot";
+            case WHEN: return "when";
+            case SUN: return "how you want the " + (moon ? "moon" : "sun");
+            case SPOTS: return "where to stand";
+            case COMPOSE: return "compose it";
+            case SHOT: return "your shot";
+            case DESCRIBE: return "in your words";
+            case FOUND: return "the days";
+            case LOOK: return "what to look at";
+            default: return "";
+        }
+    }
+
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {
         if (count() == 1 && from.isEmpty()) return stepTitle();
