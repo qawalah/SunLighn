@@ -351,6 +351,17 @@ final class SettingsSheet extends FrameLayout {
                 + "and Me in a bar of their own over the app's tabs.",
                 Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
                         c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
+        // 6.40: the quiet notifications, each with its own switch
+        android.content.SharedPreferences sp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+        named("Ask how it came out", "Two hours after a shot with a reminder or in a trip, one quiet notification asks for the "
+                + "photo you took. At most one a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, AfterShoot.on(c) ? 0 : 1, i -> {
+            sp.edit().putBoolean("after_on", i == 0).apply();
+            Notes.planLater(c);
+        }));
+        if (Social.signedIn(c)) named("Tell me about likes and comments", "What is new in People, as one quiet notification, at "
+                + "most twice a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, PeopleCheck.on(c) ? 0 : 1, i -> {
+            if (c instanceof MainActivity) ((MainActivity) c).peopleNotes(i == 0);
+        }));
         if (Social.signedIn(c)) {
             card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots and trips are kept in your account too (not photos)"), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);

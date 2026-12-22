@@ -127,6 +127,9 @@
             android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- 6.40: the quiet notifications, and what is new in People twice a day -->
+        <receiver android:name=".Notes" android:exported="false" />
+        <service android:name=".PeopleCheck" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Reminders" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

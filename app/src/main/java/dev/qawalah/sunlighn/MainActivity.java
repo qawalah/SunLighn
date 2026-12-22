@@ -298,9 +298,40 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // ---- sharing a shot by a link (3.18) ----
 
+    /** 6.40: where a notification leads: a saved shot, a trip's book, a guide, the bell's page in People. */
+    void openFrom(String go, String id) {
+        while (OverPage.closeTop(this)) { /* whatever lay over the app */ }
+        if ("shot".equals(go)) {
+            for (Trip.Line l : Trip.loadLines(this)) if (l.id.equals(id)) {
+                if (frame != null) closeFrame();
+                closePeople();
+                closeSettings();
+                openShot(l);
+                return;
+            }
+        } else if ("trip".equals(go)) {
+            if (id != null && !id.isEmpty()) {
+                onTab(TabBar.PLAN);
+                prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).putString("trip_pick", id).apply();
+                showTrip();
+                updateTabs();
+            } else onTab(TabBar.SAVED);
+        } else if ("guide".equals(go)) showGuide(id);
+        else if ("activity".equals(go)) {
+            onTab(TabBar.PEOPLE);
+            if (people != null) people.openActivity();
+        }
+    }
+
     /** A link to a shot, or a .sunwhere file (3.28), opened the app: say what it holds and offer to save it. */
     private void handleLink(android.content.Intent intent) {
         if (intent == null) return;
+        if (intent.hasExtra("go")) {                            // 6.40: a notification's tap
+            String go = intent.getStringExtra("go"), id = intent.getStringExtra("id");
+            intent.removeExtra("go");
+            openFrom(go, id);
+            return;
+        }
         if (android.content.Intent.ACTION_SEND.equals(intent.getAction())) {     // 6.8: Google Maps' Share
             String text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT);
             intent.removeExtra(android.content.Intent.EXTRA_TEXT);
@@ -5906,9 +5937,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sheet.head.addView(headRow(badge(moon, Astro.isLow(h, moon), lit, ms), Fmt.whenShort(this, ms, tz),
                     wd.isEmpty() ? sub : wd + " · " + sub, moreKey()));
         }
-        TextView open = Ui.button(this, p, "Open the viewfinder", true);
-        open.setContentDescription("Viewfinder: see the shot as the camera will");
-        open.setOnClickListener(v -> showFrame(ms));
+        // 6.40: a shot that is over asks how it came out: its photo is what is wanted now (the picture opens the viewfinder)
+        Trip.Line over = savedShot();
+        boolean asks = AfterShoot.asks(this, over, System.currentTimeMillis());
+        TextView open = Ui.button(this, p, asks ? "Add your photo" : "Open the viewfinder", true);
+        open.setContentDescription(asks ? "Add the photo you took" : "Viewfinder: see the shot as the camera will");
+        open.setOnClickListener(v -> {
+            if (asks) {
+                publishAfterPhoto = true;
+                pickPhoto();
+            } else showFrame(ms);
+        });
         // Close (owner, 3.9: "once done there is no closure"): the tool is done, back to Home; all is saved as it is.
         TextView close = Ui.button(this, p, "Close", false);
         close.setContentDescription("Close: back to Home");
@@ -5919,7 +5958,26 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-2, -2);
         xl.setMarginStart(Ui.dp(this, 8));
         ends.addView(close, xl);
-        sheet.head.addView(ends, top(12));
+        if (asks) {
+            LinearLayout q = new LinearLayout(this);
+            q.setGravity(Gravity.CENTER_VERTICAL);
+            q.addView(Ui.text(this, "How did it come out?", 16, 700, p.text), new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView no = Ui.text(this, "It didn't work out", 15, 600, p.muted);
+            no.setGravity(Gravity.CENTER);
+            no.setMinHeight(Ui.dp(this, 48));
+            no.setClickable(true);
+            Ui.pressable(no);
+            Ui.asButton(no);
+            no.setContentDescription("It didn't work out: stop asking about this shot");
+            no.setOnClickListener(v -> {
+                AfterShoot.done(this, over.id);
+                buildSheet();
+                say("Not asked again. The shot stays in Saved.");
+            });
+            q.addView(no);
+            sheet.head.addView(q, top(6));
+        }
+        sheet.head.addView(ends, top(asks ? 4 : 12));
 
         // Everything done to the shot, one row of named keys (one shape, one meaning: a round key, its name under it).
         Trip.Line saved = savedShot();
@@ -6089,6 +6147,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 6.40: likes and comments may be told of: the phone's own question, once, after ours. */
     void peopleNotes(boolean on) {
         prefs.edit().putBoolean("notes_asked", true).putBoolean("people_notes", on).apply();
+        PeopleCheck.plan(this);
         if (on && android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
@@ -6157,7 +6216,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             add.setClickable(true);
             Ui.pressable(add);
             add.setContentDescription("Add a result photo");
-            add.setOnClickListener(v -> pickPhoto());
+            add.setOnClickListener(v -> {
+                publishAfterPhoto = false;
+                pickPhoto();
+            });
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(size, size);
             if (!have.isEmpty()) al.setMarginStart(Ui.dp(this, 10));
             row.addView(add, al);
@@ -6171,6 +6233,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         under.addView(row, top(10));
     }
+
+    /** 6.40: the photo asked for after the shoot leads on to publishing it (once; Close leaves it on the phone). */
+    private boolean publishAfterPhoto;
 
     private void pickPhoto() {
         Trip.Line l = savedShot();
@@ -6202,7 +6267,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     Social.photosChanged(this, shotId, this::buildSheet);
                     say(online() ? "It is on its way to your guide." : "It goes up when you have a network.");
                 }, "Keep it here", () -> { });
+                else if (publishAfterPhoto) publishDialog();
                 else say("Photo kept with this shot.");
+                publishAfterPhoto = false;
                 buildSheet();
             });
         }).start();
@@ -9724,6 +9791,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Social.sync(this, this::savedCameIn);     // what waited for a network goes up now (server 0.1)
         watchNetwork();
         checkActivity();
+        PeopleCheck.plan(this);
     }
 
     /** Shots or trips came from the account (5.18): Saved, if it is open, shows them (and saves nothing stale over them). */
@@ -9743,6 +9811,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         prefs.edit().putString("cam_lat", Double.toString(c.getLatitude()))
                 .putString("cam_lon", Double.toString(c.getLongitude()))
                 .putString("cam_zoom", Double.toString(map.zoom())).apply();
+        Notes.planLater(this);                    // 6.40: what was saved or planned here may be asked about later
     }
 
     @Override protected void onStop() {

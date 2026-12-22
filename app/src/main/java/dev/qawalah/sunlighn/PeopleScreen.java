@@ -83,6 +83,15 @@ final class PeopleScreen extends FrameLayout {
 
     private boolean pageOpen() { return guideOpen != null || personOpen != null || activityOpen; }
 
+    /** 6.40: the bell's page, from its notification. */
+    void openActivity() {
+        toTab();
+        cover();
+        activityOpen = true;
+        atTop();
+        render();
+    }
+
     /** Keeps the page shown under the one about to open; the caller then opens exactly one. */
     private void cover() {
         Under u = new Under();
@@ -744,8 +753,9 @@ final class PeopleScreen extends FrameLayout {
                     return;
                 }
                 for (int i = 0; i < items.length(); i++) {
+                    if (PeopleCheck.what(items.optJSONObject(i)).isEmpty()) continue;     // a kind a later app knows
+                    if (i > 0) add(rule(), 0);
                     add(activityRow(items.optJSONObject(i)), 0);
-                    if (i < items.length() - 1) add(rule(), 0);
                 }
             }
             @Override public void fresh(Object json) {
@@ -763,15 +773,7 @@ final class PeopleScreen extends FrameLayout {
         String name = a.optString("name"), handle = a.optString("handle"), title = a.optString("title");
         r.addView(avatar(name, handle, a.optLong("avatar"), 40));
         String kind = a.optString("kind");
-        String what;
-        switch (kind) {
-            case "like": what = " liked " + (title.isEmpty() ? "your guide" : "“" + title + "”"); break;
-            case "comment": what = " commented on " + (title.isEmpty() ? "your guide" : "“" + title + "”"); break;
-            case "follow": what = " started following you"; break;
-            case "friend_ask": what = " asked to be friends"; break;
-            case "friend_ok": what = " accepted: you are friends"; break;
-            default: what = ""; break;
-        }
+        String what = PeopleCheck.what(a);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name);
         sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, name.length(), 0);
         sb.append(what).append(".");

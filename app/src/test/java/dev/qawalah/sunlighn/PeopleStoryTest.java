@@ -407,6 +407,105 @@ public class PeopleStoryTest {
         assertEquals(5, alt, 0.6);
     }
 
+    // ---- group 4: after the shoot, and what is new in People ----
+
+    private static long at(int dayFrom, int hour, int minute) {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(2026, java.util.Calendar.DECEMBER, 10 + dayFrom, hour, minute, 0);
+        k.set(java.util.Calendar.MILLISECOND, 0);
+        return k.getTimeInMillis();
+    }
+
+    private static Trip.Line line(String id, long ms) {
+        Trip.Line l = new Trip.Line(id, id, LAT - 0.004, LON - 0.004, LAT, LON, 0);
+        l.timeMs = ms;
+        return l;
+    }
+
+    @Test public void theQuestionComesTwoHoursLaterOrTheNextMorning() {
+        java.util.List<Trip.Line> two = java.util.Arrays.asList(line("a", at(0, 7, 0)), line("b", at(0, 17, 0)));
+        AfterShoot.Ask a = AfterShoot.next(two, 0, false, at(0, 6, 0));
+        assertEquals("both of the day at once, after the last", 2, a.shots.size());
+        assertEquals(at(0, 19, 0), a.at);
+        java.util.List<Trip.Line> late = java.util.Collections.singletonList(line("a", at(0, 21, 0)));
+        assertEquals("late: the next morning", at(1, 9, 30), AfterShoot.next(late, 0, false, at(0, 20, 0)).at);
+        assertEquals("a notice was shown today already", at(1, 9, 30), AfterShoot.next(two, 0, true, at(0, 18, 0)).at);
+        assertNull("asked once", AfterShoot.next(two, Notes.day(at(0, 7, 0)), false, at(0, 18, 0)));
+        assertNull("days ago: let go", AfterShoot.next(two, 0, false, at(4, 12, 0)));
+        java.util.List<Trip.Line> days = java.util.Arrays.asList(line("a", at(0, 17, 0)), line("b", at(1, 17, 0)));
+        assertEquals("one day at a time", 1, AfterShoot.next(days, 0, false, at(0, 6, 0)).shots.size());
+    }
+
+    private android.app.Notification noted(String title) {
+        android.app.NotificationManager nm = (android.app.NotificationManager) RuntimeEnvironment.getApplication().getSystemService(Context.NOTIFICATION_SERVICE);
+        for (android.app.Notification n : shadowOf(nm).getAllNotifications())
+            if (title.equals(String.valueOf(n.extras.getCharSequence("android.title")))) return n;
+        return null;
+    }
+
+    /** Planned with a reminder, over, no photo: asked once; the tap opens the shot, which asks; the photo leads to Publish. */
+    @Test public void howDidItComeOut() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        long now = System.currentTimeMillis();
+        long noon = at(0, 12, 0);
+        Trip.Line l = mine(c, noon - 3 * 3600_000L);
+        feeds();
+        AfterShoot.fire(c, noon);
+        assertNull("no reminder and no trip: not asked", noted("How did Water tower come out?"));
+        AfterShoot.reminded(c, l.id, true);
+        prefs().edit().putBoolean("after_on", false).commit();
+        AfterShoot.fire(c, noon);
+        assertNull("switched off", noted("How did Water tower come out?"));
+        prefs().edit().putBoolean("after_on", true).commit();
+        AfterShoot.fire(c, noon);
+        android.app.Notification n = noted("How did Water tower come out?");
+        assertNotNull(n);
+        mine(c, now - 3 * 3600_000L);
+        open();
+        act.onNewIntent(shadowOf(n.contentIntent).getSavedIntent());
+        idle();
+        waitFor("How did it come out?");
+        assertNotNull(findOrNull("Add your photo"));
+        shot("s20-how-did-it-come-out");
+        click(find("It didn't work out"));
+        assertNull(findOrNull("How did it come out?"));
+        assertNotNull(findOrNull("Open the viewfinder"));
+        assertFalse(AfterShoot.asks(c, l, now));
+        prefs().edit().remove("after_done").commit();
+    }
+
+    @Test public void whatIsNewInPeopleIsToldOnce() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        feeds();
+        long s = System.currentTimeMillis() / 1000L;
+        String two = "{\"unread\":2,\"items\":[{\"kind\":\"comment\",\"created\":" + s + ",\"seen\":false,\"handle\":\"dina\",\"name\":\"Dina\",\"guide\":\"guide-0001\",\"title\":\"Khobar at sunset\"},"
+                + "{\"kind\":\"like\",\"created\":" + (s - 50) + ",\"seen\":false,\"handle\":\"omar\",\"name\":\"Omar\",\"guide\":\"guide-0001\",\"title\":\"Khobar at sunset\"},"
+                + "{\"kind\":\"something_new\",\"created\":" + (s - 60) + ",\"seen\":false,\"name\":\"X\"}]}";
+        srv.on("GET /api/me/activity", 200, two);
+        PeopleCheck.check(c);
+        assertNull("off until you say yes", noted("2 new things in People"));
+        prefs().edit().putBoolean("people_notes", true).commit();
+        PeopleCheck.check(c);
+        android.app.Notification n = noted("2 new things in People");
+        assertNotNull(n);
+        assertEquals("Dina commented on Khobar at sunset, and 1 more", String.valueOf(n.extras.getCharSequence("android.text")));
+        ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();
+        PeopleCheck.check(c);
+        assertNull("told once", noted("2 new things in People"));
+        open();
+        act.onNewIntent(shadowOf(n.contentIntent).getSavedIntent());
+        idle();
+        waitFor("Activity");
+        waitForPrefix("Dina commented on Khobar at sunset");
+        assertNull("a kind this app does not know is left out", walk(root(), v -> words(v).equals("X.")));
+        shot("s21-activity");
+        click(byDescription("Settings"));
+        find("Ask how it came out");
+        find("Tell me about likes and comments");
+    }
+
     // ---- the parts ----
 
     /** The phone knows where it is. */

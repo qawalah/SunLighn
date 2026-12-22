@@ -1696,7 +1696,10 @@ final class Trip extends FrameLayout {
         Ui.Note sky = Weather.note(c, p, m.line.subLat, m.line.subLon, m.hit.timeMs, zone(m.line), m.moon, soft);
         LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
         skl.topMargin = Ui.dp(c, 3);
-        right.addView(sky, skl);
+        // 6.40: a shot that is over has no forecast: it waits for its photo (the card opens Your shot, which asks for it)
+        if (AfterShoot.asks(c, m.line, System.currentTimeMillis()))
+            right.addView(Ui.text(c, "Add your photo", 14, 700, Ui.readable(p.accent)), skl);
+        else right.addView(sky, skl);
         String key = Reminders.key(m.line.id, m.moon, m.hit.timeMs);
         boolean on = Reminders.has(c, key);
         String said = (m.moon ? "Moon " : "Sun ") + m.line.where();
