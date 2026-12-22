@@ -20,7 +20,7 @@ ADMIN_TOKEN=changeme PUBLIC_URL=http://localhost:8080 ../gradlew -p . run
 | `PORT` | 8080 | where it listens |
 | `DATA_DIR` | `data` (`/data` in the image) | the database, `media/`, `backup/` |
 | `PUBLIC_URL` | `http://localhost:8080` | the address people reach it by (links, og:image, sitemap) |
-| `APP_LINK` | the existing share page | the page that opens a shot in the app |
+| `ZONE_LOOKUP` | on | `off`: never ask Open-Meteo for the time zone of a guide published without one (0.11) |
 | `ADMIN_TOKEN` | empty (admin off) | header `X-Admin-Token` for hide / unhide |
 | `ANTHROPIC_API_KEY` | empty (Claude off) | the owner's Anthropic key: the app asks Claude through `/api/claude` (0.4) |
 | `CLAUDE_PER_ACCOUNT`, `CLAUDE_PER_ADDRESS`, `CLAUDE_PER_DAY` | 60, 20, 600 | Claude requests a day: per signed-in account, per address without one, for everyone together |
@@ -66,7 +66,7 @@ Accounts have no email: `POST /api/accounts {name}` gives a **token** (kept on t
 | `POST /api/guides/{id}/report {reason}` | three accounts' reports hide it |
 | `GET /api/guides/{id}`, `/api/cities`, `/api/cities/{slug}/guides` | what the app reads |
 | `DELETE /api/me` | the account, its guides and media, gone |
-| `GET /`, `/c/{city}`, `/g/{id}`, `/g/{id}/card.png`, `/sitemap.xml` | the web pages |
+| `GET /`, `/c/{city}`, `/g/{id}`, `/g/{id}/card.png`, `/sitemap.xml` | the web pages (see below) |
 | `POST /api/admin/guides/{id}/hide` and `/unhide` | with `X-Admin-Token` |
 
 ## Claude (server 0.4)
@@ -128,3 +128,20 @@ profile can say the day.
 | `?before=<updated>&after=<id>` on `/api/feed` and `/api/explore` | the next page: guides older than the last one shown (`updated` in seconds; on a tie, ids after it). `before` that is not a number is a 400 |
 | `GET /api/handles/{h}` (300 an hour an address) | `{handle, free, reason}`: reason is the rule broken, `reserved` or `taken`; the app checks a handle while it is typed at sign-up |
 | `POST /api/accounts {name, handle?, password, email?}` | a handle chosen at sign-up (else made from the name); the app asks for one since 6.31 |
+
+## The web pages (server 0.11)
+
+`Pages.java` (home, a city, a person, files), `GuidePage.java` (a guide, a shared shot), `Site.java` (the frame, headers, fonts).
+No script (but the one on `/s/`), nothing loaded from elsewhere, a strict CSP: colours and sizes go in `site.css` as classes, never as `style=`.
+
+| | |
+|---|---|
+| `/g/{id}` | the shots by themselves: day, time, light, next times. Where to stand (the sentence, the plan, Directions, maps, a place in the calendar) **only when the guide was published with `spot: true`**. `#s2` is its second shot |
+| `/g/{id}/shot/{n}.ics`, `/g/{id}/all.ics` | calendars, a reminder 30 minutes before |
+| `/g/{id}/shots.sunwhere` | the app's shots file, only with `spot` |
+| `/g/{id}/card.jpg`, `/g/{id}/photo/{n}-800.jpg`, `/sky/{s or m}{height}.jpg` | small pictures, made once and kept beside the originals; the drawn sky |
+| `/g/{id}/report` | a report without an account: table `web_report`, never hides a guide by itself |
+| `/s/#CODE`, `/s/?d=CODE` | a shared shot: read in the browser, or drawn by the server (nothing kept) |
+
+"Same picture again" and an old guide's time zone are worked out beside the requests and kept in `web_cache`; a page never waits for them.
+`Astro.java` is the app's own file with another package line: `WebTest` fails when the two differ.
