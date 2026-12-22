@@ -53,7 +53,6 @@ final class Claude {
     private static final Map<String, double[]> PRICES = new LinkedHashMap<>();
     static {
         PRICES.put("claude-opus-5-5", new double[]{4, 20});
-        PRICES.put("claude-opus-5-6", new double[]{4, 20});
         PRICES.put("claude-opus-", new double[]{5, 25});
         PRICES.put("claude-sonnet-", new double[]{3, 15});
         PRICES.put("claude-haiku-", new double[]{1, 5});
