@@ -101,6 +101,14 @@ final class Flow {
         return false;
     }
 
+    /**
+     * 6.40: a street whose two ends the app placed goes from the street to its times: Your spot is no step of it (the
+     * app says so before a count or a Back is asked for).
+     */
+    boolean placed;
+
+    private boolean skips() { return placed && tool == LINE; }
+
     /** 6.0: this tool was branched into from the one-shot path. */
     boolean branched() { return !from.isEmpty(); }
 
@@ -123,6 +131,10 @@ final class Flow {
             int[] f = from.remove(from.size() - 1);
             tool = f[0];
             step = Math.max(0, Math.min(f[1], count() - 1));
+            return true;
+        }
+        if (skips() && current() == WHEN) {
+            go(SUBJECT);
             return true;
         }
         if (step > 0) step--;
@@ -171,11 +183,15 @@ final class Flow {
         return n;
     }
 
-    int position() { return before() + step + 1; }
+    int position() {
+        boolean cameIn = !from.isEmpty() && from.get(from.size() - 1)[2] >= 2;    // the branch came in at the times
+        return before() + step + 1 - (skips() && step >= 2 && !cameIn ? 1 : 0);
+    }
 
     int total() {
         int[] s = STEPS[tool];
-        return before() + s.length - (s[s.length - 1] == SHOT ? 1 : 0);
+        boolean cameIn = !from.isEmpty() && from.get(from.size() - 1)[2] >= 2;
+        return before() + s.length - (s[s.length - 1] == SHOT ? 1 : 0) - (skips() && !cameIn ? 1 : 0);
     }
 
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */

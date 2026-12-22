@@ -30,6 +30,8 @@ final class SearchScreen extends FrameLayout {
          * stand), or null. With one, results are looked for round it and put in order of distance from it.
          */
         default double[] searchFrom(boolean asYou) { return null; }
+        /** 6.40: the search closes and the map waits for the tap. */
+        void tapInstead();
     }
 
     private static final double FAR_M = 300_000;   // 6.19.1: beyond this from a placed point, folded under Farther away
@@ -68,7 +70,7 @@ final class SearchScreen extends FrameLayout {
         field = new EditText(c);
         field.setBackground(null);
         field.setSingleLine(true);
-        field.setHint("A place, an address or a Google Maps link");
+        field.setHint("Name, address or map link");
         field.setHintTextColor(p.muted);
         field.setTextColor(p.text);
         field.setTextSize(16);
@@ -99,8 +101,7 @@ final class SearchScreen extends FrameLayout {
         content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         buildHead();
-        note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
-        addSpots("");   // 6.20: your own spots, under the hint, before anything is typed
+        start();
         applyPadding();
         field.requestFocus();
         field.post(() -> {
@@ -124,7 +125,33 @@ final class SearchScreen extends FrameLayout {
         head.removeAllViews();
         // The search sets the point the step asks for; say which, so nobody has to choose.
         head.addView(Ui.text(getContext(), asYou ? "The place you pick is where you stand."
-                : farEnd ? "Pick your street: both its ends go on the map." : "The place you pick is your subject.", 14, 500, p.muted), new LinearLayout.LayoutParams(-1, -2));
+                : farEnd ? "Which street?" : "What do you want to photograph?", 14, 500, p.muted), new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /**
+     * Before anything is typed. 6.40 (audit: an empty step stood between the question and this search, with "Search a place"
+     * and "Tap the map" on it): the search opens at once, so the map is its first row; then your own spots (6.20).
+     */
+    private void start() {
+        Context c = getContext();
+        list.removeAllViews();
+        LinearLayout tap = new LinearLayout(c);
+        tap.setGravity(Gravity.CENTER_VERTICAL);
+        tap.setMinimumHeight(Ui.dp(c, 56));
+        tap.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 14), 0);
+        tap.setBackground(Ui.shape(c, p.panel, p.line, 14, false));
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageDrawable(Ui.icon(c, Ui.Icon.LOCATE, p.accent));
+        tap.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22)));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
+        tl.setMarginStart(Ui.dp(c, 12));
+        tap.addView(Ui.text(c, "Tap the map instead", 16, 600, p.text), tl);
+        tap.setClickable(true);
+        Ui.pressable(tap);
+        tap.setContentDescription("Tap the map instead");
+        tap.setOnClickListener(v -> host.tapInstead());
+        list.addView(tap, rowParams(c));
+        addSpots("");
     }
 
     private void note(String s) {
@@ -253,10 +280,7 @@ final class SearchScreen extends FrameLayout {
 
     private void refreshSpots() {
         if (lastPlaces != null) show(lastPlaces);
-        else {
-            note("A name, a street address, a Google Maps link or coordinates (51.5007, -0.1246), then search.");
-            addSpots("");
-        }
+        else start();
     }
 
     /** For tests: the results for these words. */
