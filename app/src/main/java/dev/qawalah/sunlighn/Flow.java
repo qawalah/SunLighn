@@ -156,6 +156,7 @@ final class Flow {
 
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {
+        if (current() == SHOT) return stepTitle();     // 6.40: the path ends on the step before; Your shot is the shot itself
         if (count() == 1 && from.isEmpty()) return stepTitle();
         return position() + " of " + total() + " · " + stepTitle();
     }
@@ -172,7 +173,10 @@ final class Flow {
 
     int position() { return before() + step + 1; }
 
-    int total() { return before() + count(); }
+    int total() {
+        int[] s = STEPS[tool];
+        return before() + s.length - (s[s.length - 1] == SHOT ? 1 : 0);
+    }
 
     /** "3,0,1"; Find the spot's routes end in "+" since it has the sun step (3.24.1), so a 3.24.0 one is told apart. */
     String encode() {
