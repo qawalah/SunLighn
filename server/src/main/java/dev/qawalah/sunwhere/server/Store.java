@@ -15,8 +15,10 @@ import java.util.Properties;
 
 /** The SQLite file and every question asked of it. One connection per call: SQLite opens in microseconds. */
 final class Store {
-    final Path file;
+    final Path file, media;
     private final String url;
+    /** The database's shape (PRAGMA user_version), kept since 0.11. 0 is anything up to 0.10. */
+    static final int SHAPE = 11;
 
     static final class Account {
         String id, name, handle, bio;
@@ -32,21 +34,47 @@ final class Store {
         boolean listed, hidden;
         long created, updated;
         double avg;
-        int votes, reports;
+        int votes;
         long ownerCreated;
         String ownerHandle;
         long ownerAvatar;
+        boolean spot;         // 0.11: the publisher was told the page shows where they stand
+        int photoMask;        // 0.11: which of photos 1 to 20 there are, bit 0 for the first
+        Double lat, lon;      // 0.11: the first shot's subject, rounded to 0.01 degree
+        String hiddenBy = "", hiddenReason = "";
+        // 0.11: filled for a list at once by fill()
+        int[] likeCounts = new int[21];
+        boolean[] likedBy = new boolean[21];
+        int comments, results, saves;
+        List<String> resultBy = new ArrayList<>();
+        boolean saved;
+
+        int photos() { return Integer.bitCount(photoMask); }
+
+        boolean hasPhoto(int n) { return n >= 1 && n <= 20 && (photoMask >> (n - 1) & 1) != 0; }
     }
 
     Store(Path dir) throws SQLException, IOException {
         Files.createDirectories(dir);
         file = dir.resolve("sunwhere.db");
+        media = dir.resolve("media");
         url = "jdbc:sqlite:" + file.toAbsolutePath();
+        int shape = count("PRAGMA user_version");
+        boolean old = shape < SHAPE && count("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='account'") > 0;
+        if (shape > SHAPE) Errors.add("The database was made by a newer server (shape " + shape + ").");
+        if (old) {                                          // 0.11: a copy before the tables change, to go back to
+            try {
+                backupTo(dir.resolve("backup").resolve("before-shape-" + SHAPE + ".db"));
+            } catch (IllegalStateException e) {
+                Errors.add("No copy of the database could be made before its tables change: " + e.getMessage());
+            }
+        }
         try (Connection c = open(); Statement s = c.createStatement()) {
             s.execute("PRAGMA journal_mode=WAL");
             s.execute("CREATE TABLE IF NOT EXISTS account(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,"
                     + " token_hash TEXT NOT NULL, recovery_hash TEXT NOT NULL, created INTEGER NOT NULL)");
             s.execute("CREATE INDEX IF NOT EXISTS account_token ON account(token_hash)");
+            s.execute("CREATE TABLE IF NOT EXISTS handle_kept(handle TEXT PRIMARY KEY, account TEXT NOT NULL, until INTEGER NOT NULL)");   // 0.11
             migrateAccounts(c);
             s.execute("CREATE TABLE IF NOT EXISTS guide(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,"
                     + " title TEXT NOT NULL, city TEXT NOT NULL, city_slug TEXT NOT NULL, country TEXT NOT NULL DEFAULT '',"
@@ -68,9 +96,6 @@ final class Store {
             s.execute("CREATE TABLE IF NOT EXISTS rating(guide_id TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
                     + " account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, stars INTEGER NOT NULL,"
                     + " PRIMARY KEY(guide_id, account_id))");
-            s.execute("CREATE TABLE IF NOT EXISTS report(guide_id TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
-                    + " account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL,"
-                    + " PRIMARY KEY(guide_id, account_id))");
             // 0.8: comments on a guide, and what happened to you (likes, follows, friends, comments)
             s.execute("CREATE TABLE IF NOT EXISTS comment(id TEXT PRIMARY KEY, guide TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
                     + " account TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE, text TEXT NOT NULL, created INTEGER NOT NULL)");
@@ -80,6 +105,7 @@ final class Store {
                     + " kind TEXT NOT NULL, guide TEXT REFERENCES guide(id) ON DELETE CASCADE, created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0)");
             s.execute("CREATE INDEX IF NOT EXISTS activity_recipient ON activity(recipient, id DESC)");
         }
+        if (shape < SHAPE) Shape11.make(this, old);
     }
 
     Connection open() throws SQLException {
@@ -89,12 +115,12 @@ final class Store {
         return DriverManager.getConnection(url, p);
     }
 
-    private static RuntimeException wrap(SQLException e) { return new IllegalStateException(e); }
+    static RuntimeException wrap(SQLException e) { return new IllegalStateException(e); }
 
     // ---- accounts
 
-    /** Makes an account; null when the name is taken. */
-    Account createAccount(String name, String token, String recovery, String handle) {
+    /** Makes an account, its password already hashed; null when the name is taken. */
+    Account createAccount(String name, String password, String handle) {
         Account a = new Account();
         a.id = Text.id();
         a.name = name;
@@ -103,13 +129,12 @@ final class Store {
         try (Connection c = open()) {
             a.handle = handle != null ? handle : freeHandle(c, Text.handleFrom(name));
             try (PreparedStatement s = c.prepareStatement(
-                    "INSERT INTO account(id,name,token_hash,recovery_hash,created,handle,bio,handle_changed,banned) VALUES(?,?,?,?,?,?,'',0,0)")) {
+                    "INSERT INTO account(id,name,token_hash,recovery_hash,created,handle,bio,handle_changed,banned) VALUES(?,?,'',?,?,?,'',0,0)")) {
                 s.setString(1, a.id);
                 s.setString(2, name);
-                s.setString(3, Text.hash(token));
-                s.setString(4, Text.hash(recovery));
-                s.setLong(5, a.created);
-                s.setString(6, a.handle);
+                s.setString(3, password);
+                s.setLong(4, a.created);
+                s.setString(5, a.handle);
                 s.executeUpdate();
             }
             return a;
@@ -119,24 +144,68 @@ final class Store {
         }
     }
 
+    /** The account a token was given to (0.11: one of its sessions). Notes, at most once an hour, that the phone was here. */
     Account byToken(String token) {
-        return account("SELECT " + ACCOUNT_COLS + " FROM account WHERE token_hash=?", Text.hash(token));
-    }
-
-    /** The account for a name and a recovery code, with a new token already stored; null when they do not match. */
-    Account recover(String name, String password, String newToken) {
-        // a chosen password is kept exactly as typed; an older generated code is matched without dashes or case
-        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE (name=? OR handle=?) AND recovery_hash IN (?,?)", name,
-                name.toLowerCase(java.util.Locale.ROOT), Text.hash(password), Text.hash(Text.normaliseRecovery(password)));
-        if (a == null) return null;
-        try (Connection c = open(); PreparedStatement s = c.prepareStatement("UPDATE account SET token_hash=? WHERE id=?")) {
-            s.setString(1, Text.hash(newToken));
-            s.setString(2, a.id);
-            s.executeUpdate();
-        } catch (SQLException e) {
-            throw wrap(e);
+        String hash = Text.hash(token);
+        Account a = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE id=(SELECT account FROM session WHERE token_hash=?)", hash);
+        if (a != null) {
+            long now = now();
+            if (count("SELECT COUNT(*) FROM session WHERE token_hash=? AND last_seen<?", hash, now - 3600) > 0)
+                update("UPDATE session SET last_seen=? WHERE token_hash=?", now, hash);
         }
         return a;
+    }
+
+    Account byId(String id) { return account("SELECT " + ACCOUNT_COLS + " FROM account WHERE id=?", id); }
+
+    // ---- sessions (0.11): a token for each phone, so signing in on a second one leaves the first signed in
+
+    /** The most phones an account can be signed in on; the one unused longest goes first. */
+    static final int SESSIONS = 20;
+
+    void newSession(String account, String token, String device) {
+        update("INSERT INTO session(token_hash,id,account,device,created,last_seen) VALUES(?,?,?,?,?,?)",
+                Text.hash(token), Text.id(), account, device, now(), now());
+        update("DELETE FROM session WHERE account=? AND token_hash NOT IN (SELECT token_hash FROM session WHERE account=?"
+                + " ORDER BY last_seen DESC, rowid DESC LIMIT " + SESSIONS + ")", account, account);
+    }
+
+    List<java.util.Map<String, Object>> sessions(String account, String token) {
+        return rows("SELECT id, device, created, last_seen AS lastSeen, token_hash=? AS current FROM session WHERE account=?"
+                + " ORDER BY last_seen DESC, rowid DESC", Text.hash(token), account);
+    }
+
+    boolean endSession(String account, String id) { return update("DELETE FROM session WHERE account=? AND id=?", account, id) > 0; }
+
+    void signOut(String token) { update("DELETE FROM session WHERE token_hash=?", Text.hash(token)); }
+
+    /** Signs every phone out but the one with this token (null: all of them). */
+    void endOthers(String account, String token) {
+        update("DELETE FROM session WHERE account=? AND token_hash<>?", account, token == null ? "" : Text.hash(token));
+    }
+
+    /** Sessions nobody used for over a year, and yearly leftovers. */
+    void tidy() {
+        long now = now();
+        update("DELETE FROM session WHERE last_seen<?", now - 400 * 86400L);
+        update("DELETE FROM handle_kept WHERE until<?", now);
+        update("DELETE FROM claude_usage WHERE who<>'all' AND day<?", java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(40).toString());
+    }
+
+    // ---- passwords (0.11: Passwords.java)
+
+    String passwordOf(String id) { return text("SELECT recovery_hash FROM account WHERE id=?", id); }
+
+    void setPassword(String id, String hash) { update("UPDATE account SET recovery_hash=? WHERE id=?", hash, id); }
+
+    /** Who may be meant by a sign-in's name: the one with that handle, then the one with that name. */
+    List<Account> named(String name) {
+        List<Account> out = new ArrayList<>();
+        Account h = byHandle(name.startsWith("@") ? name.substring(1) : name);
+        Account n = account("SELECT " + ACCOUNT_COLS + " FROM account WHERE name=?", name);
+        if (h != null) out.add(h);
+        if (n != null && (h == null || !h.id.equals(n.id))) out.add(n);
+        return out;
     }
 
     // ---- email and password reset (5.6)
@@ -170,7 +239,7 @@ final class Store {
         try (Connection c = open(); PreparedStatement s = c.prepareStatement(
                 "UPDATE account SET reset_hash=?, reset_expires=?, reset_tries=0 WHERE email=? AND COALESCE(banned,0)=0")) {
             s.setString(1, Text.hash(code));
-            s.setLong(2, now() + 30 * 60 * 1000L);
+            s.setLong(2, now() + 30 * 60);                  // 0.11: seconds (it was 20 days: milliseconds were added)
             s.setString(3, email);
             return s.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -178,35 +247,13 @@ final class Store {
         }
     }
 
-    /** The account when the code is right and fresh (five tries a code); its password and token are then replaced. */
-    Account finishReset(String email, String code, String password, String newToken) {
-        try (Connection c = open()) {
-            String id;
-            try (PreparedStatement s = c.prepareStatement("SELECT id, reset_hash, reset_expires, reset_tries FROM account WHERE email=?")) {
-                s.setString(1, email);
-                try (ResultSet r = s.executeQuery()) {
-                    if (!r.next() || r.getString(2) == null || r.getLong(3) < now() || r.getInt(4) >= 5) return null;
-                    id = r.getString(1);
-                    if (!r.getString(2).equals(Text.hash(code))) {
-                        try (PreparedStatement u = c.prepareStatement("UPDATE account SET reset_tries=reset_tries+1 WHERE id=?")) {
-                            u.setString(1, id);
-                            u.executeUpdate();
-                        }
-                        return null;
-                    }
-                }
-            }
-            try (PreparedStatement u = c.prepareStatement(
-                    "UPDATE account SET recovery_hash=?, token_hash=?, reset_hash=NULL, reset_expires=0, reset_tries=0 WHERE id=?")) {
-                u.setString(1, Text.hash(password));
-                u.setString(2, Text.hash(newToken));
-                u.setString(3, id);
-                u.executeUpdate();
-            }
-            return account("SELECT " + ACCOUNT_COLS + " FROM account WHERE id=?", id);
-        } catch (SQLException e) {
-            throw wrap(e);
-        }
+    /** The account when the code is right and fresh (five tries a code, counted before it is looked at); the code is then used up. */
+    Account finishReset(String email, String code) {
+        if (update("UPDATE account SET reset_tries=reset_tries+1 WHERE email=? AND reset_hash IS NOT NULL AND reset_expires>=? AND reset_tries<5",
+                email, now()) == 0) return null;
+        String id = text("SELECT id FROM account WHERE email=? AND reset_hash=?", email, Text.hash(code));
+        if (id == null || update("UPDATE account SET reset_hash=NULL, reset_expires=0, reset_tries=0 WHERE id=? AND reset_hash IS NOT NULL", id) == 0) return null;
+        return byId(id);
     }
 
     static final String ACCOUNT_COLS = "id,name,created,handle,COALESCE(bio,''),COALESCE(handle_changed,0),COALESCE(banned,0),COALESCE(avatar,0)";
@@ -272,8 +319,10 @@ final class Store {
             String suffix = i == 0 ? "" : String.valueOf(i);
             String h = base.length() + suffix.length() > 20 ? base.substring(0, 20 - suffix.length()) + suffix : base + suffix;
             if (!Text.validHandle(h)) continue;
-            try (PreparedStatement p = c.prepareStatement("SELECT 1 FROM account WHERE handle=?")) {
+            try (PreparedStatement p = c.prepareStatement("SELECT 1 FROM account WHERE handle=? UNION SELECT 1 FROM handle_kept WHERE handle=? AND until>?")) {
                 p.setString(1, h);
+                p.setString(2, h);
+                p.setLong(3, now());
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) return h;
                 }
@@ -324,6 +373,14 @@ final class Store {
     /** A handle changes at most once in this many days (the first change after sign-up is free). */
     static final long HANDLE_DAYS = 30;
 
+    /** 0.11: a handle given up is kept for its last owner this long, so an old link never opens someone else. */
+    static final long KEPT_DAYS = 90;
+
+    /** Whether someone else gave this handle up lately ({@code me} may be null). */
+    boolean handleKept(String handle, String me) {
+        return exists("SELECT 1 FROM handle_kept WHERE handle=? AND until>? AND account<>?", handle, now(), me == null ? "" : me);
+    }
+
     /** Changes the handle, name and bio (null = leave) all or nothing. Throws ApiError with the reason. */
     void setProfile(Account me, String handle, String name, String bio) {
         long now = now();
@@ -332,6 +389,7 @@ final class Store {
             try {
                 if (handle != null && !handle.equals(me.handle)) {
                     if (!Text.validHandle(handle)) throw ApiError.bad("A handle is 3 to 20 lowercase letters, digits or underscores, and not a reserved word.");
+                    if (handleKept(handle, me.id)) throw new ApiError(409, "That handle is taken.");
                     int changed;
                     try (PreparedStatement p = c.prepareStatement("UPDATE account SET handle=?, handle_changed=? WHERE id=?"
                             + " AND (COALESCE(handle_changed,0)=0 OR handle_changed<=?)")) {
@@ -345,6 +403,12 @@ final class Store {
                         throw e;
                     }
                     if (changed == 0) throw ApiError.tooMany("A handle can change once in 30 days.");
+                    try (PreparedStatement p = c.prepareStatement("INSERT OR REPLACE INTO handle_kept(handle,account,until) VALUES(?,?,?)")) {
+                        p.setString(1, me.handle);
+                        p.setString(2, me.id);
+                        p.setLong(3, now + KEPT_DAYS * 86400L);
+                        p.executeUpdate();
+                    }
                 }
                 if (name != null && !name.equals(me.name)) {
                     try (PreparedStatement p = c.prepareStatement("UPDATE account SET name=? WHERE id=?")) {
@@ -420,7 +484,7 @@ final class Store {
             + "g.listed,g.hidden,g.created,g.updated,a.created,"
             + "COALESCE((SELECT AVG(stars) FROM rating WHERE guide_id=g.id),0),"
             + "(SELECT COUNT(*) FROM rating WHERE guide_id=g.id),"
-            + "(SELECT COUNT(*) FROM report WHERE guide_id=g.id),COALESCE(g.level,'link'),a.handle,COALESCE(a.avatar,0)";
+            + "COALESCE(g.level,'link'),a.handle,COALESCE(a.avatar,0),g.spot,g.photos,g.lat,g.lon,g.hidden_by,g.hidden_reason";
     static final String GUIDE_FROM = " FROM guide g JOIN account a ON a.id=g.owner ";
 
     private static Guide readGuide(ResultSet r) throws SQLException {
@@ -443,10 +507,15 @@ final class Store {
         g.ownerCreated = r.getLong(16);
         g.avg = r.getDouble(17);
         g.votes = r.getInt(18);
-        g.reports = r.getInt(19);
-        g.level = r.getString(20);
-        g.ownerHandle = r.getString(21);
-        g.ownerAvatar = r.getLong(22);
+        g.level = r.getString(19);
+        g.ownerHandle = r.getString(20);
+        g.ownerAvatar = r.getLong(21);
+        g.spot = r.getInt(22) != 0;
+        g.photoMask = r.getInt(23);
+        g.lat = r.getObject(24) == null ? null : (Double) r.getDouble(24);
+        g.lon = r.getObject(25) == null ? null : (Double) r.getDouble(25);
+        g.hiddenBy = r.getString(26);
+        g.hiddenReason = r.getString(27);
         g.listed = "public".equals(g.level);
         return g;
     }
@@ -472,11 +541,11 @@ final class Store {
     /** Inserts or updates; the caller has checked the owner. */
     void saveGuide(Guide g) {
         try (Connection c = open(); PreparedStatement s = c.prepareStatement(
-                "INSERT INTO guide(id,owner,title,city,city_slug,country,month,year,summary,shots,listed,created,updated,level)"
-                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,"
+                "INSERT INTO guide(id,owner,title,city,city_slug,country,month,year,summary,shots,listed,created,updated,level,spot,lat,lon)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,"
                         + " city=excluded.city, city_slug=excluded.city_slug, country=excluded.country, month=excluded.month,"
                         + " year=excluded.year, summary=excluded.summary, shots=excluded.shots, listed=excluded.listed,"
-                        + " updated=excluded.updated, level=excluded.level")) {
+                        + " updated=excluded.updated, level=excluded.level, spot=excluded.spot, lat=excluded.lat, lon=excluded.lon")) {
             s.setString(1, g.id);
             s.setString(2, g.owner);
             s.setString(3, g.title);
@@ -491,18 +560,26 @@ final class Store {
             s.setLong(12, g.created);
             s.setLong(13, g.updated);
             s.setString(14, g.level);
+            s.setInt(15, g.spot ? 1 : 0);
+            s.setObject(16, g.lat);
+            s.setObject(17, g.lon);
             s.executeUpdate();
         } catch (SQLException e) {
             throw wrap(e);
         }
     }
 
-    boolean deleteGuide(String id) {
-        return update("DELETE FROM guide WHERE id=?", id) > 0;
+    /** 0.11: a picture of the guide changed. Only the time (a whole save undid an edit made meanwhile); false when it is gone. */
+    boolean touch(String id) { return update("UPDATE guide SET updated=? WHERE id=?", now(), id) > 0; }
+
+    /** 0.11: photo {@code n} is there, or not any more; false when the guide is gone. */
+    boolean setPhoto(String id, int n, boolean there) {
+        int bit = 1 << (n - 1);
+        return update("UPDATE guide SET updated=?, photos=" + (there ? "photos|?" : "photos&~?") + " WHERE id=?", now(), bit, id) > 0;
     }
 
-    int setHidden(String id, boolean hidden) {
-        return update("UPDATE guide SET hidden=? WHERE id=?", hidden ? 1 : 0, id);
+    boolean deleteGuide(String id) {
+        return update("DELETE FROM guide WHERE id=?", id) > 0;
     }
 
     /** Listed, visible guides of a city (or every city), newest first. Guides of accounts still in their hold wait. */
@@ -546,6 +623,20 @@ final class Store {
         }
         return out;
     }
+
+    /** 0.11: guides whose title, city, country or author has these words, the ones this viewer may open, newest first. */
+    List<Guide> searchGuides(String like, String slug, String viewer, long holdUntilCreatedBefore, int limit) {
+        return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.hidden=0 AND a.banned=0"
+                + " AND (g.title LIKE ?1 ESCAPE '\\' OR g.city LIKE ?1 ESCAPE '\\' OR g.country LIKE ?1 ESCAPE '\\' OR g.city_slug LIKE ?5 OR a.name LIKE ?1 ESCAPE '\\' OR a.handle LIKE ?1 ESCAPE '\\')"
+                + " AND (g.owner=?2 OR (g.level='public' AND a.created<=?3) OR (g.level='friends' AND " + FRIENDS + "))" + UNBLOCKED
+                + " ORDER BY g.level='public' DESC, g.updated DESC, g.id LIMIT ?4", "%" + like + "%", viewer == null ? "" : viewer,
+                holdUntilCreatedBefore, limit, "%" + slug + "%");
+    }
+
+    /** ?2 is the viewer: the guide's owner is their friend. */
+    static final String FRIENDS = "g.owner IN (SELECT CASE WHEN a=?2 THEN b ELSE a END FROM friend WHERE state='accepted' AND (a=?2 OR b=?2))";
+    /** ?2 is the viewer (or ''): account a is not blocked either way. */
+    static final String UNBLOCKED = " AND a.id NOT IN (SELECT blocked FROM block WHERE blocker=?2) AND a.id NOT IN (SELECT blocker FROM block WHERE blocked=?2)";
 
     boolean accountBanned(String id) {
         try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT COALESCE(banned,0) FROM account WHERE id=?")) {
@@ -619,7 +710,7 @@ final class Store {
         }
     }
 
-    private boolean exists(String sql, Object... args) { return count("SELECT COUNT(*) FROM (" + sql + ")", args) > 0; }
+    boolean exists(String sql, Object... args) { return count("SELECT COUNT(*) FROM (" + sql + ")", args) > 0; }
 
     /** Rows of {handle, name} for a query whose first two columns are those. */
     List<String[]> people(String sql, Object... args) {
@@ -662,43 +753,53 @@ final class Store {
         else update("DELETE FROM like_ WHERE account=? AND guide=? AND photo=?", account, guide, photo);
     }
 
-    /** Counts for a guide: index 0 the guide, 1 to 3 its photos. */
+    /** Counts for a guide: index 0 the guide, 1 to 20 its photos (0.11; it was 1 to 3). */
     int[] likeCounts(String guide) {
-        int[] out = new int[4];
-        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT photo, COUNT(*) FROM like_ WHERE guide=? GROUP BY photo")) {
-            p.setString(1, guide);
-            try (ResultSet r = p.executeQuery()) {
-                while (r.next()) if (r.getInt(1) >= 0 && r.getInt(1) <= 3) out[r.getInt(1)] = r.getInt(2);
-            }
-        } catch (SQLException e) {
-            throw wrap(e);
-        }
+        int[] out = new int[21];
+        for (java.util.Map<String, Object> r : rows("SELECT photo, COUNT(*) AS n FROM like_ WHERE guide=? AND photo BETWEEN 0 AND 20 GROUP BY photo", guide))
+            out[num(r.get("photo"))] = num(r.get("n"));
         return out;
-    }
-
-    /** Which of guide / photos 1-3 this account has liked. */
-    boolean[] likedBy(String guide, String account) {
-        boolean[] out = new boolean[4];
-        if (account == null) return out;
-        try (Connection c = open(); PreparedStatement p = c.prepareStatement("SELECT photo FROM like_ WHERE guide=? AND account=?")) {
-            p.setString(1, guide);
-            p.setString(2, account);
-            try (ResultSet r = p.executeQuery()) {
-                while (r.next()) if (r.getInt(1) >= 0 && r.getInt(1) <= 3) out[r.getInt(1)] = true;
-            }
-        } catch (SQLException e) {
-            throw wrap(e);
-        }
-        return out;
-    }
-
-    /** Guides for the feed: public ones of people I follow, public and friends-level ones of my friends. Newest first. */
-    List<Guide> feed(String me, int limit) {
-        return feed(me, Long.MAX_VALUE, "", limit);
     }
 
     /**
-     * 0.9: a page of the feed, newest first: the guides after the one last shown ({@code before}, its updated in seconds,
+     * 0.11: what a guide's card says besides the guide itself, for a whole list in six questions (it was five connections a
+     * guide): likes, comments, results and saves, counted as this viewer may see them.
+     */
+    void fill(List<Guide> gs, String viewer, long holdUntilCreatedBefore) {
+        if (gs.isEmpty()) return;
+        java.util.Map<String, Guide> by = new java.util.HashMap<>();
+        StringBuilder ids = new StringBuilder("[");
+        for (Guide g : gs) {
+            by.put(g.id, g);
+            ids.append(ids.length() > 1 ? "," : "").append('"').append(g.id).append('"');     // an id is letters, digits, - and _
+        }
+        String in = " IN (SELECT value FROM json_each(?1))", list = ids.append(']').toString(), v = viewer == null ? "" : viewer;
+        for (java.util.Map<String, Object> r : rows("SELECT guide, photo, COUNT(*) AS n, MAX(account=?2) AS mine FROM like_ WHERE guide" + in
+                + " AND photo BETWEEN 0 AND 20 GROUP BY guide, photo", list, v)) {
+            Guide g = by.get(r.get("guide"));
+            g.likeCounts[num(r.get("photo"))] = num(r.get("n"));
+            g.likedBy[num(r.get("photo"))] = num(r.get("mine")) != 0;
+        }
+        for (java.util.Map<String, Object> r : rows("SELECT c.guide AS guide, COUNT(*) AS n FROM comment c JOIN account a ON a.id=c.account"
+                + " WHERE c.guide" + in + " AND c.hidden=0 AND a.banned=0" + UNBLOCKED + " GROUP BY c.guide", list, v))
+            by.get(r.get("guide")).comments = num(r.get("n"));
+        for (java.util.Map<String, Object> r : rows("SELECT r.guide AS guide, a.name AS name FROM result r JOIN account a ON a.id=r.account"
+                + " WHERE r.guide" + in + Results.SHOWN + UNBLOCKED + " ORDER BY r.photo DESC, r.rowid DESC", list, v, holdUntilCreatedBefore)) {
+            Guide g = by.get(r.get("guide"));
+            g.results++;
+            String name = String.valueOf(r.get("name"));
+            if (g.resultBy.size() < 3 && !g.resultBy.contains(name)) g.resultBy.add(name);
+        }
+        for (java.util.Map<String, Object> r : rows("SELECT s.guide AS guide, SUM(s.account<>g.owner) AS n, MAX(s.account=?2) AS mine FROM save_ s"
+                + " JOIN guide g ON g.id=s.guide WHERE s.guide" + in + " GROUP BY s.guide", list, v)) {
+            Guide g = by.get(r.get("guide"));
+            g.saves = num(r.get("n"));
+            g.saved = num(r.get("mine")) != 0;
+        }
+    }
+
+    /**
+     * 0.9: a page of the feed (public guides of people I follow, public and friends-level ones of my friends), newest first: the guides after the one last shown ({@code before}, its updated in seconds,
      * and {@code after}, its id: guides changed in the same second go by id).
      */
     List<Guide> feed(String me, long before, String after, int limit) {
@@ -711,10 +812,11 @@ final class Store {
     }
 
     /** 0.9: Explore, a page: everyone's public guides after the one last shown (as {@link #feed}), newest first. */
-    List<Guide> explore(long holdUntilCreatedBefore, long before, String after, int limit) {
+    List<Guide> explore(String viewer, long holdUntilCreatedBefore, long before, String after, int limit) {
+        // 0.11: blocked people are left out before the page is cut (a short page read as the end)
         return guides("SELECT " + GUIDE_COLS + GUIDE_FROM + "WHERE g.level='public' AND g.hidden=0 AND a.banned=0 AND a.created<=?1"
-                + " AND (g.updated<?2 OR (g.updated=?2 AND g.id>?3)) ORDER BY g.updated DESC, g.id LIMIT " + limit,
-                holdUntilCreatedBefore, before, after);
+                + " AND (g.updated<?3 OR (g.updated=?3 AND g.id>?4))" + UNBLOCKED + " ORDER BY g.updated DESC, g.id LIMIT " + limit,
+                holdUntilCreatedBefore, viewer == null ? "" : viewer, before, after);
     }
 
     /** Bans or unbans by handle; false when there is no such account. */
@@ -736,36 +838,39 @@ final class Store {
 
     // ---- comments and activity (0.8)
 
-    /** Adds a comment; returns its id. */
-    String addComment(String guide, String account, String text) {
+    /** Adds a comment (0.11: under {@code parent} when it answers one); returns its id. */
+    String addComment(String guide, String account, String text, String parent) {
         String id = Text.id();
-        update("INSERT INTO comment(id,guide,account,text,created) VALUES(?,?,?,?,?)", id, guide, account, text, now());
+        update("INSERT INTO comment(id,guide,account,text,created,parent) VALUES(?,?,?,?,?,?)", id, guide, account, text, now(), parent);
         return id;
     }
 
-    /** The comments of a guide, oldest first, leaving out people blocked either way with the viewer and banned accounts. */
-    List<java.util.Map<String, Object>> comments(String guide, String viewer, int limit) {
-        String v = viewer == null ? "" : viewer;
-        return rows("SELECT c.id AS id, a.handle AS handle, a.name AS name, a.avatar AS avatar, c.text AS text, c.created AS created,"
-                + " CASE WHEN c.account=? THEN 1 ELSE 0 END AS mine FROM comment c JOIN account a ON a.id=c.account"
-                + " WHERE c.guide=? AND a.banned=0 AND c.account NOT IN (SELECT blocked FROM block WHERE blocker=?)"
-                + " AND c.account NOT IN (SELECT blocker FROM block WHERE blocked=?) ORDER BY c.created, c.id LIMIT " + limit, v, guide, v, v);
+    /**
+     * The newest comments of a guide, shown oldest first, leaving out people blocked either way with the viewer and banned
+     * accounts. {@code before}: a comment's id, for the ones older than it (0.11: it was the oldest 200, so the 201st never showed).
+     */
+    List<java.util.Map<String, Object>> comments(String guide, String viewer, String before, int limit) {
+        List<java.util.Map<String, Object>> out = rows("SELECT c.id AS id, a.handle AS handle, a.name AS name, a.avatar AS avatar, c.text AS text,"
+                + " c.created AS created, c.parent AS parent, c.account=?2 AS mine FROM comment c JOIN account a ON a.id=c.account"
+                + " WHERE c.guide=?1 AND c.hidden=0 AND a.banned=0" + UNBLOCKED
+                + " AND (?3='' OR (c.created,c.rowid)<(SELECT created,rowid FROM comment WHERE id=?3))"
+                + " ORDER BY c.created DESC, c.rowid DESC LIMIT " + limit, guide, viewer == null ? "" : viewer, before == null ? "" : before);
+        java.util.Collections.reverse(out);
+        return out;
     }
 
-    /** {guide, author} of a comment, or null. */
+    /** {guide, author} of a comment that shows, or null. */
     String[] comment(String id) {
-        List<java.util.Map<String, Object>> r = rows("SELECT guide, account FROM comment WHERE id=?", id);
+        List<java.util.Map<String, Object>> r = rows("SELECT guide, account FROM comment WHERE id=? AND hidden=0", id);
         return r.isEmpty() ? null : new String[]{(String) r.get(0).get("guide"), (String) r.get(0).get("account")};
     }
 
-    void deleteComment(String id) { update("DELETE FROM comment WHERE id=?", id); }
-
-    int commentCount(String guide) { return count("SELECT COUNT(*) FROM comment WHERE guide=?", guide); }
+    boolean deleteComment(String id) { return update("DELETE FROM comment WHERE id=?", id) > 0; }
 
     /** Says something happened to {@code recipient}. A like or a follow said again replaces the old one (no stacks of the same). */
     void activity(String recipient, String actor, String kind, String guide) {
         if (recipient == null || recipient.equals(actor)) return;
-        if (!"comment".equals(kind)) unsay(recipient, actor, kind, guide);
+        if (!"comment".equals(kind) && !"reply".equals(kind) && !"result".equals(kind)) unsay(recipient, actor, kind, guide);
         update("INSERT INTO activity(recipient,actor,kind,guide,created) VALUES(?,?,?,?,?)", recipient, actor, kind, guide, now());
     }
 
@@ -775,24 +880,36 @@ final class Store {
         else update("DELETE FROM activity WHERE recipient=? AND actor=? AND kind=? AND guide=?", recipient, actor, kind, guide);
     }
 
-    /** What happened to a person, newest first, with who did it and the guide's title. */
-    List<java.util.Map<String, Object>> activityOf(String recipient, int limit) {
-        return rows("SELECT x.id AS id, x.kind AS kind, x.created AS created, x.seen AS seen, a.handle AS handle, a.name AS name,"
-                + " a.avatar AS avatar, x.guide AS guide, g.title AS title FROM activity x JOIN account a ON a.id=x.actor"
-                + " LEFT JOIN guide g ON g.id=x.guide WHERE x.recipient=? AND a.banned=0"
-                + " AND x.actor NOT IN (SELECT blocked FROM block WHERE blocker=?) AND x.actor NOT IN (SELECT blocker FROM block WHERE blocked=?)"
-                + " ORDER BY x.id DESC LIMIT " + limit, recipient, recipient, recipient);
+    boolean said(String recipient, String actor, String kind, String guide) {
+        return exists("SELECT 1 FROM activity WHERE recipient=? AND actor=? AND kind=? AND guide=?", recipient, actor, kind, guide);
     }
 
-    int unread(String recipient) {
-        return count("SELECT COUNT(*) FROM activity x JOIN account a ON a.id=x.actor WHERE x.recipient=? AND x.seen=0 AND a.banned=0"
-                + " AND x.actor NOT IN (SELECT blocked FROM block WHERE blocker=?)", recipient, recipient);
+    /**
+     * The activity a person is shown (?1 their id, ?2 again, ?3 the hold): nothing from banned people or anyone blocked either way
+     * (0.11: the count too). An app from before 0.11 knows six kinds; an answer to a comment on your own guide is a comment to it.
+     */
+    private static String activityFrom(boolean all) {
+        return " FROM activity x JOIN account a ON a.id=x.actor LEFT JOIN guide g ON g.id=x.guide WHERE x.recipient=?1 AND a.banned=0" + UNBLOCKED
+                + " AND (x.kind<>'result' OR a.created<=?3)"
+                + (all ? "" : " AND (x.kind IN ('like','comment','follow','friend_ask','friend_ok') OR (x.kind='reply' AND g.owner=?1))");
+    }
+
+    /** What happened to a person, newest first, with who did it and the guide's title. */
+    List<java.util.Map<String, Object>> activityOf(String recipient, boolean all, long holdUntilCreatedBefore, int limit) {
+        return rows("SELECT x.id AS id, " + (all ? "x.kind" : "CASE x.kind WHEN 'reply' THEN 'comment' ELSE x.kind END")
+                + " AS kind, x.created AS created, x.seen AS seen, a.handle AS handle, a.name AS name,"
+                + " a.avatar AS avatar, x.guide AS guide, g.title AS title" + activityFrom(all)
+                + " ORDER BY x.id DESC LIMIT " + limit, recipient, recipient, holdUntilCreatedBefore);
+    }
+
+    int unread(String recipient, boolean all, long holdUntilCreatedBefore) {
+        return count("SELECT COUNT(*)" + activityFrom(all) + " AND x.seen=0", recipient, recipient, holdUntilCreatedBefore);
     }
 
     void markSeen(String recipient) { update("UPDATE activity SET seen=1 WHERE recipient=? AND seen=0", recipient); }
 
     /** Rows as column label to value. */
-    private List<java.util.Map<String, Object>> rows(String sql, Object... args) {
+    List<java.util.Map<String, Object>> rows(String sql, Object... args) {
         List<java.util.Map<String, Object>> out = new ArrayList<>();
         try (Connection c = open(); PreparedStatement p = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
@@ -810,30 +927,26 @@ final class Store {
         return out;
     }
 
-    // ---- ratings and reports
+    // ---- ratings
 
     void rate(String guide, String account, int stars) {
         update("INSERT INTO rating(guide_id,account_id,stars) VALUES(?,?,?) ON CONFLICT(guide_id,account_id) DO UPDATE SET stars=excluded.stars",
                 guide, account, stars);
     }
 
-    /** Files a report; returns how many accounts have reported the guide. */
-    int report(String guide, String account, String reason) {
-        update("INSERT INTO report(guide_id,account_id,reason,created) VALUES(?,?,?,?) ON CONFLICT(guide_id,account_id) DO UPDATE SET reason=excluded.reason",
-                guide, account, reason, now());
-        try (Connection c = open(); PreparedStatement s = c.prepareStatement("SELECT COUNT(*) FROM report WHERE guide_id=?")) {
-            s.setString(1, guide);
-            try (ResultSet r = s.executeQuery()) {
-                return r.next() ? r.getInt(1) : 0;
-            }
-        } catch (SQLException e) {
-            throw wrap(e);
-        }
-    }
-
     // ---- plumbing
 
-    private int update(String sql, Object... args) {
+    /** A number from a row, 0 when there is none. */
+    static int num(Object o) { return o instanceof Number n ? n.intValue() : 0; }
+
+    /** The first column of the first row as text, or null. */
+    String text(String sql, Object... args) {
+        List<java.util.Map<String, Object>> r = rows(sql, args);
+        Object o = r.isEmpty() ? null : r.get(0).values().iterator().next();
+        return o == null ? null : o.toString();
+    }
+
+    int update(String sql, Object... args) {
         try (Connection c = open(); PreparedStatement s = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) s.setObject(i + 1, args[i]);
             return s.executeUpdate();
@@ -846,10 +959,12 @@ final class Store {
     void backupTo(Path target) {
         try {
             Files.createDirectories(target.getParent());
-            Files.deleteIfExists(target);
+            Path tmp = target.resolveSibling(target.getFileName() + ".tmp");     // 0.11: a copy cut short never counts as one
+            Files.deleteIfExists(tmp);
             try (Connection c = open(); Statement s = c.createStatement()) {
-                s.execute("VACUUM INTO '" + target.toAbsolutePath().toString().replace("'", "''") + "'");
+                s.execute("VACUUM INTO '" + tmp.toAbsolutePath().toString().replace("'", "''") + "'");
             }
+            Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (SQLException | IOException e) {
             throw new IllegalStateException(e);
         }

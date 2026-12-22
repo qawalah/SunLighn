@@ -68,7 +68,7 @@ class ClaudeTest {
     }
 
     @Test void forwardsWithTheServersKey() throws Exception {
-        HttpResponse<String> r = ask("10.0.0.1", "{\"model\":\"claude-opus-5-5\",\"max_tokens\":99999,\"messages\":[]}");
+        HttpResponse<String> r = ask("10.0.0.1", "{\"model\":\"claude-opus-5-5\",\"max_tokens\":99999,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
         assertEquals(200, r.statusCode());
         assertEquals("hi", json.readTree(r.body()).path("content").path(0).path("text").asText());
         assertEquals("sk-ant-secret", gotKey.get(), "the server's key, never the phone's");
@@ -84,7 +84,7 @@ class ClaudeTest {
     }
 
     @Test void aDayHasItsLimit() throws Exception {
-        String b = "{\"model\":\"claude-opus-5-5\",\"max_tokens\":10,\"messages\":[]}";
+        String b = "{\"model\":\"claude-opus-5-5\",\"max_tokens\":10,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}";
         assertEquals(200, ask("10.0.0.3", b).statusCode());
         assertEquals(200, ask("10.0.0.3", b).statusCode());
         assertEquals(429, ask("10.0.0.3", b).statusCode());

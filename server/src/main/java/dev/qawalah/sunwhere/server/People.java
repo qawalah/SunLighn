@@ -27,9 +27,7 @@ final class People {
             String viewer = app.viewer(ctx);
             Store.Account t = target(ctx, viewer, false);
             boolean friend = viewer != null && store.areFriends(viewer, t.id);
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.seenBy(t.id, viewer, friend, app.holdBefore())) out.add(app.describe(g, viewer));
-            ctx.json(out);
+            ctx.json(app.describe(store.seenBy(t.id, viewer, friend, app.holdBefore()), viewer));
         });
         web.post("/api/people/{handle}/follow", ctx -> act(ctx, (me, t) -> {
             boolean was = store.following(me.id, t.id);
@@ -93,7 +91,7 @@ final class People {
     }
 
     /** The person behind {handle}: 404 when unknown, banned, or blocked either way; 400 for yourself when {@code notSelf}. */
-    private Store.Account target(Context ctx, String viewer, boolean notSelf) {
+    Store.Account target(Context ctx, String viewer, boolean notSelf) {
         Store.Account t = store.byHandle(ctx.pathParam("handle"));
         if (t == null || t.banned) throw ApiError.notFound();
         if (viewer != null && store.blocked(viewer, t.id)) throw ApiError.notFound();
@@ -122,15 +120,22 @@ final class People {
     private void search(Context ctx) {
         String q = ctx.queryParam("q") == null ? "" : ctx.queryParam("q").trim().toLowerCase(Locale.ROOT);
         if (q.length() < 2) throw ApiError.bad("Type at least 2 characters of a name or handle.");
-        q = q.replace("\\", "").replace("%", "").replace("_", "\\_");
-        String viewer = app.viewer(ctx);
+        if (!app.limits.allow("search:" + app.net(ctx), 120, 60_000)) throw ApiError.tooMany();
+        ctx.json(named(like(q), app.viewer(ctx), 20));
+    }
+
+    /** Words as they go between the signs of a LIKE. */
+    static String like(String q) { return q.replace("\\", "").replace("%", "").replace("_", "\\_"); }
+
+    /** People whose handle starts with, or whose name holds, the words. */
+    List<Map<String, Object>> named(String q, String viewer, int limit) {
         List<Map<String, Object>> out = new ArrayList<>();
         String v = viewer == null ? "" : viewer;
         for (String[] p : store.people("SELECT handle, name, avatar FROM account WHERE (handle LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\') AND banned=0 AND id<>?"
                 + " AND id NOT IN (SELECT blocked FROM block WHERE blocker=?) AND id NOT IN (SELECT blocker FROM block WHERE blocked=?)"
-                + " ORDER BY CASE WHEN handle LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, handle LIMIT 20", q + "%", "%" + q + "%", v, v, v, q + "%"))
+                + " ORDER BY CASE WHEN handle LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, handle LIMIT " + limit, q + "%", "%" + q + "%", v, v, v, q + "%"))
             out.add(Map.of("handle", p[0], "name", p[1], "avatar", Long.parseLong(p[2])));
-        ctx.json(out);
+        return out;
     }
 
     private Map<String, Object> network(Store.Account me) {

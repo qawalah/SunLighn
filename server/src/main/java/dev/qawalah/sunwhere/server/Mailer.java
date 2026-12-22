@@ -21,6 +21,9 @@ final class Mailer {
 
     boolean ready() { return sink != null || !cfg.resendKey.isEmpty(); }
 
+    /** 0.11: whether mail reaches people: the default sender only reaches the address of the Resend account itself. */
+    boolean works() { return sink != null || !cfg.resendKey.isEmpty() && !cfg.mailFrom.contains("@resend.dev"); }
+
     /** @return true when the mail was handed over */
     boolean send(String to, String subject, String text) {
         if (sink != null) {
@@ -35,8 +38,11 @@ final class Mailer {
                     .header("Authorization", "Bearer " + cfg.resendKey).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json)).build();
             HttpResponse<String> a = HTTP.send(r, HttpResponse.BodyHandlers.ofString());
-            return a.statusCode() / 100 == 2;
+            if (a.statusCode() / 100 == 2) return true;
+            Errors.add("Mail was refused: Resend answered " + a.statusCode() + ".");
+            return false;
         } catch (Exception e) {
+            Errors.add("Mail could not be sent: " + e.getClass().getSimpleName());
             return false;
         }
     }

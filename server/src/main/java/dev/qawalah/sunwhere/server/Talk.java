@@ -23,7 +23,7 @@ final class Talk {
         web.get("/api/guides/{id}/comments", ctx -> {
             String viewer = app.viewer(ctx);
             Store.Guide g = app.visible(ctx.pathParam("id"), viewer);
-            ctx.json(comments(g, viewer));
+            ctx.json(comments(g, viewer, ctx.queryParam("before")));
         });
         web.post("/api/guides/{id}/comments", this::comment);
         web.delete("/api/comments/{cid}", ctx -> {
@@ -38,8 +38,9 @@ final class Talk {
         });
         web.get("/api/me/activity", ctx -> {
             Store.Account me = app.account(ctx);
+            boolean all = "2".equals(ctx.queryParam("kinds"));      // 0.11: result, save and reply, for an app that knows them
             List<Map<String, Object>> items = new ArrayList<>();
-            for (Map<String, Object> r : store.activityOf(me.id, 60)) {
+            for (Map<String, Object> r : store.activityOf(me.id, all, app.holdBefore(), 60)) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("kind", r.get("kind"));
                 m.put("created", r.get("created"));
@@ -54,7 +55,7 @@ final class Talk {
                 items.add(m);
             }
             Map<String, Object> out = new LinkedHashMap<>();
-            out.put("unread", store.unread(me.id));
+            out.put("unread", store.unread(me.id, all, app.holdBefore()));
             out.put("items", items);
             ctx.json(out);
         });
@@ -64,30 +65,34 @@ final class Talk {
         });
         web.get("/api/explore", ctx -> {
             String viewer = app.viewer(ctx);
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Store.Guide g : store.explore(app.holdBefore(), App.before(ctx), App.after(ctx), App.PAGE)) {   // 0.9: pages, ?before=
-                if (!app.canSee(g, viewer)) continue;
-                out.add(app.describe(g, viewer));
-            }
-            ctx.json(out);
+            ctx.json(app.describe(store.explore(viewer, app.holdBefore(), App.before(ctx), App.after(ctx), App.PAGE), viewer));   // 0.9: pages, ?before=
         });
     }
 
     private void comment(Context ctx) {
         Store.Account me = app.account(ctx);
         Store.Guide g = app.visible(ctx.pathParam("id"), me.id);
-        String text = app.bodyText(ctx, "text").strip().replaceAll("\\s*\\n\\s*\\n\\s*\\n+", "\n\n");
+        com.fasterxml.jackson.databind.JsonNode b = app.body(ctx);
+        String text = b.path("text").asText("").strip().replaceAll("\\s*\\n\\s*\\n\\s*\\n+", "\n\n");
         if (text.isEmpty()) throw ApiError.bad("Write something first.");
         if (text.length() > MAX_COMMENT) throw ApiError.bad("A comment is at most " + MAX_COMMENT + " characters.");
         if (!app.limits.allow("comment:" + me.id, 100, App.DAY)) throw ApiError.tooMany();
-        store.addComment(g.id, me.id, text);
-        store.activity(g.owner, me.id, "comment", g.id);
-        ctx.status(201).json(comments(g, me.id));
+        // 0.11: an answer to a comment of the same guide: its writer is told, and the guide's owner once, not twice
+        String parent = b.path("parent").asText(null), writer = null;
+        if (parent != null && !parent.isEmpty()) {
+            String[] p = store.comment(parent);
+            if (p == null || !p[0].equals(g.id) || store.blocked(me.id, p[1])) throw ApiError.bad("That comment is gone.");
+            writer = p[1];
+        } else parent = null;
+        store.addComment(g.id, me.id, text, parent);
+        if (writer != null) store.activity(writer, me.id, "reply", g.id);
+        if (!g.owner.equals(writer)) store.activity(g.owner, me.id, "comment", g.id);
+        ctx.status(201).json(comments(g, me.id, null));
     }
 
-    private List<Map<String, Object>> comments(Store.Guide g, String viewer) {
+    private List<Map<String, Object>> comments(Store.Guide g, String viewer, String before) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> r : store.comments(g.id, viewer, 200)) {
+        for (Map<String, Object> r : store.comments(g.id, viewer, before, 200)) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", r.get("id"));
             m.put("handle", r.get("handle"));
@@ -95,6 +100,7 @@ final class Talk {
             m.put("avatar", num(r.get("avatar")));
             m.put("text", r.get("text"));
             m.put("created", num(r.get("created")));
+            if (r.get("parent") != null) m.put("parent", r.get("parent"));
             m.put("mine", num(r.get("mine")) != 0);
             m.put("canDelete", num(r.get("mine")) != 0 || g.owner.equals(viewer));
             out.add(m);

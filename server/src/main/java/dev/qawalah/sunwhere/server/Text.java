@@ -82,10 +82,20 @@ final class Text {
     static final Pattern CODE = Pattern.compile("^[A-Za-z0-9_-]{1,3000}$");
 
     static final java.util.Set<String> RESERVED = java.util.Set.of("admin", "api", "g", "c", "u", "me", "sunwhere", "support",
-            "root", "system", "null", "undefined", "anonymous");
+            "root", "system", "null", "undefined", "anonymous", "suggested", "status", "r", "s");
 
     static boolean validHandle(String h) {
         return h != null && h.matches("^[a-z0-9_]{3,20}$") && !RESERVED.contains(h);
+    }
+
+    /** 0.11: a time zone as Java knows it ("Europe/London"), or "" for anything else. */
+    static String zone(String id) {
+        if (id == null || id.isBlank() || id.length() > 60) return "";
+        try {
+            return java.time.ZoneId.of(id.trim()).getId();
+        } catch (java.time.DateTimeException e) {
+            return "";
+        }
     }
 
     /** A first guess at a handle from a display name: Latin letters and digits only, never shorter than 3. */

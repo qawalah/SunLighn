@@ -24,7 +24,17 @@ public final class Config {
     public String anthropicKey = "";
     public String claudeUrl = "https://api.anthropic.com";
     /** Claude requests a day: per account, per address without one, and for everyone together. */
-    public int claudePerAccount = 60, claudePerAddress = 20, claudePerDay = 600;
+    public int claudePerAccount = 60, claudePerAddress = 10, claudePerDay = 600;
+    /** 0.11: the most a day of Claude may cost, whatever the counts say. The Anthropic Console's monthly limit is the second lock. */
+    public double claudeUsdPerDay = 10;
+    /** 0.11: the models an app of ours has asked for; another is refused. */
+    public java.util.Set<String> claudeModels = java.util.Set.of("claude-opus-5-5");
+    /** 0.11: a report helps to hide something only from an account at least this old (0: from any). */
+    public long reportAgeSeconds = 7 * 86400L;
+    /** 0.11: the header the proxy in front puts the phone's address in (with TRUST_PROXY). */
+    public String clientIpHeader = "Fly-Client-IP";
+    /** 0.11: the room an account's pictures have, and the free disk below which none are taken. */
+    public long bytesPerAccount = 200_000_000, minFreeBytes = 100_000_000;
 
     public static Config fromEnv() {
         Config c = new Config();
@@ -41,6 +51,10 @@ public final class Config {
         c.claudePerAccount = intEnv("CLAUDE_PER_ACCOUNT", c.claudePerAccount);
         c.claudePerAddress = intEnv("CLAUDE_PER_ADDRESS", c.claudePerAddress);
         c.claudePerDay = intEnv("CLAUDE_PER_DAY", c.claudePerDay);
+        c.claudeUsdPerDay = numEnv("CLAUDE_USD_PER_DAY", c.claudeUsdPerDay);
+        c.claudeModels = java.util.Set.copyOf(java.util.List.of(env("CLAUDE_MODELS", String.join(",", c.claudeModels)).split("\\s*,\\s*")));
+        c.reportAgeSeconds = Math.round(numEnv("REPORT_AGE_DAYS", c.reportAgeSeconds / 86400.0) * 86400);
+        c.clientIpHeader = env("CLIENT_IP_HEADER", c.clientIpHeader);
         c.holdSeconds = intEnv("HOLD_SECONDS", (int) c.holdSeconds);
         return c;
     }
@@ -53,6 +67,15 @@ public final class Config {
     private static int intEnv(String k, int d) {
         try {
             return Integer.parseInt(env(k, String.valueOf(d)));
+        } catch (NumberFormatException e) {
+            return d;
+        }
+    }
+
+    private static double numEnv(String k, double d) {
+        try {
+            double v = Double.parseDouble(env(k, String.valueOf(d)));
+            return v >= 0 && v < 1e9 ? v : d;
         } catch (NumberFormatException e) {
             return d;
         }

@@ -25,28 +25,26 @@ final class Likes {
         web.delete("/api/guides/{id}/photos/{n}/like", ctx -> like(ctx, photo(ctx), false));
         web.get("/api/feed", ctx -> {
             Store.Account me = app.account(ctx);
-            List<Map<String, Object>> out = new ArrayList<>();
             // 0.9: pages of 20; ?before=<updated of the last one shown> gives the next
-            for (Store.Guide g : store.feed(me.id, App.before(ctx), App.after(ctx), App.PAGE)) out.add(app.describe(g, me.id));
-            ctx.json(out);
+            ctx.json(app.describe(store.feed(me.id, App.before(ctx), App.after(ctx), App.PAGE), me.id));
         });
     }
 
     private static int photo(Context ctx) {
         try {
             int n = Integer.parseInt(ctx.pathParam("n"));
-            if (n >= 1 && n <= 3) return n;
+            if (n >= 1 && n <= App.PHOTO_MAX) return n;
         } catch (NumberFormatException e) {
             // falls to the error
         }
-        throw ApiError.bad("A photo's number is 1 to 3.");
+        throw ApiError.bad("A photo's number is 1 to " + App.PHOTO_MAX + ".");
     }
 
     private void like(Context ctx, int photo, boolean on) {
         Store.Account me = app.account(ctx);
         Store.Guide g = app.visible(ctx.pathParam("id"), me.id);
         if (g.owner.equals(me.id)) throw ApiError.forbidden("You cannot like your own guide.");
-        if (photo > 0 && !app.hasPhoto(g.id, photo)) throw ApiError.notFound();
+        if (photo > 0 && !g.hasPhoto(photo)) throw ApiError.notFound();
         if (!app.limits.allow("like:" + me.id, 300, App.DAY)) throw ApiError.tooMany();
         store.like(me.id, g.id, photo, on);
         if (photo == 0) {                                   // 0.8: the owner is told (a photo's like is not)
