@@ -246,14 +246,14 @@ public class LandscapeTest {
                 .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
         click(byDescription("Saved"));
         idle();
-        if (find("Day 1 · ", true) == null) click(describedFrom("Open the trip "));
+        if (find("Day 2 · ", true) == null) click(describedFrom("Open the trip "));
         idle();
-        for (int i = 0; i < 20 && find("Day 1 · ", true) == null; i++) {
+        for (int i = 0; i < 20 && find("Day 2 · ", true) == null; i++) {
             Thread.sleep(100);
             idle();
         }
         shot("L09b-trip-booklet");
-        View title = find("London, three days"), day = find("Day 1 · ", true), replan = find("Change the plan");
+        View title = find("London, three days"), day = find("Day 2 · ", true), replan = find("Change the plan");
         assertNotNull(title);
         assertNotNull(day);
         assertTrue("the days on the right page", at(day)[0] > at(title)[0] + Ui.dp(act, 200));
@@ -261,7 +261,7 @@ public class LandscapeTest {
         assertTrue("Change the plan on the left page", at(replan)[0] < at(day)[0]);
         act.onBackPressed();
         idle();
-        org.junit.Assert.assertNull("Back closes the book onto the shelf", find("Day 1 · ", true));
+        org.junit.Assert.assertNull("Back closes the book onto the shelf", find("Day 2 · ", true));
         shot("L09c-trip-shelf");
     }
 

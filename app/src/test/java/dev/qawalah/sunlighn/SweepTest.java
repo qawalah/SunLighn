@@ -1156,9 +1156,9 @@ public class SweepTest {
         assertEquals(1, Trip.loadLines(act).size());
         assertEquals(1, Reminders.all(act).size());
         // the Trip tab, and a moment's bell
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject", " behind Big Ben");
+        waitUntil(() -> walk(root(), "Place 1", false, true) != null, 30000);
         View planned = walk(root(), "Reminder set. Press to take it off", false, true);
         assertNotNull("the reminder set on the shot shows lit on its moment in Trip", planned);
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf first
@@ -1208,7 +1208,7 @@ public class SweepTest {
         return null;
     }
 
-    private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trip", false, false) != null; }
+    private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trips", false, false) != null; }
 
     private void assertBackLeavesToHomeOnly() {
         goHome();
@@ -1422,7 +1422,7 @@ public class SweepTest {
     @Test public void tripDaysAtBothEnds() throws Exception {
         launch(YOU, SUB, null);
         click(byDescription("Saved"));
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         // 4.12: the days are one key: the first day, then the last (never more than 14 days)
         for (int end = 0; end < 2; end++) {
@@ -1676,7 +1676,7 @@ public class SweepTest {
             idle();
             click(byDescription("Saved"));
             idle();
-            click(tab("Trip"));
+            click(tab("Trips"));
             idle();
             for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
         }

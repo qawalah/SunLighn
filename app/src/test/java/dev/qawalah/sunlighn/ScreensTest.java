@@ -154,9 +154,9 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         idle();
-        assertNotNull("a phone with no trip shows none", find("No trip yet. Make one, or let the Trip planner make one."));
+        assertNotNull("a phone with no trip shows none", find("No trip yet. The Trip planner makes one too."));
         assertTrue("no trip was made by itself", Trip.loadTrips(app).isEmpty());
         act.onBackPressed();
         idle();
@@ -215,7 +215,7 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
-        click(find("New trip…"));
+        click(find("New trip"));
         idle();
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertNotNull(d);
@@ -270,7 +270,7 @@ public class ScreensTest {
                 .putBoolean("trip_reading", true).putString("trip_pick", t.id).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         View title = find("Riyadh");   // 5.22: said without the dates in its name
@@ -1066,7 +1066,7 @@ public class ScreensTest {
                 .putBoolean("trip_reading", false).commit();
         click(byDescription("Saved"));
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         assertNotNull(find("To plan"));
@@ -1182,7 +1182,7 @@ public class ScreensTest {
         sheetTo(Sheet.HALF);                                   // Back from a full sheet only lowers it
         act.onBackPressed();                                   // back to Saved
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         idle();
         assertNotNull(byDescription("Share the trip"));   // 4.17: one Share key in the trip's head
@@ -1205,7 +1205,7 @@ public class ScreensTest {
         assertNotNull("Back is the trip", byDescription("Share the trip"));
         // 4.21 (owner: "edit each shot … and save in the same trip"): Edit on a shot's card, change it, save it back
         String before = Trip.loadLines(act).get(0).id;
-        click(describedFrom("Edit "));
+        fromCard("Edit");
         idle();
         assertNotNull(find("Edit the shot"));
         click(find("More choices ▾"));                  // 4.30: the sliders are folded under More choices
@@ -1245,7 +1245,7 @@ public class ScreensTest {
         idle();
         assertNotNull("saved, back in the trip", byDescription("Share the trip"));
         assertEquals("the same shot, kept in the trip", before, Trip.loadLines(act).get(0).id);
-        click(describedFrom("Edit "));
+        fromCard("Edit");
         idle();
         act.onBackPressed();                                   // Back from the edit page: the trip, nothing changed
         idle();
@@ -1670,7 +1670,7 @@ public class ScreensTest {
             idle();
             View card = describedFrom("Big Ben, Sunset");
             assertNotNull("the trip's book shows the sunset", card);
-            assertNotNull("the trip's card says it the same way", walk(root(), "Sunset · ", true, false));
+            assertNotNull("the trip's card says it the same way", findOrNull("Sunset"));
             // 5.26 (owner: "maintained after the plan is fixed, to be shown in the guide"): the planner's words, in full
             assertNotNull("5.26: the planner's words stay on the trip's card", find("The sun going down by the tower."));
             shot("45-flow-book");
@@ -1679,7 +1679,7 @@ public class ScreensTest {
             act.onBackPressed();                                  // Your shot: back to the book
             idle();
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
-            click(byDescription("Edit Big Ben"));
+            fromCard("Edit");
             idle();
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
             assertNotNull(find("More choices ▾"));
@@ -1700,7 +1700,7 @@ public class ScreensTest {
             idle();
             assertNotNull(find("Fewer choices ▴"));
             act.onBackPressed();                                  // the edit page: back to the book, nothing changed
-            idle();
+            waitForDescribed("Big Ben, Sunset");                  // worked out off the main thread
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
             act.onBackPressed();                                  // the book closes onto the shelf
             idle();
@@ -2609,7 +2609,7 @@ public class ScreensTest {
         offline();
         goHome();
         click(byDescription("Saved"));
-        waitForPrefix("No shots yet");                    // one way to save: Save on Your shot (audit 3.2.2)
+        waitForPrefix("Shots you save show here.");       // one way to save: Save on Your shot (audit 3.2.2)
         shot("12-saved-empty");
         act.onBackPressed();
         idle();
@@ -2626,9 +2626,9 @@ public class ScreensTest {
         goHome();
         click(byDescription("Saved"));
         waitFor("Shot 1");
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject");
+        waitForDescribed("Place 1");
         shot("13-saved-trip");
 
         // A bell sets a reminder and an alarm.
@@ -2638,7 +2638,7 @@ public class ScreensTest {
         assertNotNull(shadowOf(am).getNextScheduledAlarm());
 
         // 4.30: in a trip, the shot is removed from its book (asked first), its reminder with it
-        click(byDescription("Remove Shot 1"));
+        fromCard("Remove");
         idle();
         assertNotNull("5.0: removed at once, with Undo", find("Undo"));
         assertEquals(0, Reminders.all(act).size());
@@ -2886,13 +2886,10 @@ public class ScreensTest {
         waitForPrefix("at Big Ben");
         act.onBackPressed();
         idle();
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
-        waitForPrefix(" behind subject");
-        View moment = null;
-        for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject") && t.isClickable()) moment = t;
-        if (moment == null) for (TextView t : texts(root())) if (t.getText().toString().replace("\u00a0·", " ·").contains(" behind subject")) moment = (View) t.getParent();
-        click(moment);
+        waitForDescribed("Place 1");
+        click(describedFrom("Big Ben, "));
         idle();
         // 4.17.1 (owner): a shot opens Your shot, with its map, not the viewfinder
         assertTrue(stepBar().contains("Your shot"));
@@ -2902,7 +2899,7 @@ public class ScreensTest {
         assertNotNull("back in the open trip", byDescription("Back to your trips"));
         act.onBackPressed();                              // 4.19: Back closes the book onto the shelf
         idle();
-        assertNotNull(tab("Trip"));
+        assertNotNull(tab("Trips"));
         assertNotNull(describedFrom("Open the trip "));
     }
 
@@ -3720,6 +3717,14 @@ public class ScreensTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
+    /** 6.40: a trip card's Edit and Remove are behind its ⋯. */
+    private void fromCard(String what) throws Exception {
+        click(describedFrom("More for "));
+        idle();
+        click(walk(root().findViewWithTag("pick-sheet"), what, false, true));
+        idle();
+    }
+
     /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */
     private void openTrip() throws Exception {
         View cover = null;                               // already open (it comes back open): nothing to do
@@ -3740,7 +3745,7 @@ public class ScreensTest {
             idle();
             click(byDescription("Saved"));
             idle();
-            click(tab("Trip"));
+            click(tab("Trips"));
             idle();
             for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
         }

@@ -322,7 +322,7 @@ public class BackStressTest {
     @Test public void bookEditBackChangesNothing() throws Exception {
         plannedTrip();
         long before = shotTime();
-        click(byDescription("Edit Big Ben"));
+        editBigBen();
         assertNotNull("the edit page", findOrNull("Closer"));
         click(describedFrom("Silhouette"));
         click(find("Farther"));
@@ -330,7 +330,7 @@ public class BackStressTest {
         waitUntil(this::inBook, 15000);                 // the book may still be working its shots out
         assertTrue("Back from the edit page: the book; planner " + inPlanner() + ", texts " + shownTexts(), inBook());
         assertEquals("nothing was saved", before, shotTime());
-        click(byDescription("Edit Big Ben"));
+        editBigBen();
         assertNull("the edit page starts from the saved shot, not the change", describedFrom(root(), "Silhouette, chosen"));
         back();
         waitUntil(this::inBook, 15000);                 // as above: the book works its shots out off the main thread
@@ -342,7 +342,7 @@ public class BackStressTest {
     @Test public void bookEditSaveComesBackToTheBook() throws Exception {
         plannedTrip();
         String id = Trip.loadLines(act).get(0).id;
-        click(byDescription("Edit Big Ben"));
+        editBigBen();
         click(find("Farther"));
         click(find("Save to the trip"));
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
@@ -429,7 +429,7 @@ public class BackStressTest {
         assertBackLeaves("restart on Your shot from the book");
 
         plannedTrip();
-        click(byDescription("Edit Big Ben"));
+        editBigBen();
         recreate();
         assertBackLeaves("restart on the edit page");
 
@@ -511,7 +511,7 @@ public class BackStressTest {
             assertTrue("Back from " + t + ": Home", onHome());
         }
         click(tab("Saved"));
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         assertTrue(inBook());
         click(tab("People"));
@@ -594,7 +594,7 @@ public class BackStressTest {
         Trip.Line saved = Trip.addShot(act, todo);
         prefs().edit().putInt("saved_tab3", 1).putBoolean("trip_reading", false).commit();
         click(tab("Saved"));
-        click(tab("Trip"));
+        click(tab("Trips"));
         openTrip();
         click(byDescription("Plan Big Ben by hand"));
         assertTrue("How you want it: " + stepBar(), stepBar().startsWith("Step 2"));
@@ -864,6 +864,12 @@ public class BackStressTest {
 
     private void idle() { shadowOf(Looper.getMainLooper()).idle(); }
 
+    /** 6.40: a trip card's Edit is behind its ⋯. */
+    private void editBigBen() throws Exception {
+        click(describedFrom(root(), "More for Big Ben"));
+        click(walk(root().findViewWithTag("pick-sheet"), "Edit", false, true));
+    }
+
     /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */
     private void openTrip() throws Exception {
         View cover = null;                               // already open (it comes back open): nothing to do
@@ -884,7 +890,7 @@ public class BackStressTest {
             idle();
             click(byDescription("Saved"));
             idle();
-            click(tab("Trip"));
+            click(tab("Trips"));
             idle();
             for (View v : allViews(root())) if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith("Open the trip ")) { cover = v; break; }
         }

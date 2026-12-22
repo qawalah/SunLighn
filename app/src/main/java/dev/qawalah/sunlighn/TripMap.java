@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * The trip on a map (4.3, owner 2026-11-28: "in the trip view show a map showing all locations and numbering them in
  * sequence"). Every place you stand for the trip's moments, numbered in the order the list below visits them (the
- * moment rows carry the same number), joined in that order by a dashed line; each place's subject a small blue dot with
+ * moment rows carry the same number), joined in that order by a dashed line; each place's subject an ink dot with
  * the shot's line to it. A place is drawn in the body's colour (sun amber, moon violet; both: the accent). Two fingers
  * or a drag move the map (the page does not scroll while a finger is on it); a tap on a number opens that place's
  * first moment.
@@ -58,6 +58,7 @@ final class TripMap extends FrameLayout {
         map = new MapView(c);
         map.setTilesScaledToDpi(true);
         map.setMultiTouchControls(true);
+        map.setDestroyMode(false);                    // 6.40: let go once, by release(): a second time threw as the page redrew
         map.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
         map.setMinZoomLevel(3.0);
         map.setMaxZoomLevel(18.0);
@@ -113,7 +114,7 @@ final class TripMap extends FrameLayout {
     }
 
     /** The colour of a stop: its body's, or the accent when both shine on it. */
-    int colour(Stop s) {
+    static int colour(Ui.Palette p, Stop s) {
         return s.sun && s.moon ? p.accent : s.moon ? p.violet : p.amber;
     }
 
@@ -133,11 +134,10 @@ final class TripMap extends FrameLayout {
             for (int i = 0; i < stops.size(); i++) {
                 Point a = at.get(i), b = m.getProjection().toPixels(new GeoPoint(stops.get(i).subLat, stops.get(i).subLon), null);
                 paint.setStrokeWidth(2.5f * k);
-                paint.setColor(Ui.withAlpha(p.pocketLike() ? colour(stops.get(i)) : Ui.routeGreen(), 200));   // 6.27: the line in the body's colour, as the main map
+                paint.setColor(Ui.withAlpha(p.pocketLike() ? colour(p, stops.get(i)) : Ui.routeGreen(), 200));   // 6.27: the line in the body's colour, as the main map
                 c.drawLine(a.x, a.y, b.x, b.y, paint);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Ui.routeBlue());
-                c.drawCircle(b.x, b.y, 4 * k, paint);
+                FrameView.subjectDot(c, paint, b.x, b.y, k);      // 6.40: the subject as on every other map
                 paint.setStyle(Paint.Style.STROKE);
             }
             // the order: a dashed line from each place to the next
@@ -155,15 +155,15 @@ final class TripMap extends FrameLayout {
             text.setTypeface(Ui.font(getContext(), 700));
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(12 * k);
-            text.setColor(0xFFFFFFFF);
             float r = 11 * k;
             for (int i = stops.size() - 1; i >= 0; i--) {
                 Point a = at.get(i);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0xFFFFFFFF);
                 c.drawCircle(a.x, a.y, r + 2 * k, paint);
-                paint.setColor(colour(stops.get(i)));
+                paint.setColor(colour(p, stops.get(i)));
                 c.drawCircle(a.x, a.y, r, paint);
+                text.setColor(Ui.onBody(p, colour(p, stops.get(i)) == p.violet));
                 String n = String.valueOf(stops.get(i).number);
                 if (n.length() > 2) text.setTextSize(10 * k); else text.setTextSize(12 * k);
                 c.drawText(n, a.x, a.y - (text.descent() + text.ascent()) / 2, text);

@@ -829,9 +829,17 @@ final class Trip extends FrameLayout {
             return;
         }
 
-        body.addView(Ui.pageTitle(c, p, "Saved"));   // 4.13: a tab's page has its title only (Back and the tabs go Home)
+        // 4.13: a tab's page has its title only (Back and the tabs go Home); 6.40: the file keys, two big ones under the
+        // shots, are in a ⋯ beside it
+        LinearLayout top = new LinearLayout(c);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.pageTitle(c, p, "Saved"), new LinearLayout.LayoutParams(0, -2, 1f));
+        Ui.IconButton files = new Ui.IconButton(c, p, Ui.Icon.MORE, "More: shots as a file").small();
+        files.setOnClickListener(v -> fileMenu());
+        top.addView(files);
+        body.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
-        body.addView(Ui.tabs(c, p, new String[]{"Shots", "Trip"}, tab, t -> {
+        body.addView(Ui.tabs(c, p, new String[]{"Shots", "Trips"}, tab, t -> {
             tab = t;
             prefs.edit().putInt("saved_tab3", tab).apply();
             render();
@@ -908,8 +916,12 @@ final class Trip extends FrameLayout {
                 List<Line> loose = cities.get(city);
                 int count = loose == null ? 0 : loose.size();
                 if (ts != null) for (TripDef t : ts) count += tripShots.get(t.id).size();
-                cityHeading(city, count == 1 ? "1 shot" : count + " shots", e.getValue());
-                if (folded(city)) continue;                // 3.34: a city folds under its heading
+                // 6.40: a heading over one trip and nothing else only said the trip's row again (its cover still shows)
+                boolean heading = Covers.on(c) || loose != null || ts == null || ts.size() > 1;
+                if (heading) {
+                    cityHeading(city, count == 1 ? "1 shot" : count + " shots", e.getValue());
+                    if (folded(city)) continue;            // 3.34: a city folds under its heading
+                }
                 if (ts != null) for (TripDef t : ts) {
                     List<Line> own = tripShots.get(t.id);
                     body.addView(tripRow(t, own.size()), rowParams());
@@ -940,7 +952,7 @@ final class Trip extends FrameLayout {
                 TextView h = Ui.text(c, "No shots yet", 20, 700, p.text);
                 h.setGravity(Gravity.CENTER);
                 body.addView(h, new LinearLayout.LayoutParams(-1, -2));
-                TextView w = Ui.text(c, "Plan one, and Save it on Your shot: it waits here, with its reminder.", 14, 400, p.muted);
+                TextView w = Ui.text(c, "Shots you save show here.", 14, 400, p.muted);
                 w.setGravity(Gravity.CENTER);
                 LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
                 wl.topMargin = Ui.dp(c, 4);
@@ -954,15 +966,17 @@ final class Trip extends FrameLayout {
                 pl.topMargin = Ui.dp(c, 16);
                 body.addView(plan, pl);
             }
-            body.addView(fileRow(true), rowParams());
-            // 6.39: under the shots, not over them
-            // 3.31 (owner: "I don't see the option"): covers are offered where they show, not only in Settings
-            if (!lines.isEmpty() && !Covers.on(c)) {
-                // 5.22: one quiet line, not a boxed row with a key; a tap asks for covers as the key did
-                Ui.Note n = Ui.note(c, p, Ui.Icon.PHOTO, "City covers: a skyline over each city, drawn by Claude ›");
+            // 3.31 (owner: "I don't see the option"): covers are offered where they show, not only in Settings; 6.40: only
+            // when there is a city to draw
+            boolean anyCity = false;
+            for (Line l : lines) anyCity |= l.city != null && !l.city.isEmpty();
+            if (anyCity && !Covers.on(c)) {
+                Ui.Note n = Ui.note(c, p, Ui.Icon.PHOTO, "City covers: a skyline over each city ›");
                 n.setOnClickListener(v -> Covers.askKey(c, p, this::render));
                 n.setContentDescription("City covers: add a skyline over each city, drawn by Claude");
-                body.addView(n, rowParams());
+                LinearLayout.LayoutParams nl = rowParams();
+                nl.topMargin = Ui.dp(c, 16);
+                body.addView(n, nl);
             }
 
             return;
@@ -978,7 +992,7 @@ final class Trip extends FrameLayout {
     private void renderShelf() {
         Context c = getContext();
         if (trips.isEmpty()) {
-            note("No trip yet. Make one, or let the Trip planner make one.");
+            note("No trip yet. The Trip planner makes one too.");
         }
         List<TripDef> order = new ArrayList<>(trips);
         order.sort((a, b) -> Long.compare(a.start, b.start));
@@ -1007,7 +1021,7 @@ final class Trip extends FrameLayout {
             l.setMarginStart(Ui.dp(c, 16));
             shelfRow.addView(new View(c), l);
         }
-        TextView add = Ui.button(c, p, "New trip…", false);
+        TextView add = Ui.button(c, p, "New trip", false);
         add.setContentDescription("Make a new trip");
         add.setOnClickListener(v -> askName(null));
         LinearLayout.LayoutParams al = rowParams();
@@ -1090,14 +1104,10 @@ final class Trip extends FrameLayout {
         bookHead(mine, n);
         // Re-plan: the AI planner again, on this trip's city and days; saving replaces the trip's shots
         String city = tripCity(mine);
-        TextView replan = Ui.button(c, p, n == 0 ? "Plan it with the Trip planner" : "Change the plan", false);
-        replan.setContentDescription(n == 0 ? "Plan this trip with the Trip planner"
-                : "Change the plan: the Trip planner on this trip's days; saving replaces its shots");
-        replan.setOnClickListener(v -> host.replan(cur, city));
-        body.addView(replan, rowParams());
-
-        if (lines.isEmpty() || n == 0) {
-            note("No shot on these days yet: plan them, or save a shot from any tool.");
+        // 6.40: with shots it comes at the page's foot, after what it changes
+        if (n == 0) {
+            note("No shots on these days yet.");
+            replanKey("Plan it with the Trip planner", "Plan this trip with the Trip planner", city);
             todoSection();
             return;
         }
@@ -1128,36 +1138,22 @@ final class Trip extends FrameLayout {
                 TripMap.Stop st = stopFor(all, m.line);
                 if (st != null && !here.contains(st)) here.add(st);
             }
-            showMap(here, e.getValue(), false);
+            showMap(here, e.getValue());
         }
-        // the days, each with its shots as cards; a day with none says so (5.1.1: wide, on the right page)
-        if (spread) body = rightCol;
+        String change = "Change the plan: the Trip planner on this trip's days; saving replaces its shots";
+        // the days with a shot, each with its cards (5.1.1: wide, on the right page); 6.40: the free ones are one line
+        if (spread) {
+            replanKey("Change the plan", change, city);
+            body = rightCol;
+        }
         java.util.Set<Moment> shown = new java.util.HashSet<>();
-        // 5.22: days in a row with no shot are one line ("Days 4 to 14 · Dec 10 to 20", Free days), not a row each
+        int free = 0;
         for (int d = 0; d < days; d++) {
             int key = dateKey(startDay + d * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
             boolean any = false;
             for (Moment m : order) if (keys.get(m) == key) { any = true; break; }
             if (!any) {
-                int e = d;
-                while (e + 1 < days) {
-                    int k2 = dateKey(startDay + (e + 1) * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault());
-                    boolean has = false;
-                    for (Moment m : order) if (keys.get(m) == k2) { has = true; break; }
-                    if (has) break;
-                    e++;
-                }
-                long first = phoneNoon(key);
-                if (e == d) dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, first, TimeZone.getDefault()));
-                else {
-                    long last = phoneNoon(dateKey(startDay + e * 86_400_000L + 12 * 3_600_000L, TimeZone.getDefault()));
-                    dayHeading("Days " + (d + 1) + " to " + (e + 1) + " · " + Fmt.days(c, first, last, TimeZone.getDefault()));
-                }
-                TextView free = Ui.text(c, e == d ? "Free day" : "No shots planned", 13.5f, 400, p.muted);
-                LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
-                fl.topMargin = Ui.dp(c, 4);
-                body.addView(free, fl);
-                d = e;
+                free++;
                 continue;
             }
             dayHeading("Day " + (d + 1) + " · " + Fmt.day(c, phoneNoon(key), TimeZone.getDefault()));
@@ -1168,7 +1164,23 @@ final class Trip extends FrameLayout {
             }
         }
         for (Moment m : order) if (!shown.contains(m)) body.addView(guideCard(m, stopFor(all, m.line)), rowParams());
+        if (free > 0) {
+            LinearLayout.LayoutParams fl = rowParams();
+            fl.topMargin = Ui.dp(c, 16);
+            body.addView(Ui.text(c, free == 1 ? "1 free day" : free + " free days", 13.5f, 400, p.muted), fl);
+        }
         todoSection();
+        if (!spread) replanKey("Change the plan", change, city);
+    }
+
+    /** The Trip planner again, on this trip's city and days. */
+    private void replanKey(String name, String said, String city) {
+        TextView replan = Ui.button(getContext(), p, name, false);
+        replan.setContentDescription(said);
+        replan.setOnClickListener(v -> host.replan(cur, city));
+        LinearLayout.LayoutParams rl = rowParams();
+        rl.topMargin = Ui.dp(getContext(), 16);
+        body.addView(replan, rl);
     }
 
     /**
@@ -1199,9 +1211,7 @@ final class Trip extends FrameLayout {
             String sub = (idea != null ? Planner.intent(idea) : "No spot found yet")
                     + (whyWords.isEmpty() ? ": plan it by hand" : " · " + whyWords);
             TextView why = Ui.text(c, sub, 12.5f, 400, p.muted);
-            why.setSingleLine(true);
-            why.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.addView(why);
+            words.addView(why);                        // 6.40: whole, not cut in the middle of the reason
             row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView go = Ui.smallButton(c, p, "Plan it");
             go.setContentDescription("Plan " + name + " by hand");
@@ -1336,7 +1346,7 @@ final class Trip extends FrameLayout {
         String name = t.name.replaceAll(",?\\s+\\p{L}+ \\d+( to (\\p{L}+ )?\\d+)?$", "").trim();
         if (name.isEmpty()) name = t.name;
         TextView title = Ui.text(c, name, 22, 700, ink);
-        title.setSingleLine(true);
+        title.setMaxLines(1);                      // 6.40: not a single line, which never shrinks ("London in win…")
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (android.os.Build.VERSION.SDK_INT >= 26)
             title.setAutoSizeTextTypeUniformWithConfiguration(15, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1534,8 +1544,8 @@ final class Trip extends FrameLayout {
         if (inCover && android.os.Build.VERSION.SDK_INT >= 26)
             title.setAutoSizeTextTypeUniformWithConfiguration(13, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         names.addView(title);
-        TextView dates = Ui.text(c, dateRange(startDay, days) + " · " + (days == 1 ? "1 day" : days + " days")
-                + (shots == 0 ? "" : " · " + (shots == 1 ? "1\u00A0shot" : shots + "\u00A0shots")), inCover ? 12 : 13, 500, soft);
+        TextView dates = Ui.text(c, dateRange(startDay, days) + " · "
+                + (shots == 0 ? days == 1 ? "1 day" : days + " days" : shots == 1 ? "1\u00A0shot" : shots + "\u00A0shots"), inCover ? 12 : 13, 500, soft);
         if (inCover) {                                   // one line inside the cover: the days, then the count if it fits
             dates.setSingleLine(true);
             dates.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1627,6 +1637,7 @@ final class Trip extends FrameLayout {
         boolean ro = p.readoutLike();
         int bg = ro ? p.readout : p.panel, ink = ro ? p.readoutText : p.text, soft = ro ? p.readoutMuted : p.muted;
         int bodyColour = m.moon ? p.violet : p.amber;
+        int stopColour = stop == null ? bodyColour : TripMap.colour(p, stop);   // 6.40: the number as on the map
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setBackground(Ui.shape(c, bg, ro ? 0 : p.line, 18, false));
@@ -1641,9 +1652,9 @@ final class Trip extends FrameLayout {
         img.setContentDescription("Photo of " + subject);
         left.addView(img, new FrameLayout.LayoutParams(-1, -1));
         if (stop != null) {
-            TextView num = Ui.text(c, String.valueOf(stop.number), 13, 700, Ui.onBody(p, m.moon));
+            TextView num = Ui.text(c, String.valueOf(stop.number), 13, 700, Ui.onBody(p, stopColour == p.violet));
             num.setGravity(Gravity.CENTER);
-            num.setBackground(Ui.shape(c, bodyColour, 0, 99, false));
+            num.setBackground(Ui.shape(c, stopColour, 0, 99, false));
             num.setContentDescription("Place " + stop.number);
             FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28), Gravity.TOP | Gravity.START);
             nl.setMargins(Ui.dp(c, 8), Ui.dp(c, 8), 0, 0);
@@ -1651,7 +1662,8 @@ final class Trip extends FrameLayout {
         }
         card.addView(left, new LinearLayout.LayoutParams(0, -1, 0.9f));
         // 5.22: until (or unless) a photo comes, the moment drawn: its sky, the body at its height (FeedMedia.Poster)
-        img.setImageDrawable(new FeedMedia.Poster(c, m.line, cityOf(m.line)));
+        // 6.40: the moment's own body and time (a line saved with no time drew a sunset for a moon at 57°)
+        img.setImageDrawable(new FeedMedia.Poster(c, at(m), cityOf(m.line)));
         loadPhoto(img, subject, m.line);
         // 5.25 (owner: "request new photos for the attractions when I long press their photos"): hold for another
         if (subject != null && !subject.trim().isEmpty() && Landmarks.enabled) {
@@ -1672,12 +1684,11 @@ final class Trip extends FrameLayout {
         right.addView(Ui.withMark(c, p, time, m.hit.alt, m.moon));
         boolean past = m.hit.timeMs < System.currentTimeMillis();
         double dist = Astro.distance(m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon);
-        // 4.30: the same words as Your shot and a plan's card (Fmt.shotLine)
-        TextView side = Ui.text(c, Fmt.shotLine(m.moon, rising(m), m.hit.alt, m.hit.lit, dist, "") + (past ? " · past" : ""),
-                13.5f, 700, bodyColour);
-        side.setMaxLines(2);
-        side.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        right.addView(side);
+        // 6.40: the side of the day (and only when it is not behind the subject, where), then where you stand
+        right.addView(Ui.text(c, side(m) + aside(m.line) + (past ? " · past" : ""), 13.5f, 700, bodyColour));
+        right.addView(Ui.text(c, "Distance " + Fmt.distance(dist).replace(' ', '\u00A0') + " · "
+                + (m.hit.alt < 0.5 ? "on\u00A0the\u00A0horizon" : Math.round(m.hit.alt) + "°\u00A0up")
+                + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "%\u00A0lit" : ""), 12.5f, 400, soft));
         if (past) card.setAlpha(0.55f);
         View rule = new View(c);
         rule.setBackgroundColor(ro ? p.readoutLine : p.line);
@@ -1689,9 +1700,6 @@ final class Trip extends FrameLayout {
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
         right.addView(what);
-        TextView where = Ui.text(c, (m.moon ? "Moon " : "Sun ") + m.line.whereAt(), 12.5f, 400, soft);
-        where.setSingleLine(true);
-        right.addView(where);
         // 4.22 (owner: "live weather forecast in the trip plan"): the sky at the shot's hour
         Ui.Note sky = Weather.note(c, p, m.line.subLat, m.line.subLon, m.hit.timeMs, zone(m.line), m.moon, soft);
         LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
@@ -1704,25 +1712,31 @@ final class Trip extends FrameLayout {
                 on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 said + " at " + time(m), detail(m)), m.line, this::render));
-        // 4.21 (owner: "edit each shot, for example being unrealistic, and save in the same trip"): Edit beside the bell
+        // 4.21 (owner: "edit each shot, for example being unrealistic, and save in the same trip")
         LinearLayout keys = new LinearLayout(c);
         keys.setGravity(Gravity.END);
+        // 6.40: Edit and Remove are in one ⋯, as on Saved's rows. 4.30: a trip's shots live in its book, so they are
+        // removed here; 5.0: at once, with Undo in the bar
+        List<String> names = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
         if (m.line.timeMs > 0 && cur != null) {
-            Ui.IconButton edit = new Ui.IconButton(c, p, Ui.Icon.EDIT, "Edit " + subject).small();
-            edit.setOnClickListener(v -> {
+            names.add("Edit");
+            acts.add(() -> {
                 prefs.edit().putString("plan_edit_shot", m.line.id).apply();
                 host.replan(cur, m.line.city);
             });
-            keys.addView(edit);
         }
-        // 4.30: a trip's shots live in its book only, so they are removed here; 5.0: at once, with Undo in the bar
-        Ui.IconButton rm = new Ui.IconButton(c, p, Ui.Icon.TRASH, "Remove " + m.line.name).small();
-        rm.setOnClickListener(v -> {
+        names.add("Remove");
+        acts.add(() -> {
             remove(m.line);
             host.sayUndo("Removed " + m.line.name + ".", this::undoRemove, null);
         });
-        keys.addView(rm);
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + subject + (names.size() > 1
+                ? ": edit, remove" : ": remove")).small();
+        more.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, subject, names.toArray(new String[0]), null,
+                -1, i -> acts.get(i).run()));
         keys.addView(bell);
+        keys.addView(more);
         LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
         bel.gravity = Gravity.END;
         right.addView(keys, bel);
@@ -1796,6 +1810,28 @@ final class Trip extends FrameLayout {
     /** Sunset, Sunrise (or the moon's) when low, else going down or up: the side of the day by the height (3.25, B-11). */
     private String side(Moment m) { return Fmt.side(m.moon, rising(m), m.hit.alt); }
 
+    /** The same of a saved shot, at its own time. */
+    private static String side(Line l) {
+        double now = (l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon))[1];
+        double later = (l.moon ? Astro.moon(l.timeMs + 600_000L, l.youLat, l.youLon)
+                : Astro.sun(l.timeMs + 600_000L, l.youLat, l.youLon))[1];
+        return Fmt.side(l.moon, later > now, now);
+    }
+
+    /** Nothing when the body is behind the subject, as nearly always; else " · behind you" or " · 5° off the line". */
+    private static String aside(Line l) {
+        String w = l.whereAt();
+        return w.equals("behind subject") ? "" : " · " + w;
+    }
+
+    /** The line as this moment's shot: its body and its time (a line saved with no time has neither). */
+    private static Line at(Moment m) {
+        Line l = new Line(m.line.id, m.line.name, m.line.youLat, m.line.youLon, m.line.subLat, m.line.subLon, m.line.mode);
+        l.moon = m.moon;
+        l.timeMs = m.hit.timeMs;
+        return l;
+    }
+
     private static boolean rising(Moment m) {
         double[] later = m.moon ? Astro.moon(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon)
                 : Astro.sun(m.hit.timeMs + 600_000L, m.line.youLat, m.line.youLon);
@@ -1803,24 +1839,12 @@ final class Trip extends FrameLayout {
     }
 
 
-    private void caption(String s) {
-        TextView t = Ui.text(getContext(), s, 13.5f, false, p.muted);
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
-        l.topMargin = Ui.dp(getContext(), 12);
-        body.addView(t, l);
-    }
-
     /** Opens on a tab: 0 Shots, 1 Trip. */
     void showTab(int t) {
         tab = t;
         render();
     }
 
-    /** One shot: its name, when (or any time), the bell, and remove. */
-    /**
-     * Sun and moon told apart at a glance (owner, 3.10: "color code"): the body's drawn glyph in its colour at the row's
-     * start, and "Sun" / "Moon" in the words in that colour.
-     */
     /**
      * 5.22 (review: Saved's shots were plain words beside People's pictures): a small square of the shot, its landmark's
      * photo when one was found, else its moment drawn (the sky in its light, the body at its height, FeedMedia.Poster).
@@ -1846,27 +1870,6 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
         lp.setMarginEnd(Ui.dp(getContext(), 12));
         return lp;
-    }
-
-    private void bodyMark(LinearLayout row, Boolean moon) {
-        Context c = getContext();
-        View g = moon == null ? new View(c) : new Ui.GlyphView(c, moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN,
-                moon ? p.violet : p.amber, 26);
-        if (moon != null && moon) ((Ui.GlyphView) g).setMoon(0.75f, true);
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26));
-        gl.setMarginEnd(Ui.dp(c, 12));
-        row.addView(g, gl);
-    }
-
-    private CharSequence tinted(String words, Boolean moon) {
-        if (moon == null) return words;
-        String w = moon ? "Moon" : "Sun";
-        int at = words.indexOf(w);
-        if (at < 0) return words;
-        android.text.SpannableString sp = new android.text.SpannableString(words);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(moon ? p.violet : p.amber), at, at + w.length(), 0);
-        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + w.length(), 0);
-        return sp;
     }
 
     /** 4.30: a trip in the Shots tab: its name, its days and how many shots; a tap opens its book. */
@@ -1930,14 +1933,12 @@ final class Trip extends FrameLayout {
         Context c = getContext();
         LinearLayout row = row();
         if (l.timeMs > 0) row.addView(thumb(l), thumbParams());   // 5.22: the moment drawn, as People's guides
-        else bodyMark(row, null);
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView title = Ui.text(c, l.name, 16, true, p.text);
         title.setSingleLine(true);                 // 5.22: "Kingdom / Centre" was broken over two lines
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title);
-        String what = (l.timeMs > 0 ? (l.moon ? "Moon " : "Sun ") : "") + l.whereAt();
         // 6.39 (Ali's list: "Monday, Dec 28 · 1…"): the time is never the part cut
         String when = l.timeMs > 0 ? Fmt.whenShort(c, l.timeMs, zone(l)) : "Any time";
         // 5.22: the moment on its own line, what it is under it (the time was broken over two lines)
@@ -1947,10 +1948,14 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.topMargin = Ui.dp(c, 3);
         text.addView(at, sl);
-        TextView sub = Ui.text(c, "", 13, false, p.muted);
-        sub.setText(tinted(what.substring(0, 1).toUpperCase(Locale.US) + what.substring(1), l.timeMs > 0 ? l.moon : null));
-        sub.setMaxLines(2);
-        text.addView(sub);
+        // 6.40: the side of the day in the body's colour, and the subject when the shot has another name
+        if (l.timeMs > 0) text.addView(Ui.text(c, side(l) + aside(l), 13, 500, l.moon ? p.violet : p.amber));
+        if (l.subjectName != null && !l.subjectName.isEmpty() && !l.name.contains(l.subjectName)) {
+            TextView sub = Ui.text(c, l.subjectName, 13, 400, p.muted);
+            sub.setSingleLine(true);
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            text.addView(sub);
+        }
         text.setClickable(true);
         Ui.pressable(text);
         text.setContentDescription("Open " + l.name);
@@ -2014,37 +2019,6 @@ final class Trip extends FrameLayout {
                 .show();
     }
 
-    private View momentRow(Moment m, TripMap.Stop stop) {
-        Context c = getContext();
-        LinearLayout row = row();
-        if (stop == null) bodyMark(row, m.moon);
-        else numberMark(row, stop.number, m.moon);
-        LinearLayout text = new LinearLayout(c);
-        text.setOrientation(LinearLayout.VERTICAL);
-        String what = (m.moon ? "Moon " : "Sun ") + m.line.where();
-        TextView head = Ui.text(c, "", 16, true, p.text);
-        head.setText(tinted(time(m) + " · " + what, m.moon));
-        text.addView(head);
-        TextView sub = Ui.text(c, detail(m), 13, false, p.muted);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
-        sl.topMargin = Ui.dp(c, 3);
-        text.addView(sub, sl);
-        text.setClickable(true);
-        text.setContentDescription(what + " at " + time(m) + ". Opens the viewfinder");
-        text.setOnClickListener(v -> host.showMoment(m.line, m.hit.timeMs, m.moon));
-        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        String key = Reminders.key(m.line.id, m.moon, m.hit.timeMs);
-        boolean on = Reminders.has(c, key);
-        Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
-                on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
-        bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
-                what.substring(0, 1).toUpperCase(Locale.US) + what.substring(1) + " at " + time(m),
-                detail(m)), m.line, this::render));
-        row.addView(bell);
-        return row;
-    }
-
     // ---- the trip's map (4.3) ----
 
     private final List<TripMap> tripMaps = new ArrayList<>();
@@ -2070,7 +2044,7 @@ final class Trip extends FrameLayout {
     }
 
     /** A city's map over its moments: every place, numbered; a tap on a number opens that place's first moment. */
-    private void showMap(List<TripMap.Stop> stops, List<Moment> moments, boolean explain) {
+    private void showMap(List<TripMap.Stop> stops, List<Moment> moments) {
         if (stops.isEmpty()) return;
         for (TripMap.Stop s : stops) {
             Moment first = null;
@@ -2084,8 +2058,6 @@ final class Trip extends FrameLayout {
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 200));
         l.topMargin = Ui.dp(c, 10);
         body.addView(map, l);
-        if (explain) note(stops.size() == 1 ? "Where you stand, numbered as in the list. Tap the number for its moment."
-                : "The places you stand, numbered in the order of the list. Tap a number for its moment.");
     }
 
     private void releaseMaps() {
@@ -2098,18 +2070,6 @@ final class Trip extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
-    /** A moment's place number in a disc of the body's colour (the colour code of 3.10 stays), as on the trip's map. */
-    private void numberMark(LinearLayout row, int number, boolean moon) {
-        Context c = getContext();
-        TextView n = Ui.text(c, String.valueOf(number), number > 99 ? 10 : 12.5f, 700, Ui.onBody(p, moon));
-        n.setGravity(Gravity.CENTER);
-        n.setBackground(Ui.shape(c, moon ? p.violet : p.amber, 0, 99, false));
-        n.setContentDescription("Place " + number);
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26));
-        gl.setMarginEnd(Ui.dp(c, 12));
-        row.addView(n, gl);
-    }
-
     private String detail(Moment m) {
         String alt = m.hit.alt < 0.5 ? "on the horizon" : Math.round(m.hit.alt) + "° above the horizon";
         // 3.23 (phase 3, B-09): a name in Arabic turned the line right to left and moved the numbers ("°8 above")
@@ -2117,22 +2077,15 @@ final class Trip extends FrameLayout {
                 + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "% lit" : "");
     }
 
-    /** Send as file and Open a file (3.28): shots between phones with no network, as a .sunwhere file. */
-    private LinearLayout fileRow(boolean open) {
-        Context c = getContext();
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        // 5.22: two outlined keys with their icons, side by side, not two big grey blocks
-        if (!lines.isEmpty())
-            row.addView(Ui.iconKey(c, p, Ui.Icon.SHARE, tab == 1 ? "Send the trip as a file" : "Send as file",
-                    tab == 1 ? "Send the trip as a file" : "Send as file", false,
-                    () -> host.sendShots(new ArrayList<>(lines))), new LinearLayout.LayoutParams(-2, -2));
-        if (open) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            if (!lines.isEmpty()) lp.setMarginStart(Ui.dp(c, 8));
-            row.addView(Ui.iconKey(c, p, Ui.Icon.FILE, "Open a file", "Shots from a file: pick one to open", false, host::openFile), lp);
-        }
-        return row;
+    /** Send as file and Open a file (3.28): shots between phones with no network, as a .sunwhere file. 6.40: behind ⋯. */
+    private void fileMenu() {
+        boolean some = !lines.isEmpty();
+        PickSheet.open((android.app.Activity) getContext(), p, "Shots as a file",
+                some ? new String[]{"Open a file", "Send as file"} : new String[]{"Open a file"}, null,
+                some ? new Ui.Icon[]{Ui.Icon.FILE, Ui.Icon.SHARE} : new Ui.Icon[]{Ui.Icon.FILE}, null, -1, i -> {
+                    if (i == 0) host.openFile();
+                    else host.sendShots(new ArrayList<>(lines));
+                });
     }
 
     private LinearLayout row() {
