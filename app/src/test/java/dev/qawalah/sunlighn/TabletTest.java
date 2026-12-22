@@ -107,7 +107,7 @@ public class TabletTest {
         assertTrue("Build the shot upright: the picture over its card", pic.getWidth() > root().getWidth() * 0.9);
         shot("T04-tablet-build");
         backHome();
-        click(find("How it works"));
+        click(byDescription("How it works"));
         shot("T05-tablet-guide");
         View next = find("Next");
         assertTrue(at(next)[1] + next.getHeight() <= root().getHeight());

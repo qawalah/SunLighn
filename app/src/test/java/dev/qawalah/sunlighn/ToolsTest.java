@@ -499,6 +499,8 @@ public class ToolsTest {
         // Settings lists each guide; Which mode? on Home
         click(byDescription("Close: back to Home"));
         click(byDescription("Settings"));
+        assertNull("6.40: the list is folded", walk(root(), "Guide: A street", false, true));
+        click(byDescription("Show the guides and tours"));
         for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "A street", "A subject",
                 "Compose it yourself", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
             assertNotNull(g, byDescription("Guide: " + g));
@@ -584,10 +586,14 @@ public class ToolsTest {
         assertNotNull("the list of tours", find("Your first shot: a guided tour"));
         shot("01e-tour-list");
         back();
-        click(find("How it works"));
+        click(byDescription("How it works"));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
         assertNull("the overview never offers the tour", walk(root(), "Not now", false, false));
+        // 6.40: once a tour was taken both keys leave Home (they stay in Settings)
+        open(prefs().putBoolean("tour_done", true));
+        assertNull(walk(root(), "Take the tour of a first shot", false, true));
+        assertNotNull(byDescription("Shot planner"));
     }
 
     /**

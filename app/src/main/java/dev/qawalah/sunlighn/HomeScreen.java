@@ -209,7 +209,7 @@ final class HomeScreen extends FrameLayout {
         // street and a picture of your own are taken on the way). Search is inside the path, on its first step.
         addModes(tight);
         addContinue(tight);
-        content.addView(links(tight, tight));
+        addLinks();
     }
 
     /** 6.0: the two ways in, each under its own firm rule, named as large as the other. */
@@ -220,8 +220,8 @@ final class HomeScreen extends FrameLayout {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
         pl.topMargin = Ui.dp(c, tight ? 10 : 18);
         target.addView(pair, pl);
-        addModeCard(pair, Flow.PLAN, "A city and your days: a plan of shots.", false);
-        addModeCard(pair, Flow.ONE, "One shot: where to stand, and when.", true);
+        addModeCard(pair, Flow.PLAN, "Shots for every day of a trip.", false);
+        addModeCard(pair, Flow.ONE, "One photo: where to stand, and when.", true);
     }
 
     /**
@@ -282,11 +282,11 @@ final class HomeScreen extends FrameLayout {
         prl.topMargin = Ui.dp(c, 16);
         content.addView(pair, prl);
         // the examples (6.15) only where there is the height: on a phone on its side they pushed How it works off
-        addModeCard(pair, Flow.PLAN, "A city and your days: a plan of shots." + (tall ? " Like 3 days in Rome." : ""), false);
-        addModeCard(pair, Flow.ONE, "One shot: where to stand, and when." + (tall ? " Like sunset behind Big Ben." : ""), true);
+        addModeCard(pair, Flow.PLAN, "Shots for every day of a trip." + (tall ? " Like 3 days in Rome." : ""), false);
+        addModeCard(pair, Flow.ONE, "One photo: where to stand, and when." + (tall ? " Like sunset behind Big Ben." : ""), true);
         artDp = 0;
         addContinue(true);
-        content.addView(links(true, true));
+        addLinks();
         target = content;
         wideOneLine = false;
         if (tall) {
@@ -310,44 +310,47 @@ final class HomeScreen extends FrameLayout {
     /** 5.1.1: the masthead's words on one line, and the big words a little smaller. */
     private boolean wideOneLine;
 
-    /** 5.28: a mode's row as a section's head (the AI planner): its name as large as the Manual planner's. */
-    private boolean headTool;
-
-    private float headSize() { return wideOneLine ? 20 : 22; }
-
-    /** How it works (the short overview). */
-    private View links(boolean tight, boolean tighter) {
+    /** Two keys of one shape: How it works (the short overview) and Take the tour; none once a tour was taken (6.40). */
+    private void addLinks() {
         Context c = getContext();
+        // 6.40: they are for someone new; both stay in Settings, Guides and tours
+        if (c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("tour_done", false)) return;
         LinearLayout links = new LinearLayout(c);
-        TextView help = Ui.text(c, "How it works", 15, 600, p.accent);
-        help.setPadding(0, 0, Ui.dp(c, 24), 0);
-        help.setMinHeight(Ui.dp(c, 48));            // 6.28 (audit P2-4): a finger's height, whatever the room
-        help.setGravity(Gravity.CENTER_VERTICAL);
-        help.setClickable(true);
+        links.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout help = link(Ui.Icon.HELP, "How it works", "How it works");
         help.setOnClickListener(v -> host.showHelp());
-        links.addView(help);     // 6.0: Which mode? went from Home (one path); it stays in Settings, Guides
+        links.addView(help);     // 6.0: Which mode? went from Home (one path); it stays in Settings
         // 6.12 (owner: "don't force the user to take a tour, make it in the home page next to how it works, and make
         // it glowing"): Take the tour, glowing until it is first used
-        links.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout tour = new LinearLayout(c);
-        tour.setGravity(Gravity.CENTER_VERTICAL);
-        tour.setClickable(true);
-        tour.setContentDescription("Take the tour of a first shot");
-        tour.setMinimumHeight(Ui.dp(c, 48));
-        tour.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 14), 0);
-        android.widget.ImageView ti = new android.widget.ImageView(c);
-        ti.setImageDrawable(Ui.icon(c, Ui.Icon.PLAY, p.accent));
-        tour.addView(ti, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
-        TextView tw = Ui.text(c, "Take the tour", 15, 600, p.accent);
-        LinearLayout.LayoutParams twl = new LinearLayout.LayoutParams(-2, -2);
-        twl.setMarginStart(Ui.dp(c, 8));
-        tour.addView(tw, twl);
+        LinearLayout tour = link(Ui.Icon.PLAY, "Take the tour", "Take the tour of a first shot");
         if (host.toursNew()) Ui.glow(tour, p.accent, false);
         tour.setOnClickListener(v -> { Ui.unglow(v); host.showTours(); });
-        links.addView(tour);
-        return links;
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.setMarginStart(Ui.dp(c, 8));
+        links.addView(tour, tl);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
+        ll.topMargin = Ui.dp(c, wide && !tall ? 8 : 16);
+        ll.setMarginStart(-Ui.dp(c, 12));          // the first icon under the cards' edge, not its padding
+        content.addView(links, ll);
     }
 
+    private LinearLayout link(Ui.Icon icon, String words, String said) {
+        Context c = getContext();
+        LinearLayout key = new LinearLayout(c);
+        key.setGravity(Gravity.CENTER_VERTICAL);
+        key.setClickable(true);
+        Ui.asButton(key);
+        key.setContentDescription(said);
+        key.setMinimumHeight(Ui.dp(c, 48));        // 6.28 (audit P2-4): a finger's height, whatever the room
+        key.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 14), 0);
+        android.widget.ImageView i = new android.widget.ImageView(c);
+        i.setImageDrawable(Ui.icon(c, icon, p.accent));
+        key.addView(i, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
+        wl.setMarginStart(Ui.dp(c, 8));
+        key.addView(Ui.text(c, words, 15, 600, p.accent), wl);
+        return key;
+    }
 
     /** The Continue card, for the tool left unfinished. */
     private void addContinue(boolean tight) {
@@ -594,16 +597,8 @@ final class HomeScreen extends FrameLayout {
                 Math.round(android.graphics.Color.blue(a) + (android.graphics.Color.blue(b) - android.graphics.Color.blue(a)) * t));
     }
 
-    /**
-     * A tool as a row: its name and what it does on the left, its drawn icon on the right, so the tools fit one
-     * screen with Continue (owner's sketch, 2026-11-15; was the icon in the middle with the words beneath, 3.1).
-     */
     /** 4.2: with Continue showing, each card is 6 dp shorter, so the three tools, the AI planner and Continue fit. */
     private boolean compact;
-
-    private void addTool(int tool, Ui.Icon icon, String words, int gap) {
-        addRuledTool(tool, icon, words, gap);   // 4.13: Classic's cards and Appliance's devices went
-    }
 
     /**
      * 6.17: a way in on a phone is a card of its own: a drawn picture of what it gives (the Trip planner: a city map with
@@ -658,7 +653,7 @@ final class HomeScreen extends FrameLayout {
     private final class ModeArt extends View {
         private final boolean plan;
         private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path path = new android.graphics.Path();
+        private final android.graphics.Path path = new android.graphics.Path(), edge = new android.graphics.Path();
 
         ModeArt(Context c, boolean plan) {
             super(c);
@@ -670,16 +665,17 @@ final class HomeScreen extends FrameLayout {
 
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float w = getWidth(), h = getHeight(), r = d(12);
-            path.reset();
-            path.addRoundRect(0, 0, w, h, r, r, android.graphics.Path.Direction.CW);
+            // 6.40: the frame's own path (the river and the pin were drawn over again as the frame: three stripes)
+            edge.reset();
+            edge.addRoundRect(0, 0, w, h, r, r, android.graphics.Path.Direction.CW);
             cv.save();
-            cv.clipPath(path);
+            cv.clipPath(edge);
             if (plan) drawPlan(cv, w, h); else drawShot(cv, w, h);
             cv.restore();
             pt.setStyle(android.graphics.Paint.Style.STROKE);
             pt.setStrokeWidth(Math.max(1, d(1)));
             pt.setColor(p.line);
-            cv.drawPath(path, pt);
+            cv.drawPath(edge, pt);
         }
 
         private int mix(int a, int b, float t) {
@@ -740,7 +736,7 @@ final class HomeScreen extends FrameLayout {
                 pt.setColor(p.panel);
                 cv.drawCircle(at[i][0], at[i][1], pr, pt);
                 pt.setStyle(android.graphics.Paint.Style.FILL);
-                pt.setColor(0xFFFFFFFF);
+                pt.setColor(p.ink);
                 cv.drawText(String.valueOf(i + 1), at[i][0], at[i][1] + d(4), pt);
             }
             body(cv, w * 0.88f, h * 0.24f, Math.min(h * 0.13f, d(13)), ground);
@@ -776,98 +772,12 @@ final class HomeScreen extends FrameLayout {
             float px = w * 0.14f, py = h * 0.90f;                       // your pin, and the line to the top
             pt.setStyle(android.graphics.Paint.Style.STROKE);
             pt.setStrokeWidth(d(2));
-            pt.setColor(Ui.routeBlue());
+            pt.setColor(p.accent);
             pt.setPathEffect(new android.graphics.DashPathEffect(new float[]{d(5), d(4)}, 0));
             cv.drawLine(px, py - d(10), tx, ttop - rad - d(2), pt);
             pt.setPathEffect(null);
-            pt.setStyle(android.graphics.Paint.Style.FILL);
-            float pr = d(7);
-            path.reset();
-            path.addCircle(px, py - d(12), pr, android.graphics.Path.Direction.CW);
-            path.moveTo(px - pr * 0.75f, py - d(8));
-            path.lineTo(px, py);
-            path.lineTo(px + pr * 0.75f, py - d(8));
-            path.close();
-            cv.drawPath(path, pt);
-            pt.setColor(0xFFFFFFFF);
-            cv.drawCircle(px, py - d(12), pr * 0.38f, pt);
+            Ui.drawPin(cv, px, py, d(1.15f), 0, 1);                     // the pin of every map
         }
-    }
-
-    /**
-     * The Braun designs (3.7): a tool is a ruled row, like a booklet's contents, its line icon on the right. The
-     * first row's rule is firm. Readout puts the icon in a round outlined key.
-     */
-    private boolean firstRule = true;
-    private void addRuledTool(int tool, Ui.Icon icon, String words, int gap) {
-        Context c = getContext();
-        if (headTool) firstRule = true;   // 6.0: each way in is a section under its own firm rule
-        if (firstRule) {                  // the rows share the rule between them; the first has its own, firm in Pocket map
-            View rule = new View(c);
-            boolean firm = p.pocketLike();
-            rule.setBackgroundColor(firm ? p.text : p.line);
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1,
-                    firm ? Math.max(2, Ui.dp(c, 1.5f)) : Math.max(1, Ui.dp(c, 1)));
-            rl.topMargin = Ui.dp(c, gap + 4);
-            target.addView(rule, rl);
-        }
-        firstRule = false;
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int rp = compact ? 6 : 9;
-        row.setPadding(0, Ui.dp(c, rp), 0, Ui.dp(c, rp));        // 3.24: four modes and Continue on one screen
-        row.setClickable(true);
-        LinearLayout text = new LinearLayout(c);
-        text.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.text(c, Flow.toolName(tool), headTool ? headSize() : 19,
-                headTool ? 700 : 600, p.text);
-        name.setLetterSpacing(-0.01f);
-        text.addView(name);
-        TextView body = Ui.text(c, words, 13.5f, 400, p.muted);
-        body.setMaxLines(wideOneLine ? 1 : 3);
-        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
-        bl.topMargin = Ui.dp(c, 3);
-        text.addView(body, bl);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginEnd(Ui.dp(c, 14));
-        row.addView(text, tl);
-        android.widget.ImageView glyph = new android.widget.ImageView(c);
-        glyph.setImageDrawable(Ui.toolIcon(c, icon, p.text, p.accent, moon));
-        if (p.design == Ui.READOUT) {
-            FrameLayout key = new FrameLayout(c);
-            android.graphics.drawable.GradientDrawable g = Ui.shape(c, p.panel, p.line, 99, false);
-            g.setStroke(Math.max(1, Ui.dp(c, 1.5f)), p.line);
-            key.setBackground(g);
-            boolean small = false;
-            key.addView(glyph, new FrameLayout.LayoutParams(Ui.dp(c, small ? 26 : 30), Ui.dp(c, small ? 26 : 30), Gravity.CENTER));
-            row.addView(key, new LinearLayout.LayoutParams(Ui.dp(c, small ? 46 : 56), Ui.dp(c, small ? 46 : 56)));
-        } else {
-            row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46)));
-        }
-        // 5.8: pressed, the row sinks a little (as every card) and its icon leans 5 dp the way the tool goes
-        final View mark = row.getChildAt(row.getChildCount() - 1);
-        final float lean = Ui.dp(c, 5);
-        row.setOnTouchListener((view, e) -> {
-            switch (e.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN:
-                    view.animate().scaleX(0.98f).scaleY(0.98f).setDuration(100).start();
-                    mark.animate().translationX(lean).setDuration(120).start();
-                    break;
-                case android.view.MotionEvent.ACTION_UP:
-                case android.view.MotionEvent.ACTION_CANCEL:
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
-                    mark.animate().translationX(0f).setDuration(220).start();
-                    break;
-            }
-            return false;
-        });
-        row.setContentDescription(Flow.toolName(tool));
-        row.setOnClickListener(v -> host.startTool(tool));
-        target.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        View under = new View(c);
-        under.setBackgroundColor(p.line);
-        target.addView(under, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
     }
 
     /**

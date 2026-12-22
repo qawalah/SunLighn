@@ -322,6 +322,7 @@ public class SweepTest {
         assertNull("Back closed the list", findOrNull("Dark"));
         assertNotNull("Settings still open", byDescription("Theme: Light"));
         for (String g : new String[]{"Guide: A street", "Guide: Compose it yourself", "Guide: The viewfinder"}) {
+            if (walk(root(), g, false, true) == null) click(byDescription("Show the guides and tours"));   // 6.40: one row opens the list
             View row = walk(root(), g, false, true);
             assertNotNull("no row " + g, row);
             click(row);
@@ -860,6 +861,7 @@ public class SweepTest {
     @Test public void guideFromSettingsBackReturnsToSettings() throws Exception {
         launch(null, null, null);
         click(byDescription("Settings"));
+        click(byDescription("Show the guides and tours"));
         click(byDescription("Guide: Compose it yourself"));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();

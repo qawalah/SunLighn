@@ -201,10 +201,10 @@ public class LandscapeTest {
         assertTrue("Settings beside the rail", at(title)[0] >= Ui.dp(act, TabBar.RAIL_DP));
         // 6.34 (audit: one column stretched 700 dp across): two columns on a phone on its side
         assertTrue("Claude beside Look", at(topmostText(page, "Claude"))[0] > at(topmostText(page, "Look"))[0] + root().getWidth() / 4);
-        assertNotNull(find("Screen"));
+        assertNotNull(find("Turn with the phone"));
         // 5.1.1 (owner: the ? keys badly aligned, even upright): each ? right after its setting's name
-        View theme = walk(page, "Theme", false);
-        View q = byDescription("What Theme does");
+        View theme = walk(page, "Design", false);
+        View q = byDescription("What Design does");
         assertNotNull(theme);
         assertTrue("the ? just after the name", at(q)[0] >= at(theme)[0] + theme.getWidth()
                 && at(q)[0] < at(theme)[0] + theme.getWidth() + Ui.dp(act, 12));
@@ -267,7 +267,7 @@ public class LandscapeTest {
 
     @Test public void aGuideLaysItsPictureBesideItsWords() throws Exception {
         open(false);
-        click(find("How it works"));
+        click(byDescription("How it works"));
         Tutorial t = (Tutorial) ofType(root(), Tutorial.class);
         assertNotNull(t);
         shot("L12-guide");
