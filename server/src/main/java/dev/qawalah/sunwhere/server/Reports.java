@@ -68,6 +68,11 @@ final class Reports {
         store.update("INSERT INTO flag(kind,target,account,reason,created,net) VALUES(?,?,?,?,?,?)"
                         + " ON CONFLICT(kind,target,account) DO UPDATE SET reason=excluded.reason, done=0",
                 kind, id, me.id, reason, Store.now(), Text.hash("net " + app.net(ctx)).substring(0, 16));
+        judge(kind, id);
+    }
+
+    /** Hides it when enough of its open reports can be believed and the admin has not kept it before. */
+    private void judge(String kind, String id) throws IOException {
         if (kind.equals("person") || believed(kind, id) < cfg.reportsToHide
                 || store.exists("SELECT 1 FROM cleared WHERE kind=? AND target=?", kind, id)) return;
         hide(kind, id, "reports", "");
@@ -108,14 +113,23 @@ final class Reports {
     /** The reports are wrong: they go, it shows, and reports never hide it by themselves again. */
     void clear(String kind, String id) {
         store.update("DELETE FROM flag WHERE kind=? AND target=?", kind, id);
+        if (kind.equals("guide")) store.update("DELETE FROM web_report WHERE guide=?", id);
         store.update("INSERT OR IGNORE INTO cleared(kind,target) VALUES(?,?)", kind, id);
         if (!kind.equals("person")) show(kind, id);
     }
 
     /** What was said about it has been looked at; so have the reports from its web page (Pages, no account, never hide anything). */
     void done(String kind, String id) {
-        store.update("UPDATE flag SET done=1 WHERE kind=? AND target=?", kind, id);
-        if (kind.equals("guide")) store.update("DELETE FROM web_report WHERE guide=?", id);
+        store.update("UPDATE flag SET done=? WHERE kind=? AND target=? AND done=0", Store.now(), kind, id);
+        if (kind.equals("guide")) store.update("UPDATE web_report SET done=? WHERE guide=? AND done=0", Store.now(), id);
+    }
+
+    /** Undo in the admin page: the reports just looked at are open again, and hide what they hid before. */
+    void undone(String kind, String id) throws IOException {
+        long just = Store.now() - 60;
+        store.update("UPDATE flag SET done=0 WHERE kind=? AND target=? AND done>=?", kind, id, just);
+        if (kind.equals("guide")) store.update("UPDATE web_report SET done=0 WHERE guide=? AND done>=?", id, just);
+        judge(kind, id);
     }
 
     private static String table(String kind) {

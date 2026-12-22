@@ -60,7 +60,7 @@ final class Pages {
         try (Connection c = store.open(); Statement s = c.createStatement()) {
             // a report from the web, without an account: for the owner to read, never counted towards hiding a guide by itself
             s.execute("CREATE TABLE IF NOT EXISTS web_report(id INTEGER PRIMARY KEY AUTOINCREMENT, guide TEXT NOT NULL REFERENCES guide(id) ON DELETE CASCADE,"
-                    + " reason TEXT NOT NULL, created INTEGER NOT NULL)");
+                    + " reason TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
         }
     }
 

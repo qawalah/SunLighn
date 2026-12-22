@@ -27,6 +27,7 @@ input,select{font:inherit;color:var(--ink);background:var(--panel);border:1.5px 
 .row b{font-size:18px;line-height:1.3;display:block;font-weight:700}
 .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .ask{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px}.ask p{font-weight:600;margin-right:auto}.ask input{flex:1 1 260px}
+.row a:not(.key){color:inherit;font-weight:600;text-underline-offset:3px}
 .mute{color:var(--mute)}.small{font-size:15px}.no{color:var(--bad);font-weight:600}
 .why{margin:8px 0 0;padding:0;list-style:none;grid-column:2/-1}.row.flat .why{grid-column:1/-1}.why li{padding:6px 0;border-top:1px solid var(--rule)}
 .open{cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:start;text-decoration:underline;text-underline-offset:3px;font-weight:700}
@@ -39,7 +40,7 @@ dl{margin:0}dl div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4p
 #bar{position:fixed;left:50%;translate:-50% 0;bottom:20px;background:var(--ink);color:var(--paper);border-radius:12px;padding:8px 8px 8px 18px;display:flex;gap:12px;align-items:center;min-height:48px;max-width:calc(100vw - 32px);width:max-content}
 #bar button{font:inherit;font-weight:700;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;text-decoration:underline}
 @media(max-width:700px){.row{grid-template-columns:auto minmax(0,1fr)}.row.flat{grid-template-columns:minmax(0,1fr)}.row>img,.row>.none{width:64px;height:64px}.keys{grid-column:1/-1;justify-content:flex-start;padding-top:8px}.why{grid-column:1/-1}.nums{grid-template-columns:repeat(2,1fr)}dl div{grid-template-columns:1fr;gap:0}}
-@media(max-width:560px){.find{grid-template-columns:1fr}.ask .key{flex:1}.ask p{flex-basis:100%}}
+@media(max-width:560px){.find{grid-template-columns:1fr}.ask .key{flex:1 0 auto}.ask p,.ask input{flex-basis:100%}}
 </style></head><body><main>
 <header><h1>SunWhere admin</h1><button class="key" id="out" hidden>Sign out</button></header>
 <form id="login" hidden><label for="tok">Admin token</label><input id="tok" type="password" autocomplete="off"><button class="key main">Sign in</button><p class="no" id="wrong" role="alert"></p></form>
@@ -74,9 +75,9 @@ function ask(row,words,verb,go,reason){row.querySelector('.ask')?.remove();
   const why=reason?el('input',{placeholder:reason,'aria-label':reason,maxLength:300}):null;
   const box=el('div',{cls:'ask'},el('p',{},words),why,key(verb,()=>run(()=>go(why?why.value:'')),'bad sure'),key('Cancel',()=>box.remove()));
   row.append(box);(why||box.querySelector('button')).focus()}
-async function act(path,done,back,backDone){await call(path,'POST');say(done,back&&(async()=>{await call(back,'POST');say(backDone);show()}));show()}
+async function act(path,done,back,backDone){await call(path,'POST');say(done,back&&(async()=>{await call(back,'POST',{undo:true});say(backDone);show()}));show()}
 function hide(row,kind,id,what){ask(row,'Hide this '+what+'?','Hide',async why=>{await call(kind+'/'+enc(id)+'/hide','POST',{reason:why});
-  say('Hidden.',async()=>{await call(kind+'/'+enc(id)+'/unhide','POST');say('Shown again.');show()});show()},kind==='guides'?'Why, for the author (optional)':null)}
+  say('Hidden.',async()=>{await call(kind+'/'+enc(id)+'/unhide','POST',{undo:true});say('Undone.');show()});show()},kind==='guides'?'Why, for the author (optional)':null)}
 function ban(row,h){ask(row,'Ban @'+h+'? They are signed out and nothing of theirs shows.','Ban',()=>act('accounts/'+enc(h)+'/ban','@'+h+' is banned.','accounts/'+enc(h)+'/unban','@'+h+' is not banned any more.'))}
 /** A picture asked for with the token, so a hidden one shows here and nowhere else. */
 function pic(kind,m){if(!m.picture)return el('div',{cls:'none'});const i=el('img',{alt:''});
@@ -97,7 +98,7 @@ function commentRow(m,todo,kind){kind=kind||'comments';const what=kind==='result
   if(kind==='results')row.append(pic('results',m));
   row.append(el('div',{},el('p',{},m.words||(kind==='results'?'A result without words':'')),el('p',{cls:'small mute'},person(m.author),' on ',el('a',{href:'/g/'+enc(m.guide),target:'_blank',rel:'noopener'},m.title),m.created?' · '+when(m.created):'',m.hidden?' · ':'',m.hidden?el('span',{cls:'no'},todo?'Hidden automatically':'Taken down'):null)),
     el('div',{cls:'keys'},todo&&key('Keep',()=>run(()=>act(kind+'/'+enc(m.id)+'/clear-reports','Kept. The reports are cleared.'))),
-      m.hidden&&!todo?key('Show again',()=>run(()=>act(kind+'/'+enc(m.id)+'/unhide','Shown again.'))):key('Take down',()=>run(()=>act(kind+'/'+enc(m.id)+'/hide','Taken down.',kind+'/'+enc(m.id)+'/unhide','Shown again.'))),
+      m.hidden&&!todo?key('Show again',()=>run(()=>act(kind+'/'+enc(m.id)+'/unhide','Shown again.'))):key('Take down',()=>run(()=>act(kind+'/'+enc(m.id)+'/hide','Taken down.',kind+'/'+enc(m.id)+'/unhide','Undone.'))),
       todo&&key('Ban @'+m.author,()=>ban(row,m.author),'bad')));
   return row}
 function personRow(m,todo){const row=el('div',{cls:'row flat'});

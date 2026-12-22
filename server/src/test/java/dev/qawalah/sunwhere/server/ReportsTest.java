@@ -174,6 +174,10 @@ class ReportsTest extends Rig {
         assertTrue(l.get(1).get("reports").get(0).has("web"));
         assertEquals("Not there", l.get(1).get("reports").get(0).get("reason").asText());
         assertEquals(6, admin("GET", "stats", null).j().get("open_reports").asInt());
+        assertEquals(204, admin("POST", "guides/guide-0001/hide", null).status());
+        assertEquals(1, admin("GET", "reports", null).j().get("items").size());
+        assertEquals(204, admin("POST", "guides/guide-0001/unhide", Map.of("undo", true)).status());
+        assertEquals(2, admin("GET", "reports", null).j().get("items").size(), "Undo puts the reports back too");
         assertEquals(204, admin("POST", "guides/guide-0001/clear-reports", null).status());
         assertEquals(1, admin("GET", "reports", null).j().get("items").size());
         assertEquals(200, call("GET", "/g/guide-0001", null, null).status());

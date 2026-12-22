@@ -132,11 +132,12 @@ final class Admin {
         web.delete("/api/admin/results/{id}", admin(ctx -> decide(ctx, "result", ctx.pathParam("id"), "hide")));
     }
 
-    private Object ban(Context ctx, boolean on) {
+    private Object ban(Context ctx, boolean on) throws IOException {
         Store.Account a = store.byHandle(ctx.pathParam("handle"));
         if (a == null) throw ApiError.notFound();
         store.setBanned(a.handle, on);
         if (on) app.reports.done("person", a.id);
+        else app.reports.undone("person", a.id);
         app.changed();
         log(on ? "ban" : "unban", "@" + a.handle, "");
         return null;
@@ -164,10 +165,14 @@ final class Admin {
     private Object decide(Context ctx, String kind, String id, String what) throws IOException {
         if (store.count("SELECT COUNT(*) FROM " + kind + " WHERE id=?", id) == 0) throw ApiError.notFound();       // kind is one of three words
         byte[] b = App.bytes(ctx, App.JSON_MAX, "The request is too big.");
-        String reason = b.length == 0 ? "" : App.clip(app.tree(b).path("reason").asText("").strip(), 300);
+        com.fasterxml.jackson.databind.JsonNode said = b.length == 0 ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : app.tree(b);
+        String reason = App.clip(said.path("reason").asText("").strip(), 300);
         switch (what) {
             case "hide" -> app.reports.hide(kind, id, "admin", reason);
-            case "show" -> app.reports.show(kind, id);
+            case "show" -> {
+                app.reports.show(kind, id);
+                if (said.path("undo").asBoolean()) app.reports.undone(kind, id);
+            }
             default -> app.reports.clear(kind, id);
         }
         log(what.equals("clear") ? "keep" : what, kind + " " + id, reason);
@@ -183,7 +188,7 @@ final class Admin {
             by.computeIfAbsent(r.remove("kind") + " " + r.remove("target"), k -> new ArrayList<>()).add(r);
         Map<String, Integer> signed = new java.util.HashMap<>();       // reports without an account come after, however many
         by.forEach((k, l) -> signed.put(k, l.size()));
-        for (Map<String, Object> r : store.rows("SELECT guide AS target, reason, created, 1 AS web FROM web_report ORDER BY created DESC LIMIT 1000"))
+        for (Map<String, Object> r : store.rows("SELECT guide AS target, reason, created, 1 AS web FROM web_report WHERE done=0 ORDER BY created DESC LIMIT 1000"))
             by.computeIfAbsent("guide " + r.remove("target"), k -> new ArrayList<>()).add(r);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map.Entry<String, List<Map<String, Object>>> e : by.entrySet()) {
@@ -333,7 +338,7 @@ final class Admin {
         m.put("pending_requests", store.count("SELECT COUNT(*) FROM friend WHERE state='pending'"));
         m.put("blocks", store.count("SELECT COUNT(*) FROM block"));
         m.put("ratings", store.count("SELECT COUNT(*) FROM rating"));
-        m.put("open_reports", store.count("SELECT (SELECT COUNT(*) FROM flag WHERE done=0)+(SELECT COUNT(*) FROM web_report)"));
+        m.put("open_reports", store.count("SELECT (SELECT COUNT(*) FROM flag WHERE done=0)+(SELECT COUNT(*) FROM web_report WHERE done=0)"));
         List<Map<String, Object>> cities = new ArrayList<>();
         for (String[] c : store.topCities(10)) cities.add(Map.of("name", c[0], "guides", Integer.parseInt(c[1])));
         m.put("top_cities", cities);

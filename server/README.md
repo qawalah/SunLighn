@@ -191,7 +191,7 @@ Ten wrong passwords an hour close an account's sign-in for the hour.
 
 **Reports.** Three hide a guide, a comment or a result when they come from accounts over a week old with an email or a guide of
 their own, on three networks. Others are listed in `/admin` and hide nothing. A person is only listed. What the owner of the
-server keeps is not hidden by reports again; what they take down cannot be published again under the same id or with the same card.
+server keeps is not hidden by reports again; what is taken down cannot be published again under the same id or with the same card.
 
 **Admin.** `/admin`: To do (what is reported, and warnings), Guides, People, Comments, Numbers, Server. Every answer is written to
 `admin_log`. The calls behind it are at the top of `Admin.java`.
