@@ -18,5 +18,9 @@ public class ManifestComponentsTest {
         assertTrue("Reminders must be public", Modifier.isPublic(Reminders.class.getModifiers()));
         Constructor<Reminders> c = Reminders.class.getDeclaredConstructor();
         assertTrue("Reminders() must be public", Modifier.isPublic(c.getModifiers()));
+        for (Class<?> k : new Class<?>[]{Notes.class, PeopleCheck.class}) {       // 6.40
+            assertTrue(k + " must be public", Modifier.isPublic(k.getModifiers()));
+            assertTrue(k + "() must be public", Modifier.isPublic(k.getDeclaredConstructor().getModifiers()));
+        }
     }
 }

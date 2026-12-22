@@ -1267,10 +1267,15 @@ public class ScreensTest {
         shot("17e-share-list");
         click(describedFrom("Publish online"));                  // 6.39: the app's own list
         idle();
-        android.app.AlertDialog dlg = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
-        assertNotNull(dlg);
-        dlg.getListView().performItemClick(null, 2, 2);          // Link only
-        idle();
+        // 6.40: a page of its own: the photo, the words, who sees it, Publish
+        waitFor("Say something about it");
+        shot("17f-publish-page");
+        click(byDescription("Who sees it: Everyone"));
+        click(byDescription("Anyone with the link"));
+        click(find("Publish"));
+        waitFor("It waits for a network");
+        shot("17g-publish-waits");
+        click(find("Done"));
         String id = Trip.loadLines(act).get(0).id;
         for (int i = 0; i < 100 && Social.status(act, id) == null; i++) Thread.sleep(20);
         assertEquals("Waiting for a network to publish.", Social.status(act, id));
@@ -1964,17 +1969,16 @@ public class ScreensTest {
         Social.setBase(act, "http://127.0.0.1:9");               // nothing listens: Explore says it needs a network
         goHome();
         click(byDescription("People"));
-        waitFor("Share the light you find");                    // 6.30: why an account helps, and Explore under it
-        assertNotNull(find("Make an account"));
-        assertNotNull(find("I have an account"));
-        waitForPrefix("Needs a network");
+        waitFor("Where people stood, and when.");               // 6.40: signed out, People is Explore itself
+        assertNotNull(byDescription("Sign in, or make an account"));
+        waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("18-people-signed-out");
         act.onBackPressed();
         idle();
         assertNotNull("Home again", byDescription("People"));
         signedInAs("Sara", "http://127.0.0.1:9");               // nothing listens: no network
         click(byDescription("People"));
-        waitForPrefix("Needs a network");
+        waitFor("No network");                                   // 6.40: a page of its own, with Try again
         shot("19-people-offline");
         act.onBackPressed();
         idle();
@@ -2002,6 +2006,7 @@ public class ScreensTest {
                     .on("POST /api/people/omran/friend", 200, "{\"state\":\"pending\"}")
                     .on("GET /api/feed", 200, "[]")
                     .on("GET /api/cities", 200, "[{\"slug\":\"doha\",\"name\":\"Doha\",\"guides\":2}]");
+            srv.on("GET /api/explore", 200, "[]");
             signedInAs("Sara", srv.url());
             prefs().edit().putBoolean("people_top", false).commit();       // 6.31: the bar at the foot (the setting's other side)
             goHome();
@@ -2014,8 +2019,7 @@ public class ScreensTest {
             assertNotNull(byDescription("5 likes"));
             assertNotNull(byDescription("3 followers"));                    // 5.21: four numbers in a row
             assertNotNull(byDescription("4 following"));
-            waitFor("Your gear");
-            assertNotNull(byDescription("Add a camera"));
+            waitForDescription("Your gear: Add your camera");              // 6.40: one line, the work comes first
             shot("20-people-me");
             click(tab("Friends"));
             waitFor("@dina");
@@ -2029,7 +2033,7 @@ public class ScreensTest {
             assertTrue(srv.saw("POST /api/people/dina/friend"));
             assertNotNull("5.23: the search is in Friends too", firstField(root()));
             click(tab("Feed"));
-            waitFor("Your feed is quiet");                                // 6.31: the cities are Explore's
+            waitFor("Newest from everyone");                              // 6.40: nobody followed: everyone's newest
             android.widget.EditText field = firstField(root());
             assertNotNull(field);
             field.setText("om");
@@ -2037,7 +2041,7 @@ public class ScreensTest {
             waitFor("@omar");
             waitForDescription("Follow @omran");                         // 5.10: the rows say where you stand
             assertNotNull(byDescription("You follow @omar. Tap to unfollow"));
-            View doha = findOrNull("Your feed is quiet");
+            View doha = findOrNull("Newest from everyone");
             assertTrue("the page under a search hides", doha == null || !doha.isShown());
             click(byDescription("Follow @omran"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/follow"); i++) { Thread.sleep(20); idle(); }
@@ -2224,7 +2228,7 @@ public class ScreensTest {
             click(byDescription("People"));
             waitFor("Khobar at sunset");
             assertNull("no bar of People's own at the foot", findOrNull("Me"));
-            assertNotNull(byDescription("Search people by name or handle"));
+            assertNotNull(byDescription("Search people, cities and landmarks"));
             assertNotNull(byDescription("Your profile, your friends and your gear"));
             for (int i = 0; i < 150 && !srv.saw("GET /g/guide-0001/photo/2.jpg"); i++) { Thread.sleep(20); idle(); }
             Thread.sleep(200);
@@ -2244,9 +2248,9 @@ public class ScreensTest {
             peopleScroll(0);
             // a guide saved as a trip of your own
             click(byDescription("Open the guide Khobar at sunset"));
-            waitFor("Save the shot to a trip");
+            waitFor("Plan it as a trip");
             shot("28b-people-top-guide");
-            click(find("Save the shot to a trip"));
+            click(find("Plan it as a trip"));
             for (int i = 0; i < 1500 && Trip.loadTrips(act).isEmpty(); i++) { Thread.sleep(20); idle(); }
             assertEquals("a new trip", 1, Trip.loadTrips(act).size());
             assertEquals("its shot", 1, Trip.loadLines(act).size());
@@ -2257,7 +2261,6 @@ public class ScreensTest {
             // your profile from your picture; Friends inside it
             click(byDescription("Your profile, your friends and your gear"));
             waitFor("@sara");
-            waitForDescription("Friends: 1 request · 1 friend");
             waitFor("Guides · 1");
             shot("28c-people-top-profile");
             click(find("Photos · 1"));
@@ -2266,7 +2269,7 @@ public class ScreensTest {
             assertNotNull(byDescription("Photo 1 of the guide My corniche. Opens the guide"));
             click(find("Map"));
             waitForPrefix("1 place to stand");
-            click(byDescription("Friends: 1 request · 1 friend"));
+            click(byDescription("3 followers"));
             waitFor("@dina");
             assertNotNull(byDescription("Accept @dina"));
             shot("28d-people-top-friends");
@@ -2291,7 +2294,7 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
             waitFor("Khobar at sunset");                                 // and your profile onto the feed
-            click(byDescription("Search people by name or handle"));
+            click(byDescription("Search people, cities and landmarks"));
             assertNotNull("the search opens its box", firstField(root()));
             act.onBackPressed();
             idle();
@@ -2392,7 +2395,7 @@ public class ScreensTest {
             prefs().edit().putInt("people_tab", 2).putBoolean("people_explore", false).commit();
             goHome();
             click(byDescription("People"));
-            waitFor("Your feed is quiet");                               // a new account's feed points to Explore
+            waitFor("Follow a few people to start");                     // 6.40: a new account's feed starts with people
             shot("27-people-feed-quiet");
             click(find("Explore"));
             waitFor("Khobar at sunset");

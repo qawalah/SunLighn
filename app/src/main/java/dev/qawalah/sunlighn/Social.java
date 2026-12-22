@@ -55,7 +55,7 @@ final class Social {
     static void setBase(Context c, String b) {
         b = b == null ? "" : b.trim();
         if (!b.isEmpty() && !b.contains("://")) b = "https://" + b;
-        prefs(c).edit().putString("social_base", b).apply();
+        prefs(c).edit().putString("social_base", b).remove("server_11").apply();
     }
 
     static String name(Context c) { return prefs(c).getString("social_name", ""); }
@@ -71,7 +71,8 @@ final class Social {
     /** Forgets the account on this phone (the server keeps it; the recovery code brings it back). */
     static void signOut(Context c) {
         // the next account on this phone must not see this one's people (the cached lists, the handle)
-        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("social_avatar").remove("people_cache").remove("cameras_pulled").apply();
+        prefs(c).edit().remove("social_token").remove("social_name").remove("social_email").remove("social_handle").remove("social_avatar").remove("social_since").remove("people_cache").remove("guide_saves_out").remove("results_out").remove("people_told").remove("people_notes").remove("cameras_pulled").apply();
+        forgetAnswers(c);
     }
 
     interface Done {
@@ -103,6 +104,7 @@ final class Social {
                     JSONObject o = new JSONObject(r.text());
                     prefs(app).edit().putString("social_token", o.getString("token")).putString("social_name", o.getString("name"))
                             .putString("social_handle", o.optString("handle", ""))
+                            .putLong("social_since", System.currentTimeMillis() / 1000L)
                             .putString("social_email", email.trim().toLowerCase(java.util.Locale.ROOT)).apply();
                     recovery = o.optString("recovery", null);
                 } else err = r.error("The account could not be made.");
@@ -226,6 +228,7 @@ final class Social {
             JSONObject d = done(c).optJSONObject(shotId);
             if (d == null) return null;
             String lv = level(d.optString("level"));
+            if (held(c, shotId)) return "Published. Others see it in 10 minutes";
             return lv.equals(LISTED) ? "Published in the city's guides" : lv.equals(FRIENDS) ? "Published for friends only" : "Link only, not listed";
         }
     }
@@ -248,8 +251,119 @@ final class Social {
     }
 
     /** Publish (or change the level of) a saved shot: it is in the outbox at once and sent when a network allows. */
-    static void publish(Context c, Trip.Line shot, String level, Runnable changed) {
-        queue(c, shot.id, "put", level);
+    static void publish(Context c, Trip.Line shot, String level, Runnable changed) { publish(c, shot, level, null, changed); }
+
+    /** 6.40: with a line of your own words ({@code words} null: the ones it was published with stay). */
+    static void publish(Context c, Trip.Line shot, String level, String words, Runnable changed) {
+        queue(c, shot.id, "put", level, words);
+        send(c, changed);
+    }
+
+    /** 6.40: the words a shot or a trip was published with (or waits to be), "" for none. */
+    static String words(Context c, String id) {
+        synchronized (LOCK) {
+            JSONObject e = find(outbox(c), id);
+            if (e != null && e.has("words")) return e.optString("words");
+            JSONObject d = done(c).optJSONObject(id);
+            return d == null ? "" : d.optString("words");
+        }
+    }
+
+    /** 6.40: who sees a published (or waiting) shot or trip; null when it is neither. */
+    static String levelOf(Context c, String id) {
+        synchronized (LOCK) {
+            JSONObject e = find(outbox(c), id);
+            if (e != null) return "delete".equals(e.optString("action")) ? null : level(e.optString("level"));
+            JSONObject d = done(c).optJSONObject(id);
+            return d == null ? null : level(d.optString("level"));
+        }
+    }
+
+    /** 6.40: the guide's id on the server for a published shot or trip, or null. */
+    static String guideOf(Context c, String id) {
+        synchronized (LOCK) {
+            JSONObject d = done(c).optJSONObject(id);
+            return d == null ? null : d.optString("guide", null);
+        }
+    }
+
+    /** Is something of it still in the outbox? */
+    static boolean waiting(Context c, String id) {
+        synchronized (LOCK) {
+            return find(outbox(c), id) != null;
+        }
+    }
+
+    /** 6.40: an account so new that what it publishes waits before others see it. */
+    static boolean isNew(Context c) {
+        long since = prefs(c).getLong("social_since", 0);
+        return since > 0 && System.currentTimeMillis() / 1000L < since + HOLD_S;
+    }
+
+    /** 6.40: does this server know results, saves, replies and reports of a comment (0.11)? Its guides say so. */
+    static boolean newer(Context c) { return prefs(c).getBoolean("server_11", false); }
+
+    private static void seeServer(Context c, String path, String answer) {
+        if (answer.contains("\"results\":") && !newer(c)) prefs(c).edit().putBoolean("server_11", true).apply();
+    }
+
+    /**
+     * 6.40 (a new account's first guide looked lost): the server keeps a new account's guides from other people for ten
+     * minutes. True while yours still waits: as the server said when it went up (0.11), else from the account's age.
+     */
+    static boolean held(Context c, String id) {
+        synchronized (LOCK) {
+            JSONObject d = done(c).optJSONObject(id);
+            return d != null && LISTED.equals(level(d.optString("level"))) && d.optLong("held") > System.currentTimeMillis() / 1000L;
+        }
+    }
+
+    private static final long HOLD_S = 600;
+
+    private static long heldUntil(Context c, JSONObject guide) {
+        long now = System.currentTimeMillis() / 1000L, since = prefs(c).getLong("social_since", 0);
+        if (guide != null && guide.has("held")) return guide.optBoolean("held") ? Math.max(now + 60, since + HOLD_S) : 0;
+        return since > 0 && now < since + HOLD_S ? since + HOLD_S : 0;
+    }
+
+    // 6.40 (a photo taken off a published shot stayed online; one added later never went up): the guide follows the
+    // shot's photos; one its owner keeps on the phone is left out
+
+    private static final String PRIVATE = "photos_private";
+
+    /** The shot's photos that go with its guide: all but those kept on this phone. */
+    static List<File> sharedPhotos(Context c, String shotId) {
+        java.util.Set<String> mine = prefs(c).getStringSet(PRIVATE, new java.util.HashSet<>());
+        List<File> out = new java.util.ArrayList<>();
+        for (File f : Photos.list(c, shotId)) if (!mine.contains(f.getName())) out.add(f);
+        return out;
+    }
+
+    /** Keep a photo off the guide (or, {@code false}, let it go with it again). */
+    static void keepPrivate(Context c, File photo, boolean on) {
+        java.util.Set<String> mine = new java.util.HashSet<>(prefs(c).getStringSet(PRIVATE, new java.util.HashSet<>()));
+        if (on ? mine.add(photo.getName()) : mine.remove(photo.getName())) prefs(c).edit().putStringSet(PRIVATE, mine).apply();
+    }
+
+    /** Is the shot in a guide of yours, its own or its trip's? */
+    static boolean inGuide(Context c, String shotId) { return !guidesWith(c, shotId).isEmpty(); }
+
+    private static List<String> guidesWith(Context c, String shotId) {
+        List<String> out = new java.util.ArrayList<>();
+        synchronized (LOCK) {
+            if (levelOf(c, shotId) != null) out.add(shotId);
+            String trip = null;
+            for (Trip.Line l : Trip.loadLines(c)) if (l.id.equals(shotId)) trip = l.trip;
+            if (trip != null && levelOf(c, tripKey(trip)) != null) out.add(tripKey(trip));
+        }
+        return out;
+    }
+
+    /** The shot's photos changed: its guide (and its trip's) goes up again as it is now, when a network allows. */
+    static void photosChanged(Context c, String shotId, Runnable changed) {
+        List<String> ids = guidesWith(c, shotId);
+        if (ids.isEmpty()) return;
+        for (String id : ids) queue(c, id, "put", levelOf(c, id), null);
         sync(c, changed);
     }
 
@@ -267,28 +381,44 @@ final class Social {
      * looked up again when it is sent, so a shot changed while waiting goes up as it is then.
      */
     static void publishTrip(Context c, String tripId, String name, String dates, List<Trip.Line> shots, String level, Runnable changed) {
+        publishTrip(c, tripId, name, dates, shots, level, null, changed);
+    }
+
+    static void publishTrip(Context c, String tripId, String name, String dates, List<Trip.Line> shots, String level, String words, Runnable changed) {
         JSONArray ids = new JSONArray();
         for (Trip.Line l : shots) ids.put(l.id);
         synchronized (LOCK) {
+            String say = words == null ? words(c, tripKey(tripId)) : words;
             JSONArray out = outbox(c), keep = new JSONArray();
             for (int i = 0; i < out.length(); i++) if (!tripKey(tripId).equals(out.optJSONObject(i).optString("id"))) keep.put(out.optJSONObject(i));
             try {
                 keep.put(new JSONObject().put("id", tripKey(tripId)).put("action", "put").put("level", level)
-                        .put("name", name).put("dates", dates).put("lines", ids));
+                        .put("name", name).put("dates", dates).put("lines", ids).put("words", say).put("at", System.nanoTime()));
             } catch (JSONException ignored) {
             }
             prefs(c).edit().putString("social_outbox", keep.toString()).apply();
         }
-        sync(c, changed);
+        send(c, changed);
     }
 
-    static void queue(Context c, String shotId, String action, String level) {
+    static void queue(Context c, String shotId, String action, String level) { queue(c, shotId, action, level, null); }
+
+    /** {@code words} null: those it has stay (a trip's name, days and shots stay with it too). */
+    private static void queue(Context c, String shotId, String action, String level, String words) {
         synchronized (LOCK) {
             JSONArray out = outbox(c);
             JSONArray keep = new JSONArray();
+            JSONObject was = find(out, shotId), up = done(c).optJSONObject(shotId);
+            String say = words == null ? words(c, shotId) : words;
             for (int i = 0; i < out.length(); i++) if (!shotId.equals(out.optJSONObject(i).optString("id"))) keep.put(out.optJSONObject(i));
             try {
-                keep.put(new JSONObject().put("id", shotId).put("action", action).put("level", level));
+                JSONObject e = new JSONObject().put("id", shotId).put("action", action).put("level", level).put("words", say)
+                        .put("at", System.nanoTime());
+                for (String k : new String[]{"name", "dates", "lines"}) {
+                    Object v = was != null && was.has(k) ? was.opt(k) : up == null ? null : up.opt(k);
+                    if (v != null) e.put(k, v);
+                }
+                keep.put(e);
             } catch (JSONException ignored) {
             }
             prefs(c).edit().putString("social_outbox", keep.toString()).apply();
@@ -300,6 +430,15 @@ final class Social {
         Context app = c.getApplicationContext();
         async(() -> {
             if (syncNow(app) && changed != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(changed);
+        });
+    }
+
+    /** The outbox now; {@code after} runs whatever came of it (6.40: the publish page says what did). */
+    private static void send(Context c, Runnable after) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            syncNow(app);
+            if (after != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(after);
         });
     }
 
@@ -323,6 +462,8 @@ final class Social {
             try {
                 syncCameras(c);                                     // 4.2: the cameras ride along, offline first too
                 if (SavedSync.sync(c, token(c))) moved = true;      // 5.18: the saved shots and trips, both ways
+                GuideSaves.sync(c, token(c));                       // 6.40: the guides kept, and the photos of others' guides
+                Results.sync(c, token(c));
             } catch (IOException offline) {
                 return moved;
             }
@@ -341,7 +482,7 @@ final class Social {
                     lastError = "Your account was not accepted. Sign in again in Settings.";
                     return moved;
                 }
-                finish(c, e.optString("id"));
+                finish(c, e);
                 moved = true;
             }
             if (moved) lastError = null;
@@ -368,11 +509,13 @@ final class Social {
             body.put("city", l.city == null || l.city.isEmpty() ? "Other places" : l.city);
             body.put("month", cal.get(Calendar.MONTH) + 1);
             body.put("year", cal.get(Calendar.YEAR));
-            body.put("summary", (l.moon ? "Moon " : "Sun ") + l.where() + (l.subjectName == null ? "" : " of " + l.subjectName) + ".");
+            body.put("summary", e.optString("words", ""));         // 6.40: your own words, or none (was a sentence the app made)
             body.put("level", level);
             body.put("listed", LISTED.equals(level));              // a 0.1 server reads only this flag
+            body.put("spot", true);                                 // 6.40: the publish page says the guide shows where you stand
             JSONObject one = new JSONObject().put("name", l.name == null ? "Shot" : l.name).put("code", ShotLink.encode(l));
-            if (!Photos.list(c, l.id).isEmpty()) one.put("photo", 1);     // 5.23: the shot's own photo, shown before the landmark's
+            zone(c, l, one);
+            if (!sharedPhotos(c, l.id).isEmpty()) one.put("photo", 1);     // 5.23: the shot's own photo, shown before the landmark's
             String about = Trip.about(c, l);                              // 5.26: the planner's words for the shot (server 0.7)
             if (!about.isEmpty()) one.put("about", about);
             body.put("shots", new JSONArray().put(one));
@@ -389,21 +532,49 @@ final class Social {
         // the picture the link shows, then the photos: a failure here is a network failure (the entry stays)
         byte[] card = card(c, l);
         if (card != null && card.length <= CARD_MAX) mediaPut(c, "/api/guides/" + guideId + "/card", tok, card, "image/png");
-        List<File> photos = Photos.list(c, l.id);
-        for (int i = 0; i < photos.size() && i < Photos.MAX; i++) {
-            if (photos.get(i).length() > PHOTO_MAX) continue;
+        List<File> photos = new java.util.ArrayList<>();
+        for (File f : sharedPhotos(c, l.id)) if (f.length() <= PHOTO_MAX && photos.size() < Photos.MAX) photos.add(f);
+        for (int i = 0; i < photos.size(); i++)
             mediaPut(c, "/api/guides/" + guideId + "/photos/" + (i + 1), tok, Files.readAllBytes(photos.get(i).toPath()), "image/jpeg");
-        }
+        JSONObject now = dropPhotos(c, guideId, tok, photos.size(), Photos.MAX, l.id);
         try {
             String url = new JSONObject(r.text()).optString("url", base(c) + "/g/" + guideId);
             synchronized (LOCK) {
                 JSONObject d = done(c);
-                d.put(l.id, new JSONObject().put("guide", guideId).put("url", url).put("level", level));
+                d.put(l.id, new JSONObject().put("guide", guideId).put("url", url).put("level", level).put("words", e.optString("words", ""))
+                        .put("photos", photos.size()).put("held", heldUntil(c, now)));
                 prefs(c).edit().putString("social_done", d.toString()).apply();
             }
         } catch (JSONException ignored) {
         }
         return 0;
+    }
+
+    /** 6.40 (server 0.11): the zone the shot's time is said in on its page, when this phone knows it. */
+    private static void zone(Context c, Trip.Line l, JSONObject shot) throws JSONException {
+        if (Zones.known(c, l.subLat, l.subLon)) shot.put("zone", Zones.of(c, l.subLat, l.subLon).getID());
+    }
+
+    /**
+     * 6.40 (privacy: a photo taken off a published shot stayed online): the photos past the {@code sent} ones come down.
+     * How many are up is what was sent last time; when that is not known (an older app's guide), what the server says.
+     * Answers with the guide as it stands there, or null.
+     */
+    private static JSONObject dropPhotos(Context c, String guideId, String tok, int sent, int most, String id) throws IOException {
+        JSONObject g = null;
+        Reply r = call(c, "GET", "/api/guides/" + guideId, tok, null, null);
+        if (r.status == 200 && parse(r.text()) instanceof JSONObject) g = (JSONObject) parse(r.text());
+        int before;
+        synchronized (LOCK) {
+            JSONObject d = done(c).optJSONObject(id);
+            before = d == null ? 0 : d.optInt("photos");
+        }
+        if (g != null) before = Math.min(most, Math.max(before, g.optInt("photos")));
+        for (int n = sent + 1; n <= before; n++) {
+            Reply x = call(c, "DELETE", "/api/guides/" + guideId + "/photos/" + n, tok, null, null);
+            if (x.status == 429 || x.status >= 500) throw new IOException("server busy");
+        }
+        return g;
     }
 
     /** A trip as one guide: its shots in time order, a card with its cities, and up to three photos from its shots. */
@@ -436,6 +607,7 @@ final class Social {
             int next = 1;
             for (Trip.Line l : shots) {
                 JSONObject o = new JSONObject().put("name", l.name == null || l.name.isEmpty() ? "Shot" : l.name).put("code", ShotLink.encode(l));
+                zone(c, l, o);
                 File own = ownPhoto(c, l);
                 if (own != null && next <= TRIP_PHOTOS) o.put("photo", next++);   // 5.23: each shot's own photo, by its number
                 String about = Trip.about(c, l);                          // 5.26: the planner's words for the shot (server 0.7)
@@ -446,7 +618,8 @@ final class Social {
             body.put("city", city);
             body.put("month", cal.get(Calendar.MONTH) + 1);
             body.put("year", cal.get(Calendar.YEAR));
-            body.put("summary", shots.size() + (shots.size() == 1 ? " shot" : " shots") + (dates.isEmpty() ? "" : ", " + dates) + ".");
+            body.put("summary", e.optString("words", ""));
+            body.put("spot", true);
             body.put("level", level);
             body.put("listed", LISTED.equals(level));
             body.put("shots", arr);
@@ -476,7 +649,7 @@ final class Social {
                 if (ct.cover == null && ct.photo == null) {
                     ct.photo = Landmarks.kept(c, l.subjectName, l.subLat, l.subLon);
                     if (ct.photo == null) {
-                        List<File> ph = Photos.list(c, l.id);
+                        List<File> ph = sharedPhotos(c, l.id);
                         if (!ph.isEmpty()) ct.photo = Photos.decode(ph.get(0), 900);
                     }
                 }
@@ -495,11 +668,14 @@ final class Social {
             if (f == null || slot > TRIP_PHOTOS) continue;
             mediaPut(c, "/api/guides/" + guideId + "/photos/" + slot++, tok, Files.readAllBytes(f.toPath()), "image/jpeg");
         }
+        JSONObject now = dropPhotos(c, guideId, tok, slot - 1, TRIP_PHOTOS, key);
         try {
             String url = new JSONObject(r.text()).optString("url", base(c) + "/g/" + guideId);
             synchronized (LOCK) {
                 JSONObject d = done(c);
-                d.put(key, new JSONObject().put("guide", guideId).put("url", url).put("level", level));
+                d.put(key, new JSONObject().put("guide", guideId).put("url", url).put("level", level).put("words", e.optString("words", ""))
+                        .put("name", name).put("dates", dates).put("lines", ids == null ? new JSONArray() : ids)
+                        .put("photos", slot - 1).put("held", heldUntil(c, now)));
                 prefs(c).edit().putString("social_done", d.toString()).apply();
             }
         } catch (JSONException ignored) {
@@ -527,7 +703,7 @@ final class Social {
 
     /** A shot's first photo small enough to send, or null. */
     private static File ownPhoto(Context c, Trip.Line l) {
-        for (File f : Photos.list(c, l.id)) if (f.length() <= PHOTO_MAX) return f;
+        for (File f : sharedPhotos(c, l.id)) if (f.length() <= PHOTO_MAX) return f;
         return null;
     }
 
@@ -655,7 +831,7 @@ final class Social {
             d.hasLine = true;
             d.youLat = l.youLat; d.youLon = l.youLon; d.subLat = l.subLat; d.subLon = l.subLon;
             ShareCard.moment(c, d, l, TimeZone.getDefault());
-            List<File> ph = Photos.list(c, l.id);
+            List<File> ph = sharedPhotos(c, l.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
             android.graphics.Bitmap b = ShareCard.shot(c, d, false);
             ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -668,7 +844,7 @@ final class Social {
     }
 
     /** The shot's guide id on the server: the same for ever, made once. */
-    private static String guideId(Context c, String shotId) {
+    static String guideId(Context c, String shotId) {
         synchronized (LOCK) {
             JSONObject d = done(c).optJSONObject(shotId);
             if (d != null && !d.optString("guide").isEmpty()) return d.optString("guide");
@@ -692,10 +868,14 @@ final class Social {
         }
     }
 
-    private static void finish(Context c, String shotId) {
+    /** Sent: the entry goes, unless it was asked for again while it was on its way (6.40: that change was lost). */
+    private static void finish(Context c, JSONObject sent) {
         synchronized (LOCK) {
             JSONArray out = outbox(c), keep = new JSONArray();
-            for (int i = 0; i < out.length(); i++) if (!shotId.equals(out.optJSONObject(i).optString("id"))) keep.put(out.optJSONObject(i));
+            for (int i = 0; i < out.length(); i++) {
+                JSONObject o = out.optJSONObject(i);
+                if (!sent.toString().equals(o.toString())) keep.put(o);
+            }
             prefs(c).edit().putString("social_outbox", keep.toString()).apply();
         }
     }
@@ -791,32 +971,9 @@ final class Social {
 
     static final String NEEDS_NETWORK = "Needs a network";
 
-    static void profile(Context c, String handle, Answer cb) { get(c, "/api/people/" + enc(handle), cb); }
-
-    /** A person's guides you may see (5.10): public ones, and friends-only ones once you are friends. */
-    static void personGuides(Context c, String handle, Answer cb) { get(c, "/api/people/" + enc(handle) + "/guides", cb); }
-
-    static void me(Context c, Answer cb) { get(c, "/api/me", cb); }
+    static void profile(Context c, String handle, Answer cb) { get(c, personPath(handle), cb, true); }
 
     static void network(Context c, Answer cb) { get(c, "/api/me/network", cb); }
-
-    /** Your own guides, any level (5.4). */
-    static void myGuides(Context c, Answer cb) { get(c, "/api/me/guides", cb); }
-
-    /** A guide's card picture (its page's preview), or null when it has none or there is no network; {@code got} runs on the main thread. */
-    static void cardImage(Context c, String guideId, java.util.function.Consumer<android.graphics.Bitmap> got) {
-        Context app = c.getApplicationContext();
-        async(() -> {
-            android.graphics.Bitmap b = null;
-            try {
-                Reply r = call(app, "GET", "/g/" + guideId + "/card.png", null, null, null);
-                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
-            } catch (IOException | RuntimeException ignored) {
-            }
-            final android.graphics.Bitmap bm = b;
-            toMain(() -> got.accept(bm));
-        });
-    }
 
     /** 5.16: a guide's own result photo (1 to 3), from its public page; null when it has none or there is no network. */
     static void guidePhoto(Context c, String guideId, int n, java.util.function.Consumer<android.graphics.Bitmap> got) {
@@ -834,26 +991,23 @@ final class Social {
         });
     }
 
-    static void feed(Context c, Answer cb) { get(c, "/api/feed", cb); }
-
-    /** 6.31 (server 0.9): the next page of the feed or Explore, after the guide last shown ({@code last} null: the first). */
-    static void feed(Context c, boolean explore, JSONObject last, Answer cb) {
-        String path = explore ? "/api/explore" : "/api/feed";
-        if (last != null) path += "?before=" + last.optLong("updated") + "&after=" + enc(last.optString("id"));
-        get(c, path, cb, explore);
+    /** 6.31 (server 0.9): a page of the feed or Explore, after the guide last shown ({@code last} null: the first). */
+    static String feedPath(boolean explore, JSONObject last) {
+        return (explore ? "/api/explore" : "/api/feed")
+                + (last == null ? "" : "?before=" + last.optLong("updated") + "&after=" + enc(last.optString("id")));
     }
+
+    static String cityPath(String slug) { return "/api/cities/" + enc(slug) + "/guides"; }
+
+    static String personPath(String handle) { return "/api/people/" + enc(handle); }
+
+    /** What happened to you; 0.11 adds photos shot after your guide, saves and replies when asked for them. */
+    static final String ACTIVITY = "/api/me/activity?kinds=2";
 
     /** 6.31 (server 0.9): whether a handle can be had: {handle, free, reason}. Anyone may ask. */
     static void handleFree(Context c, String handle, Answer cb) {
         get(c, "/api/handles/" + enc(handle.trim().replaceFirst("^@", "").toLowerCase(java.util.Locale.ROOT)), cb, true);
     }
-
-    static void cities(Context c, Answer cb) { get(c, "/api/cities", cb); }
-
-    static void cityGuides(Context c, String slug, Answer cb) { get(c, "/api/cities/" + enc(slug) + "/guides", cb); }
-
-    /** 6.30 (server 0.8): the newest public guides; no account needed. */
-    static void explore(Context c, Answer cb) { get(c, "/api/explore", cb, true); }
 
     /** One guide, as a list gives it (an activity's guide opened). */
     static void guide(Context c, String id, Answer cb) { get(c, "/api/guides/" + enc(id), cb, true); }
@@ -861,11 +1015,12 @@ final class Social {
     /** A guide's comments, oldest first; anyone who may see the guide. */
     static void comments(Context c, String guide, Answer cb) { get(c, "/api/guides/" + enc(guide) + "/comments", cb, true); }
 
-    /** Writes a comment; answers with the guide's comments. */
-    static void comment(Context c, String guide, String text, Answer cb) {
+    /** {@code parent}: the comment it answers, or null. */
+    static void comment(Context c, String guide, String text, String parent, Answer cb) {
         JSONObject b = new JSONObject();
         try {
             b.put("text", text);
+            if (parent != null) b.put("parent", parent);
         } catch (JSONException ignored) {
         }
         act(c, "POST", "/api/guides/" + enc(guide) + "/comments", b, cb);
@@ -874,7 +1029,7 @@ final class Social {
     static void deleteComment(Context c, String id, Answer cb) { act(c, "DELETE", "/api/comments/" + enc(id), null, cb); }
 
     /** What happened to me: {unread, items}. */
-    static void activity(Context c, Answer cb) { get(c, "/api/me/activity", cb); }
+    static void activity(Context c, Answer cb) { get(c, ACTIVITY, cb); }
 
     static void activitySeen(Context c) { act(c, "POST", "/api/me/activity/seen", null, (e, j, ca) -> { }); }
 
@@ -886,6 +1041,33 @@ final class Social {
         } catch (JSONException ignored) {
         }
         act(c, "POST", "/api/guides/" + enc(guide) + "/report", b, cb);
+    }
+
+    /** 6.40: a comment, a result or a person reported ({@code kind}). */
+    static void report(Context c, String kind, String id, String reason, Answer cb) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("kind", kind).put("id", id).put("reason", reason);
+        } catch (JSONException ignored) {
+        }
+        act(c, "POST", "/api/report", b, cb);
+    }
+
+    static void deleteResult(Context c, String id, Answer cb) { act(c, "DELETE", "/api/results/" + enc(id), null, cb); }
+
+    /** Someone's photo of a guide ("/r/{id}.jpg"), or null. */
+    static void picture(Context c, String path, java.util.function.Consumer<android.graphics.Bitmap> got) {
+        Context app = c.getApplicationContext();
+        async(() -> {
+            android.graphics.Bitmap b = null;
+            try {
+                Reply r = call(app, "GET", path, null, null, null);
+                if (r.status == 200) b = android.graphics.BitmapFactory.decodeByteArray(r.body, 0, r.body.length);
+            } catch (IOException ignored) {
+            }
+            final android.graphics.Bitmap bm = b;
+            toMain(() -> got.accept(bm));
+        });
     }
 
     static void search(Context c, String q, Answer cb) { get(c, "/api/people?q=" + urlEncode(q.trim()), cb); }
@@ -923,9 +1105,9 @@ final class Social {
     }
 
     /** A path part. The "UTF-8" String overload: the Charset one is Android 13 (minSdk is 24; ApiLevelTest guards it). */
-    private static String enc(String s) { return urlEncode(s).replace("+", "%20"); }
+    static String enc(String s) { return urlEncode(s).replace("+", "%20"); }
 
-    private static String urlEncode(String s) {
+    static String urlEncode(String s) {
         try {
             return java.net.URLEncoder.encode(s, "UTF-8");
         } catch (java.io.UnsupportedEncodingException e) {
@@ -933,34 +1115,55 @@ final class Social {
         }
     }
 
-    /** The last good answer for a path, or null: what People shows with "Not updated" when there is no network. */
+    // the last good answers, a file each in the cache folder (6.40: they sat in one preference, read whole for each page)
+
+    private static File answerFile(Context c, String path) {
+        return new File(new File(c.getCacheDir(), "people"), Integer.toHexString(path.hashCode()) + "-" + path.length() + ".json");
+    }
+
+    /** The last good answer for a path, or null: what People shows at once, before the new one. */
     static Object cached(Context c, String path) {
+        File f = answerFile(c, path);
+        if (!f.isFile()) return null;
         try {
-            String raw = new JSONObject(prefs(c).getString("people_cache", "{}")).optString(path, "");
-            if (raw.isEmpty()) return null;
-            return raw.startsWith("[") ? new JSONArray(raw) : new JSONObject(raw);
-        } catch (JSONException e) {
+            return parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (IOException e) {
             return null;
         }
     }
 
     private static void remember(Context c, String path, String raw) {
-        synchronized (LOCK) {
-            try {
-                JSONObject all = new JSONObject(prefs(c).getString("people_cache", "{}"));
-                if (all.length() > 60) all = new JSONObject();           // small: a handful of screens
-                all.put(path, raw);
-                prefs(c).edit().putString("people_cache", all.toString()).apply();
-            } catch (JSONException ignored) {
-            }
+        File f = answerFile(c, path), dir = f.getParentFile();
+        try {
+            dir.mkdirs();
+            File[] all = dir.listFiles();
+            if (all != null && all.length > 80) for (File o : all) o.delete();      // small: a handful of screens
+            Files.write(f.toPath(), raw.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
         }
     }
 
+    private static void forgetAnswers(Context c) {
+        File[] all = new File(c.getCacheDir(), "people").listFiles();
+        if (all != null) for (File o : all) o.delete();
+    }
+
     /** A read: answers from the server and keeps it; with no network, the last good answer and "Needs a network". */
-    private static void get(Context c, String path, Answer cb) { get(c, path, cb, false); }
+    static void get(Context c, String path, Answer cb) { get(c, path, cb, false); }
+
+    /** 6.40: an answer read on this (worker) thread, with an account when there is one; null when there is none. */
+    static Object fetch(Context c, String path) {
+        Context app = c.getApplicationContext();
+        try {
+            Reply r = call(app, "GET", path, signedIn(app) ? token(app) : null, null, null);
+            return r.status == 200 ? parse(r.text()) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
 
     /** {@code open}: the server answers anyone, so a phone with no account asks too (without a token). */
-    private static void get(Context c, String path, Answer cb, boolean open) {
+    static void get(Context c, String path, Answer cb, boolean open) {
         Context app = c.getApplicationContext();
         if (!open && !signedIn(app)) {
             toMain(() -> cb.answer("Make an account in Settings, Sharing online.", cached(app, path), cached(app, path) != null));
@@ -975,6 +1178,7 @@ final class Social {
                 if (r.status == 200) {
                     json = parse(r.text());
                     remember(app, path, r.text());
+                    seeServer(app, path, r.text());
                     if (path.equals("/api/me") && json instanceof JSONObject)
                         prefs(app).edit().putString("social_handle", ((JSONObject) json).optString("handle"))
                                 .putLong("social_avatar", ((JSONObject) json).optLong("avatar")).apply();

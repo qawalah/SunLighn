@@ -39,6 +39,7 @@ final class ShareCard {
     /** What one card says about one shot. */
     static final class Data {
         String title, city, moment, detail;
+        String by;                                 // 6.40: "@omar", whose guide it is
         /** 5.7: the moment in parts, set large ({@link #moment(Context, Data, Trip.Line, TimeZone)}); null: the line above. */
         String time, day, side;
         double alt = Double.NaN;
@@ -90,7 +91,7 @@ final class ShareCard {
         float top = story ? art.bottom + pad : pad;
         float foot = h - pad;
         int width = (int) (right - x);
-        brand(c, cv, x, foot);
+        brand(c, cv, x, foot, d.by);
         // from the foot up: the side of the day, the day, the time set large
         boolean timed = d.time != null && !d.time.isEmpty();
         int body = d.moon ? MOON_INK : SUN_INK;
@@ -252,7 +253,7 @@ final class ShareCard {
             String more = "+" + (cities.size() - 3) + (cities.size() - 3 == 1 ? " more city" : " more cities");
             cv.drawText(more, area.right - mp.measureText(more), Math.min(h - 12, area.bottom + 32), mp);
         }
-        brand(c, cv, pad, h - pad);
+        brand(c, cv, pad, h - pad, null);
         return b;
     }
 
@@ -384,7 +385,7 @@ final class ShareCard {
     }
 
     /** The foot (5.7): the store's mark, three points on one line (you, the subject, the sun), then the name. */
-    private static void brand(Context c, Canvas cv, float x, float baseline) {
+    private static void brand(Context c, Canvas cv, float x, float baseline, String by) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         float s = 34, cy = baseline - 12;
         p.setColor(INK);
@@ -395,7 +396,7 @@ final class ShareCard {
         p.setColor(DISC);
         cv.drawCircle(x + s * 1.5f, cy - 12, 11, p);
         TextPaint t = paint(c, 700, 32, INK);
-        cv.drawText("SunWhere", x + s * 1.5f + 26, baseline, t);
+        cv.drawText(by == null ? "SunWhere" : by + " on SunWhere", x + s * 1.5f + 26, baseline, t);
     }
 
     /** The picture fills the rounded box, cut from its middle. */

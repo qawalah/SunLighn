@@ -56,6 +56,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="sunwhere" android:host="shot" />
+                <data android:scheme="sunwhere" android:host="guide" />
+                <data android:scheme="sunwhere" android:host="person" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -68,6 +70,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="sunwhere.fly.dev" android:pathPrefix="/s" />
+                <!-- 6.40: a guide's and a person's page -->
+                <data android:scheme="https" android:host="sunwhere.fly.dev" android:pathPrefix="/g/" />
+                <data android:scheme="https" android:host="sunwhere.fly.dev" android:pathPrefix="/u/" />
             </intent-filter>
             <!-- 6.8: a place from Google Maps: its Share (text with a link), a link tapped in a chat, a geo: address -->
             <intent-filter>
@@ -127,6 +132,9 @@
             android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- 6.40: the quiet notifications, and what is new in People twice a day -->
+        <receiver android:name=".Notes" android:exported="false" />
+        <service android:name=".PeopleCheck" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Reminders" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

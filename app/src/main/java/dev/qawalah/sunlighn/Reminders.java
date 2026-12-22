@@ -70,10 +70,17 @@ public final class Reminders extends BroadcastReceiver {
         Set<String> set = new HashSet<>(prefs(c).getStringSet(PREF, new HashSet<>()));
         set.add(item.key + "|" + item.timeMs + "|" + clean(item.title) + "|" + clean(item.text));
         prefs(c).edit().putStringSet(PREF, set).apply();
+        if (item.key.indexOf(':') > 0) AfterShoot.reminded(c, item.line(), true);     // 6.40: asked about once it is over
         schedule(c, item);
     }
 
     static void remove(Context c, String key) {
+        if (key.indexOf(':') > 0) AfterShoot.reminded(c, key.substring(0, key.indexOf(':')), false);
+        drop(c, key);
+    }
+
+    /** It rang, or its moment is gone. */
+    private static void drop(Context c, String key) {
         Set<String> set = new HashSet<>(prefs(c).getStringSet(PREF, new HashSet<>()));
         set.removeIf(s -> s.startsWith(key + "|"));
         prefs(c).edit().putStringSet(PREF, set).apply();
@@ -131,19 +138,20 @@ public final class Reminders extends BroadcastReceiver {
                 || "android.intent.action.MY_PACKAGE_REPLACED".equals(intent.getAction())) {
             // Alarms do not survive a restart or an update: set them again, and drop the ones long gone.
             for (Item i : all(c)) {
-                if (i.timeMs < System.currentTimeMillis()) remove(c, i.key);
+                if (i.timeMs < System.currentTimeMillis()) drop(c, i.key);
                 else schedule(c, i);
             }
+            Notes.planLater(c);
             return;
         }
         String key = intent.getStringExtra("key");
         if (key == null) return;
-        show(c, key.hashCode(), intent.getStringExtra("title"), intent.getStringExtra("text"));
-        remove(c, key);
+        show(c, key, intent.getStringExtra("title"), intent.getStringExtra("text"));
+        drop(c, key);
     }
 
     @SuppressWarnings("deprecation")
-    private static void show(Context c, int id, String title, String text) {
+    private static void show(Context c, String key, String title, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -154,15 +162,14 @@ public final class Reminders extends BroadcastReceiver {
             b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH)
                     .setDefaults(Notification.DEFAULT_ALL);
         }
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
-                        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_IMMUTABLE);
+        // 6.40 (it opened the app wherever it was): the shot it is about
+        PendingIntent open = Notes.open(c, "shot", key.indexOf(':') > 0 ? key.substring(0, key.indexOf(':')) : "");
         b.setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true);
-        nm.notify(id, b.build());
+        nm.notify(key.hashCode(), b.build());
     }
 }
