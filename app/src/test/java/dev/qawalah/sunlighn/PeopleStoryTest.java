@@ -374,7 +374,8 @@ public class PeopleStoryTest {
         try {
             feeds();
             srv.on("GET /w/api.php", 200, WIKI).on("GET /api/places", 200, "[]");
-            prefs().edit().putBoolean("people_explore", true).commit();
+            prefs().edit().putBoolean("people_explore", true).putBoolean("find_fixed", true).putString("subject_hfrom", MainActivity.H_YOU)
+                    .putFloat("find_dmin", 900).putFloat("find_dmax", 1000).commit();
             open();
             click(byDescription("People"));
             waitFor("Be the first near you");
@@ -384,6 +385,8 @@ public class PeopleStoryTest {
             click(walk(root(), v -> said(v).startsWith("Water Tower, ")));
             waitForPrefix("Distance");
             shot("s17-first-where-to-stand");
+            assertFalse("nothing of the last shot's choices", prefs().getBoolean("find_fixed", true));
+            assertFalse(MainActivity.H_YOU.equals(prefs().getString("subject_hfrom", "")));
             act.onBackPressed();
             idle();
             for (int i = 0; i < 4 && findOrNull("Be the first near you") == null; i++) { act.onBackPressed(); idle(); }
@@ -922,7 +925,7 @@ public class PeopleStoryTest {
         open();
         PublishSheet.trip(act, new Ui.Palette(act), t, Trip.loadLines(c), "Dec 20 to 22", null);
         idle();
-        assertNotNull(findOrNull("1 photo stays on this phone."));
+        assertNotNull(findOrNull("1 photo is left out."));
         shot("s63-photos-stay");
         click(find("Add it"));
         assertNull(findOrNull("1 photo stays on this phone."));
@@ -941,6 +944,32 @@ public class PeopleStoryTest {
         srv.bodies.clear();
         GuideSaves.sync(c, "tok");
         assertTrue(srv.saw("POST /api/guides/g1/save"));
+    }
+
+    /** The screen is made anew while a photo is picked: it still goes to the shot it was for, on its publish page. */
+    @Test public void aPickedPhotoFindsItsShotAgain() throws Exception {
+        signIn();
+        Context c = RuntimeEnvironment.getApplication();
+        mine(c, System.currentTimeMillis() - 3 * 3600_000L);
+        feeds();
+        org.robolectric.android.controller.ActivityController<MainActivity> ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        PublishSheet.shot(act, new Ui.Palette(act), Trip.loadLines(c).get(0), act.publishHostForTest());
+        idle();
+        click(byDescription("Add your photo"));
+        android.os.Bundle kept = new android.os.Bundle();
+        ctl.saveInstanceState(kept).pause().stop().destroy();
+        act = Robolectric.buildActivity(MainActivity.class).setup(kept).get();
+        idle();
+        File f = new File(c.getCacheDir(), "picked.jpg");
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(picture(5));
+        }
+        act.onActivityResult(MainActivity.PICK_PICTURE, android.app.Activity.RESULT_OK, new android.content.Intent().setData(android.net.Uri.fromFile(f)));
+        waitFor("Say something about it");
+        assertEquals(1, Photos.list(c, "s1").size());
+        assertNull(findOrNull("Add your photo"));
     }
 
     /** A link opened on a new phone waits for the first start; one opened over the planner shows its guide. */

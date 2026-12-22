@@ -279,6 +279,18 @@ public class ToolsTest {
         }
     }
 
+    /** 6.40: words typed, then Home: the words are there the next time, not those of the shot before. */
+    @Test public void describeItKeepsWhatWasTyped() throws Exception {
+        open(prefs().putString("ai_words", "Old words").putString("subject_name", "Old"));
+        click(byDescription("Shot planner"));
+        click(byDescription("Describe it"));
+        ((android.widget.EditText) byDescription("The shot in your words")).setText("The moon over the pier");
+        idle();
+        for (int i = 0; i < 4 && findOrNull("Trip planner") == null; i++) { act.onBackPressed(); idle(); }
+        assertEquals("The moon over the pier", RuntimeEnvironment.getApplication()
+                .getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getString("ai_words", ""));
+    }
+
     /** 6.39: a street in words: Describe it opens A street's When, both ends set. */
     @Test public void describeItReadsAStreet() throws Exception {
         OneShotClaude.fake = prompt -> "{\"question\":\"\",\"options\":[],\"mode\":\"street\","

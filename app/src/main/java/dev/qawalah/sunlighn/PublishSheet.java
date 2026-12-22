@@ -122,7 +122,7 @@ final class PublishSheet extends OverPage {
         if (kept > 0) {                                  // kept off it once, or never offered for it (an older app's guide)
             LinearLayout r = new LinearLayout(a);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(Ui.text(a, kept == 1 ? "1 photo stays on this phone." : kept + " photos stay on this phone.", 15, 400, p.text),
+            r.addView(Ui.text(a, kept == 1 ? "1 photo is left out." : kept + " photos are left out.", 15, 400, p.text),
                     new LinearLayout.LayoutParams(0, -2, 1f));
             TextView add = Ui.smallButton(a, p, kept == 1 ? "Add it" : "Add them");
             add.setMinHeight(Ui.dp(a, 48));

@@ -6353,6 +6353,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         PublishSheet.shot(this, p, l, publishHost);
     }
 
+    PublishSheet.Host publishHostForTest() { return publishHost; }
+
     private final PublishSheet.Host publishHost = new PublishSheet.Host() {
         @Override public void pickPicture(String what, java.util.function.Consumer<android.net.Uri> got) { MainActivity.this.pickPicture(what, got); }
         @Override public void openGuide(String id) { showGuide(id); }
