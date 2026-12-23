@@ -3644,7 +3644,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String season = chart || first == null || firstMoon || lineSits != 0 || first.timeMs - now <= 14 * 86_400_000L ? ""
                 : Street.outOfReach(you.getLatitude(), you.getLongitude(), lineBearing(), now);
         if (!season.isEmpty()) {
-            sheet.head.addView(note(Ui.Icon.SUN, "For now the sun " + season + (streetPlaced() ? " of this street." : " of this line.")), top(6));
+            sheet.head.addView(note(Ui.Icon.SUN, "Before then the sun " + season + (streetPlaced() ? " of this street." : " of this line.")), top(6));
         } else if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
@@ -5147,6 +5147,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         Trip.Line l = savedShot();
         return l != null && Reminders.has(this, Reminders.key(l.id, flow.moon, ms));
     }
+
+    @Override public boolean kept(long ms) { return ms == shotMs && savedShot() != null; }
 
     /** The bell in the viewfinder: the same as Remind me on Your shot. */
     @Override public void planShoot(long ms, Runnable changed) {

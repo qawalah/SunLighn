@@ -471,7 +471,7 @@ public class SweepTest {
         assertEquals(1, Reminders.all(act).size());
         // the viewfinder's Save twice
         click(byDescription("Viewfinder: see the shot as the camera will"));
-        doubleTap(byDescription("Save this shot"));
+        doubleTap(byDescription("Saved"));                // 6.42: the key says the shot is saved
         assertEquals("the viewfinder's Save on a saved shot adds none", 1, Trip.loadLines(act).size());
         assertBackLeaves("double Save");
     }

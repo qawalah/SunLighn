@@ -26,6 +26,12 @@ final class Ground {
     /** What is on the ground at a point (one of the above). Called off the main thread. */
     interface Fn { int at(double lat, double lon); }
     private static final int ZOOM = 15;          // about 4 m a pixel: one picture covers a square kilometre
+    /**
+     * 6.42: at zoom 15 names, banks and ferry lines cover the river, and the square between them reads as land. A spot that
+     * reads as land with water or such a line in it is read again here, at about 40 cm a pixel. Measured on four rivers:
+     * of 70 such spots 18 were water (a pier, where you can stand, stays land).
+     */
+    private static final int CLOSE = 18;
 
     private static final Map<String, Bitmap> TILES = new LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 24; }
@@ -66,37 +72,47 @@ final class Ground {
     /** Asks the map. Blocks on the network the first time a square is needed: call it off the main thread. */
     static int at(double lat, double lon, String userAgent) {
         if (!enabled) return UNKNOWN;
-        double n = Math.pow(2, ZOOM);
+        int[] c = count(lat, lon, ZOOM, 3, userAgent);
+        if (c == null) return UNKNOWN;
+        int v = verdict(c[0], c[1], c[2]);
+        if (v != LAND && v != UNKNOWN || c[0] + c[3] == 0) return v;
+        int[] close = count(lat, lon, CLOSE, 24, userAgent);
+        return close == null || close[2] == 0 ? v : verdict(close[0], close[1], close[2]);
+    }
+
+    /** How many of the picture's points within {@code half} pixels are {water, building, all counted, lines over it}. */
+    private static int[] count(double lat, double lon, int zoom, int half, String userAgent) {
+        double n = Math.pow(2, zoom);
         double fx = (lon + 180) / 360 * n;
         double r = Math.toRadians(Math.max(-85, Math.min(85, lat)));
         double fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
         int tx = (int) Math.floor(fx), ty = (int) Math.floor(fy);
-        Bitmap b = tile(tx, ty, userAgent);
-        if (b == null) return UNKNOWN;
+        Bitmap b = tile(zoom, tx, ty, userAgent);
+        if (b == null) return null;
         int px = (int) ((fx - tx) * b.getWidth()), py = (int) ((fy - ty) * b.getHeight());
-        int water = 0, building = 0, total = 0;
-        for (int dx = -3; dx <= 3; dx++) {          // about 25 m square round the point
-            for (int dy = -3; dy <= 3; dy++) {
+        int water = 0, building = 0, total = 0, over = 0;
+        for (int dx = -half; dx <= half; dx++) {    // about 25 m square round the point
+            for (int dy = -half; dy <= half; dy++) {
                 int x = px + dx, y = py + dy;
                 if (x < 0 || y < 0 || x >= b.getWidth() || y >= b.getHeight()) continue;
                 int k = classify(b.getPixel(x, y));
-                if (k == OVERLAY) continue;
+                if (k == OVERLAY) { over++; continue; }
                 total++;
                 if (k == WATER) water++;
                 else if (k == BUILDING) building++;
             }
         }
-        return verdict(water, building, total);
+        return new int[]{water, building, total, over};
     }
 
-    private static Bitmap tile(int x, int y, String userAgent) {
-        String key = x + "/" + y;
+    private static Bitmap tile(int zoom, int x, int y, String userAgent) {
+        String key = zoom + "/" + x + "/" + y;
         synchronized (TILES) {
             Bitmap b = TILES.get(key);
             if (b != null) return b;
         }
         try {
-            HttpURLConnection h = (HttpURLConnection) new URL("https://tile.openstreetmap.org/" + ZOOM + "/" + key + ".png")
+            HttpURLConnection h = (HttpURLConnection) new URL("https://tile.openstreetmap.org/" + key + ".png")
                     .openConnection();
             h.setRequestProperty("User-Agent", userAgent);
             h.setConnectTimeout(6000);

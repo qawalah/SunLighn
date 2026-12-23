@@ -46,6 +46,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         void planShoot(long ms, Runnable changed);
         /** You moved (the Move map): the same point everywhere in the app. False if refused (too close). */
         boolean moveYou(double lat, double lon);
+        /** 6.42: is this very moment a saved shot? The key says so. */
+        default boolean kept(long ms) { return false; }
         /** Save this moment as a shot, in one press. */
         void saveShot(long ms);
         /** The words and the link that open this moment on another phone (6.41); null with no line. */
@@ -234,7 +236,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             save.setBackground(Ui.shape(c, line.moon ? BAND_MOON : BAND_SUN, 0, 99, false));
             save.tint(line.moon ? INK_MOON : INK_SUN);
             ((TextView) ((LinearLayout) save.getParent()).getChildAt(1)).setTextColor(TEXT);
-            save.setOnClickListener(v -> host.saveShot(cursorMs));
+            save.setOnClickListener(v -> {
+                host.saveShot(cursorMs);
+                update();      // the key says Saved
+            });
             save.setTag("save");
             saveKey = save;
         }
@@ -1130,6 +1135,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ((TextView) ((LinearLayout) bell.getParent()).getChildAt(1)).setText(on ? "Reminder set" : "Remind me");   // 6.39: as on Your shot
         bell.setContentDescription(on ? "Reminder set. Tap to take it off"
                 : "Remind me 30 minutes before (keeps the shot)");
+        if (saveKey != null) {   // 6.42 (both blind runs: Save on a shot already saved "gave no visible result")
+            boolean kept = host.kept(cursorMs);
+            ((TextView) ((LinearLayout) saveKey.getParent()).getChildAt(1)).setText(kept ? "Saved" : "Save");
+            saveKey.setContentDescription(kept ? "Saved" : "Save this shot");
+        }
         hint.setVisibility(live ? VISIBLE : GONE);
         hint.setText("AR is on: turn the phone to look around. Double tap the picture to end it.");
     }

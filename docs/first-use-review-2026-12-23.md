@@ -98,3 +98,35 @@ Owner: "Do the open ones and reduce confusion".
 **Real, and changed in 6.42.0**: the wait's counter that started again; no reason for a street's 69 days; "Looking west" unexplained; Android's question after
 Save the trip; a wall hiding two thirds of the Eiffel Tower; the lens sentence; a failed search that a second press solved; no clear key; a new shot under "Place
 not named yet"; Claude's sentence of praise, cut. Found on the way: a saved shot did not keep its lens, and a shot between two subjects lost one.
+
+# Two blind runs on 6.42.0
+
+The same eight tasks, a fresh install, two testers who did not know the app. No crash; both did all eight.
+
+| Task (complexity + difficulty + confusion) | Run 1 | Run 2 |
+|---|---|---|
+| T1 Sunset behind Big Ben | 7 | 5 |
+| T2 The sun down Oxford Street | 9 | 7 |
+| T3 Full moon over Tower Bridge | 6 | 6 |
+| T4 A 3-day Paris trip | 8 | 7 |
+| T5 The viewfinder at its moment | 7 | 4 |
+| T6 Save, remind, find again | 8 | 8 |
+| T7 Sun and moon now | 4 | 6 |
+| T8 Share a shot | 5 | 5 |
+| **Sum** (lower is better) | **54** | **48** |
+
+**Average 51, the same as 6.41.0** (58, 51, 43: average 51). The runs differ by more than any change made here, so they show no gain, and no loss.
+What did go: the plan was done 75 to 80 seconds after the press (the files' own times), nobody read a cut or run-together line, and nobody met
+Android's question after Save the trip.
+
+**Changed after them** (not run again):
+- "For now the sun sets too far south of this street" under an answer of March 2 (both runs: good news or a warning?): "Before then the sun sets …".
+- Save on a shot already saved "gave no visible result" (both; the bar did say it): the viewfinder's key reads **Saved**.
+- "Times are in this phone's time zone" for one failed request, an hour off (run 2): the city's time zone is asked twice.
+- A spot by the river that reads as land is looked at again on a closer map: of 70 such spots on four rivers 18 were water.
+
+**Left**
+- A trip's shots are folded under their trip in Saved, Shots (both runs lost 2 to 4 presses; the owner asked for it folded in 6.30).
+- The reminder's own question, then Android's; its two times ("8:09 AM there, 7:09 AM your time").
+- The Sun / Moon key beside the house, tapped by mistake once in each run.
+- The link is long until the server is updated.

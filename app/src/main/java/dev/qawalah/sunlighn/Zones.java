@@ -59,6 +59,19 @@ final class Zones {
     static TimeZone fetchNow(Context c, double lat, double lon) {
         String k = key(lat, lon);
         if (known(c, lat, lon)) return of(c, lat, lon);
+        TimeZone got = askOnce(c, k, lat, lon);
+        if (got != null || !Covers.online(c)) return got;
+        // 6.42 (a blind run: "times are in this phone's time zone", an hour off, for one request that failed): once more
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        return askOnce(c, k, lat, lon);
+    }
+
+    private static TimeZone askOnce(Context c, String k, double lat, double lon) {
         try {
             URL u = new URL(String.format(Locale.US,
                     "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=is_day&timezone=auto", lat, lon));

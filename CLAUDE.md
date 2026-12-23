@@ -448,7 +448,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
-Added in 6.42.0: **For now the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
+Added in 6.42.0: **Before then the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
 street's way and its side of the day; **may hide** = a building whose height is a guess; **Use 32 mm (1.3x on a phone)** = the lens to set;
 **Clear the words** also = the search's ✕. Gone: "No reminders" after Save the trip.
 Added in 6.41.0: **Post / Story** = the two shapes of a shared picture (were Feed / Story); **Save the trip** = keeps a trip someone sent; **Tap** = the one word for a press (Press and hold stays); **More choices / Fewer choices** = every folded row of choices (Build
@@ -958,7 +958,7 @@ three of them were the test's own (`docs/first-use-review-2026-12-23.md`). Claud
 - **A plan prefers a spot that shows most of the subject** (`Sight.open`, `OPEN_SHARE`): "on top" asked only that the top was clear, so a
   house at the kerb hid two thirds of the Eiffel Tower. Now a clearer place nearby is taken when there is one.
 - **A building of guessed height "may hide"** the subject; its height and "(its height is a guess)" went.
-- **A street says why it has to wait** (`Street.outOfReach`): "For now the sun sets too far south of this street." The season comes before
+- **A street says why it has to wait** (`Street.outOfReach`): "Before then the sun sets too far south of this street." The season comes before
   the buildings. The two ways are **Looking west · sunset** and **Looking east · sunrise**.
 - **Remind me 30 minutes before each shot is ticked only when the phone allows notifications**; pressing it asks Android, and Save the trip
   asks nothing. This changes 6.40's "a saved trip's reminders on by default" on a phone not asked yet. The bar's No reminders
@@ -969,6 +969,9 @@ three of them were the test's own (`docs/first-use-review-2026-12-23.md`). Claud
 - **Search** has a ✕ (Clear the words) and asks once more by itself before it says there is no answer; a new shot's place is asked again
   after 5 and 15 seconds, so it does not stay under "Place not named yet".
 - "Moon going up behind Tower Bridge" (was "Going up, behind Tower Bridge"); on a shared page a long run says only its own end.
+- **After two blind runs on it** (54 and 48; 6.41.0 averaged the same 51): the viewfinder's Save reads **Saved** on a saved shot; the Trip planner
+  asks the city's time zone twice; a spot that reads as land with water round it is read again on a closer map (`Ground.CLOSE`: of 70 such
+  spots on four rivers 18 were water; `GroundLiveTest`, needs `GROUND_LIVE`).
 
 ## Decisions for 6.41.1 (2026-12-23)
 Owner: "Run Ali again on 6.41.0 and compare". Three blind runs of the eight tasks (58, 51, 43; 6.40.0 averaged 53) and the first of sharing
