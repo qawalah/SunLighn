@@ -823,6 +823,7 @@ final class Ui {
         TextView sub = text(c, under, 12.5f, 400, p.muted);
         sub.setSingleLine(true);
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (open || under.isEmpty()) sub.setVisibility(View.GONE);   // 6.41: open, the choices themselves say it
         words.addView(sub);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
         wl.setMarginStart(dp(c, 12));

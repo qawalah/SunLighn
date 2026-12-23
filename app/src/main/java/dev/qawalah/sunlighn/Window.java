@@ -67,7 +67,7 @@ final class Window {
         }
         if (v.startsWith("dates:")) {
             long[] w = of(c, v, 0);
-            return Fmt.days(c, w[0], w[2] - Spots.DAY, tz);
+            return Fmt.dates(c, w[0], w[2] - Spots.DAY, tz);
         }
         return "The coming year";
     }
@@ -77,7 +77,7 @@ final class Window {
      * holds a date (the planner names trips "City, Jan 1 to 5"), else its name and its days.
      */
     static String tripLabel(Context c, Trip.TripDef t, TimeZone tz) {
-        String days = Fmt.days(c, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
+        String days = Fmt.dates(c, t.start, t.start + (t.days - 1) * Spots.DAY, tz);
         if (t.name == null || t.name.trim().isEmpty()) return days;
         return Trip.shownName(t.name) + " · " + days;   // 5.22: its own days, never the ones its name was given
     }

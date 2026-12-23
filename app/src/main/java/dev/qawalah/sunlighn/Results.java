@@ -92,7 +92,7 @@ final class Results {
                 if (jpeg != null) r = Social.call(c, "PUT", path + "/photo", token, jpeg, "image/jpeg");
                 if (hold(r.status)) return;
             }
-            if (r.status >= 300) Social.refuse(id, r.error("The server did not take your photo."));
+            if (r.status >= 300) Social.refuse(id, r.error("Your photo could not be added. Try again."));
             synchronized (Results.class) {
                 try {
                     JSONArray now = new JSONArray(prefs(c).getString(OUT, "[]")), left = new JSONArray();

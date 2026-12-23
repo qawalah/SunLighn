@@ -95,7 +95,7 @@ public final class Notes extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            String name = AFTER.equals(kind) ? "After a shoot" : LIGHT.equals(kind) ? "The light is back" : "People";
+            String name = AFTER.equals(kind) ? "Ask how it came out" : LIGHT.equals(kind) ? "Light at guides you saved" : "Likes and comments";
             nm.createNotificationChannel(new NotificationChannel("note_" + kind, name, NotificationManager.IMPORTANCE_LOW));
             b = new Notification.Builder(c, "note_" + kind);
         } else b = new Notification.Builder(c).setPriority(Notification.PRIORITY_LOW);

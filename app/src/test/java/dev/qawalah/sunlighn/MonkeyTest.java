@@ -236,7 +236,7 @@ public class MonkeyTest {
         }
         int p = r.nextInt(100);
         if (p < 14) {                          // the step's main key, so the monkey gets through to Your shot and the viewfinder
-            for (String k : new String[]{"Next", "Stand here", "Fly here", "Viewfinder", "See it in the viewfinder", "Open the viewfinder",
+            for (String k : new String[]{"Next", "Stand here", "Fly here", "Viewfinder", "Open the viewfinder", "Open the viewfinder",
                     "Look through the camera", "Line it up", "Use my location"}) {
                 View v = walkText(root(), k);
                 if (v != null && v.isEnabled()) {

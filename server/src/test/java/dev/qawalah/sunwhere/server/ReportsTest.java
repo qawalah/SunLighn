@@ -155,7 +155,7 @@ class ReportsTest extends Rig {
         assertTrue(admin("GET", "stats", null).j().get("requests_today").asInt() > before, "kept over a restart");
         JsonNode h = admin("POST", "backup", null).j();
         assertTrue(h.get("backup_at").asLong() > 0 && h.get("backup_bytes").asLong() > 0);
-        assertEquals("0.11", h.get("version").asText());
+        assertEquals("0.12", h.get("version").asText());
     }
 
     /** From a guide's web page, without an account: the admin reads them, and they hide nothing. */

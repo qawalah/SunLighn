@@ -112,9 +112,9 @@ final class HandleField {
     /** What is wrong with the handle as it is written, or "" when it may be asked for. */
     static String problem(String h) {
         if (h.isEmpty()) return "";
-        if (h.length() < 3) return "At least 3 characters.";
-        if (h.length() > 20) return "At most 20 characters.";
-        if (!h.matches("[a-z0-9_]+")) return "Only letters a to z, digits and _.";
+        if (h.length() < 3) return "A handle has at least 3 characters.";
+        if (h.length() > 20) return "A handle has at most 20 characters.";
+        if (!h.matches("[a-z0-9_]+")) return "A handle has only the letters a to z, digits and underscores.";
         return "";
     }
 

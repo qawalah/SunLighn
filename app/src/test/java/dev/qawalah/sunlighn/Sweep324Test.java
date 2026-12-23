@@ -681,7 +681,7 @@ public class Sweep324Test {
     }
 
     private View seeItOrNull() {
-        View v = findOrNull("See it in the viewfinder");
+        View v = findOrNull("Open the viewfinder");
         return v != null ? v : walk(root(), "See the soonest in the viewfinder", false, true);
     }
 

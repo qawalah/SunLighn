@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -99,7 +100,7 @@ final class Thumbs {
         }
     }
 
-    private static byte[] jpeg(BufferedImage im) throws IOException {
+    static byte[] jpeg(BufferedImage im) throws IOException {
         ImageWriter w = ImageIO.getImageWritersByFormatName("jpeg").next();
         try {
             ImageWriteParam q = w.getDefaultWriteParam();
@@ -125,37 +126,69 @@ final class Thumbs {
         byte[] kept = drawn.get(key);
         if (kept != null) return kept;
         synchronized (this) {
-            int w = 1200, h = 675, hz = 520;
-            BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = im.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            String[] c = Cover.sky(moon, alt);
-            g.setPaint(new GradientPaint(0, 0, Color.decode(c[0]), 0, hz * 0.62f, Color.decode(c[1])));
-            g.fillRect(0, 0, w, (int) (hz * 0.62) + 1);
-            g.setPaint(new GradientPaint(0, hz * 0.62f, Color.decode(c[1]), 0, hz, Color.decode(c[2])));
-            g.fillRect(0, (int) (hz * 0.62), w, h);
-            double x = 600, y = hz - 62 - Math.max(-2, Math.min(alt, 45)) * 7.5, r = 62;
-            for (int i = 12; i > 0; i--) {
-                g.setColor(new Color(moon ? 0xC9 : 0xFF, moon ? 0xC2 : 0xE3, moon ? 0xEE : 0xA8, 12));
-                double q = r + i * 12;
-                g.fill(new Ellipse2D.Double(x - q, y - q, 2 * q, 2 * q));
-            }
-            g.setColor(Color.decode(moon ? "#EFECFA" : "#FFD98A"));
-            g.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
-            Random rnd = new Random(41);
-            g.setColor(Color.decode(moon ? "#12152A" : "#2A2634"));
-            for (int bx = 0; bx < w; ) {
-                int bw = 46 + rnd.nextInt(90), top = hz - 20 - rnd.nextInt(96);
-                g.fillRect(bx, top, bw, h - top);
-                bx += bw;
-            }
-            g.setColor(Color.decode(moon ? "#0B0D1C" : "#1A1722"));
-            int top = (int) Math.max(150, Math.min(hz - 130, y + r - 12));
-            g.fillPolygon(new int[]{570, 578, 600, 622, 630}, new int[]{h, hz - 60, top, hz - 60, h}, 5);
-            g.dispose();
-            byte[] out = jpeg(im);
+            byte[] out = jpeg(paint(moon, alt));
             drawn.put(key, out);
             return out;
         }
+    }
+
+    /** {@link #sky} before it is a JPEG. */
+    static BufferedImage paint(boolean moon, int alt) {
+        int w = 1200, h = 675, hz = 520;
+        BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = im.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        String[] c = Cover.sky(moon, alt);
+        g.setPaint(new GradientPaint(0, 0, Color.decode(c[0]), 0, hz * 0.62f, Color.decode(c[1])));
+        g.fillRect(0, 0, w, (int) (hz * 0.62) + 1);
+        g.setPaint(new GradientPaint(0, hz * 0.62f, Color.decode(c[1]), 0, hz, Color.decode(c[2])));
+        g.fillRect(0, (int) (hz * 0.62), w, h);
+        double x = 600, y = hz - 62 - Math.max(-2, Math.min(alt, 45)) * 7.5, r = 62;
+        for (int i = 12; i > 0; i--) {
+            g.setColor(new Color(moon ? 0xC9 : 0xFF, moon ? 0xC2 : 0xE3, moon ? 0xEE : 0xA8, 12));
+            double q = r + i * 12;
+            g.fill(new Ellipse2D.Double(x - q, y - q, 2 * q, 2 * q));
+        }
+        g.setColor(Color.decode(moon ? "#EFECFA" : "#FFD98A"));
+        g.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+        Random rnd = new Random(41);
+        g.setColor(Color.decode(moon ? "#12152A" : "#2A2634"));
+        for (int bx = 0; bx < w; ) {
+            int bw = 46 + rnd.nextInt(90), top = hz - 20 - rnd.nextInt(96);
+            g.fillRect(bx, top, bw, h - top);
+            bx += bw;
+        }
+        g.setColor(Color.decode(moon ? "#0B0D1C" : "#1A1722"));
+        int top = (int) Math.max(150, Math.min(hz - 130, y + r - 12));
+        g.fillPolygon(new int[]{570, 578, 600, 622, 630}, new int[]{h, hz - 60, top, hz - 60, h}, 5);
+        g.dispose();
+        return im;
+    }
+
+    private final Map<String, byte[]> cards = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) { return size() > 100; }
+    };
+
+    /** 0.12: a shared shot's or trip's preview ({@link LinkCard}), the last hundred kept. */
+    synchronized byte[] card(String title, List<Moment> moments) throws IOException {
+        String key = cardKey(title, moments);
+        byte[] out = cards.get(key);
+        if (out != null) return out;
+        BufferedImage im;
+        try {
+            im = LinkCard.draw(title, moments);
+        } catch (RuntimeException | LinkageError e) {        // a machine without its font files or library: the picture goes without words
+            Errors.add("A link's picture has no words: " + e);
+            im = LinkCard.sky(moments.isEmpty() ? null : moments.get(0));
+        }
+        cards.put(key, out = jpeg(im));
+        return out;
+    }
+
+    /** What the picture says: another when a time zone was found or a moment has passed since. */
+    static String cardKey(String title, List<Moment> moments) {
+        StringBuilder b = new StringBuilder(title);
+        for (Moment m : moments) b.append('\n').append(m.shot.code).append(' ').append(m.at).append(' ').append(m.zone);
+        return Text.hash(b.toString()).substring(0, 20);
     }
 }

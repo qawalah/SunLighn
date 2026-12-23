@@ -270,18 +270,18 @@ final class PlannerScreen extends FrameLayout {
         body.removeAllViews();
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back");
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").bare();
         back.setOnClickListener(v -> { if (!back()) host.closePlanner(); });
         head.addView(back);
-        TextView title = Ui.text(c, Flow.toolName(Flow.PLAN), 24, true, p.text);
+        TextView title = Ui.text(c, stage == EDIT ? "Edit the shot" : stage == DEBUG ? "Debug the plan" : Flow.toolName(Flow.PLAN), 24, true, p.text);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
         tl.setMarginStart(Ui.dp(c, 12));
         head.addView(title, tl);
         Ui.IconButton speaker = new Ui.IconButton(c, p, voice ? Ui.Icon.SPEAKER : Ui.Icon.SPEAKER_OFF,
-                voice ? "Read aloud: on. Press to turn it off" : "Read aloud: off. Press to turn it on");
+                voice ? "Read aloud: on. Tap to turn it off" : "Read aloud: off. Tap to turn it on").bare();
         speaker.setOnClickListener(v -> {
             setVoice(!voice);
-            host.say(voice ? "Read aloud is on. Press the speaker again to turn it off." : "Read aloud is off.");
+            host.say(voice ? "Read aloud is on. Tap the speaker again to turn it off." : "Read aloud is off.");
         });
         head.addView(speaker);
         body.addView(head);
@@ -334,15 +334,6 @@ final class PlannerScreen extends FrameLayout {
         // 4.14: the title says it; what it does is in Which mode? (no paragraph before the form)
         Trip.TripDef again = replacing(c);
         if (again != null) add(whole(Ui.note(c, p, Ui.Icon.TRIP, "Saving replaces the shots of " + again.name + ".")), 4);
-        // 4.15 (Ali on the phone: the key was asked only at Make the plan, after the whole form): say it first
-        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
-            add(Ui.note(c, p, Ui.Icon.WARNING, "Needs your Anthropic API key (from console.anthropic.com, paid per use).")
-                    .color(p.bad), 4);
-            TextView addKey = Ui.button(c, p, "Add the key", false);
-            addKey.setOnClickListener(v -> Covers.askKey(c, p, this::render, false));
-            add(addKey, 8);
-        }
-
         label("Where are you going?", 18);
         EditText where = field("Type a city (for example, Lisbon)", city, false);
         where.addTextChangedListener(new Watch(s -> { city = s; saveForm(); }));
@@ -351,8 +342,9 @@ final class PlannerScreen extends FrameLayout {
         label("When", 14);
         LinearLayout when = new LinearLayout(c);
         when.setGravity(Gravity.CENTER_VERTICAL);
-        TextView date = Ui.button(c, p, Fmt.day(c, firstDay, TimeZone.getDefault()), false);
-        date.setContentDescription("First day: " + date.getText());
+        String firstWords = Fmt.day(c, firstDay, TimeZone.getDefault());
+        LinearLayout date = Ui.dropdown(c, p, null, new String[]{firstWords}, 0, i -> {});   // 6.41: it opens a list, as the days beside it
+        date.setContentDescription("First day: " + firstWords);
         date.setOnClickListener(v -> quickDate());
         when.addView(date, new LinearLayout.LayoutParams(0, -2, 1.3f));
         String[] counts = new String[14];
@@ -430,7 +422,7 @@ final class PlannerScreen extends FrameLayout {
                 edit.setContentDescription("Edit " + cam.name);
                 edit.setOnClickListener(v -> editCamera(guess ? -1 : idx));
                 row.addView(edit);
-                row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
+                row.setContentDescription(cam.name + (on ? ", ticked. Tap to leave it out" : ", not ticked. Tap to tick it"));
                 row.setOnClickListener(v -> {
                     if (guess) {
                         editCamera(-1);
@@ -439,7 +431,7 @@ final class PlannerScreen extends FrameLayout {
                     List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));
                     if (now.contains(idx)) {
                         if (now.size() == 1) {
-                            host.say("Take at least one camera.");
+                            host.say("Tick at least one camera.");
                             return;
                         }
                         now.remove(Integer.valueOf(idx));
@@ -618,15 +610,14 @@ final class PlannerScreen extends FrameLayout {
 
     private void renderPlan() {
         Context c = getContext();
-        String summary = (city.trim().isEmpty() ? "" : city.trim() + " · ") + Fmt.dayShort(c, firstDay, TimeZone.getDefault())
-                + (days > 1 ? " to " + Fmt.dayShort(c, firstDay + (days - 1) * Spots.DAY, TimeZone.getDefault()) : "")
+        String summary = (city.trim().isEmpty() ? "" : city.trim() + " · ") + Fmt.dates(c, firstDay, firstDay + (days - 1) * Spots.DAY, TimeZone.getDefault())
                 + " · " + cameraNames(request);
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView s = Ui.text(c, summary, 14, false, p.muted);
         row.addView(s, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView change = Ui.smallButton(c, p, "Change");
-        change.setContentDescription("Change the form");
+        TextView change = Ui.smallButton(c, p, "City and days");
+        change.setContentDescription("City and days: change what the plan is made from");
         change.setOnClickListener(v -> {                    // 5.10: the form, whether the plan is new or a trip's
             generation++;
             stage = FORM;
@@ -640,8 +631,6 @@ final class PlannerScreen extends FrameLayout {
         if (!plan.shots.isEmpty()) add(remindTick(), 4);
         String zw = zoneWords();
         if (!zw.isEmpty()) add(Ui.note(c, p, Ui.Icon.CLOCK, zw), 8);
-        Trip.TripDef again = editing ? replacing(c) : null;
-        if (again != null) add(Ui.note(c, p, Ui.Icon.TRIP, "Changing " + again.name + "."), 8);
         if (!plan.note.isEmpty()) add(Ui.note(c, p, Ui.Icon.INFO, plan.note), 8);   // 6.40: one line, the rest a tap away (a wall of words in two blind runs)
         for (int k = 0; k < plan.busy.size(); k++) {          // 4.5: what their plans take, kept clear
             long[] b = plan.busy.get(k);
@@ -674,7 +663,7 @@ final class PlannerScreen extends FrameLayout {
         EditText ask = field(editing ? "Add a moon shot, drop a shot, two more sunsets…"
                 : "Swap a sunrise for a sunset, add a moon shot, closer to the old town…", "", true);
         add(withMic(ask, "What should change?", false), 4);
-        TextView redo = Ui.button(c, p, "Change the plan", false);
+        TextView redo = Ui.button(c, p, "Ask Claude", false);     // 6.41: one name with a shot's own page
         redo.setOnClickListener(v -> {
             String words = ask.getText().toString().trim();
             if (words.isEmpty()) {
@@ -686,10 +675,14 @@ final class PlannerScreen extends FrameLayout {
             start(words, before);
         });
         add(redo, 8);
-        add(saveKey(), 18);
+        if (plan.shots.size() > 2) add(saveKey(), 18);            // 6.41: a short plan has the one above in sight
         add(Ui.note(c, p, Ui.Icon.HILL, "On level ground: hills are not counted."), 10);
         // 4.20 (owner: "allow debugging in the AI planner"): what Claude was asked and how the app worked it out
-        TextView debug = Ui.smallButton(c, p, "Debug the plan");
+        TextView debug = Ui.text(c, "Debug the plan", 14, 600, p.muted);   // 6.41: a quiet row at the end
+        debug.setGravity(Gravity.CENTER_VERTICAL);
+        debug.setMinHeight(Ui.dp(c, 48));
+        Ui.pressable(debug);
+        Ui.asButton(debug);
         debug.setContentDescription("Debug the plan: what Claude was asked, its answer, and the app's working");
         debug.setOnClickListener(v -> {
             stage = DEBUG;
@@ -738,7 +731,6 @@ final class PlannerScreen extends FrameLayout {
     /** 4.20: the plan laid bare: each shot's numbers, the app's working, the prompt and Claude's answer; and Ask Claude. */
     private void renderDebug() {
         Context c = getContext();
-        add(Ui.text(c, "Debug the plan", 17, 700, p.text), 6);
         EditText q = field("Why is the Alamillo shot 2 km away?", "", true);
         add(withMic(q, "Ask Claude about the plan", false), 8);
         LinearLayout keys = new LinearLayout(c);
@@ -1111,7 +1103,7 @@ final class PlannerScreen extends FrameLayout {
         wrap.addView(f);
         new AlertDialog.Builder(c, p.night ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Height of " + shot.idea.name)
-                .setMessage("In metres, to the roof or the tip. The distance is worked out from it, so a wrong height puts you in the wrong place.")
+                .setMessage("In metres, to the roof or tip. A wrong height puts you in the wrong place.")
                 .setView(wrap)
                 .setPositiveButton("Set", (d, w) -> {
                     double m;
@@ -1121,7 +1113,7 @@ final class PlannerScreen extends FrameLayout {
                         return;
                     }
                     if (m < 1 || m > 9000) {
-                        host.say("A height is 1 to 9000 metres.");
+                        host.say("Type a height from 1 to 9000 metres.");
                         return;
                     }
                     double[] cam = request.range();
@@ -1269,10 +1261,6 @@ final class PlannerScreen extends FrameLayout {
             error = "The Trip planner needs a network. Saved shots work without one.";
             stage = FORM;
             render();
-            return;
-        }
-        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
-            Covers.askKey(c, p, () -> start(change, before), false);
             return;
         }
         List<Cameras.Camera> cams = Cameras.load(c);
@@ -1664,8 +1652,7 @@ final class PlannerScreen extends FrameLayout {
         double[] cam = request.range();
         boolean rises = editRises != null ? editRises : shot.spot().rises;
         long wantMs = editWant > 0 ? editWant : shot.spot().timeMs;
-        add(Ui.text(c, "Edit the shot", 13, 600, p.muted), 6);
-        add(Ui.text(c, d.name, 22, 700, p.text), 2);
+        add(Ui.text(c, d.name, 22, 700, p.text), 8);
         final int simpleAt = body.getChildCount();          // 4.30: the three plain choices go here, the rest folds below
 
         // 4.24 (owner: "I don't see an option anywhere to change from moon to sun"): the body first
@@ -1705,8 +1692,8 @@ final class PlannerScreen extends FrameLayout {
         TextView dlab = Ui.text(c, "", 14, 600, p.text);
         add(dlab, 16);
         java.util.function.DoubleFunction<String> distWords = m -> coupled
-                ? String.format(Locale.US, "Distance %s · the %s %.1f°\u00A0up", Fmt.distance(m), body,
-                FrameMath.targetAlt(d.sits, d.height, m, -FrameMath.EYE))
+                ? String.format(Locale.US, "Distance %s · the %s %s", Fmt.distance(m), body,
+                Fmt.up(FrameMath.targetAlt(d.sits, d.height, m, -FrameMath.EYE)))
                 : "Distance " + Fmt.distance(m);
         dlab.setText(distWords.apply(dist));
         RangeBar db = new RangeBar(c, p, 0, 100);
@@ -1734,7 +1721,7 @@ final class PlannerScreen extends FrameLayout {
                 + Fmt.distance(distAt(okD.get(okD.size() - 1))))
                 .color(okD.isEmpty() ? p.bad : p.muted)), 2);
         if (!coupled && d.sits != Spots.HORIZON || d.behindYou) {
-            TextView hl = Ui.text(c, String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", alt), 14, 600, p.text);
+            TextView hl = Ui.text(c, String.format(Locale.US, "%s height %d°", d.moon ? "Moon" : "Sun", Math.round(alt)), 14, 600, p.text);
             add(hl, 16);
             java.util.List<Double> okH = new java.util.ArrayList<>();
             for (double h = 0; h <= Math.min(40, top); h += 0.25) okH.add(h);
@@ -1745,7 +1732,7 @@ final class PlannerScreen extends FrameLayout {
             hb.setSpoken(v -> Math.round(v * 10) / 10.0 + " degrees");
             hb.setAvailability(toArray(okH), -90);
             hb.setListener((lo, hi, done) -> {
-                hl.setText(String.format(Locale.US, "%s height %.1f°", d.moon ? "Moon" : "Sun", lo));
+                hl.setText(String.format(Locale.US, "%s height %d°", d.moon ? "Moon" : "Sun", Math.round(lo)));
                 if (!done) return;
                 d.lo = Math.max(0, lo - 0.5);
                 d.hi = lo + 0.5;
@@ -1789,9 +1776,9 @@ final class PlannerScreen extends FrameLayout {
             redrawEdit();
         }), segL);
         // 5.12 (owner): the days it looks in, said, so a day is never thought to be off the trip
-        simple.addView(Ui.note(c, p, Ui.Icon.CLOCK, (editOnly ? "Your trip: " : "Your days: ")
-                + Fmt.days(c, request.firstDay, request.firstDay + (request.days - 1) * Spots.DAY, request.tz)
-                + " · only these days"), segL2());
+        simple.addView(Ui.note(c, p, Ui.Icon.CLOCK, "Only your " + (editOnly ? "trip's days, " : "days, ")
+                + Fmt.dates(c, request.firstDay, request.firstDay + (request.days - 1) * Spots.DAY, request.tz)
+                + "."), segL2());
         if (!found.isEmpty()) {
             String[] dayWords = new String[found.size()];
             int pick = 0;
@@ -1824,16 +1811,16 @@ final class PlannerScreen extends FrameLayout {
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
         nl.topMargin = Ui.dp(c, 12);
         simple.addView(near, nl);
-        TextView moreRow = Ui.text(c, (editMore ? "Fewer choices ▴" : "More choices ▾") , 14, 600, p.accent);
-        moreRow.setContentDescription(editMore ? "Fold the other choices" : "More choices: the body, where it is and sits, the sliders, the height");
-        moreRow.setPadding(0, Ui.dp(c, 10), 0, 0);
-        moreRow.setMinHeight(Ui.dp(c, 48));         // 6.28 (audit P2-4)
-        moreRow.setGravity(Gravity.CENTER_VERTICAL);
+        // 6.41: the same row as every other More choices (it was a line of accent words with a small triangle)
+        LinearLayout moreRow = Ui.moreRow(c, p, editMore ? "Fewer choices" : "More choices",
+                "Sun or moon, where it sits, distance, height", editMore);
         moreRow.setOnClickListener(v -> {
             editMore = !editMore;
             redrawEdit();
         });
-        simple.addView(moreRow);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
+        ml.topMargin = Ui.dp(c, 12);
+        simple.addView(moreRow, ml);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.topMargin = Ui.dp(c, 14);
         this.body.addView(simple, simpleAt, sl);
@@ -1851,7 +1838,7 @@ final class PlannerScreen extends FrameLayout {
             String named = !Fmt.low(best.alt) ? (rises ? "Going up" : "Going down") : sideName;
             TextView ans = Ui.text(c, Fmt.whenShort(c, best.timeMs, request.tz) + " · " + named, 17, 700, p.text);
             add(ans, 18);
-            add(Ui.text(c, String.format(Locale.US, "Distance %s · %.1f°\u00A0up · works on %d %s", Fmt.distance(best.dist), best.alt,
+            add(Ui.text(c, String.format(Locale.US, "Distance %s · %s · works on %d %s", Fmt.distance(best.dist), Fmt.up(best.alt),
                     found.size(), found.size() == 1 ? "day" : "days"), 14, false, p.muted), 2);
         }
         TextView save = Ui.button(c, p, editOnly ? "Save to the trip" : "Done", true);
@@ -1874,7 +1861,7 @@ final class PlannerScreen extends FrameLayout {
         });
         add(save, 16);
 
-        add(Ui.text(c, "Or ask Claude to change it", 15, 700, p.text), 22);
+        add(Ui.text(c, "Change it by asking", 15, 700, p.text), 22);
         EditText words = field("Closer, from the river, a higher sun…", "", true);
         add(withMic(words, "How should this shot change?", false), 4);
         TextView askK = Ui.button(c, p, "Ask Claude", false);
@@ -1897,11 +1884,7 @@ final class PlannerScreen extends FrameLayout {
     private void askOne(Planner.Idea d, String words) {
         Context c = getContext();
         if (!Covers.online(c) && Planner.fake == null) {
-            host.say("Asking Claude needs a network.");
-            return;
-        }
-        if (Planner.fake == null && Covers.key(c, Covers.CLAUDE).isEmpty()) {
-            Covers.askKey(c, p, () -> askOne(d, words), false);
+            host.say(Social.OFFLINE);
             return;
         }
         Planner.Request r = new Planner.Request();
@@ -2034,13 +2017,13 @@ final class PlannerScreen extends FrameLayout {
         wrap.addView(f);
         new AlertDialog.Builder(c, p.night ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Height of " + draft.name)
-                .setMessage("In metres, to the roof or the tip.")
+                .setMessage("In metres, to the roof or tip.")
                 .setView(wrap)
                 .setPositiveButton("Set", (dlg, w) -> {
                     try {
                         double m = Double.parseDouble(f.getText().toString().trim().replace(',', '.'));
                         if (m < 1 || m > 9000) {
-                            host.say("A height is 1 to 9000 metres.");
+                            host.say("Type a height from 1 to 9000 metres.");
                             return;
                         }
                         double keep = Math.sqrt(draft.distLo * draft.distHi);

@@ -21,4 +21,5 @@ application { mainClass = 'dev.qawalah.sunwhere.server.Main' }
 tasks.test {
     useJUnitPlatform()
     systemProperty 'sunwhere.rounds', '1000'          // passwords as in use take half a second each
+    if (System.getProperty('sunwhere.pictures')) systemProperty 'sunwhere.pictures', System.getProperty('sunwhere.pictures')   // LinksTest keeps its previews there
 }

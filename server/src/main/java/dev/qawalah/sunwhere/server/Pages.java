@@ -98,7 +98,7 @@ final class Pages {
     void routes(Javalin web) {
         site.routes(web);
         web.error(404, ctx -> {
-            if (!ctx.path().startsWith("/api/")) send(ctx, gone(ctx), "no-cache");
+            if (!ctx.path().startsWith("/api/")) send(ctx, ctx.attribute("no link") == null ? gone(ctx) : guides.noLink(ctx), "no-cache");
         });
 
         both(web, "/", ctx -> send(ctx, home(ctx), "public, max-age=60"));
@@ -169,16 +169,16 @@ final class Pages {
                 return;
             }
             if (!app.limits.allow(who, 5, App.HOUR)) {
-                send(ctx.status(429), report(g, "That is enough for now. Try again in an hour."), "no-store");
+                send(ctx.status(429), report(g, "Too many reports from this network. Try again in an hour."), "no-store");
                 return;
             }
             keepReport(g.id, reason.length() > 300 ? reason.substring(0, 300) : reason);
             Site.Page p = site.new Page("Thank you · SunWhere", "The report was sent.", null).noindex();
-            p.body = "<h1>Thank you</h1><p class=\"lead\">Somebody will look at this guide.</p><div class=\"keys\">" + Site.key("/g/" + g.id, "Back to the guide", true) + "</div>";
+            p.body = "<h1>Thank you</h1><p class=\"lead\">We will look at this guide.</p><div class=\"keys\">" + Site.key("/g/" + g.id, "Back to the guide", true) + "</div>";
             send(ctx, p, "no-store");
         });
 
-        // A shared shot. /s/#CODE (the app's Share): the code never reaches the server. /s/?d=CODE: the server draws it, keeps and logs nothing.
+        // A shared shot. /s/#CODE (the app before 0.12): the code never reaches the server. /s/?d=CODE: the server draws it, keeps and logs nothing.
         Handler open = ctx -> {
             String d = ctx.queryParam("d");
             Shot shot = d == null ? null : Shot.decode(d);
@@ -193,6 +193,32 @@ final class Pages {
             if (shot != null) sharedLimit(ctx);
             calendar(ctx, shot == null ? null : guides.sharedCalendar(shot), "shot");
             ctx.header("Cache-Control", "no-store");
+        });
+
+        both(web, "/s/card.jpg", ctx -> {
+            Shot shot = Shot.decode(ctx.queryParam("d"));
+            if (shot == null) throw ApiError.notFound();
+            sharedLimit(ctx);
+            Moment m = guides.moment(shot);
+            card(ctx, m.title, List.of(m), "no-store");
+        });
+        // 0.12: a short link (Links.java), after the names above: an id is 8 letters and digits, never with a dot
+        both(web, "/s/{file}", ctx -> {
+            String f = ctx.pathParam("file");
+            boolean jpg = f.endsWith(".jpg");
+            Links.Link l = link(ctx, jpg ? f.substring(0, f.length() - 4) : f);
+            if (!jpg) {
+                send(ctx, guides.link(ctx, l), "no-store");
+                return;
+            }
+            List<Moment> ms = guides.moments(l, System.currentTimeMillis());
+            card(ctx, guides.title(l, ms), ms, "public, max-age=3600");
+        });
+        both(web, "/s/{id}/all.ics", ctx -> linkCalendar(ctx, 0));
+        both(web, "/s/{id}/shot/{file}", ctx -> {
+            String f = ctx.pathParam("file");
+            if (!f.matches("([1-9]|1[0-9]|20)\\.ics")) throw ApiError.notFound();
+            linkCalendar(ctx, Integer.parseInt(f.substring(0, f.length() - 4)));
         });
 
         both(web, "/robots.txt", ctx -> ctx.contentType("text/plain").result("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap: " + cfg.publicUrl + "/sitemap.xml\n"));
@@ -221,6 +247,27 @@ final class Pages {
     private void sharedLimit(Context ctx) {
         if (!app.limits.allow("shared:" + app.net(ctx), 60, App.HOUR)) throw ApiError.tooMany();
     }
+
+    private Links.Link link(Context ctx, String id) {
+        Links.Link l = app.links.open(ctx, id);
+        if (l != null) return l;
+        if (Links.ID.matcher(id).matches()) ctx.attribute("no link", true);
+        throw ApiError.notFound();
+    }
+
+    private void linkCalendar(Context ctx, int n) {
+        Links.Link l = link(ctx, ctx.pathParam("id"));
+        calendar(ctx, guides.calendar(l, n), l.title().isEmpty() ? "shots" : l.title());
+        ctx.header("Cache-Control", "no-store");
+    }
+
+    private void card(Context ctx, String title, List<Moment> ms, String cache) throws IOException {
+        ctx.header("X-Robots-Tag", "noindex");
+        Site.file(ctx, thumbs.card(title, ms), "image/jpeg", cache);
+    }
+
+    /** A new link: its time zones and next times are worked out before anybody opens it. */
+    void ready(Links.Link l) { guides.moments(l, System.currentTimeMillis()); }
 
     /** An error on a page, as a page: 404 has its own words. */
     void error(Context ctx, int status, String words) {
@@ -399,7 +446,7 @@ final class Pages {
         if (cities.isEmpty()) b.append(how()).append("<p class=\"lead\">No guides yet. Share the first one from the app.</p>");
         else {
             List<Next> next = coming(null, 3);
-            if (!next.isEmpty()) b.append("<h2>Coming up</h2>").append(soonRows(next, true)).append("<p class=\"again\">Each time is its own place's time.</p>");
+            if (!next.isEmpty()) b.append("<h2>Coming up</h2>").append(soonRows(next, true)).append("<p class=\"again\">Each time is in the local time of its place.</p>");
             b.append("<h2 id=\"guides\">New guides</h2>").append(tiles(store.explore(null, app.holdBefore(), Long.MAX_VALUE, "", 6), now));
             b.append("<h2 id=\"cities\">Cities</h2><ul class=\"covers\">");
             for (String[] c : cities)
@@ -571,7 +618,7 @@ final class Pages {
         List<Store.Guide> few = store.explore(null, app.holdBefore(), Long.MAX_VALUE, "", 3);
         Site.Page p = site.new Page("Not found · SunWhere", "The sun has set on this page.", null).noindex();
         p.css = "wide gone";
-        p.body = "<div class=\"set\"></div><h1>The sun has set on this page.</h1><p class=\"lead\">The guide was taken down, or the address has a typo.</p><div class=\"keys\">"
+        p.body = "<div class=\"set\"></div><h1>The sun has set on this page.</h1><p class=\"lead\">This page was taken down, or the link is not right.</p><div class=\"keys\">"
                 + Site.key("/#guides", "See the guides", true) + Site.key("/", "Home", false) + "</div>" + (few.isEmpty() ? "" : "<h2>New guides</h2>" + tiles(few, System.currentTimeMillis()));
         return p;
     }

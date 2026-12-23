@@ -9,16 +9,15 @@ import android.widget.TextView;
 
 /**
  * Settings, a page of its own (4.9, owner: "the settings should be a full page, and need cleanup: group as cards, move most
- * of the descriptions to a ? info bubble"; was a sheet over the map since 2.0). Cards: Look, Map, Buildings, Claude, Sharing
- * online, Guides. Each setting is its name and its control, and a ? where the name does not say it. Back or Close: Home.
+ * of the descriptions to a ? info bubble"; was a sheet over the map since 2.0). Cards: Account, Look, Map, Claude, People,
+ * Guides and tours (6.41: Buildings and Weather are rows of Map). Each setting is its name and its control, and a ? where the name does not say it. Back or Close: Home.
  */
 final class SettingsSheet extends FrameLayout {
     interface Listener {
         void onTheme(int theme);
         void onDesign(int design);
         void onAccent(int accent);
-        void onMapStyle(int style);
-        void onMapColours(int colours);
+        void onMapLook();
         void onHelp();
         /** A tool's or the viewfinder's guide again (3.20). */
         void onGuide(Tutorial.Kind kind);
@@ -98,10 +97,7 @@ final class SettingsSheet extends FrameLayout {
     // ---- the page's parts ----
 
     /** A card: its title, then its settings. */
-    private void card(String title) { card(title, null); }
-
-    /** {@code info}: a card of one setting has its ? beside the card's own name, which is not said twice (6.40). */
-    private void card(String title, String info) {
+    private void card(String title) {
         Context c = getContext();
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -119,10 +115,6 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
         tl.setMarginStart(Ui.dp(c, 10));
         head.addView(t, tl);
-        if (info != null) {
-            head.addView(infoKey(title, info));
-            card.setPadding(Ui.dp(c, 16), Ui.dp(c, 2), Ui.dp(c, 16), Ui.dp(c, 16));   // the ? is 48 dp tall
-        }
         card.addView(head);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
         l.topMargin = Ui.dp(c, 12);
@@ -133,8 +125,6 @@ final class SettingsSheet extends FrameLayout {
         switch (title) {
             case "Look": return Ui.Icon.SUN;
             case "Map": return Ui.Icon.LAYERS;
-            case "Buildings": return Ui.Icon.CUBE;
-            case "Weather": return Ui.Icon.CLOUD;
             case "Claude": return Ui.Icon.TOOL_PLAN;
             case "Account": return Ui.Icon.PEOPLE;
             case "People": return Ui.Icon.GLOBE;
@@ -216,7 +206,7 @@ final class SettingsSheet extends FrameLayout {
         // ---- Look ----
         card("Look");
         // 4.13: two designs left, so an either/or switch (the Controls table), not a dropdown
-        named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator.",
+        named("Design", "How the whole app looks. Pocket map: a printed city map. Readout: a handheld navigator. Almanac: a quiet grey page.",
                 Ui.segmented(c, p, Ui.DESIGN_CHOICES, Ui.designIndex(Ui.design(c)), i -> listener.onDesign(Ui.DESIGN_VALUES[i])));
         int theme = Ui.theme(c);
         named("Theme", null, Ui.unlabelled(Ui.dropdown(c, p, "Theme", new String[]{"System", "Light", "Dark"}, theme, listener::onTheme)));
@@ -244,39 +234,37 @@ final class SettingsSheet extends FrameLayout {
 
         // ---- Map ----
         card("Map");
-        named("Map look", null, Ui.unlabelled(Ui.dropdown(c, p, "Map look", mapStyles, mapStyle, listener::onMapStyle)));
         int mapColours = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getInt("map_colours", 0);
-        named("Map colours", null, Ui.unlabelled(Ui.dropdown(c, p, "Map colours", MainActivity.MAP_COLOURS, mapColours, listener::onMapColours)));
+        // 6.41: one row for both, which opens the thumbnails the map's layers key opens
+        LinearLayout look = Ui.dropdown(c, p, "Map look", new String[]{mapStyles[mapStyle] + ", " + MainActivity.MAP_COLOURS[mapColours]}, 0, i -> {});
+        look.setOnClickListener(v -> listener.onMapLook());
+        named("Map look", null, Ui.unlabelled(look));
         if (GeoMap.canRun(c) && GeoMap.libreAllowed) {
-            named("3D map", "On: the map tilts with two fingers or the 3D key, turns, and stands the buildings up. Off: the "
-                    + "flat map. The screen restarts to change it.", Ui.segmented(c, p, new String[]{"On", "Off"},
+            named("3D map", "On: tilt the map with two fingers or the 3D key, and the buildings stand up. Off: a flat map. "
+                    + "Changing it restarts the screen.", Ui.segmented(c, p, new String[]{"On", "Off"},
                     GeoMap.wanted(c) ? 0 : 1, i -> {
                         c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("map3d", i == 0).apply();
                         if (c instanceof android.app.Activity) ((android.app.Activity) c).recreate();
                     }));
         }
-        named("Shadows", "On: the subject and the buildings cast the sun's shadow on the ground in the viewfinder and on "
-                + "the tilted 3D map (the moon's, faintly). They follow the buildings counted.", Ui.segmented(c, p,
+        named("Shadows", "On: your subject and the buildings cast shadows on the ground, in the viewfinder and on "
+                + "the tilted 3D map. Buildings cast them only while Count buildings is on.", Ui.segmented(c, p,
                 new String[]{"On", "Off"}, Shadows.on(c) ? 0 : 1, i -> {
                     Shadows.set(c, i == 0);
                     build();
                 }));
 
-        // ---- Buildings ----
-        card("Buildings", "Counted: buildings in the way leave out the times the sun or moon is behind them, a spot where "
-                + "a building hides the subject is not suggested, and the viewfinder draws them. Where a height is not "
-                + "mapped, about three floors is guessed. From OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.");
-        card.addView(Ui.segmented(c, p, new String[]{"Count them", "Leave out"},
-                        c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("buildings", true) ? 0 : 1, i -> {
-                            Buildings.set(c, i == 0);
-                            build();
-                        }));
-
-        // ---- Weather (4.22) ----
-        card("Weather", "The sky at each planned shot's hour, in the Trip planner and the trip: clouds low and high, the "
-                + "chance of rain, the temperature; green when it helps, red when it may spoil the shot. Up to 16 days ahead, "
-                + "fetched again every hour. From Open-Meteo, free, no key.");
-        card.addView(Ui.segmented(c, p, new String[]{"Show", "Hide"}, Weather.on(c) ? 0 : 1, i -> {
+        // 6.41: Buildings and Weather were cards of one switch each
+        named("Count buildings", "On: the app leaves out times when a building hides the sun or moon, and spots where one hides your "
+                + "subject. The viewfinder draws the buildings. If a height is not on the map, about three floors is guessed. "
+                + "Data: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.", Ui.segmented(c, p, new String[]{"On", "Off"},
+                c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("buildings", true) ? 0 : 1, i -> {
+                    Buildings.set(c, i == 0);
+                    build();
+                }));
+        named("Weather on planned shots", "On: each planned shot shows the forecast for its hour: clouds, rain and temperature. Green helps "
+                + "the shot, red may spoil it. Up to 16 days ahead. Data: Open-Meteo.", Ui.segmented(c, p, new String[]{"On", "Off"},
+                Weather.on(c) ? 0 : 1, i -> {
                     Weather.set(c, i == 0);
                     build();
                 }));
@@ -295,29 +283,25 @@ final class SettingsSheet extends FrameLayout {
         nextColumn();
         card("Claude");
         boolean has = !Covers.ownKey(c).isEmpty();
-        TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", !has);
+        TextView key = Ui.button(c, p, has ? "Change the key" : "Enter the key", false);
         key.setContentDescription(has ? "Change the Anthropic key" : "Enter the Anthropic key");
-        key.setOnClickListener(v -> Covers.askKey(c, p, this::build, false));
-        named("Your own key (optional)", "Without a key, the Trip planner and City covers ask Claude through SunWhere's "
-                + "server, a few times a day. Your own Anthropic API key has no such limit: it is kept only on this phone, "
-                + "sent only to Anthropic, and spends a little of its credit (not a chat plan).", key);
+        key.setOnClickListener(v -> Covers.askOwnKey(c, p, this::build));
+        named("Your own key (optional)", "Claude is the AI behind the Trip planner, Describe it and City covers. Without a "
+                + "key you can use it a limited number of times a day. With your own Anthropic API key there is no such limit, and "
+                + "Anthropic charges you for each use. The key stays on this phone and is sent only to Anthropic.", key);
         if (has) {
             TextView clear = Ui.button(c, p, "Remove the key", false);
             clear.setOnClickListener(v -> {
-                Covers.setKey(c, Covers.CLAUDE, "");
-                Covers.setSource(c, Covers.OFF);
+                Covers.setKey(c, Covers.CLAUDE, "");      // 6.41: covers stay as they are, drawn through the server
                 build();
             });
             card.addView(clear, full(10));
         }
         boolean claude = Covers.source(c) == Covers.CLAUDE;
-        named("City covers", "A cover over each city in Saved, like a pocket map's: Claude designs the skyline and the app "
-                + "draws it. Each cover is made once and kept on this phone.", Ui.segmented(c, p, Covers.NAMES, claude ? 1 : 0, i -> {
-            if (i == 1 && Covers.key(c, Covers.CLAUDE).isEmpty()) Covers.askKey(c, p, this::build);
-            else {
-                Covers.setSource(c, i == 1 ? Covers.CLAUDE : Covers.OFF);
-                build();
-            }
+        named("City covers", "On: each city in Saved gets a cover with its skyline, drawn by Claude. "
+                + "Each one is made once and kept on this phone.", Ui.segmented(c, p, Covers.NAMES, claude ? 0 : 1, i -> {
+            Covers.setSource(c, i == 0 ? Covers.CLAUDE : Covers.OFF);
+            build();
         }));
         if (Covers.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Covers.lastError), full(8));
     }
@@ -332,12 +316,11 @@ final class SettingsSheet extends FrameLayout {
         who.setGravity(Gravity.CENTER_VERTICAL);
         who.addView(Ui.text(c, Social.signedIn(c) ? "Signed in as " + Social.name(c) : "No account on this phone", 15, 600, p.text),
                 new LinearLayout.LayoutParams(-2, -2, 0f));     // 5.1.1: the ? right after the words, as every setting
-        who.addView(infoKey("Account", "Optional. Everything works with no network and no account; a guide you "
-                + "publish waits on this phone and goes up when there is a network. An account is a name and a password; an email is optional, to reset the password. "
-                + "Signed in, your saved shots and trips are kept in your account too, and come to any phone you sign in on (not the photos or reminders)."));
+        who.addView(infoKey("Account", "Optional: you can plan and save without one. With an account you can publish "
+                + "guides, and your saved shots and trips are on every phone you sign in on (not the photos or reminders). An email is "
+                + "optional too: it is only to reset a forgotten password."));
         card.addView(who, full(10));
         if (Social.signedIn(c)) {
-            card.addView(Ui.note(c, p, Ui.Icon.INFO, "Your shots are kept in your account too."), full(8));
             TextView mail = Ui.button(c, p, Social.email(c).isEmpty() ? "Add an email to reset your password" : "Email: " + Social.email(c), false);
             mail.setContentDescription(Social.email(c).isEmpty() ? "Add an email" : "Change the email");
             mail.setOnClickListener(v -> askEmail(c));
@@ -349,18 +332,18 @@ final class SettingsSheet extends FrameLayout {
             });
             card.addView(out, full(8));
             TextView del = Ui.button(c, p, "Delete my account and guides", false);
-            del.setOnClickListener(v -> confirm(c, "Delete your account?", "Your account and every guide, photo and rating on the "
-                    + "server are removed, with the shots and trips kept there. Your shots on this phone stay. This needs a network.", "Delete", () -> Social.deleteAccount(c, (err, x) -> onMain(() -> {
+            del.setOnClickListener(v -> confirm(c, "Delete your account?", "This deletes your account, your guides, photos and comments, "
+                    + "and the shots and trips kept online. Your shots on this phone stay. You cannot undo it.", "Delete", () -> Social.deleteAccount(c, (err, x) -> onMain(() -> {
                 if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                 build();
             }))));
             card.addView(del, full(8));
         } else {
             TextView make = Ui.button(c, p, "Make an account", true);
-            make.setOnClickListener(v -> askName(c, false));
+            make.setOnClickListener(v -> AccountSheet.open((android.app.Activity) c, p, "Make an account", false, this::build));
             card.addView(make, full(10));
             TextView back = Ui.button(c, p, "I have an account", false);
-            back.setOnClickListener(v -> askName(c, true));
+            back.setOnClickListener(v -> AccountSheet.open((android.app.Activity) c, p, "Sign in", true, this::build));
             card.addView(back, full(8));
         }
         if (Social.lastError != null) card.addView(Ui.note(c, p, Ui.Icon.WARNING, Social.lastError), full(8));
@@ -372,28 +355,33 @@ final class SettingsSheet extends FrameLayout {
         // 6.31 (owner, of critique S-7: "do the alternative for me to see it"): People's own pages at the top (a title row
         // with search, the bell and your picture; Friends inside your profile) or at the foot (5.25's Feed, Friends, Me)
         boolean top = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("people_top", true);
-        named("People's pages", "At the top: People's title row has search, the bell and your picture, which opens your "
-                + "profile; Friends is inside your profile, and the foot is the app's tabs alone. At the foot: Feed, Friends "
-                + "and Me in a bar of their own over the app's tabs.",
+        named("People's pages", "At the top: your picture opens your profile, with your friends in it. "
+                + "At the foot: Feed, Friends and Me have a bar of their own.",
                 Ui.segmented(c, p, new String[]{"At the top", "At the foot"}, top ? 0 : 1, i ->
                         c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("people_top", i == 0).apply()));
         // 6.40: the quiet notifications, each with its own switch
         android.content.SharedPreferences sp = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
-        named("Ask how it came out", "Two hours after a shot with a reminder or in a trip, one quiet notification asks for the "
-                + "photo you took. At most one a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, AfterShoot.on(c) ? 0 : 1, i -> {
+        named("Ask how it came out", "On: two hours after a shot with a reminder, or in a trip, a quiet notification asks for "
+                + "the photo you took. At most one a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, AfterShoot.on(c) ? 0 : 1, i -> {
             sp.edit().putBoolean("after_on", i == 0).apply();
             Notes.planLater(c);
         }));
-        named("Light at guides you saved", "The evening before the light is back at a guide you saved, within about 150 km of "
-                + "you or on a trip of yours. At most once a week.", Ui.segmented(c, p, new String[]{"On", "Off"}, LightBack.on(c) ? 0 : 1, i -> {
+        named("Light at guides you saved", "On: a notification the evening before the light is right again at a guide you saved, "
+                + "if it is within 150 km of you or on one of your trips. At most once a week.", Ui.segmented(c, p, new String[]{"On", "Off"}, LightBack.on(c) ? 0 : 1, i -> {
             sp.edit().putBoolean("light_on", i == 0).apply();
             Notes.planLater(c);
         }));
-        if (Social.signedIn(c)) named("Tell me about likes and comments", "What is new in People, as one quiet notification, at "
+        if (Social.signedIn(c)) named("Tell me about likes and comments", "On: one quiet notification with what is new in People, at "
                 + "most twice a day.", Ui.segmented(c, p, new String[]{"On", "Off"}, PeopleCheck.on(c) ? 0 : 1, i -> {
             if (c instanceof MainActivity) ((MainActivity) c).peopleNotes(i == 0);
         }));
-        TextView srv = Ui.button(c, p, "Server: " + Social.base(c).replace("https://", ""), false);
+        // 6.41: a line of words, not a key as big as the switches over it: hardly anyone needs it
+        TextView srv = Ui.text(c, "Server: " + Social.base(c).replace("https://", ""), 13, 400, p.muted);
+        srv.setGravity(Gravity.CENTER_VERTICAL);
+        srv.setMinHeight(Ui.dp(c, 48));
+        srv.setClickable(true);
+        Ui.pressable(srv);
+        Ui.asButton(srv);
         srv.setContentDescription("Change the server address");
         srv.setOnClickListener(v -> {
             android.widget.EditText f = new android.widget.EditText(c);
@@ -428,109 +416,6 @@ final class SettingsSheet extends FrameLayout {
 
     private void onMain(Runnable r) { new android.os.Handler(android.os.Looper.getMainLooper()).post(r); }
 
-    /** Asks the name (and, to get an account back, the recovery code too). */
-    private void askName(Context c, boolean recover) {
-        LinearLayout w = new LinearLayout(c);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
-        android.widget.EditText name = new android.widget.EditText(c);
-        Ui.ink(name, p);
-        name.setSingleLine(true);
-        name.setHint("Your name (shown on your guides)");
-        w.addView(name);
-        HandleField handle = recover ? null : new HandleField(c, p, name);   // 6.31 (critique S-12): checked as typed
-        if (handle != null) {
-            handle.field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-            w.addView(handle.view);
-        }
-        android.widget.EditText code = new android.widget.EditText(c);
-        Ui.ink(code, p);
-        code.setSingleLine(true);
-        code.setHint(recover ? "Your password" : "Choose a password (8 or more characters)");
-        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        w.addView(code);
-        android.widget.EditText mail = new android.widget.EditText(c);
-        Ui.ink(mail, p);
-        mail.setSingleLine(true);
-        mail.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        mail.setHint("Email, to reset the password (optional)");
-        if (!recover) w.addView(mail);
-        TextView problem = Ui.text(c, "", 14, 500, p.bad);   // 5.10: what went wrong, said in the dialog, which stays open
-        problem.setVisibility(android.view.View.GONE);
-        problem.setPadding(0, Ui.dp(c, 8), 0, 0);
-        w.addView(problem);
-        android.app.AlertDialog dlg = dialog(c).setTitle(recover ? "Get your account back" : "Make an account")
-                .setMessage(recover ? null : "A name, a handle and a password. Add an email so a forgotten password can be reset; without one, keep the password safe.")
-                .setView(w)
-                .setPositiveButton(recover ? "Sign in" : "Make my account", null)
-                .setNeutralButton(recover ? "Forgot password" : null, recover ? (d, i) -> askForgot(c) : null)
-                .setNegativeButton("Cancel", null).create();
-        // 5.30 (phone audit of 5.26): the keyboard came up at the second field's tap and moved the form under the finger,
-        // so the password went into the name. The keyboard comes up with the dialog, on the name, and the form is laid out
-        // above it before anything is tapped; the keyboard's Next goes from field to field.
-        name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        code.setImeOptions(recover ? android.view.inputmethod.EditorInfo.IME_ACTION_DONE : android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        mail.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        name.requestFocus();
-        if (dlg.getWindow() != null) dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        dlg.show();
-        android.widget.Button go = dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
-        // 5.10 (Ali): a taken name, a short password or no network kept nothing: the dialog closed and the words went.
-        // Now it stays open with what was typed, and says why under the fields.
-        Runnable[] send = new Runnable[1];
-        send[0] = () -> {
-            String n = name.getText().toString().trim();
-            java.util.function.Consumer<String> say = words -> {
-                problem.setText(words);
-                problem.setVisibility(android.view.View.VISIBLE);
-                go.setEnabled(true);
-            };
-            if (!Social.validName(n)) {
-                say.accept("A name is 2 to 30 letters, digits, spaces, dots or dashes.");
-                return;
-            }
-            if (handle != null && !HandleField.problem(handle.handle()).isEmpty()) {
-                say.accept("A handle: " + HandleField.problem(handle.handle()));
-                return;
-            }
-            String pw = code.getText().toString();
-            if (!recover && pw.length() < 8) {
-                say.accept("A password is 8 or more characters.");
-                return;
-            }
-            go.setEnabled(false);
-            problem.setText(recover ? "Signing in\u2026" : "Making it\u2026");
-            problem.setVisibility(android.view.View.VISIBLE);
-            Social.Done done = (err, extra) -> onMain(() -> {
-                if (err != null) {
-                    say.accept(err);
-                    return;
-                }
-                dlg.dismiss();
-                if (extra != null) showRecovery(c, extra);
-                build();
-                // 5.29 (phone audit of 5.26, 2): the account's shots and trips come down now, and Saved shows them as they
-                // come (they waited for the next start)
-                if (c instanceof MainActivity) ((MainActivity) c).syncSaved();
-            });
-            if (recover) Social.recover(c, n, pw, done);
-            else Social.signUp(c, n, handle == null ? "" : handle.handle(), pw, mail.getText().toString(), done);
-        };
-        go.setOnClickListener(v -> {
-            if (!recover && mail.getText().toString().trim().isEmpty() && Social.validName(name.getText().toString().trim())
-                    && code.getText().length() >= 8) {
-                // 5.10 (Ali): without an email a forgotten password is the end of the account: said before, not after
-                dialog(c).setTitle("No email?")
-                        .setMessage("Without an email, a forgotten password cannot be reset and the account and its guides are lost. You can add one later in Settings.")
-                        .setPositiveButton("Make it without", (d, i) -> send[0].run())
-                        .setNegativeButton("Add an email", (d, i) -> mail.requestFocus()).show();
-                return;
-            }
-            send[0].run();
-        });
-    }
-
     /** 5.6: the email on the account, so a forgotten password can be reset by mail. */
     private void askEmail(Context c) {
         android.widget.EditText f = new android.widget.EditText(c);
@@ -542,16 +427,12 @@ final class SettingsSheet extends FrameLayout {
         android.widget.FrameLayout w = new android.widget.FrameLayout(c);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
         w.addView(f);
-        dialog(c).setTitle("Your email").setMessage("Used only to mail you a code if you forget your password.").setView(w)
+        dialog(c).setTitle("Your email").setMessage("Used only to email you a code if you forget your password.").setView(w)
                 .setPositiveButton("Save", (d, i) -> Social.setEmail(c, f.getText().toString(), (err, x) -> onMain(() -> {
                     if (err != null) android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_LONG).show();
                     build();
                 }))).setNegativeButton("Cancel", null).show();
     }
-
-    private void askForgot(Context c) { forgotPassword(c, p, this::build); }
-
-    private void showRecovery(Context c, String code) { recoveryCode(c, p, code); }
 
     private static android.app.AlertDialog.Builder dialog(Context c, Ui.Palette p) {
         return new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
@@ -570,7 +451,7 @@ final class SettingsSheet extends FrameLayout {
         android.widget.FrameLayout w = new android.widget.FrameLayout(c);
         w.setPadding(Ui.dp(c, 20), Ui.dp(c, 4), Ui.dp(c, 20), 0);
         w.addView(f);
-        dialog(c, p).setTitle("Forgot your password?").setMessage("We mail you a code. It works for 30 minutes.").setView(w)
+        dialog(c, p).setTitle("Forgot your password?").setMessage("We email you a code. It works for 30 minutes.").setView(w)
                 .setPositiveButton("Send the code", (d, i) -> {
                     String email = f.getText().toString().trim();
                     Social.forgot(c, email, (err, x) -> main(() -> {
@@ -594,7 +475,8 @@ final class SettingsSheet extends FrameLayout {
         Ui.ink(pw, p);
         pw.setSingleLine(true);
         pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        pw.setHint("A new password (8 or more characters)");
+        pw.setTypeface(Ui.font(c, 400));                   // a password field falls back to monospace
+        pw.setHint(AccountFields.CHOOSE);
         w.addView(pw);
         dialog(c, p).setTitle("Check your email").setMessage("If an account has " + email + ", a code is on its way.").setView(w)
                 .setPositiveButton("Set the password", (d, i) -> {
@@ -649,11 +531,12 @@ final class SettingsSheet extends FrameLayout {
         LinearLayout guides = new LinearLayout(c);
         guides.setOrientation(LinearLayout.VERTICAL);
         // 3.24.2: one guide per thing, each said once
-        // 6.8: in the order Home leads to them: the Trip planner, the Shot planner and its answers, then Now
-        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.TRIP, Tutorial.Kind.ONE,
+        // 6.8: in the order Home leads to them: the Trip planner, the Shot planner's answers, then Now (6.41: the Shot
+        // planner's own went: Which mode? says the same)
+        Tutorial.Kind[] kinds = {Tutorial.Kind.INTRO, Tutorial.Kind.CHOOSE, Tutorial.Kind.TRIP,
                 Tutorial.Kind.DESCRIBE, Tutorial.Kind.FIND, Tutorial.Kind.BUILD, Tutorial.Kind.LINE, Tutorial.Kind.STAND,
                 Tutorial.Kind.NOW, Tutorial.Kind.MAP, Tutorial.Kind.SHOT, Tutorial.Kind.FRAME};
-        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.CAMERA, Ui.Icon.MIC,
+        Ui.Icon[] icons = {Ui.Icon.INFO, Ui.Icon.HELP, Ui.Icon.TOOL_PLAN, Ui.Icon.MIC,
                 Ui.Icon.TOOL_FIND, Ui.Icon.TOOL_BUILD, Ui.Icon.TOOL_LINE, Ui.Icon.LOCATE, Ui.Icon.NOW,
                 Ui.Icon.LAYERS, Ui.Icon.SAVED, Ui.Icon.VIEWFINDER};
         for (int i = 0; i < kinds.length; i++) {

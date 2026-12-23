@@ -133,12 +133,13 @@ final class Trip extends FrameLayout {
         void sendShots(List<Line> shots);
         /** Trip, Share as a picture (3.35): these shots as one card, with the trip's dates in words. */
         void shareTrip(List<Line> shots, String name, String dates);
+        /** Trip, Send to someone (6.41): these shots in one short link. */
+        void sendTrip(List<Line> shots, String name, String dates);
         /** Trip, Publish online (5.3): the trip as one guide, offline first; the label says what the key will do. */
         void publishTrip(TripDef trip, List<Line> shots, String dates);
-        String publishTripLabel(TripDef trip);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
         void styleMap(org.osmdroid.views.MapView m);
-        /** What just happened, in the bar (4.4: a shot rescheduled). */
+        /** What just happened, in the bar (4.4: a shot moved to another day). */
         void say(String words);
         /** 5.0: what just happened, with Undo (and a second key when {@code keep} is not null: Keep the shots). */
         void sayUndo(String words, Runnable undo, Runnable keep);
@@ -779,7 +780,7 @@ final class Trip extends FrameLayout {
         final int g = ++generation;
         moments = null;
         // 4.6 (owner: "6 shots saved, but 32 moments in the trip, why?"): a shot with a moment is that one moment (its
-        // spot is right for that day and height only; its other days are Reschedule's); a line saved with no moment
+        // spot is right for that day and height only; its other days are Another day's); a line saved with no moment
         // lists every time the sun and moon line up with it, as before (each such line once, 3.6)
         final List<Line> timed = new ArrayList<>(), open = new ArrayList<>();
         final TripDef shown = cur;
@@ -870,16 +871,6 @@ final class Trip extends FrameLayout {
                 g.setContentDescription("Guides you saved, " + guides + ": open them");
                 g.setOnClickListener(v -> host.savedGuides());
                 body.addView(g, rowParams());
-            }
-            if (removed != null) {
-                int n = removedReminders.size();
-                LinearLayout row = row();
-                row.addView(Ui.text(c, "Removed " + removed.name + (n == 0 ? "" : n == 1 ? " and its reminder"
-                        : " and its " + n + " reminders"), 14, false, p.muted), new LinearLayout.LayoutParams(0, -2, 1f));
-                TextView undo = Ui.button(c, p, "Undo", false);
-                undo.setOnClickListener(v -> undoRemove());
-                row.addView(undo);
-                body.addView(row, rowParams());
             }
             if (Covers.on(c)) {
                 // 3.32 (owner: "generate for old ones already created"): every city without a cover, at one press
@@ -1043,7 +1034,7 @@ final class Trip extends FrameLayout {
             l.setMarginStart(Ui.dp(c, 16));
             shelfRow.addView(new View(c), l);
         }
-        TextView add = Ui.button(c, p, "New trip", false);
+        TextView add = Ui.button(c, p, "New trip…", false);
         add.setContentDescription("Make a new trip");
         add.setOnClickListener(v -> askName(null));
         LinearLayout.LayoutParams al = rowParams();
@@ -1272,19 +1263,49 @@ final class Trip extends FrameLayout {
         body.addView(rule, rl);
     }
 
-    /** The trip's own keys: its days, its name (and Delete there), a new trip. */
+    /** 6.41: the one list of what is done to a trip: from its book's ⋯, and a press and hold on its cover. */
     private void tripMenu() {
         Line coverOf = null;
         for (Line l : lines) if (holds(cur, l) && l.city != null && !l.city.isEmpty()) { coverOf = l; break; }
         final Line cl = coverOf;
-        boolean redraw = cl != null && Covers.canRedraw(getContext());
-        PickSheet.open((android.app.Activity) getContext(), p, shownName(cur.name),
-                redraw ? new String[]{"Change the days", "Rename or delete", "Redraw the cover"}
-                        : new String[]{"Change the days", "Rename or delete"}, null, -1, i -> {
-                    if (i == 0) pickDates();
-                    else if (i == 1) askName(cur);
-                    else redrawCover(cl);
-                });
+        List<String> names = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        names.add("Change the days"); acts.add(this::pickDates);
+        names.add("Rename"); acts.add(() -> askName(cur));
+        if (cl != null && Covers.canRedraw(getContext())) { names.add("Redraw the cover"); acts.add(() -> redrawCover(cl)); }
+        names.add("Delete the trip"); acts.add(() -> deleteWithUndo(cur));
+        pick(shownName(cur.name), names, acts);
+    }
+
+    private void pick(String title, List<String> names, List<Runnable> acts) {
+        PickSheet.open((android.app.Activity) getContext(), p, title, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
+    }
+
+    /** 6.41: what is done to a saved shot, the same list wherever its ⋯ is: a row of Shots, a card of its trip's book. */
+    private void shotMenu(Line l) {
+        Context c = getContext();
+        List<String> names = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        TripDef own = null;
+        if (l.trip != null) for (TripDef t : trips) if (t.id.equals(l.trip)) own = t;
+        final TripDef in = own;
+        if (l.timeMs > 0 && in != null) {      // 4.21 (owner: "edit each shot … and save in the same trip")
+            names.add("Edit");
+            acts.add(() -> {
+                prefs.edit().putString("plan_edit_shot", l.id).apply();
+                host.replan(in, l.city);
+            });
+        }
+        if (l.timeMs > 0) { names.add("Another day"); acts.add(() -> anotherDay(l)); }     // 4.4: the same picture
+        names.add("Rename"); acts.add(() -> askRename(l));
+        // 6.40 (a blind run: 24 steps to take a guide down): said where the shot is
+        if (Social.published(c, l.id) || Social.waiting(c, l.id)) { names.add("Published online: edit or take down"); acts.add(() -> host.publishShot(l)); }
+        names.add("Remove");
+        acts.add(() -> {                       // 5.0: at once, with Undo in the bar
+            remove(l);
+            host.sayUndo("Removed " + l.name + ".", this::undoRemove, null);
+        });
+        pick(l.name, names, acts);
     }
 
     /**
@@ -1393,21 +1414,11 @@ final class Trip extends FrameLayout {
         Ui.pressable(box);
         box.setContentDescription("Open the trip " + shownName(t.name) + ", " + dateRange(t.start, t.days) + ", "
                 + shotCount(sun, moon));
-        // 5.2.1: press and hold: Rename or delete, and Redraw the cover (Covers.canRedraw)
-        final Line coverOf = where;
         box.setOnLongClickListener(v -> {
             cur = t;
             startDay = t.start;
             days = t.days;
-            if (coverOf == null || !Covers.canRedraw(c)) {
-                askName(t);
-                return true;
-            }
-            PickSheet.open((android.app.Activity) c, p, t.name, new String[]{"Rename or delete", "Redraw the cover"}, null,
-                    -1, i -> {
-                        if (i == 0) askName(t);
-                        else redrawCover(coverOf);
-                    });
+            tripMenu();
             return true;
         });
         if (where != null && Covers.working.contains(where.city)) {     // while Claude draws it, said small in its corner
@@ -1422,22 +1433,24 @@ final class Trip extends FrameLayout {
         return box;
     }
 
-    /** "5 sun · 3 moon shots", the body's words in its colour (as Saved's rows, 3.10); "No shots yet". */
+    /** "8 shots: 5 sun, 3 moon" (6.41, a blind run read "7 sun · 1 moon shots" as another number than 8), the body's words in its colour (as Saved's rows, 3.10); "No shots yet". */
     static CharSequence shotCount(int sun, int moon) {
         if (sun + moon == 0) return "No shots yet";
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        boolean both = sun > 0 && moon > 0;
+        if (both) b.append(String.valueOf(sun + moon)).append(" shots: ");
         if (sun > 0) {
             int at = b.length();
             b.append(String.valueOf(sun)).append(" sun");
             b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.SUN_INK), at, b.length(), 0);
         }
         if (moon > 0) {
-            if (b.length() > 0) b.append(" · ");
+            if (both) b.append(", ");
             int at = b.length();
             b.append(String.valueOf(moon)).append(" moon");
             b.setSpan(new android.text.style.ForegroundColorSpan(CoverArt.MOON_INK), at, b.length(), 0);
         }
-        b.append(sun + moon == 1 ? " shot" : " shots");
+        if (!both) b.append(sun + moon == 1 ? " shot" : " shots");
         return b;
     }
 
@@ -1550,7 +1563,7 @@ final class Trip extends FrameLayout {
         android.graphics.Bitmap sky = city.isEmpty() || design != null ? null : Covers.cached(c, city);
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips");
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to your trips").bare();
         back.setOnClickListener(v -> back());
         head.addView(back);
         // 4.27.3 (owner, the Seville book: "title is not inline"): with the city's skyline drawn, the trip's name and days sit
@@ -1585,16 +1598,24 @@ final class Trip extends FrameLayout {
         }
         if (shots > 0) {
             Ui.IconButton share = new Ui.IconButton(c, p, Ui.Icon.SHARE, "Share the trip").small();
-            share.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "Share " + shownName(cur.name),
-                    new String[]{"Share as a picture", "Send as a file (works offline)", host.publishTripLabel(cur)}, null,
-                    new Ui.Icon[]{Ui.Icon.PHOTO, Ui.Icon.FILE, Ui.Icon.GLOBE}, null, -1, i -> {
-                        if (i == 0) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
-                        else if (i == 1) host.sendShots(tripLines());
-                        else host.publishTrip(cur, tripLines(), dateRange(startDay, days));
-                    }));
+            share.setOnClickListener(v -> {
+                String id = Social.tripKey(cur.id);
+                boolean waits = Social.waiting(c, id), up = !waits && Social.published(c, id);
+                PickSheet.open((android.app.Activity) c, p, "Share " + shownName(cur.name),
+                    // 6.41: named, ordered and explained as Your shot's Share
+                    new String[]{"Send to someone", "Share as a picture", up ? "Published online" : "Publish online", "Send as a file"},
+                    new String[]{"A link that opens this trip", "For Instagram, X and the rest", waits ? "Waiting for a network" : up ? "Edit or take down"
+                            : "Your photos, your words, who sees it", "Works without a network"}, null,
+                    new Ui.Icon[]{Ui.Icon.SEND, Ui.Icon.PHOTO, Ui.Icon.GLOBE, Ui.Icon.FILE}, null, -1, i -> {
+                        if (i == 0) host.sendTrip(tripLines(), cur.name, dateRange(startDay, days));
+                        else if (i == 1) host.shareTrip(tripLines(), cur.name, dateRange(startDay, days));
+                        else if (i == 2) host.publishTrip(cur, tripLines(), dateRange(startDay, days));
+                        else host.sendShots(tripLines());
+                    });
+            });
             head.addView(share);
         }
-        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "The trip: its days, its name, a new trip").small();
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More: days, name, cover, delete").small();
         more.setOnClickListener(v -> tripMenu());
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
         ml.setMarginStart(Ui.dp(c, 6));
@@ -1709,7 +1730,7 @@ final class Trip extends FrameLayout {
         // 6.40: the side of the day (and only when it is not behind the subject, where), then where you stand
         right.addView(Ui.text(c, side(m) + aside(m.line) + (past ? " · past" : ""), 13.5f, 700, bodyColour));
         right.addView(Ui.text(c, "Distance " + Fmt.distance(dist).replace(' ', '\u00A0') + " · "
-                + (m.hit.alt < 0.5 ? "on\u00A0the\u00A0horizon" : Math.round(m.hit.alt) + "°\u00A0up")
+                + Fmt.up(m.hit.alt).replace(' ', '\u00A0')
                 + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "%\u00A0lit" : ""), 12.5f, 400, soft));
         if (past) card.setAlpha(0.55f);
         View rule = new View(c);
@@ -1734,32 +1755,13 @@ final class Trip extends FrameLayout {
         boolean on = Reminders.has(c, key);
         String said = (m.moon ? "Moon " : "Sun ") + m.line.where();
         Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
-                on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
+                on ? "Reminder set. Tap to take it off" : "Remind me 30 minutes before").small();
         bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, m.hit.timeMs,
                 said + " at " + time(m), detail(m)), m.line, this::render));
-        // 4.21 (owner: "edit each shot, for example being unrealistic, and save in the same trip")
         LinearLayout keys = new LinearLayout(c);
         keys.setGravity(Gravity.END);
-        // 6.40: Edit and Remove are in one ⋯, as on Saved's rows. 4.30: a trip's shots live in its book, so they are
-        // removed here; 5.0: at once, with Undo in the bar
-        List<String> names = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        if (m.line.timeMs > 0 && cur != null) {
-            names.add("Edit");
-            acts.add(() -> {
-                prefs.edit().putString("plan_edit_shot", m.line.id).apply();
-                host.replan(cur, m.line.city);
-            });
-        }
-        names.add("Remove");
-        acts.add(() -> {
-            remove(m.line);
-            host.sayUndo("Removed " + m.line.name + ".", this::undoRemove, null);
-        });
-        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + subject + (names.size() > 1
-                ? ": edit, remove" : ": remove")).small();
-        more.setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, subject, names.toArray(new String[0]), null,
-                -1, i -> acts.get(i).run()));
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + m.line.name).small();
+        more.setOnClickListener(v -> shotMenu(m.line));
         keys.addView(bell);
         keys.addView(more);
         LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(-2, -2);
@@ -1994,24 +1996,14 @@ final class Trip extends FrameLayout {
             String key = Reminders.key(l.id, l.moon, l.timeMs);
             boolean on = Reminders.has(c, key);
             Ui.IconButton bell = new Ui.IconButton(c, p, on ? Ui.Icon.BELL_ON : Ui.Icon.BELL,
-                    on ? "Reminder set. Press to take it off" : "Remind me 30 minutes before").small();
+                    on ? "Reminder set. Tap to take it off" : "Remind me 30 minutes before").small();
             bell.setOnClickListener(v -> host.toggleReminder(new Reminders.Item(key, l.timeMs,
                     l.remindWhere() + " at " + Fmt.time(c, l.timeMs, zone(l)), l.name), l, this::render));
             row.addView(bell);
         }
-        // 5.22 (review: three keys squeezed the name and cut the time): the bell stays in sight; Reschedule (4.4: another
-        // day, the same picture), Rename and Remove are in one ⋯
-        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + l.name + ": reschedule, rename, remove").small();
-        more.setOnClickListener(v -> {
-            List<String> names = new ArrayList<>();
-            List<Runnable> acts = new ArrayList<>();
-            if (l.timeMs > 0) { names.add("Reschedule"); acts.add(() -> reschedule(l)); }
-            // 6.40 (a blind run: 24 steps to take a guide down): said where the shot is
-            if (Social.published(c, l.id) || Social.waiting(c, l.id)) { names.add("Published: edit or take down"); acts.add(() -> host.publishShot(l)); }
-            names.add("Rename"); acts.add(() -> askRename(l));
-            names.add("Remove"); acts.add(() -> remove(l));
-            PickSheet.open((android.app.Activity) c, p, l.name, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
-        });
+        // 5.22 (review: three keys squeezed the name and cut the time): the bell stays in sight, the rest in one ⋯
+        Ui.IconButton more = new Ui.IconButton(c, p, Ui.Icon.MORE, "More for " + l.name).small();
+        more.setOnClickListener(v -> shotMenu(l));
         row.addView(more);
         return row;
     }
@@ -2098,17 +2090,16 @@ final class Trip extends FrameLayout {
     }
 
     private String detail(Moment m) {
-        String alt = m.hit.alt < 0.5 ? "on the horizon" : Math.round(m.hit.alt) + "° above the horizon";
         // 3.23 (phase 3, B-09): a name in Arabic turned the line right to left and moved the numbers ("°8 above")
-        return "\u200E" + android.text.BidiFormatter.getInstance(false).unicodeWrap(m.line.name) + (Astro.isLow(m.hit, m.moon) ? (m.moon ? " · Low moon" : " · Low sun") : "") + " · " + alt
+        return "\u200E" + android.text.BidiFormatter.getInstance(false).unicodeWrap(m.line.name) + " · " + Fmt.up(m.hit.alt)
                 + (m.moon ? " · " + Math.round(m.hit.lit * 100) + "% lit" : "");
     }
 
-    /** Send as file and Open a file (3.28): shots between phones with no network, as a .sunwhere file. 6.40: behind ⋯. */
+    /** Send as a file and Open a file (3.28): shots between phones with no network, as a .sunwhere file. 6.40: behind ⋯. */
     private void fileMenu() {
         boolean some = !lines.isEmpty();
         PickSheet.open((android.app.Activity) getContext(), p, "Shots as a file",
-                some ? new String[]{"Open a file", "Send as file"} : new String[]{"Open a file"}, null,
+                some ? new String[]{"Open a file", "Send as a file"} : new String[]{"Open a file"}, null,
                 some ? new Ui.Icon[]{Ui.Icon.FILE, Ui.Icon.SHARE} : new Ui.Icon[]{Ui.Icon.FILE}, null, -1, i -> {
                     if (i == 0) host.openFile();
                     else host.sendShots(new ArrayList<>(lines));
@@ -2156,20 +2147,18 @@ final class Trip extends FrameLayout {
     /** Press and hold a city: Rename it, or Redraw its cover (3.34; the tap folds it now). */
     private void cityMenu(String city, Line any, boolean hasCover) {
         Context c = getContext();
-        String[] items = hasCover && Covers.canRedraw(c) ? new String[]{"Rename this city", "Redraw the cover"}
-                : new String[]{"Rename this city"};
-        new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
-                : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                .setTitle(city)
-                .setItems(items, (d, w) -> {
-                    if (w == 0) askCityName(city);
-                    else {
-                        Covers.lastError = null;
-                        Covers.redo(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
-                        render();
-                    }
-                })
-                .show();
+        List<String> names = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        names.add("Rename this city"); acts.add(() -> askCityName(city));
+        if (hasCover && Covers.canRedraw(c)) {
+            names.add("Redraw the cover");
+            acts.add(() -> {
+                Covers.lastError = null;
+                Covers.redo(c, city, any.subLat, any.subLon, Covers.online(c), b -> renderSoon());
+                render();
+            });
+        }
+        pick(city, names, acts);
     }
 
     /** Press and hold a city's heading (3.33, owner: "the names should be editable"): rename it for all its shots. */
@@ -2489,7 +2478,7 @@ final class Trip extends FrameLayout {
         keys[1].setText("Last day\n" + Fmt.dayShort(c, span[1], tz) + " · " + (n == 1 ? "1 day" : n + " days"));
     }
 
-    /** Name a new trip (null) or rename one; Delete for a trip when there are others. */
+    /** Name a new trip (null, with its days) or rename one. */
     private void askName(TripDef t) {
         Context c = getContext();
         android.widget.EditText f = new android.widget.EditText(c);
@@ -2544,7 +2533,7 @@ final class Trip extends FrameLayout {
             w.addView(row);
             showDays(c, dayKeys, span);
         }
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(c, p.night
+        new android.app.AlertDialog.Builder(c, p.night
                 ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle(t == null ? "New trip" : "Rename the trip").setView(w)
                 .setPositiveButton(t == null ? "Make it" : "Rename", (d, i) -> {
@@ -2570,9 +2559,8 @@ final class Trip extends FrameLayout {
                         changed();
                     }
                 })
-                .setNegativeButton("Cancel", null);
-        if (t != null) b.setNeutralButton("Delete trip", (d, i) -> confirmDelete(t));
-        b.show();
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /**
@@ -2580,7 +2568,7 @@ final class Trip extends FrameLayout {
      * Undo instead of are-you-sure): it goes at once with its shots, and the bar offers **Undo** and **Keep the shots**
      * (the trip goes, its shots stay in Shots). Their photos are deleted only once the bar has gone.
      */
-    private void confirmDelete(TripDef t) {
+    private void deleteWithUndo(TripDef t) {
         final int at = trips.indexOf(t);
         final List<Line> was = new ArrayList<>(lines);
         final java.util.Map<String, String> tripOf = new java.util.HashMap<>();
@@ -2670,7 +2658,7 @@ final class Trip extends FrameLayout {
         render();
     }
 
-    // ---- reschedule (4.4) ----
+    // ---- another day (4.4) ----
 
     /** Days looked at for another day: from today (or the trip's first day, if later) on. */
     static final int RESCHEDULE_DAYS = 60;
@@ -2680,7 +2668,7 @@ final class Trip extends FrameLayout {
      * (those on the trip marked); a pick moves the moment, and where you stand when the day asks for it. A reminder moves
      * with it.
      */
-    private void reschedule(Line l) {
+    private void anotherDay(Line l) {
         Context c = getContext();
         final int g = generation;
         long from = Math.max(System.currentTimeMillis(), Math.min(startDay, l.timeMs - Spots.DAY));
@@ -2727,7 +2715,7 @@ final class Trip extends FrameLayout {
                 }
                 android.app.Activity a = Ui.activity(c);
                 if (a == null) return;
-                PickSheet.open(a, p, "Reschedule " + l.name, names, null, -1, i -> moveShot(l, found.get(i)));
+                PickSheet.open(a, p, "Another day for " + l.name, names, null, -1, i -> moveShot(l, found.get(i)));
             });
         }, "reschedule").start();
     }
@@ -2756,6 +2744,7 @@ final class Trip extends FrameLayout {
 
     private void undoRemove() {
         if (removed == null) return;
+        if (!isAttachedToWindow()) load();        // 6.41: Undo after Saved was left: onto the shots as they are now
         lines.add(Math.min(removedAt, lines.size()), removed);
         long now = System.currentTimeMillis();
         for (Reminders.Item i : removedReminders) if (i.timeMs > now) Reminders.add(getContext(), i);

@@ -409,7 +409,7 @@ public class ToolsTest {
         ((Sheet) ofType(root(), Sheet.class)).setStop(Sheet.FULL, false);
         idle();
         // nothing folded: every choice is on the page
-        assertNull("no folded settings", describedFrom(root(), "Settings: "));
+        assertNull("no folded settings", describedFrom(root(), "More choices: "));
         for (String t : new String[]{"Where the sun is", "Where it sits", "Sun height", "Distance from the subject",
                 "Lens", "How you get there"}) assertNotNull(t, find(t));
         assertNotNull(describedFrom("Light: Any light"));
@@ -448,7 +448,7 @@ public class ToolsTest {
         click(find("Auto"));
         assertNull(walk(root(), "Distance range", false, true));
         click(find("Horizon"));
-        assertNotNull(walk(root(), "On the horizon: just clear of it", true, false));
+        assertNull("on the horizon there is no height to choose", walk(root(), "Sun height range", false, true));
         click(find("Behind you"));
         assertNull("behind you: no subject's top to sit on", findOrNull("Where it sits"));
         click(find("Behind subject"));
@@ -567,7 +567,7 @@ public class ToolsTest {
         click(byDescription("Settings"));
         assertNull("6.40: the list is folded", walk(root(), "Guide: A street", false, true));
         click(byDescription("Show the guides and tours"));
-        for (String g : new String[]{"Which mode?", "Trip planner", "Shot planner", "Describe it", "A street", "A subject",
+        for (String g : new String[]{"Which mode?", "Trip planner", "Describe it", "A street", "A subject",
                 "Compose it yourself", "Where I'll stand", "Now", "Using the map", "Your shot", "The viewfinder"})
             assertNotNull(g, byDescription("Guide: " + g));
         back();
@@ -584,7 +584,7 @@ public class ToolsTest {
         assertNull(ofType(root(), Tutorial.class));
         assertNull("6.10: no tip bar", walk(root(), "Tip:", true, false));
         guide(Tutorial.Kind.ONE);
-        assertNotNull(find("Pick the one that fits. The book on each row opens its guide."));
+        assertNotNull(find("Pick the one that fits what you know."));
         shot("48b-shot-planner-guide");
         back();
         assertNull(ofType(root(), Tutorial.class));
@@ -908,7 +908,9 @@ public class ToolsTest {
             waitForPrefix("Sunset · ");
             assertEquals("Step 3 of 3 · The days", describedFrom("Step ").getContentDescription().toString());
             shot("44-describe-found");
-            click(describedFrom("Next: the soonest"));             // 6.40: the way on
+            click(describedFrom("Open the viewfinder: the soonest"));             // 6.41: the last step's own key
+            assertNotNull(ofType(root(), FrameScreen.class));
+            back();
             assertEquals("Step Your shot", describedFrom("Step ").getContentDescription().toString());
             back();
             click((View) walk(root(), "Sunset · ", true, false).getParent());
@@ -961,7 +963,7 @@ public class ToolsTest {
                 assertTrue("lit " + sp.lit, sp.lit >= 0.97);
                 assertTrue("dark", Astro.sun(sp.timeMs, 26.3, 50.21)[1] < -6);
             }
-            assertNotNull("the choice says it", walk(root(), "full · dark sky", true, false));
+            assertNotNull("the choice says it", walk(root(), "Full · Dark sky", true, false));
             assertNotNull("beside, not on top", walk(root(), "Beside the subject's top", true, false));
             shot("45-describe-full-moon");
             View see = findOrNull("Open the viewfinder");

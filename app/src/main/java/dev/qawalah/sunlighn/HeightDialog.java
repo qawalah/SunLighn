@@ -62,7 +62,7 @@ final class HeightDialog {
         box.addView(metres, ml);
         AlertDialog.Builder b = new AlertDialog.Builder(c0, Ui.dialogTheme(p))
                 .setTitle("Subject height")
-                .setMessage("What it is and how tall, so it is drawn to scale. Pick what it is for a usual height, or type the real one. Or tick Line of sight only if you are aiming at a spot, not a thing.")
+                .setMessage("Pick what it is for a usual height, or type the real one. Tick Line of sight only when you aim at a place, not a thing.")
                 .setView(box)
                 .setPositiveButton("Set", (d, w) -> {
                     if (!required && sight.isChecked()) { done.set(0, kind[0]); return; }

@@ -56,6 +56,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="sunwhere" android:host="shot" />
+                <data android:scheme="sunwhere" android:host="link" />
                 <data android:scheme="sunwhere" android:host="guide" />
                 <data android:scheme="sunwhere" android:host="person" />
             </intent-filter>

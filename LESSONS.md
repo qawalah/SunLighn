@@ -657,3 +657,15 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A failure stays where the press was.** (2026-12-22, SunWhere 6.40.0) Describe it said why Claude could not answer in a bar that went
   after some seconds; a tester waited, saw the same page and wrote "nothing, no error", twice. A bar is for what is done; what failed is
   said beside its key until the next try. → DevStore
+- **Check the guides against the app at every release.** (2026-12-23, SunWhere 6.41.0) Seven lines of the guides said something that had
+  stopped being true over ten releases (a key that moved, a step that went). A changed control is not done until the words that name it are;
+  search for its old name in the guides, the tours, the ? texts and the notes. → DevStore
+- **The same words must do the same thing.** (2026-12-23, SunWhere 6.41.0) "Send to someone" sent a link from one screen and map
+  coordinates from another. When a second screen needs an action, call the first one's code. → DevStore
+- **One form per job.** (2026-12-23, SunWhere 6.41.0) Three sign-up forms had grown apart, and the newest left out the email, so a lost
+  password meant a lost account. Copying a form forgets the reasons in it. → DevStore
+- **Look at what the other person gets.** (2026-12-23, SunWhere 6.41.0) Links and share pictures were tested for being made, never looked at in a
+  chat: every link had the same preview, because what comes after a # never reaches a server. Check a share by its preview, and show the
+  sender the picture before it goes. → DevStore
+- **A date range must not end at midnight.** (2026-12-23, SunWhere 6.41.0) Android's `formatDateRange` counts an end at 00:00 as the day before: a
+  three-day trip read "Dec 28 to 29". Give it noon of the last day. → DevStore

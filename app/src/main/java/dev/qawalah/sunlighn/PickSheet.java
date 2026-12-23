@@ -149,8 +149,18 @@ final class PickSheet extends FrameLayout {
         return s;
     }
 
+    private Runnable closed;
+
+    /** 6.41: run once the list is gone, whatever closed it (before the choice is acted on). */
+    PickSheet onClosed(Runnable r) {
+        closed = r;
+        return this;
+    }
+
     void close() {
-        if (getParent() != null) ((ViewGroup) getParent()).removeView(this);
+        if (getParent() == null) return;
+        ((ViewGroup) getParent()).removeView(this);
+        if (closed != null) closed.run();
     }
 
     /** Closes the list on top, if one is open. True if it closed one (Back stops there). */

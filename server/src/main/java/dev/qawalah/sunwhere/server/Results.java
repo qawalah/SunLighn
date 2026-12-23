@@ -117,7 +117,7 @@ final class Results {
             // counted and written in one step, so two sent at once cannot both be the last one allowed
             if (store.update("INSERT INTO result(id,guide,shot,account,words,taken,created) SELECT ?1,?2,?3,?4,?5,?6,?7"
                     + " WHERE (SELECT COUNT(*) FROM result WHERE guide=?2 AND account=?4)<" + PER_GUIDE, id, g.id, shot, me.id, words, taken, Store.now()) == 0)
-                throw ApiError.bad("You can add " + PER_GUIDE + " results to a guide. Take one down first.");
+                throw ApiError.bad("You can add " + PER_GUIDE + " photos to one guide. Take one down first.");
         }
         ctx.json(Map.of("id", id));
     }

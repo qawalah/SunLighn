@@ -155,7 +155,7 @@ public class SocialPeopleTest {
         Social.syncNow(c);
         JSONObject body = new JSONObject(bodies.get(0));
         assertEquals("friends", body.getString("level"));
-        assertEquals("Published for friends only", Social.status(c, l.id));
+        assertEquals("Published. Your friends see it.", Social.status(c, l.id));
     }
 
     @Test public void followCallsTheRightRoutes() throws Exception {

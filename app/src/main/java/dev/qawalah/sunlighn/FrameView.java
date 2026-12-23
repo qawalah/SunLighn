@@ -695,14 +695,15 @@ final class FrameView extends View {
         float yH = hz == null ? (pitch > 0 ? h + 1000 : -1000) : hz[1];
         if (!ar) drawStars(c);
         if (compose) drawImpossible(c, w, h);
-        if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun(), moonAz, moonAlt); unfade(c, fl); }
-        if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true, sunAz, sunAlt); unfade(c, fl); }
-        if (!compose && !still && !free) drawLine(c, yH);
-
         float[] sun = at(sunAz, sunAlt), moon = at(moonAz, moonAlt);
         float least = (compose ? 7 : 5) * k;     // a speck at a wide lens: big enough to see and to grab
         float sunR = Math.max(least, (float) (Math.tan(Math.toRadians(0.265)) * pxPerUnit));
         float moonR = Math.max(least, (float) (Math.tan(Math.toRadians(0.26)) * pxPerUnit));
+        findWords(composeMoon ? moon : sun, composeMoon ? moonR : sunR, sun, moon);
+        if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun(), moonAz, moonAlt); unfade(c, fl); }
+        if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true, sunAz, sunAlt); unfade(c, fl); }
+        if (!compose && !still && !free) drawLine(c, yH);
+
         if (drawsMoon() && moon != null && moonAlt > -2) { int fl = faded(c, moonFade); drawMoon(c, moon[0], moon[1], moonR); unfade(c, fl); }
         if (drawsSun() && sun != null && sunAlt > -2) { int fl = faded(c, sunFade); drawSun(c, sun[0], sun[1], sunR); unfade(c, fl); }
 
@@ -734,7 +735,7 @@ final class FrameView extends View {
                 paint.setPathEffect(dashGrip);
                 c.drawCircle(q[0], q[1], r, paint);
                 paint.setPathEffect(null);
-                if (!dragged) label(c, composeMoon ? "Drag the moon" : "Drag the sun", q[0], q[1] - r - 10 * k, 0xFFFFFFFF, 12);
+                if (!dragged) label(c, dragWords(), q[0], q[1] - r - 10 * k, 0xFFFFFFFF, 12);
             }
         } else {
             // 6.24 (owner: the "moon is behind" pills covered the subject): fixed slots on the picture's side, under the
@@ -922,6 +923,28 @@ final class FrameView extends View {
         if (labels && tight && wrote == 0) hours(c, az, alt, color, true, now, 1);
     }
 
+    /** 6.41 (audit: "2:00 PM" under "Drag the sun", "1:00 PM" under the "Sun down" chip): words no hour may touch. */
+    private final RectF[] taken = {new RectF(), new RectF()};
+    private int takenN;
+
+    private String dragWords() { return composeMoon ? "Drag the moon" : "Drag the sun"; }
+
+    /** Where this frame's words lie: "Drag the sun" over the grip {@code grip}, or the chips of the bodies out of sight. */
+    private void findWords(float[] grip, float gripR, float[] sun, float[] moon) {
+        takenN = 0;
+        if (still) return;
+        if (compose) {
+            if (dragged || grip == null) return;
+            text.setTextSize(sp(12f));
+            float half = text.measureText(dragWords()) / 2 + 4 * k, y = grip[1] - gripR - 22 * k;
+            taken[takenN++].set(grip[0] - half, y - 9 * k, grip[0] + half, y + 9 * k);
+            return;
+        }
+        String s = drawsSun() ? awayWords("Sun", sunAz, sunAlt, sun) : null, m = drawsMoon() ? awayWords("Moon", moonAz, moonAlt, moon) : null;
+        if (s != null) chipAt(s, 0, taken[takenN++]);
+        if (m != null) chipAt(m, drawsSun() ? 1 : 0, taken[takenN++]);
+    }
+
     /** The dots and names of the hours on a path: {@code which} -1 all of them, 0 the even ones, 1 the odd. How many were named. */
     private int hours(Canvas c, double[] az, double[] alt, int color, boolean labels, float[] now, int which) {
         int wrote = 0;
@@ -955,6 +978,7 @@ final class FrameView extends View {
             if (chip && linedChipShown() && y - tall < frame.top + 66 * k && x - half < frame.left + 104 * k) clear = false;
             // clear of the body's ring, and of its name to the right of it
             if (now != null && x + half > now[0] - 26 * k && x - half < now[0] + 48 * k && Math.abs(y - now[1]) < 26 * k + tall) clear = false;
+            for (int j = 0; j < takenN; j++) if (taken[j].intersects(x - half, y - tall, x + half, y + tall)) clear = false;
             if (!clear) continue;
             label(c, pLabels[i], x, y, Ui.withAlpha(color, 240), 11);
             wrote++;
@@ -1367,8 +1391,8 @@ final class FrameView extends View {
      * moon): an arrow and a few words, left when it is to the left, else right.
      */
     private void tag(Canvas c, String name, double az, double alt, float[] q, float r, int color, int slot) {
-        boolean seen = q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight();
-        if (alt >= -1 && seen) {
+        String s = awayWords(name, az, alt, q);
+        if (s == null) {
             if (onLine(az, alt)) return;                       // the ring already names it
             if (r < 12 * k) {
                 text.setTextSize(sp(12f));
@@ -1380,30 +1404,36 @@ final class FrameView extends View {
             }
             return;
         }
-        double off = FrameMath.diff(az, azCenter);
-        double halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
-        boolean left = false;
-        String s;
-        if (alt < -1) s = name + " down";
-        else if (Math.abs(off) > 150) s = name + " behind you";
-        else if (Math.abs(off) <= halfW && q != null) s = (q[1] < frame.top ? "\u2191 " : "\u2193 ") + name;
-        else {
-            left = off < 0;
-            s = left ? "\u2190 " + name + " " + Math.round(Math.abs(off)) + "\u00b0"
-                    : name + " " + Math.round(Math.abs(off)) + "\u00b0 \u2192";
-        }
-        text.setTextSize(sp(11f));
-        text.setTextAlign(Paint.Align.CENTER);
-        float w = text.measureText(s) + 16 * k, h = 20 * k;
-        if (left && linedChipShown()) slot += 1;                       // 6.26.1: below the Lined up chip
-        float y = frame.top + 40 * k + slot * (h + 6 * k) + h / 2;
-        float x = left ? frame.left + 8 * k + w / 2 : frame.right - 46 * k - w / 2;   // clear of the heights on the right
-        tmp.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
+        chipAt(s, slot, tmp);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x990B1220);
-        c.drawRoundRect(tmp, h / 2, h / 2, paint);
+        c.drawRoundRect(tmp, tmp.height() / 2, tmp.height() / 2, paint);
+        text.setTextAlign(Paint.Align.CENTER);
         text.setColor(color);
-        c.drawText(s, x, y + text.getTextSize() * 0.35f, text);
+        c.drawText(s, tmp.centerX(), tmp.centerY() + text.getTextSize() * 0.35f, text);
+    }
+
+    /** What the chip of a body out of sight says; null when it is in the picture. */
+    private String awayWords(String name, double az, double alt, float[] q) {
+        if (alt < -1) return name + " down";
+        if (q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight()) return null;
+        double off = FrameMath.diff(az, azCenter);
+        double halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
+        if (Math.abs(off) > 150) return name + " behind you";
+        if (Math.abs(off) <= halfW && q != null) return (q[1] < frame.top ? "\u2191 " : "\u2193 ") + name;
+        String deg = name + " " + Math.round(Math.abs(off)) + "\u00b0";
+        return off < 0 ? "\u2190 " + deg : deg + " \u2192";
+    }
+
+    /** Where that chip lies: on the left when its body is to the left, else on the right. */
+    private void chipAt(String s, int slot, RectF into) {
+        text.setTextSize(sp(11f));
+        float w = text.measureText(s) + 16 * k, h = 20 * k;
+        boolean left = s.startsWith("\u2190");
+        if (left && linedChipShown()) slot += 1;                       // 6.26.1: below the Lined up chip
+        float y = frame.top + 40 * k + slot * (h + 6 * k);
+        float x = left ? frame.left + 8 * k : frame.right - 46 * k - w;   // clear of the heights on the right
+        into.set(x, y, x + w, y + h);
     }
 
     /** What is outside the picture is dimmed; bright corners mark the frame. */

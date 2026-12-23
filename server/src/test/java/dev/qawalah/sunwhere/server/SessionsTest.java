@@ -181,9 +181,9 @@ class SessionsTest extends Rig {
 
     @Test
     void statusAndVersion() throws Exception {
-        assertEquals("0.11", call("GET", "/api/version", null, null).j().get("version").asText());
+        assertEquals("0.12", call("GET", "/api/version", null, null).j().get("version").asText());
         JsonNode s = call("GET", "/api/status", null, null).j();
-        assertEquals("0.11", s.get("version").asText());
+        assertEquals("0.12", s.get("version").asText());
         assertFalse(s.get("claude").asBoolean());
         assertFalse(s.get("mail").asBoolean());
         assertTrue(s.get("features").toString().contains("\"results\""));

@@ -13,6 +13,7 @@ final class Say {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm\u00a0a", Locale.US);
     private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("EEEE, MMM\u00a0d, yyyy", Locale.US);
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EEEE, MMM\u00a0d", Locale.US);
     private static final DateTimeFormatter SHORT_YEAR = DateTimeFormatter.ofPattern("MMM\u00a0d, yyyy", Locale.US);
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("MMM\u00a0d", Locale.US);
 
@@ -24,6 +25,14 @@ final class Say {
     static LocalDate day(long ms, ZoneId z) { return Instant.ofEpochMilli(ms).atZone(z == null ? ZoneOffset.UTC : z).toLocalDate(); }
 
     static String full(LocalDate d) { return FULL.format(d); }
+
+    /** "Saturday, Nov 28". */
+    static String weekday(LocalDate d) { return WEEKDAY.format(d); }
+
+    /** "Dec 29", "Dec 29 to 31", "Dec 29 to Jan 2". */
+    static String days(LocalDate a, LocalDate b) {
+        return a.equals(b) ? shortDay(a) : shortDay(a) + " to " + (a.getMonth() == b.getMonth() && a.getYear() == b.getYear() ? String.valueOf(b.getDayOfMonth()) : shortDay(b));
+    }
 
     static String dated(LocalDate d) { return SHORT_YEAR.format(d); }
 

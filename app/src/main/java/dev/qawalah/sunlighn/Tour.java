@@ -87,9 +87,10 @@ final class Tour extends FrameLayout {
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU && !h.hasYou(), h::hasYou));
                 s.add(new Step("Tap Next to see when the " + b + " is at the far end.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.YOU, () -> h.step() == Flow.WHEN, "Next"));
-                s.add(new Step("This is the soonest time. Tap See it in the viewfinder, or Line it up if it never does.",
+                s.add(new Step("Here is when it lines up. Tap Open the viewfinder. If it never does, tap the filled key first.",
                         () -> h.tool() == Flow.LINE && h.step() == Flow.WHEN, () -> h.frameOpen() || h.step() == Flow.SHOT,
-                        "See the soonest in the viewfinder", "Line it up"));
+                        // 6.41: with no time this way the filled key is the other way, or along the street
+                        "See the soonest in the viewfinder", "Look the other way", "Move along the street", "Line it up"));
                 s.add(new Step("This is your shot. Tap Save to keep it.",
                         () -> h.step() == Flow.SHOT && !h.frameOpen() && h.saves() == base, () -> h.saves() > base, "Save this shot"));
                 s.add(new Step("This is the photo at that moment. Tap Save to keep it.",

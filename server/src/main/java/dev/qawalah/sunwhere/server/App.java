@@ -25,6 +25,7 @@ public final class App {
     private final Config cfg;
     final Store store;
     final Pages pages;
+    final Links links;
     private final ObjectMapper json = new ObjectMapper();
     final RateLimit limits = new RateLimit();
     private final Mailer mailer;
@@ -44,9 +45,9 @@ public final class App {
     });
 
     /** 0.11: said by /api/version, /api/status and the admin page. */
-    static final String VERSION = "0.11";
+    static final String VERSION = "0.12";
     /** What an app may ask of this server beyond 0.10. */
-    private static final List<String> FEATURES = List.of("results", "saves", "replies", "suggested", "search", "places", "report", "password", "sessions");
+    private static final List<String> FEATURES = List.of("results", "saves", "replies", "suggested", "search", "places", "report", "password", "sessions", "links");
     static final long HOUR = 3_600_000L, DAY = 86_400_000L;
     private static final long STOP_MS = 25_000;
     static final int PHOTO_MAX = 20, PHOTO_BYTES = 3_000_000, CARD_BYTES = 3_000_000, AVATAR_BYTES = 1_000_000;   // 0.6: a trip's photo per shot
@@ -54,6 +55,7 @@ public final class App {
     public App(Config cfg) throws SQLException, IOException {
         this.cfg = cfg;
         this.store = new Store(cfg.dataDir);
+        this.links = new Links(this, cfg);
         this.pages = new Pages(this, cfg);
         this.mailer = new Mailer(cfg);
         this.media = new Media(cfg);
@@ -73,6 +75,7 @@ public final class App {
         });
         routes();
         pages.routes(web);
+        links.routes(web);
         discover.routes(web);                               // before People: "suggested" is not a handle
         people.routes(web);
         new Likes(this).routes(web);
@@ -127,7 +130,7 @@ public final class App {
         });
         web.exception(Exception.class, (e, ctx) -> {
             Errors.add("error on " + ctx.method() + " " + ctx.matchedPath() + ": " + e);
-            if (ctx.path().startsWith("/api/")) ctx.status(500).json(Map.of("error", "Something went wrong on the server."));
+            if (ctx.path().startsWith("/api/")) ctx.status(500).json(Map.of("error", "Something went wrong. Try again in a minute."));
             else pages.error(ctx, 500, "Try again in a minute.");
         });
 
@@ -398,8 +401,8 @@ public final class App {
             else resetCodes.remove(email);
         }
         if (send)
-            mailer.send(email, "Your SunWhere password code", "Your code is " + code + "\n\nIt works for 30 minutes. "
-                    + "If you did not ask for it, ignore this mail: your password is unchanged.");
+            mailer.send(email, "Your SunWhere password code", "Your SunWhere code is " + code + "\n\nType it in the app to choose a new password. "
+                    + "It works for 30 minutes.\n\nIf you did not ask for it, ignore this email. Your password has not changed.");
         ctx.json(Map.of("sent", true));
     }
 

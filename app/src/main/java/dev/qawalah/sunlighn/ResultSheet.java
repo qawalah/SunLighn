@@ -50,7 +50,7 @@ final class ResultSheet extends OverPage {
             final android.graphics.Bitmap got = b;
             a.runOnUiThread(() -> {
                 if (got == null) {
-                    android.widget.Toast.makeText(a, "That could not be used as a photo.", android.widget.Toast.LENGTH_LONG).show();
+                    android.widget.Toast.makeText(a, "This photo could not be opened. Choose another.", android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
                 photo = uri;
@@ -69,7 +69,7 @@ final class ResultSheet extends OverPage {
         if (seen == null) body.addView(PublishSheet.addPhoto(a, p, "Add your photo", () -> pick.accept(this::take)), size(176));
         else {
             android.widget.FrameLayout f = PublishSheet.framed(a, p, seen);
-            f.setContentDescription("Your photo. Press to choose another");
+            f.setContentDescription("Your photo. Tap to choose another");
             f.setClickable(true);
             f.setOnClickListener(v -> pick.accept(this::take));
             body.addView(f, size(Math.min(380, a.getResources().getConfiguration().screenHeightDp * 46 / 100)));
@@ -92,7 +92,7 @@ final class ResultSheet extends OverPage {
             paint[0].run();
             body.addView(holder, under(a, 14));
         }
-        body.addView(Ui.note(a, p, Ui.Icon.HOME, "Your own photo, and nobody's home."), under(a, 12));
+        body.addView(Ui.note(a, p, Ui.Icon.HOME, "Only a photo you took. Nobody's home."), under(a, 12));
         TextView go = Ui.button(a, p, "Add my photo", true);
         go.setAlpha(seen == null ? 0.45f : 1f);
         go.setOnClickListener(v -> {
@@ -126,7 +126,7 @@ final class ResultSheet extends OverPage {
                 else if (Results.waiting(a, rid) && Social.SIGN_IN_AGAIN.equals(Social.lastError))
                     say("It is not up yet", Social.SIGN_IN_AGAIN);
                 else if (Results.waiting(a, rid)) say("It waits for a network", "It goes up by itself when you have one.");
-                else if (error != null) retry("It was not taken", error);
+                else if (error != null) retry("Your photo was not added", error);
                 else say("Your photo is up", Social.isNew(a) ? "Others see it in about 10 minutes." : "It is under the guide.");
             });
         }).start();

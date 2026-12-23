@@ -233,9 +233,9 @@ final class Welcome extends FrameLayout {
 
     private void form(boolean signIn) {
         Context c = getContext();
-        add(head(signIn ? "Welcome back" : "Make an account", null), 0);
+        add(head(signIn ? "Sign in" : "Make an account", null), 0);
         add(Ui.note(c, p, Ui.Icon.SAVED, "Your shots stay on this phone either way."), 8);
-        EditText name = field(signIn ? "Your name or @handle" : "Your name (shown on your guides)");
+        EditText name = field(signIn ? "Your name or handle" : "Your name (shown on your guides)");
         name.setText(typedName);
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         add(name, 12);
@@ -246,14 +246,17 @@ final class Welcome extends FrameLayout {
             handle.field.setImeOptions(EditorInfo.IME_ACTION_NEXT);
             add(handle.view, 8);
         }
-        EditText pw = field(signIn ? "Your password" : "Choose a password (8 or more characters)");
+        EditText pw = field(signIn ? "Your password" : AccountFields.CHOOSE);
         pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pw.setTypeface(Ui.font(c, 400));                        // a password field falls back to monospace
         add(pw, 8);
         EditText mail = field("Email, to reset the password (optional)");
         mail.setText(typedMail);
         mail.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        if (!signIn) add(mail, 8);
+        if (!signIn) {
+            add(mail, 8);
+            add(Ui.text(c, AccountFields.LOST, 13, 400, p.muted), 4);   // 6.41: said under the field, not in a second dialog
+        }
         name.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         pw.setImeOptions(signIn ? EditorInfo.IME_ACTION_DONE : EditorInfo.IME_ACTION_NEXT);
         mail.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -275,11 +278,11 @@ final class Welcome extends FrameLayout {
             typedMail = mail.getText().toString().trim();
             if (handle != null) typedHandle = handle.handle();
             if (!Social.validName(n.startsWith("@") ? n.substring(1) : n)) {
-                say.accept("A name is 2 to 30 letters, digits, spaces, dots or dashes.");
+                say.accept("A name is 2 to 30 letters, digits, spaces, dots, dashes or underscores.");
                 return;
             }
             if (handle != null && !HandleField.problem(handle.handle()).isEmpty()) {
-                say.accept("A handle: " + HandleField.problem(handle.handle()));
+                say.accept(HandleField.problem(handle.handle()));
                 return;
             }
             String word = pw.getText().toString();
@@ -293,7 +296,7 @@ final class Welcome extends FrameLayout {
             }
             go.setEnabled(false);
             go.setAlpha(0.5f);
-            problem.setText(signIn ? "Signing in…" : "Making it…");
+            problem.setText(signIn ? "Signing in…" : "Making your account…");
             problem.setTextColor(p.muted);
             problem.setVisibility(VISIBLE);
             Social.Done done = (err, recovery) -> post(() -> {
@@ -311,20 +314,7 @@ final class Welcome extends FrameLayout {
             if (signIn) Social.recover(c, n.startsWith("@") ? n.substring(1) : n, word, done);
             else Social.signUp(c, n, typedHandle, word, typedMail, done);
         };
-        go.setOnClickListener(v -> {
-            if (!signIn && mail.getText().toString().trim().isEmpty() && Social.validName(name.getText().toString().trim())
-                    && pw.getText().length() >= 8) {
-                // as in Settings (5.10): without an email a forgotten password is the end of the account, said before
-                new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
-                        : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                        .setTitle("No email?")
-                        .setMessage("Without an email, a forgotten password cannot be reset and the account and its guides are lost. You can add one later in Settings.")
-                        .setPositiveButton("Make it without", (d, i) -> send.run())
-                        .setNegativeButton("Add an email", (d, i) -> mail.requestFocus()).show();
-                return;
-            }
-            send.run();
-        });
+        go.setOnClickListener(v -> send.run());
         (signIn ? pw : mail).setOnEditorActionListener((v, action, e) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
             go.performClick();
@@ -332,7 +322,11 @@ final class Welcome extends FrameLayout {
         });
         if (signIn) {
             TextView forgot = Ui.smallButton(c, p, "Forgot password");
-            forgot.setOnClickListener(v -> SettingsSheet.forgotPassword(c, p, () -> { }));
+            forgot.setOnClickListener(v -> SettingsSheet.forgotPassword(c, p, () -> {
+                if (!Social.signedIn(c)) return;         // the code was wrong: said already
+                host.accountReady();                     // 6.41: signed in by the new password, so on it goes
+                go(GEAR);
+            }));
             LinearLayout r = new LinearLayout(c);
             r.setGravity(Gravity.CENTER_HORIZONTAL);
             r.addView(forgot);
@@ -405,13 +399,13 @@ final class Welcome extends FrameLayout {
             edit.setContentDescription("Edit " + cam.name);
             edit.setOnClickListener(v -> CameraDialog.show(c, p, guess ? -1 : idx, this::say, this::render));
             row.addView(edit);
-            row.setContentDescription(cam.name + (on ? ", ticked. Press to leave it out" : ", not ticked. Press to tick it"));
+            row.setContentDescription(cam.name + (on ? ", ticked. Tap to leave it out" : ", not ticked. Tap to tick it"));
             row.setOnClickListener(v -> {
                 if (guess) return;                          // the one camera: it stays taken
                 List<Integer> now = new ArrayList<>(Cameras.chosenSet(c, cams.size()));
                 if (now.contains(idx)) {
                     if (now.size() == 1) {
-                        say("Take at least one camera.");
+                        say("Tick at least one camera.");
                         return;
                     }
                     now.remove(Integer.valueOf(idx));
@@ -429,7 +423,7 @@ final class Welcome extends FrameLayout {
         add(addRow, 10);
         add(Ui.note(c, p, Social.signedIn(c) ? Ui.Icon.PEOPLE : Ui.Icon.SAVED, Social.signedIn(c)
                 ? "Also saved to your account."
-                : "Kept here; it joins an account made later."), 14);
+                : "Kept on this phone. An account you make later gets it too."), 14);
         View fill = new View(c);
         body.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
         TextView done = Ui.button(c, p, "Done", true);
@@ -457,7 +451,7 @@ final class Welcome extends FrameLayout {
         Context c = getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back");
+        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").bare();
         back.setOnClickListener(v -> back());
         row.addView(back, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         LinearLayout words = new LinearLayout(c);

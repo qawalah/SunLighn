@@ -53,7 +53,7 @@ final class Covers {
     private Covers() {}
 
     static final int OFF = 0, CLAUDE = 2;        // the stored values of 3.30 (1 and 3 were Photo and GPT)
-    static final String[] NAMES = {"Off", "Claude"};
+    static final String[] NAMES = {"On", "Off"};
     static final int W = 1080, H = 360;       // a 3:1 banner
     static final String CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -71,8 +71,8 @@ final class Covers {
 
     static int source(Context c) { return prefs(c).getInt("cover_source", OFF) == CLAUDE ? CLAUDE : OFF; }
 
-    /** On when Claude is chosen and its key is there. */
-    static boolean on(Context c) { return source(c) == CLAUDE && !key(c, CLAUDE).isEmpty(); }
+    /** On when Claude is chosen (with your own key or through the server). */
+    static boolean on(Context c) { return source(c) == CLAUDE; }
 
     static void setSource(Context c, int s) {
         prefs(c).edit().putInt("cover_source", s).apply();
@@ -115,8 +115,6 @@ final class Covers {
         asked.clear();
         lastError = null;
     }
-
-    static boolean needsKey(int s) { return s == CLAUDE; }
 
     static boolean online(Context c) {
         android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -191,7 +189,6 @@ final class Covers {
     static void make(Context c, String city, double lat, double lon, boolean online, Done done) {
         int s = source(c);
         if (s == OFF || city == null || city.isEmpty() || !online || current(c, city)) return;
-        if (needsKey(s) && key(c, s).isEmpty()) return;
         String k = s + ":" + city;
         if (!asked.add(k)) return;
         working.add(city);
@@ -287,11 +284,8 @@ final class Covers {
         if (then != null) then.run();
     }
 
-    /**
-     * The same key for the AI planner (4.1, {@code covers} false): its own words, and covers are left as they are (asking
-     * for a plan must not start spending on covers).
-     */
-    static void askKey(Context c, Ui.Palette p, Runnable then, boolean covers) {
+    /** Your own key, asked for in Settings (6.41: only there; without one Claude is asked through the server). */
+    static void askOwnKey(Context c, Ui.Palette p, Runnable then) {
         android.widget.EditText field = new android.widget.EditText(c);
         Ui.ink(field, p);
         field.setSingleLine(true);
@@ -304,10 +298,8 @@ final class Covers {
         new android.app.AlertDialog.Builder(c, p.night ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK
                 : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Your Anthropic API key")
-                .setMessage(covers ? "Claude draws a cover for each city in Saved. The key is kept only on this phone and sent only "
-                        + "to Anthropic. Each new city spends about 2 US cents of the key's credit (not a chat plan)."
-                        : "The Trip planner asks Claude for the places. The key is kept only on this phone and sent only to "
-                        + "Anthropic. Each plan spends a little of the key's credit (not a chat plan).")
+                .setMessage("The key stays on this phone and is sent only to Anthropic. Each use spends a little of the key's "
+                        + "credit (not a chat plan).")
                 .setView(wrap)
                 .setPositiveButton("Save", (d, w) -> {
                     String k = field.getText().toString().trim();
@@ -326,7 +318,6 @@ final class Covers {
                         return;
                     }
                     setKey(c, CLAUDE, k);
-                    if (covers) setSource(c, CLAUDE);
                     if (then != null) then.run();
                 })
                 .setNegativeButton("Cancel", null)

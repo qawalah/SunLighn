@@ -68,6 +68,96 @@ public class PeopleStoryTest {
 
     @After public void tearDown() { srv.stop(); }
 
+    // ---- links (6.41): a short address with its own preview, there and back ----
+
+    private static Trip.Line benShot() {
+        Trip.Line l = new Trip.Line("s1", "Big Ben", 51.5034, -0.1205, 51.50073, -0.12463, 0);
+        l.timeMs = System.currentTimeMillis() + 3 * 86_400_000L;
+        l.subjectName = "Big Ben";
+        l.kind = 4;
+        l.height = 96;
+        l.city = "London";
+        return l;
+    }
+
+    private String sharedWords() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            android.content.Intent in = shadowOf(act).getNextStartedActivity();
+            if (in != null) {
+                android.content.Intent send = in.getParcelableExtra(android.content.Intent.EXTRA_INTENT);
+                return (send == null ? in : send).getStringExtra(android.content.Intent.EXTRA_TEXT);
+            }
+            Thread.sleep(50);
+            idle();
+        }
+        throw new AssertionError("nothing was shared");
+    }
+
+    @Test public void aShotIsSentAsAShortLinkAndALongOneWithNoServer() throws Exception {
+        srv.on("POST /api/links", 201, "{\"id\":\"k3Xr9TqB\",\"url\":\"https://sunwhere.fly.dev/s/k3Xr9TqB\"}");
+        Trip.addShot(RuntimeEnvironment.getApplication(), benShot());
+        open();
+        click(byDescription("Saved"));
+        waitFor("Big Ben");
+        click(byDescription("Open Big Ben"));
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        click(walk(root(), v -> said(v).startsWith("Send to someone")));
+        String words = sharedWords();
+        assertTrue(words, words.contains("Big Ben\n"));
+        assertTrue(words, words.endsWith("\nhttps://sunwhere.fly.dev/s/k3Xr9TqB"));
+        assertTrue(words, words.length() < 140);
+        assertEquals("Big Ben", new org.json.JSONObject(bodyOf("POST /api/links")).getString("title"));
+        srv.on("POST /api/links", 404, "{}");                          // an older server
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        click(walk(root(), v -> said(v).startsWith("Send to someone")));
+        assertTrue(sharedWords().contains("\nhttps://sunwhere.fly.dev/s/?d="));
+    }
+
+    @Test public void aShortLinkOpensTheShotAndATripIsOffered() throws Exception {
+        Trip.Line a = benShot(), b = benShot();
+        b.name = "Tower Bridge";
+        b.timeMs += 86_400_000L;
+        String one = "{\"name\":\"Big Ben\",\"code\":\"" + ShotLink.encode(a) + "\"}", two = "{\"name\":\"Tower Bridge\",\"code\":\"" + ShotLink.encode(b) + "\"}";
+        srv.on("GET /api/links/k3Xr9TqB", 200, "{\"title\":\"Big Ben\",\"shots\":[" + one + "]}")
+                .on("GET /api/links/trip2222", 200, "{\"title\":\"London weekend\",\"shots\":[" + one + "," + two + "]}")
+                .on("GET /api/links/gone2222", 404, "{}");
+        org.robolectric.android.controller.ActivityController<MainActivity> ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        act = ctl.get();
+        idle();
+        ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://sunwhere.fly.dev/s/k3Xr9TqB")));
+        waitFor("Save");
+        shot("s80-link-shot");
+        assertEquals("seen before it is saved", 0, Trip.loadLines(act).size());
+        ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sunwhere://link?id=gone2222")));
+        waitForPrefix("That link does not hold a shot");
+        ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("sunwhere://link?id=trip2222")));
+        android.app.Dialog d = null;
+        for (int i = 0; i < 100 && (d = org.robolectric.shadows.ShadowDialog.getLatestDialog()) == null; i++) { Thread.sleep(50); idle(); }
+        ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        waitForPrefix("Saved 2 shots to a new trip");
+        assertEquals(2, Trip.loadLines(act).size());
+    }
+
+    /** Share as a picture: seen before it is sent, as a post and as a story. */
+    @Test public void thePictureIsSeenBeforeItIsShared() throws Exception {
+        Trip.addShot(RuntimeEnvironment.getApplication(), benShot());
+        open();
+        click(byDescription("Saved"));
+        waitFor("Big Ben");
+        click(byDescription("Open Big Ben"));
+        click(byDescription("Share: a link, a file, a picture, or publish online"));
+        click(walk(root(), v -> said(v).startsWith("Share as a picture")));
+        waitForDescription("The picture that will be shared");
+        for (int i = 0; i < 40; i++) { Thread.sleep(50); idle(); }
+        shot("s81-card-post");
+        click(walk(root(), v -> v.isClickable() && (words(v).equals("Story") || said(v).startsWith("Story"))));
+        for (int i = 0; i < 40; i++) { Thread.sleep(50); idle(); }
+        shot("s82-card-story");
+        act.onBackPressed();
+        idle();
+        assertFalse(OverPage.isOpen(act));
+    }
+
     // ---- group 1: pages over pages, the last answer first, photos that follow ----
 
     @Test public void theAuthorOfAnOpenGuideOpensOverIt() throws Exception {
@@ -103,7 +193,7 @@ public class PeopleStoryTest {
         idle();
         click(byDescription("People"));
         waitForDescription("Open the guide Khobar at sunset");     // at once, from the phone
-        waitForPrefix("Not updated: needs a network");
+        waitForPrefix("No network. This is what you saw last time.");
         click(byDescription("Your profile, your friends and your gear"));
         waitFor("No network");                                     // never asked before: a page that says so
         shot("s01-no-network");
@@ -150,7 +240,7 @@ public class PeopleStoryTest {
         String id = guideId(c, "s1");
         acceptGuide(id, 0);
         sync(c);
-        assertEquals("Published. Others see it in 10 minutes", Social.status(c, "s1"));
+        assertEquals("Published. Others see it in about 10 minutes.", Social.status(c, "s1"));
         assertTrue(new JSONObject(bodyOf("PUT /api/guides/" + id)).getBoolean("spot"));
     }
 
@@ -206,7 +296,7 @@ public class PeopleStoryTest {
         click(find("Make an account and publish"));
         waitForPrefix("A name is 2 to 30");
         field("Your name").setText("Sara");
-        field("A password").setText("golden-hour");
+        field("Choose a password").setText("golden-hour");
         click(find("Make an account and publish"));
         waitFor("Published");
         waitFor("Others see it in about 10 minutes.");
@@ -216,7 +306,7 @@ public class PeopleStoryTest {
         assertTrue(sent.getBoolean("spot"));
         assertEquals("public", sent.getString("level"));
         assertTrue(srv.saw("PUT /api/guides/" + id + "/photos/1"));
-        assertNotNull(findOrNull("Tell you when someone likes it?"));
+        assertNotNull(findOrNull("Get a notification when someone likes or comments?"));
         click(find("Not now"));
         click(find("See it"));
         waitFor("Two evenings on the corniche.");
@@ -301,7 +391,7 @@ public class PeopleStoryTest {
         waitFor("Make an account to like it");
         shot("s11-account-to-like");
         field("Your name").setText("Sara");
-        field("A password").setText("golden-hour");
+        field("Choose a password").setText("golden-hour");
         click(find("Make my account"));
         waitUntil("no like", () -> srv.saw("POST /api/guides/guide-0001/like"));
         waitForDescription("Unlike the guide Khobar at sunset, 13 likes");
@@ -527,7 +617,7 @@ public class PeopleStoryTest {
         click(byDescription("People"));
         waitForDescription("Save the guide Khobar at sunset");
         click(byDescription("Save the guide Khobar at sunset"));
-        assertNotNull(described("Saved: let go of Khobar at sunset"));
+        assertNotNull(described("Saved. Remove from your guides: Khobar at sunset"));
         click(byDescription("Saved"));
         shot("s30-saved-guides-row");
         click(byDescription("Guides you saved, 1: open them"));
@@ -773,7 +863,7 @@ public class PeopleStoryTest {
         byte[] ph = picture(11);
         ShareCard.Data d = PeopleScreen.guideCard(c, g, FeedMedia.shots(g).get(0), android.graphics.BitmapFactory.decodeByteArray(ph, 0, ph.length));
         assertEquals("@omar", d.by);
-        android.graphics.Bitmap b = ShareCard.shot(c, d, true);
+        android.graphics.Bitmap b = ShareCard.shot(c, d, ShareCard.STORY);
         try (java.io.FileOutputStream o = new java.io.FileOutputStream("build/screens/s44-guide-card.png")) {
             b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
         }
@@ -841,7 +931,7 @@ public class PeopleStoryTest {
         act.showGuide("g7");
         waitFor("Edit or take down");
         click(find("Edit or take down"));
-        waitFor("Its shot is not on this phone.");
+        waitFor("The shot is not on this phone. You can still change the words and who sees it.");
         waitUntil("no photo", () -> walk(root(), v -> v instanceof android.widget.ImageView && ((android.widget.ImageView) v).getDrawable() != null) != null);
         shot("s62-own-guide-elsewhere");
         field("Where to park").setText("New words.");

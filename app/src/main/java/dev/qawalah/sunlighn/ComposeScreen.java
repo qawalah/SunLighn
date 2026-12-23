@@ -71,9 +71,7 @@ final class ComposeScreen extends FrameLayout {
     private int distGeneration;
     private final Runnable distLater = this::workOutDist;
     private final android.content.SharedPreferences prefs;
-    private final TextView settingsWords;
     private final Ui.Note reason;
-    private final android.widget.ImageView settingsChevron;
     private boolean settingsOpen;
     private final TextView headline, sub, lensLabel, stand;
     private final double subLat, subLon;
@@ -205,14 +203,18 @@ final class ComposeScreen extends FrameLayout {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         key(Ui.Icon.BACK, "Back", "Back: one step back").setOnClickListener(v -> host.closeCompose());
         topBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        key(Ui.Icon.ROTATE, "Turn", "Turn the camera: landscape or portrait").setOnClickListener(v -> {
-            this.portrait = !this.portrait;
-            changed(true);
-        });
         key(Ui.Icon.HEIGHT, "Height", "Subject height").setOnClickListener(v -> askHeight());
         Ui.IconButton c0 = key(Ui.Icon.LOCATE, "Centre", "Centre: put the subject back in the middle");
-        // 3.20: Help opens the tool's guide (the how-to of 3.4, with pictures, one point per line)
-        key(Ui.Icon.HELP, "Help", "Help: how Compose it yourself works").setOnClickListener(v -> host.showToolGuide());
+        // 6.41: Turn and Help behind the three dots, as in the viewfinder
+        key(Ui.Icon.MORE, "More", "More: turn the camera, help").setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "More",
+                new String[]{"Turn the camera", "Help"}, null, new Ui.Icon[]{Ui.Icon.ROTATE, Ui.Icon.HELP}, null, -1, i -> {
+                    if (i == 1) {
+                        host.showToolGuide();
+                        return;
+                    }
+                    this.portrait = !this.portrait;
+                    changed(true);
+                }));
         centre = (View) c0.getParent();
         c0.setOnClickListener(v -> {
             panDeg = 0;
@@ -253,7 +255,7 @@ final class ComposeScreen extends FrameLayout {
         View grab = new View(c);
         grab.setBackground(Ui.shape(c, p.line, 0, 3, false));
         grabZone.addView(grab, new FrameLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 5), Gravity.CENTER));
-        grabZone.setContentDescription("Pull the settings up or down");
+        grabZone.setContentDescription("Open or fold the choices");
         grabZone.setOnClickListener(v -> {
             settingsOpen = !settingsOpen;
             showSettings();
@@ -273,19 +275,8 @@ final class ComposeScreen extends FrameLayout {
 
         // The settings fold into one row that names them; a tap unfolds them in place (owner, 3.4: "collapse")
         settingsRow = new LinearLayout(c);
-        settingsRow.setGravity(Gravity.CENTER_VERTICAL);
-        settingsRow.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
-        settingsRow.setClickable(true);
-        settingsWords = Ui.text(c, "", 14, 600, p.text);
-        settingsWords.setSingleLine(true);          // 4.15 (Ali: crowded): one line; Settings opens the rest
-        settingsWords.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        settingsRow.addView(settingsWords, new LinearLayout.LayoutParams(0, -2, 1f));
-        settingsChevron = new android.widget.ImageView(c);
-        settingsRow.addView(settingsChevron, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
-        settingsRow.setOnClickListener(v -> {
-            settingsOpen = !settingsOpen;
-            showSettings();
-        });
+        // 6.41: More choices, the same row as on When and How you want it (it was words named Settings, as the app's tab)
+        settingsRow.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), 0);
         LinearLayout.LayoutParams sr = new LinearLayout.LayoutParams(-1, -2);
         sr.topMargin = Ui.dp(c, 6);
 
@@ -591,7 +582,7 @@ final class ComposeScreen extends FrameLayout {
             changed(true);
             skyChanged();
         }), new LinearLayout.LayoutParams(-1, -2));
-        if (settingsWords != null) showSettings();
+        if (settingsRow != null) showSettings();
     }
 
     private void showSettings() {
@@ -601,13 +592,16 @@ final class ComposeScreen extends FrameLayout {
         if (lensBar != null) lensBar.setVisibility(settingsOpen && !wide ? GONE : VISIBLE);   // wide: it is on the picture, clear of the column   // it covered the sun (3.23, B-14)
         String lights = (moonBody ? MOON_LIGHTS : SUN_LIGHTS)[light];
         // 3.22: plain words ("75 m away", not "Distance 75 m"); open, the row is just a heading
-        String summary = lights + (moonBody ? " · " + (moonFull == 0 ? "Any phase" : FULL[moonFull]) : "") + " · "
-                + Fmt.distance(distance())  + " away · " + Window.label(getContext(), Window.get(getContext(), Window.BUILD), tz) + " · " + (drone ? "Drone" : "On foot");
-        settingsWords.setText(settingsOpen ? "Settings" : summary);
-        settingsWords.setTextSize(settingsOpen ? 16 : 14);
-        settingsRow.setContentDescription("Settings: " + summary + (settingsOpen ? ", open" : ""));
-        settingsChevron.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.muted));
-        settingsChevron.setRotation(settingsOpen ? 180 : 0);
+        // 6.41: the distance is the answer's (it was here too)
+        String summary = lights + (moonBody ? " · " + (moonFull == 0 ? "any moon" : FULL[moonFull]) : "") + " · " + Window.label(getContext(), Window.get(getContext(), Window.BUILD), tz) + " · " + (drone ? "Drone" : "On foot");
+        LinearLayout row = Ui.moreRow(c, p, settingsOpen ? "Fewer choices" : "More choices", summary, settingsOpen);
+        row.setContentDescription("More choices: " + summary + (settingsOpen ? ", open" : ""));
+        row.setOnClickListener(v -> {
+            settingsOpen = !settingsOpen;
+            showSettings();
+        });
+        settingsRow.removeAllViews();
+        settingsRow.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void buildKinds() {
@@ -643,7 +637,7 @@ final class ComposeScreen extends FrameLayout {
             skyChanged();
             showSettings();
         }), half2);
-        if (settingsWords != null) showSettings();
+        if (settingsRow != null) showSettings();
     }
 
     // ---- where the sun sits, and how far (3.6: Where to stand's choices, folded in) ----
@@ -1035,8 +1029,8 @@ final class ComposeScreen extends FrameLayout {
         Buildings.Hit b = Buildings.hides(c, r.lat, r.lon, pos[0], subLat, subLon);
         if (b == null || b.alt < bodyAlt - FrameMath.BODY_RADIUS) return "";
         return "A building " + Fmt.distance(b.dist) + " that way, " + (b.guessed ? "about " : "") + Fmt.height(b.height)
-                + " tall, hides the " + body + " from this spot. Stand nearer or farther (Settings, Distance, or pinch the "
-                + "subject), or drag the " + body + " higher than " + Math.round(Math.ceil(b.alt + FrameMath.BODY_RADIUS)) + "°\u00A0up.";
+                + " tall, hides the " + body + " from this spot. Stand closer or farther (Distance, in More choices), "
+                + "or drag the " + body + " higher than " + Math.round(Math.ceil(b.alt + FrameMath.BODY_RADIUS)) + "°\u00A0up.";
         // 3.25 (Ali, phase 3 B-12): the keys that work are named; another When did not help (it is the same way)
     }
 
@@ -1090,8 +1084,8 @@ final class ComposeScreen extends FrameLayout {
         int near = distOk == null ? -1 : nearestOk(Math.max(0, Math.min(100, distToProgress(distance()))));
         String ground = drone || r.ground == Ground.LAND || r.ground == Ground.UNKNOWN ? ""
                 : "That spot is " + (r.ground == Ground.WATER ? "on water" : "inside a building") + ". "
-                + (near >= 0 ? "Standing " + Fmt.distance(progressToDist(near)) + " away works: change the distance in Settings."
-                : "Change the distance in Settings, or pinch the subject, to stand nearer or farther.");
+                + (near >= 0 ? "Distance " + Fmt.distance(progressToDist(near)) + " works: set it in More choices."
+                : "Pinch the subject, or set the distance in More choices.");
         // The light and the height then, not only "Sunset": a sun 9° up at 2:45 PM is daylight (Ali, 2026-11-15)
         String up = Math.round(bodyAlt) + "°\u00A0up";
         String light = moon() ? up + " · " + Math.round(Astro.moonLit(r.first) * 100) + "% lit" : Light.name(Light.of(bodyAlt)) + ", " + up;

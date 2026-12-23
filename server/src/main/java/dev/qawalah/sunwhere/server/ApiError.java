@@ -10,9 +10,9 @@ final class ApiError extends RuntimeException {
     }
 
     static ApiError bad(String m) { return new ApiError(400, m); }
-    static ApiError unauthorized() { return new ApiError(401, "Sign in first (Authorization: Bearer token)."); }
+    static ApiError unauthorized() { return new ApiError(401, "Sign in first."); }
     static ApiError forbidden(String m) { return new ApiError(403, m); }
-    static ApiError notFound() { return new ApiError(404, "Not found."); }
+    static ApiError notFound() { return new ApiError(404, "This is no longer here."); }
     static ApiError tooMany() { return new ApiError(429, "Too many requests. Try again later."); }
     static ApiError tooMany(String m) { return new ApiError(429, m); }
 }

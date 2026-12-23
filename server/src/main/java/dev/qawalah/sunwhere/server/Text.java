@@ -77,6 +77,15 @@ final class Text {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
+    private static final String LINK_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";      // no 0 O 1 l I
+
+    /** 0.12: a short link's address, 8 letters and digits, 46 bits. */
+    static String linkId() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) b.append(LINK_CHARS.charAt(RND.nextInt(LINK_CHARS.length())));
+        return b.toString();
+    }
+
     static final Pattern NAME = Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{1,29}$");
     static final Pattern ID = Pattern.compile("^[A-Za-z0-9_-]{8,40}$");
     static final Pattern CODE = Pattern.compile("^[A-Za-z0-9_-]{1,3000}$");

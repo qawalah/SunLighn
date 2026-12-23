@@ -34,13 +34,23 @@ final class Fmt {
         return near != null ? near : format(c, far(ms) ? "EEEEMMMdy" : "EEEEMMMd", tz).format(new Date(ms));
     }
 
-    /** "Today", "Tomorrow" or "Nov 22": where a line is short (the viewfinder's headline). */
+    /** 6.41: "Sunday, Nov 22", never "Today": for words read on another day (a shared picture, a message). */
+    static String date(Context c, long ms, TimeZone tz) {
+        return format(c, far(ms) ? "EEEEMMMdy" : "EEEEMMMd", tz).format(new Date(ms));
+    }
+
+    /** 6.41: "Nov 22", never "Today". */
+    static String shortDate(Context c, long ms, TimeZone tz) {
+        return format(c, far(ms) ? "MMMdy" : "MMMd", tz).format(new Date(ms));
+    }
+
     /** "west", "north-east": the eight points in words, for a sentence (6.39). */
     static String compassWord(double bearing) {
         String[] n = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
         return n[(int) Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
     }
 
+    /** "Today", "Tomorrow" or "Nov 22": where a line is short (the viewfinder's headline). */
     static String dayShort(Context c, long ms, TimeZone tz) {
         String near = near(ms, tz);
         return near != null ? near : format(c, far(ms) ? "MMMdy" : "MMMd", tz).format(new Date(ms));
@@ -136,11 +146,33 @@ final class Fmt {
         if (sameDay(a, b)) return day(c, first, tz);
         String near = near(first, tz);
         if (near != null) return near + " to " + dayShort(c, last, tz);
+        return range(c, first, last, tz);
+    }
+
+    private static String range(Context c, long first, long last, TimeZone tz) {
+        Calendar a = Calendar.getInstance(tz), b = Calendar.getInstance(tz);
+        a.setTimeInMillis(first);
+        b.setTimeInMillis(last);
+        b.set(Calendar.HOUR_OF_DAY, 12);        // 6.41 (two blind runs: a 3-day plan said "Dec 28 to 29"): a range ending at midnight loses its last day
+        last = b.getTimeInMillis();
+        if (a.get(Calendar.YEAR) != b.get(Calendar.YEAR) && !far(last)) {   // 6.41: "Dec 23 to Jan 4", no years
+            SimpleDateFormat f = format(c, "MMMd", tz);
+            return f.format(new Date(first)) + " to " + f.format(new Date(last));
+        }
         int flags = android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_ABBREV_MONTH
                 | (far(last) ? android.text.format.DateUtils.FORMAT_SHOW_YEAR : android.text.format.DateUtils.FORMAT_NO_YEAR);
         String r = android.text.format.DateUtils.formatDateRange(c, new java.util.Formatter(new StringBuilder(), Locale.getDefault()),
                 first, last, flags, tz.getID()).toString();
         return r.replaceAll("[\\s\\u2009\\u202F\\u00A0]*[\\u2013\\u2014-][\\s\\u2009\\u202F\\u00A0]*", " to ");
+    }
+
+    /** 6.41: a trip's days always as dates ("Dec 23 to 25"), never "Today to Dec 25": the plan is read for weeks. */
+    static String dates(Context c, long first, long last, TimeZone tz) {
+        Calendar a = Calendar.getInstance(tz), b = Calendar.getInstance(tz);
+        a.setTimeInMillis(first);
+        b.setTimeInMillis(last);
+        if (sameDay(a, b)) return format(c, far(first) ? "MMMdy" : "MMMd", tz).format(new Date(first));
+        return range(c, first, last, tz);
     }
 
     /** "16:24 to 16:26" for a run of days whose time drifts, or the one time. */

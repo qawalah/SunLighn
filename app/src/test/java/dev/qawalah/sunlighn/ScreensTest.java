@@ -215,7 +215,7 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
-        click(find("New trip"));
+        click(find("New trip…"));
         idle();
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertNotNull(d);
@@ -726,7 +726,7 @@ public class ScreensTest {
         assertTrue(stepBar().startsWith("Step 3 of 3"));
     }
 
-    /** 3.8: "See it in the viewfinder" opens the soonest moment at once; Back shows Your shot, then When. */
+    /** 3.8: "Open the viewfinder" opens the soonest moment at once; Back shows Your shot, then When. */
     @Test public void useTheSoonestGoesToYourShot() throws Exception {
         waitForPrefix("Sun at the far end");
         click(seeIt());
@@ -930,12 +930,12 @@ public class ScreensTest {
         fresh(null, SUB, "3,1,1");
         click(describedFrom("Continue"));
         assertNotNull(ofType(root(), ComposeScreen.class));
-        assertNotNull(describedFrom("Settings: Moonset · Half or more"));
-        click(describedFrom("Settings: "));
+        assertNotNull(describedFrom("More choices: Moonset · Half or more"));
+        click(describedFrom("More choices: "));
         assertNotNull(byDescription("How full: Half or more"));
         pick("How full", "Any");
         assertEquals(0, prefs().getInt("moon_full", 1));
-        assertNotNull(describedFrom("Settings: Moonset · Any phase"));
+        assertNotNull(describedFrom("More choices: Moonset · any moon"));
     }
 
     /**
@@ -944,7 +944,7 @@ public class ScreensTest {
      */
     @Test public void buildTheShotWhereTheSunSits() throws Exception {
         ComposeScreen cs = openBuild(null, null);
-        click(describedFrom("Settings: "));                // 3.10: the card pulled up shows Where the sun sits
+        click(describedFrom("More choices: "));                // 3.10: the card pulled up shows Where the sun sits
         assertNotNull(byDescription("Where the sun sits: On top"));
         double top = cs.bodyPlace()[1];
         click(find("Horizon"));
@@ -974,12 +974,11 @@ public class ScreensTest {
         idle();
         assertTrue("farther: the top is lower: " + cs.bodyPlace()[1] + " < " + near, cs.bodyPlace()[1] < near);
         assertNotNull(byDescription("Where the sun sits: On top"));
-        for (int i = 0; i < 100 && !describedFrom("Settings: ").getContentDescription().toString().contains(" km away"); i++) {
+        for (int i = 0; i < 100 && walk(root(), " km", true, false) == null; i++) {
             Thread.sleep(50);
             idle();
         }
-        assertTrue(describedFrom("Settings: ").getContentDescription().toString(),
-                describedFrom("Settings: ").getContentDescription().toString().contains(" km away"));
+        assertNotNull("the distance follows the slider", walk(root(), " km", true, false));
     }
 
     /** Search: results set the subject; an empty answer and no connection each say what to do next. */
@@ -1021,9 +1020,8 @@ public class ScreensTest {
     @Test public void clearAndUndo() throws Exception {
         waitFor("All times");
         click(byDescription("More"));
-        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
-        assertNotNull(menu);
-        shadowOf(menu).getOnMenuItemClickListener().onMenuItemClick(menu.getMenu().findItem(2));
+        idle();
+        click(byDescription("Clear"));
         idle();
         waitFor("Which street?");         // 3.8: cleared, the line starts again from its far end (3.24)
         assertFalse(prefs().contains("you_lat"));
@@ -1188,7 +1186,7 @@ public class ScreensTest {
         click(walk(root(), "Change the plan", false, false));
         idle();
         assertNotNull(walk(root(), "Save the changes", true, false));
-        assertNotNull(walk(root(), "Changing ", true, false));
+        assertNotNull(find("City and days"));
         shot("13e-trip-change-the-plan");
         act.onBackPressed();
         idle();
@@ -1198,7 +1196,7 @@ public class ScreensTest {
         fromCard("Edit");
         idle();
         assertNotNull(find("Edit the shot"));
-        click(find("More choices ▾"));                  // 4.30: the sliders are folded under More choices
+        click(describedFrom("More choices: "));                  // 4.30: the sliders are folded under More choices
         idle();
         RangeBar dist = (RangeBar) byDescription("Distance");
         assertNotNull(dist);
@@ -1380,13 +1378,13 @@ public class ScreensTest {
         waitFor("Make the plan");
         click(describedFrom("Camera, light and plans"));
         idle();
-        click(byDescription("A7C, not ticked. Press to tick it"));
+        click(byDescription("A7C, not ticked. Tap to tick it"));
         assertEquals(java.util.Arrays.asList(0, 1), Cameras.chosenSet(act, 2));
         assertNotNull(findOrNull("Together 14 to 200 mm, full frame."));
         shot("41c-planner-cameras");
-        click(byDescription("My phone, ticked. Press to leave it out"));
-        click(byDescription("A7C, ticked. Press to leave it out"));
-        waitForPrefix("Take at least one camera");
+        click(byDescription("My phone, ticked. Tap to leave it out"));
+        click(byDescription("A7C, ticked. Tap to leave it out"));
+        waitForPrefix("Tick at least one camera");
         assertEquals(java.util.Arrays.asList(1), Cameras.chosenSet(act, 2));
     }
 
@@ -1405,6 +1403,29 @@ public class ScreensTest {
         assertTrue(Ui.openBubble.isShowing());
         Ui.openBubble.dismiss();
         idle();
+        // 6.41: buildings and the weather are rows of Map; the account is made in the one form, its email line under it
+        assertNotNull(find("Count buildings"));
+        assertNotNull(find("Weather on planned shots"));
+        click(find("Make an account"));
+        assertTrue("the account form over Settings", OverPage.isOpen(act));
+        assertNotNull(find("Without it, a lost password cannot be reset."));
+        assertNull("only to sign in", walk(root(), "Forgot password", false, false));
+        shot("54b-settings-account");
+        act.onBackPressed();
+        idle();
+        click(find("I have an account"));
+        assertNotNull(find("Forgot password"));
+        act.onBackPressed();
+        idle();
+        assertFalse(OverPage.isOpen(act));
+        // 6.41: covers are drawn through the server too, so taking the key away leaves them on
+        Covers.setKey(act, Covers.CLAUDE, "sk-ant-test");
+        Covers.setSource(act, Covers.CLAUDE);
+        click(byDescription("Plan"));
+        click(byDescription("Settings"));
+        click(find("Remove the key"));
+        assertEquals("", Covers.ownKey(act));
+        assertTrue("covers stay on", Covers.on(act));
         android.widget.ScrollView sv = null;
         for (View v : allViews(root())) if (v instanceof android.widget.ScrollView && v.isShown() && walk(v, "Guides and tours", false, false) != null) sv = (android.widget.ScrollView) v;
         assertNotNull(sv);
@@ -1525,9 +1546,9 @@ public class ScreensTest {
         shot("57-now-both-notes");
         click(find("Look through the camera"));
         // 5.14 (owner): one key through Sun, Moon and Both, saying what shows
-        click(byDescription("Showing: the sun and the moon. Press for the sun"));
-        click(byDescription("Showing: the sun. Press for the moon"));
-        assertNotNull(byDescription("Showing: the moon. Press for both"));
+        click(byDescription("Showing: the sun and the moon. Tap for the sun"));
+        click(byDescription("Showing: the sun. Tap for the moon"));
+        assertNotNull(byDescription("Showing: the moon. Tap for both"));
         shot("58-now-camera");
     }
 
@@ -1574,7 +1595,7 @@ public class ScreensTest {
             idle();
             assertEquals("London", prefs().getString("plan_city", ""));
             assertTrue("speaking turns read-aloud on", prefs().getBoolean("plan_voice", false));
-            assertNotNull(byDescription("Read aloud: on. Press to turn it off"));
+            assertNotNull(byDescription("Read aloud: on. Tap to turn it off"));
             // 4.5: the steps show while it works (the stand-in for Claude waits for the picture)
             hold = new java.util.concurrent.CountDownLatch(1);
             click(find("Make the plan"));
@@ -1705,7 +1726,7 @@ public class ScreensTest {
             fromCard("Edit");
             idle();
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
-            assertNotNull(find("More choices ▾"));
+            assertNotNull(describedFrom("More choices: "));
             assertNull("the sliders are folded", findOrNull("Where it sits"));
             // 5.8: How you want it's four ready-made choices are a quick edit here
             assertNotNull("the four choices", find("Silhouette"));
@@ -1719,9 +1740,9 @@ public class ScreensTest {
             idle();
             assertDaysInTrip("after Sunset behind");
             shot("46-flow-edit");
-            click(find("More choices ▾"));
+            click(describedFrom("More choices: "));
             idle();
-            assertNotNull(find("Fewer choices ▴"));
+            assertNotNull(find("Fewer choices"));
             act.onBackPressed();                                  // the edit page: back to the book, nothing changed
             waitForDescribed("Big Ben, Sunset");                  // worked out off the main thread
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
@@ -1811,7 +1832,7 @@ public class ScreensTest {
         shot("51-trip-map");
         // 4.12 (owner: "make it possible to name the trip"): the trip by its name, its days in one key, Rename, New trip
         assertNotNull(describedFrom("The trip's days: "));
-        assertNotNull(byDescription("The trip: its days, its name, a new trip"));   // 4.17: the trip's own keys
+        assertNotNull(byDescription("More: days, name, cover, delete"));   // 4.17: the trip's own keys
         java.util.List<Trip.TripDef> ts = Trip.loadTrips(act);
         assertEquals("the old trip became a named one", 1, ts.size());
         Trip.addTrip(act, "London in winter", System.currentTimeMillis(), 5);
@@ -1890,7 +1911,7 @@ public class ScreensTest {
         assertNotNull(cover);
         assertTrue("no taller than 184 dp", cover.getHeight() <= Ui.dp(act, 184) + 1);
         assertNotNull("the city on one line", find("Madinah"));
-        assertNotNull("sun and moon counted", find("2 sun · 1 moon shots"));
+        assertNotNull("sun and moon counted", find("3 shots: 2 sun, 1 moon"));
         org.junit.Assert.assertNull("Trip guide only on the shared picture", findOrNull("Trip guide"));
         shot("51d-trip-cover");
         // 5.2.1 (owner): the cover can be drawn again from the shelf (later the admin only, Covers.canRedraw)
@@ -1915,7 +1936,7 @@ public class ScreensTest {
         act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
     }
 
-    /** 4.4: Reschedule on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
+    /** 4.4: Another day on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
     @Test public void rescheduleASavedShot() throws Exception {
         fresh(null, null, null);
         long day = System.currentTimeMillis() + 2 * Spots.DAY;
@@ -1932,8 +1953,8 @@ public class ScreensTest {
         waitFor("Big Ben");
         click(describedFrom("More for Big Ben"));
         idle();
-        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, true));
-        waitFor("Reschedule Big Ben");                               // the list's title
+        click(walk(root().findViewWithTag("pick-sheet"), "Another day", false, true));
+        waitFor("Another day for Big Ben");                               // the list's title
         shot("52-reschedule-list");
         View sheet = act.getWindow().getDecorView().findViewWithTag("pick-sheet");
         assertNotNull(sheet);
@@ -2280,7 +2301,7 @@ public class ScreensTest {
             assertNotNull("the handle field holds the handle", hf);
             hf.setText("s");
             idle();
-            assertNotNull(walk(ew, "At least 3 characters.", false, false));
+            assertNotNull(walk(ew, "A handle has at least 3 characters.", false, false));
             shot("28e-people-edit-profile");
             ed.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
             idle();
@@ -2468,7 +2489,7 @@ public class ScreensTest {
 
         click(byDescription("Remind me 30 minutes before"));
         assertEquals(1, Reminders.all(act).size());
-        assertNotNull(byDescription("Reminder set. Press to take it off"));
+        assertNotNull(byDescription("Reminder set. Tap to take it off"));
 
         click(byDescription("Directions to your spot"));
         android.content.Intent go = shadowOf(act).getNextStartedActivity();
@@ -2479,7 +2500,7 @@ public class ScreensTest {
         click(byDescription("Saved"));
         waitFor("Shot 1");
         shot("09-saved-shots");
-        assertNotNull(byDescription("Reminder set. Press to take it off"));
+        assertNotNull(byDescription("Reminder set. Tap to take it off"));
         click(describedFrom("Open Shot 1"));
         assertTrue(stepBar().equals("Step Your shot"));
         act.onBackPressed();                               // back to Saved, where it was opened (audit 3.2.2)
@@ -2579,7 +2600,7 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         // 3.22: the settings are folded once Done is pressed; the row that names them says the light was kept
-        assertNotNull(describedFrom("Settings: Sunrise ·"));
+        assertNotNull(describedFrom("More choices: Sunrise ·"));
     }
 
     /** 6.26.1 (owner: "I saved only line of sight and it didn't save"): a saved shot takes a line of sight, and back. */
@@ -2879,7 +2900,7 @@ public class ScreensTest {
         useSoonest();
         click(byDescription("Remind me 30 minutes before"));
         // 4.0: a named round key; its name is the TextView under the disc
-        android.widget.LinearLayout named = (android.widget.LinearLayout) byDescription("Reminder set. Press to take it off");
+        android.widget.LinearLayout named = (android.widget.LinearLayout) byDescription("Reminder set. Tap to take it off");
         TextView key = (TextView) named.getChildAt(named.getChildCount() - 1);
         View r = root();
         r.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
@@ -2924,7 +2945,7 @@ public class ScreensTest {
     /** Ali 3.3: Centre appearing does not shift the other keys. */
     @Test public void centreKeyDoesNotMoveTheOthers() throws Exception {
         ComposeScreen cs = openBuild(null, null);
-        View turn = byDescription("Turn the camera: landscape or portrait");
+        View turn = byDescription("More: turn the camera, help");
         FrameView fv = drawn((FrameView) ofType(cs, FrameView.class));
         int[] before = new int[2];
         turn.getLocationInWindow(before);
@@ -3021,7 +3042,7 @@ public class ScreensTest {
         for (TextView t : texts(root())) assertFalse("short words: " + t.getText(), t.getText().toString().replace("\u00a0·", " ·").contains(" tall."));
         // Settings folded: one row naming them; a tap unfolds Light, Look in, On foot / Drone in place.
         assertNull(walk(root(), "Light: Sunset", false, true));
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         assertNotNull(byDescription("Light: Sunset"));
         // 3.22 (owner): open settings take the answer's place; nothing of the answer stays under them
         assertNull("no Fly here under open settings", walk(root(), "Fly here", false, false));
@@ -3042,7 +3063,8 @@ public class ScreensTest {
         assertNotNull("the answer is back", find("Fly here"));
         assertNull("no red line under a good answer", walk(root(), "Shaded red", true, false));
         // Help: the tool's guide (3.20), with the how-to; Back closes it and Build the shot is still there.
-        click(byDescription("Help: how Compose it yourself works"));
+        click(byDescription("More: turn the camera, help"));
+        click(byDescription("Help"));
         idle();
         assertNotNull(find("Place the sun"));
         assertNotNull(walk(root(), "Drag elsewhere to frame it.", true, false));
@@ -3056,9 +3078,9 @@ public class ScreensTest {
     @Test public void goldenHourKeepsTheSunLow() throws Exception {
         ComposeScreen cs = openBuild(null, null);
         waitForPrefix("°\u00A0up");
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         pick("Light", "Sunset golden hour");
-        assertNotNull(describedFrom("Settings: Sunset golden hour"));
+        assertNotNull(describedFrom("More choices: Sunset golden hour"));
         FrameView fv = drawn((FrameView) ofType(cs, FrameView.class));
         float[] body = fv.bodyOnScreen();
         float k = act.getResources().getDisplayMetrics().density;
@@ -3116,7 +3138,7 @@ public class ScreensTest {
         waitForPrefix("Compass set");
         assertEquals(FrameMath.headingOffset(truth, 100), Double.parseDouble(prefs().getString("compass_offset", "0")), 0.01);
         // Compass off: the drawn scene and the lens come back.
-        click(byDescription("AR is on. Press to aim at the subject again"));
+        click(byDescription("AR is on. Tap to aim at the subject again"));
         assertFalse(view.isAr());
         assertNull(walk(root(), "Camera", false, true));
     }
@@ -3186,7 +3208,7 @@ public class ScreensTest {
         idle();
         assertFalse(view.isAr());
         assertNull(walk(root(), "Camera", false, true));
-        assertNotNull(byDescription("AR is on. Press to aim at the subject again"));
+        assertNotNull(byDescription("AR is on. Tap to aim at the subject again"));
     }
 
     /** Owner, 3.4: in the viewfinder, Move shows a joystick: push it to walk; the scene and the moment follow. */
@@ -3269,7 +3291,8 @@ public class ScreensTest {
         float k = act.getResources().getDisplayMetrics().density;
         float[] body = fv.bodyOnScreen();
         drag(fv, 30 * k, body[1] + 140 * k, fv.getWidth() - 30 * k, body[1] + 140 * k);
-        click(byDescription("Turn the camera: landscape or portrait"));
+        click(byDescription("More: turn the camera, help"));
+        click(byDescription("Turn the camera"));
         assertInPicture("the sun after Turn", drawn(fv), fv.bodyOnScreen());
         assertSubjectSeen(fv);
     }
@@ -3382,7 +3405,7 @@ public class ScreensTest {
         waitForPrefix(" of Big Ben");
         shot("18-build-the-shot-sunrise-year");
         // 5.13 (owner): the trips fold under one row, Pick the days… is a main choice, a trip's date is said once
-        if (describedFrom(root(), "Days: ") == null) click(describedFrom("Settings: "));
+        if (describedFrom(root(), "Days: ") == null) click(describedFrom("More choices: "));
         click(describedFrom("Days: "));
         assertNotNull(byDescription("Pick the days\u2026"));
         assertNull("trips folded", walk(root(), "London · ", true, false));
@@ -3399,7 +3422,7 @@ public class ScreensTest {
         click(byDescription("Subject height"));
         act.onBackPressed();
         idle();
-        assertNotNull(describedFrom("Settings: Sunset ·"));
+        assertNotNull(describedFrom("More choices: Sunset ·"));
         clickWhenReady("Fly here");
         assertTrue(prefs().contains("you_lat"));
         assertTrue(stepBar().equals("Step Your shot"));
@@ -3707,7 +3730,7 @@ public class ScreensTest {
     /** Opens a dropdown by its label and picks a value from its list. */
     private void pick(String label, String value) {
         // In Build the shot the settings are folded (3.4): unfold them first
-        if (describedFrom(root(), label + ": ") == null && describedFrom(root(), "Settings: ") != null) click(describedFrom("Settings: "));
+        if (describedFrom(root(), label + ": ") == null && describedFrom(root(), "More choices: ") != null) click(describedFrom("More choices: "));
         click(describedFrom(label + ": "));
         click(byDescription(value));
         // 3.22: the answer is hidden while Build the shot's settings are open; Done folds them again
@@ -3784,9 +3807,9 @@ public class ScreensTest {
 
     /** A tab is a word with a line under it; press the tab, not the word. */
     /** 3.8: the soonest opens in the viewfinder; Back from it shows Your shot, where most tests carry on. */
-    /** The key that opens the soonest moment: the big "See it in the viewfinder", or the card's small "See it" (3.19.4). */
+    /** The key that opens the soonest moment: the big "Open the viewfinder", or the card's small "See it" (3.19.4). */
     private View seeItOrNull() {
-        View v = findOrNull("See it in the viewfinder");
+        View v = findOrNull("Open the viewfinder");
         return v != null ? v : walk(root(), "See the soonest in the viewfinder", false, true);
     }
 

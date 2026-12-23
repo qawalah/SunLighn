@@ -89,6 +89,12 @@ final class PeopleScreen extends FrameLayout {
 
     private boolean savedOpen;       // 6.40: the guides you saved, from Saved's row
 
+    /** 6.41: Guides you saved shows, or a page opened from it (it is Saved's: that tab stays lit). */
+    boolean showsSaves() {
+        for (Under u : under) if (u.saved) return true;
+        return savedOpen;
+    }
+
     private boolean pageOpen() { return guideOpen != null || personOpen != null || activityOpen || savedOpen; }
 
     /** 6.40: the guides you saved; Back goes to Saved, where its row is. */
@@ -404,7 +410,18 @@ final class PeopleScreen extends FrameLayout {
         Context c = getContext();
         LinearLayout r = row();
         boolean atTop = top() && Social.signedIn(c);
-        boolean sub = atTop && tab != 2 && !pageOpen();
+        // 6.41 (audit: two rows, "People" and then a lone Back): a guide, a person and the activity are one row
+        if (guideOpen != null || personOpen != null || activityOpen) {
+            Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").small();
+            back.setOnClickListener(v -> back());
+            r.addView(back);
+            TextView t = Ui.pageTitle(c, p, guideOpen != null ? "Guide" : personOpen != null ? "@" + personOpen.optString("handle") : "Activity");
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            return r;
+        }
+        boolean sub = atTop && tab != 2 && !savedOpen;
         if (sub) {                                   // 6.31, at the top: your profile and Friends are pages with Back
             Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, tab == 1 ? "Back to your profile" : "Back to the feed").small();
             back.setOnClickListener(v -> back());
@@ -437,7 +454,6 @@ final class PeopleScreen extends FrameLayout {
         }
         FrameLayout bell = new FrameLayout(c);
         Ui.IconButton b = new Ui.IconButton(c, p, Ui.Icon.BELL, "Activity: likes, follows and comments").small();
-        b.setSelected(activityOpen);
         bell.addView(b);
         View dot = new View(c);
         dot.setBackground(Ui.shape(c, p.accent, p.bg, 99, false));
@@ -447,21 +463,18 @@ final class PeopleScreen extends FrameLayout {
         dl.setMarginEnd(Ui.dp(c, 9));
         bell.addView(dot, dl);
         b.setOnClickListener(v -> {
-            if (activityOpen) return;
             cover();
             activityOpen = true;
             atTop();
             render();
         });
-        if (!activityOpen) {
-            final int gen = generation;
-            Social.activity(c, (error, json, cached) -> {
-                if (gen != generation || error != null || cached || !(json instanceof JSONObject)) return;
-                int unread = ((JSONObject) json).optInt("unread");
-                dot.setVisibility(unread > 0 ? VISIBLE : GONE);
-                host.peopleDot(unread > 0);
-            });
-        }
+        final int gen = generation;
+        Social.activity(c, (error, json, cached) -> {
+            if (gen != generation || error != null || cached || !(json instanceof JSONObject)) return;
+            int unread = ((JSONObject) json).optInt("unread");
+            dot.setVisibility(unread > 0 ? VISIBLE : GONE);
+            host.peopleDot(unread > 0);
+        });
         r.addView(bell);
         if (atTop && !sub) {                         // 6.31: your picture at the title's end opens your profile
             FrameLayout me = new FrameLayout(c);
@@ -578,7 +591,7 @@ final class PeopleScreen extends FrameLayout {
             Social.Answer done = (error, json, cached) -> {
                 if (error == null) return;
                 set(!on);
-                host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error);
+                host.say(Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : error);
             };
             if (on) Social.follow(getContext(), handle, done);
             else Social.unfollow(getContext(), handle, done);
@@ -776,7 +789,7 @@ final class PeopleScreen extends FrameLayout {
         Runnable fill = () -> in(box, () -> {
             box.removeAllViews();
             java.util.List<JSONObject> l = GuideSaves.list(c);
-            if (l.isEmpty()) add(Ui.text(c, "None left. The bookmark under a guide keeps it here.", 15, 400, p.muted), 12);
+            if (l.isEmpty()) add(Ui.text(c, "No saved guides. Tap the bookmark under a guide to save it.", 15, 400, p.muted), 12);
             for (JSONObject g : l) guide(g, false);
         });
         fill.run();
@@ -788,16 +801,6 @@ final class PeopleScreen extends FrameLayout {
     /** 6.30: the bell's page: who liked, followed, asked or commented, newest first; opening it marks all seen. */
     private void renderActivity() {
         Context c = getContext();
-        LinearLayout up = row();
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").small();
-        back.setOnClickListener(v -> back());
-        up.addView(back);
-        TextView t = Ui.text(c, "Activity", 20, 700, p.text);
-        Ui.asHeading(t);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginStart(Ui.dp(c, 4));
-        up.addView(t, tl);
-        add(up, 6);
         load(Social.ACTIVITY, false, true, null, new Fill() {
             @Override public void show(Object json) {
                 JSONArray items = ((JSONObject) json).optJSONArray("items");
@@ -954,7 +957,7 @@ final class PeopleScreen extends FrameLayout {
         for (Trip.Line l : shots) photos.put(l.id, Photos.list(c, l.id).size());
         shots.sort((a, b) -> Integer.compare(photos.get(b.id) > 0 ? 1 : 0, photos.get(a.id) > 0 ? 1 : 0));
         if (shots.isEmpty()) {
-            emptyState("Your first guide goes here", "Save a shot, and publish it from here once you took it.", null, null, null);
+            emptyState("Your first guide goes here", "Save a shot first. After you take it, publish it from here.", null, null, null);
             return;
         }
         emptyState("Your first guide goes here", "Where you stood, when, and your photo.", "Publish a shot", "Publish a shot: pick one you saved", () -> {
@@ -1094,7 +1097,7 @@ final class PeopleScreen extends FrameLayout {
     /**
      * 6.40 (the server sleeps between visits, and People was an empty page for ten seconds): the last answer shows at once,
      * and the new one takes its place when it comes and differs (never under a finger that has scrolled on). With no answer
-     * kept: {@code wait} until it comes, "Waking the server…" after three seconds, and with no network a page that says so
+     * kept: {@code wait} until it comes, "Still loading…" after three seconds, and with no network a page that says so
      * with Try again. {@code main}: the page itself; a part of a page only says it needs a network.
      */
     private void load(String path, boolean open, boolean main, View wait, Fill fill) {
@@ -1109,7 +1112,7 @@ final class PeopleScreen extends FrameLayout {
         else if (wait != null) slot.addView(wait, margins(16));
         else slot.addView(Ui.text(c, "Loading…", 14, false, p.muted), margins(16));
         Runnable slow = () -> {
-            if (gen == generation && old == null) slot.addView(Ui.text(c, "Waking the server…", 14, false, p.muted), 0, margins(12));
+            if (gen == generation && old == null) slot.addView(Ui.text(c, "Still loading…", 14, false, p.muted), 0, margins(12));
         };
         if (main) later.postDelayed(slow, 3000);
         Social.get(c, path, (error, json, cached) -> {
@@ -1128,12 +1131,12 @@ final class PeopleScreen extends FrameLayout {
             boolean none = Social.NEEDS_NETWORK.equals(error);
             waiting |= none;
             if (old != null) {
-                slot.addView(Ui.note(c, p, Ui.Icon.CLOCK, none ? "Not updated: needs a network." : String.valueOf(error)), 0, margins(12));
+                slot.addView(Ui.note(c, p, Ui.Icon.CLOCK, none ? "No network. This is what you saw last time." : String.valueOf(error)), 0, margins(12));
                 return;
             }
             slot.removeAllViews();
             if (main) in(slot, () -> noAnswer(none ? null : error));
-            else slot.addView(Ui.note(c, p, Ui.Icon.WARNING, none ? "Needs a network." : String.valueOf(error)), margins(12));
+            else slot.addView(Ui.note(c, p, Ui.Icon.WARNING, none ? Social.OFFLINE : String.valueOf(error)), margins(12));
         }, open);
     }
 
@@ -1231,7 +1234,7 @@ final class PeopleScreen extends FrameLayout {
     /** What a change answered: the words on the bar, then the tab again from the server. */
     private Social.Answer then(String done) {
         return (error, json, cached) -> {
-            if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error);
+            if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : error);
             else if (done != null) host.say(done);
             render();
         };
@@ -1278,11 +1281,11 @@ final class PeopleScreen extends FrameLayout {
 
     void putAvatar(Uri uri) {
         Context c = getContext();
-        host.say("Putting up your picture…");
+        host.say("Saving your picture…");
         new Thread(() -> {                                  // read and cut off the main thread
             byte[] jpeg = Social.avatarJpeg(c, uri);
             post(() -> {
-                if (jpeg == null) host.say("That picture could not be used.");
+                if (jpeg == null) host.say("This photo could not be opened. Choose another.");
                 else Social.setAvatar(c, jpeg, then("Your picture is on your profile."));
             });
         }).start();
@@ -1296,10 +1299,10 @@ final class PeopleScreen extends FrameLayout {
             choose.run();
             return;
         }
-        PickSheet.open((android.app.Activity) c, p, "Your picture", new String[]{"Choose another picture", "Take it off"}, null, -1,
+        PickSheet.open((android.app.Activity) c, p, "Your picture", new String[]{"Choose another picture", "Remove it"}, null, -1,
                 i -> {
                     if (i == 0) choose.run();
-                    else Social.setAvatar(c, null, then("Your picture is off your profile."));
+                    else Social.setAvatar(c, null, then("Your picture was removed."));
                 });
     }
 
@@ -1310,8 +1313,16 @@ final class PeopleScreen extends FrameLayout {
         return v;
     }
 
-    private String levelWords(String level) {
-        return "friends".equals(level) ? "Friends only" : "link".equals(level) ? "Link only" : "Public";
+    /** 6.41: what a block does, said once for every place that offers it. */
+    private static String blockWords(String handle) {
+        return "Block @" + handle + "? You stop following each other, are no longer friends, and no longer see each other's guides.";
+    }
+
+    /** Who sees a guide of yours, in the words of the Publish page; Hidden when the server took it out of sight (6.41). */
+    private String levelWords(JSONObject g) {
+        if ("hidden".equals(g.optString("state"))) return "Hidden";
+        String level = g.optString("level");
+        return "friends".equals(level) ? "Friends" : "link".equals(level) ? "Only with the link" : "Everyone";
     }
 
     private String monthYear(JSONObject g) {
@@ -1539,17 +1550,12 @@ final class PeopleScreen extends FrameLayout {
             clip.setClipToOutline(true);
             clip.addView(guideCover(g, true), new FrameLayout.LayoutParams(-1, -2));
             cell.addView(clip, new LinearLayout.LayoutParams(-1, -2));
-            TextView t = Ui.text(c, g.optString("title"), 14, 700, p.text);
-            t.setSingleLine(true);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-            tl.topMargin = Ui.dp(c, 8);
-            cell.addView(t, tl);
-            LinearLayout meta = row();
+            LinearLayout meta = row();                   // 6.41: its name is on the cover, not said again under it
+            meta.setPadding(0, Ui.dp(c, 8), 0, 0);
             ImageView heart = new ImageView(c);
             heart.setImageDrawable(Ui.icon(c, Ui.Icon.HEART, g.optBoolean("liked") ? p.accent : p.muted));
             meta.addView(heart, new LinearLayout.LayoutParams(Ui.dp(c, 14), Ui.dp(c, 14)));
-            TextView m = Ui.text(c, g.optInt("likes") + (mine ? " · " + levelWords(g.optString("level")) : ""), 12, 400, p.muted);
+            TextView m = Ui.text(c, g.optInt("likes") + (mine ? " · " + levelWords(g) : ""), 12, 400, p.muted);
             LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
             ml.setMarginStart(Ui.dp(c, 4));
             meta.addView(m, ml);
@@ -1661,8 +1667,8 @@ final class PeopleScreen extends FrameLayout {
             JSONObject n = (JSONObject) json;
             boolean lonely = size(n, "friends") + size(n, "following") + size(n, "followers") + size(n, "requests_in") + size(n, "requests_out") == 0;
             if (lonely) {
-                emptyState("No one here yet", "Search a handle above. Follow people for their public guides; friends see "
-                        + "each other's friends-only ones too.", null, null, null);
+                emptyState("No one here yet", "Search for people above. Follow someone to see their public guides. Friends also see "
+                        + "each other's guides for friends.", null, null, null);
                 return;
             }
             JSONArray asked = n.optJSONArray("requests_in");
@@ -1670,12 +1676,12 @@ final class PeopleScreen extends FrameLayout {
             Relations rel = new Relations(n);
             // 6.30 (critique S-9: Unfriend and Unfollow were the loudest thing on every row): each row's key says where you
             // stand (Friends, Asked, Following); its menu holds the undoing, and Block
-            people("Friends", n.optJSONArray("friends"), "No friends yet. Search a name above.", h -> {
+            people("Friends", n.optJSONArray("friends"), "No friends yet. Search for people above.", h -> {
                 String fh = h.optString("handle");
                 person(h, "Friends", "You are friends with @" + fh + ". Tap for more", () -> relationMenu(fh,
                         new String[]{"Unfriend", "Block @" + fh}, () -> Social.unfriend(c, fh, then(null))), null, null, null);
             });
-            people("Asked, waiting", n.optJSONArray("requests_out"), null, h -> {
+            people("Waiting for an answer", n.optJSONArray("requests_out"), null, h -> {
                 String fh = h.optString("handle");
                 person(h, "Asked", "You asked @" + fh + " to be friends. Tap for more", () -> relationMenu(fh,
                         new String[]{"Cancel the request", "Block @" + fh}, () -> Social.unfriend(c, fh, then(null))), null, null, null);
@@ -1882,11 +1888,11 @@ final class PeopleScreen extends FrameLayout {
     /** A relation key's menu: its first item undoes it, the second blocks. */
     private void relationMenu(String handle, String[] items, Runnable undo) {
         Context c = getContext();
-        new android.app.AlertDialog.Builder(c, Ui.dialogTheme(p)).setTitle("@" + handle).setItems(items, (d, i) -> {
+        PickSheet.open((Activity) c, p, "@" + handle, items, null, -1, i -> {
             if (i == 0) undo.run();
-            else confirm("Block @" + handle + "? You stop following each other and are no longer friends.", "Block",
+            else confirm(blockWords(handle), "Block",
                     () -> Social.block(c, handle, then(null)));
-        }).show();
+        });
     }
 
     private void confirm(String question, String yes, Runnable go) {
@@ -1915,15 +1921,6 @@ final class PeopleScreen extends FrameLayout {
     private void renderPerson(JSONObject who) {
         Context c = getContext();
         String handle = who.optString("handle");
-        LinearLayout up = row();
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back").small();
-        back.setOnClickListener(v -> back());
-        up.addView(back);
-        TextView t = Ui.text(c, "@" + handle, 17, 600, p.text);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1f);
-        tl.setMarginStart(Ui.dp(c, 4));
-        up.addView(t, tl);
-        add(up, 10);
         load(Social.personPath(handle), true, true, null, json -> {
             JSONObject pr = (JSONObject) json;
             String name = pr.optString("name", who.optString("name"));
@@ -1935,9 +1932,8 @@ final class PeopleScreen extends FrameLayout {
                     () -> account("Make an account to follow", rel.followAction(c, handle)));
             LinearLayout k2 = iconKey(iconFor(fr[0]), "Ask to be friends".equals(fr[0]) ? "" : fr[0], fr[1],
                     "Accept".equals(fr[0]), () -> account("Make an account to be friends", rel.friendAction(c, handle)));
-            Runnable block = () -> account("Make an account to block", () -> confirm("Block @" + handle
-                    + "? You stop following each other and are no longer friends.", "Block", () -> Social.block(c, handle, (er, js, ca) -> {
-                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+            Runnable block = () -> account("Make an account to block", () -> confirm(blockWords(handle), "Block", () -> Social.block(c, handle, (er, js, ca) -> {
+                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
                 else {
                     host.say("Blocked @" + handle + ".");
                     back();
@@ -2091,7 +2087,7 @@ final class PeopleScreen extends FrameLayout {
         Context c = getContext();
         Runnable fill = () -> in(box, () -> {
             box.removeAllViews();
-            if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error), 10);
+            if (error != null) add(Ui.note(c, p, Ui.Icon.WARNING, Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : error), 10);
             else if (who.length() + cities.length() + found.length() == 0) add(Ui.text(c, "Nothing found for “" + q + "”.", 14, false, p.muted), 10);
             JSONArray guides = seen(found, "guide");
             if (cities.length() > 0) heading("Cities");
@@ -2643,7 +2639,7 @@ final class PeopleScreen extends FrameLayout {
                 if (error != null) {
                     set(beforeLiked, Math.max(0, beforeCount));
                     paint();
-                    host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : error);
+                    host.say(Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : error);
                     return;
                 }
                 boolean now = json instanceof JSONObject ? ((JSONObject) json).optBoolean("liked") : want;
@@ -2716,7 +2712,7 @@ final class PeopleScreen extends FrameLayout {
         Context c = getContext();
         String url = g.optString("url");
         if ("friends".equals(g.optString("level")) || url.isEmpty()) {
-            host.say("A friends-only guide has no page to share.");
+            host.say("Only friends can see this guide, so it has no link to share.");
             return;
         }
         String words = g.optString("title") + " on SunWhere: " + url;
@@ -2741,12 +2737,8 @@ final class PeopleScreen extends FrameLayout {
     private void sendCard(JSONObject g, Trip.Line shot, Bitmap photo, String words) {
         Activity a = (Activity) getContext();
         ShareCard.Data d = guideCard(a, g, shot, photo);
-        new Thread(() -> {
-            Bitmap card = ShareCard.shot(a, d, true);
-            a.runOnUiThread(() -> {
-                if (!ShareCard.send(a, card, words)) host.say("The picture could not be made or sent from this phone.");
-            });
-        }).start();
+        new CardSheet(a, p, shape -> ShareCard.shot(a, d, shape), words,
+                () -> host.say("The picture could not be made or sent from this phone.")).show();
     }
 
     /** The guide's card: its title, its first shot's moment and photo, and who shot it. */
@@ -2754,15 +2746,9 @@ final class PeopleScreen extends FrameLayout {
         ShareCard.Data d = new ShareCard.Data();
         d.title = Trip.shownName(g.optString("title"));
         d.city = g.optString("city").isEmpty() ? null : g.optString("city");
-        d.moon = shot.moon;
         d.photo = photo;
-        d.hasLine = true;
-        d.youLat = shot.youLat;
-        d.youLon = shot.youLon;
-        d.subLat = shot.subLat;
-        d.subLon = shot.subLon;
         d.by = g.optString("authorHandle").isEmpty() ? null : "@" + g.optString("authorHandle");
-        ShareCard.moment(c, d, shot, Zones.of(c, shot.subLat, shot.subLon));
+        ShareCard.fill(c, d, shot, Zones.of(c, shot.subLat, shot.subLon));
         return d;
     }
 
@@ -2777,7 +2763,7 @@ final class PeopleScreen extends FrameLayout {
         if (web) items.add("Copy the link");
         if (!mine) items.add("Report this guide");
         if (!mine && !handle.isEmpty()) items.add("Block @" + handle);
-        new android.app.AlertDialog.Builder(c, Ui.dialogTheme(p)).setItems(items.toArray(new String[0]), (d, i) -> {
+        PickSheet.open((Activity) c, p, Trip.shownName(g.optString("title")), items.toArray(new String[0]), null, -1, i -> {
             String it = items.get(i);
             if (it.startsWith("Copy")) {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -2785,9 +2771,9 @@ final class PeopleScreen extends FrameLayout {
                 host.say("Link copied.");
             } else if (it.startsWith("Edit")) host.editGuide(g);
             else if (it.startsWith("Report")) reportThing("guide", g.optString("id"), () -> { if (guideOpen == g) back(); });
-            else account("Make an account to block", () -> confirm("Block @" + handle + "? You stop following each other, are no longer friends, and stop seeing each other's guides.",
+            else account("Make an account to block", () -> confirm(blockWords(handle),
                     "Block", () -> Social.block(c, handle, (er, js, ca) -> {
-                        if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+                        if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
                         else {
                             host.say("Blocked @" + handle + ".");
                             if (guideOpen != null) {
@@ -2797,7 +2783,7 @@ final class PeopleScreen extends FrameLayout {
                         }
                         render();
                     })));
-        }).show();
+        });
     }
 
 
@@ -2867,7 +2853,7 @@ final class PeopleScreen extends FrameLayout {
     private void openGuideById(String id, boolean comments) {
         Social.guide(getContext(), id, (error, json, cached) -> {
             if (json instanceof JSONObject) openGuide((JSONObject) json, comments);
-            else host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network." : "That guide is gone.");
+            else host.say(Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : "That guide is gone.");
         });
     }
 
@@ -3179,7 +3165,7 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1f);
         wl.setMarginStart(Ui.dp(c, 10));
         head.addView(who, wl);
-        if (me) head.addView(Ui.text(c, levelWords(g.optString("level")), 13, 600, p.muted));
+        if (me) head.addView(Ui.text(c, levelWords(g), 13, 600, p.muted));
         else if (!handle.isEmpty()) {
             head.setClickable(true);
             Ui.pressable(head);
@@ -3202,13 +3188,13 @@ final class PeopleScreen extends FrameLayout {
         Runnable paint = () -> {
             boolean on = GuideSaves.has(c, g.optString("id"));
             ((ImageView) k[0].getChildAt(0)).setImageDrawable(Ui.icon(c, on ? Ui.Icon.SAVED_ON : Ui.Icon.SAVED, on ? p.accent : p.text));
-            k[0].setContentDescription((on ? "Saved: let go of " : "Save the guide ") + g.optString("title"));
+            k[0].setContentDescription((on ? "Saved. Remove from your guides: " : "Save the guide ") + g.optString("title"));
         };
         k[0] = (FrameLayout) actionIcon(Ui.Icon.SAVED, "", () -> {
             boolean on = !GuideSaves.has(c, g.optString("id"));
             GuideSaves.set(c, g, on, false);
             paint.run();
-            if (on) host.say("Kept in Saved, Guides you saved.");
+            if (on) host.say("Saved. Find it in Saved, under Guides you saved.");
         });
         paint.run();
         return k[0];
@@ -3280,11 +3266,6 @@ final class PeopleScreen extends FrameLayout {
 
     private void renderGuide(JSONObject g) {
         Context c = getContext();
-        LinearLayout top = row();
-        Ui.IconButton back = new Ui.IconButton(c, p, Ui.Icon.BACK, "Back to the list").small();
-        back.setOnClickListener(v -> back());
-        top.addView(back);
-        add(top, 10);
         // 5.16: the guide open is its feed card made whole: who and where, the cover, the like key and its words.
         // 5.23 (owner: "the cover is the drawn one"): the booklet cover a trip has, never a mosaic of photos
         LinearLayout card = new LinearLayout(c);
@@ -3302,6 +3283,11 @@ final class PeopleScreen extends FrameLayout {
             LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
             el.topMargin = Ui.dp(c, 6);
             card.addView(edit, el);
+            if ("hidden".equals(g.optString("state")) && !g.optString("stateReason").isEmpty()) {     // 6.41: it was never said
+                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
+                hl.topMargin = Ui.dp(c, 8);
+                card.addView(Ui.note(c, p, Ui.Icon.WARNING, g.optString("stateReason")).color(p.bad), hl);
+            }
         } else if (count > 0) {
             LinearLayout keys = row();
             TextView save = Ui.button(c, p, "Plan it as a trip", true);
@@ -3352,12 +3338,12 @@ final class PeopleScreen extends FrameLayout {
                     });
         }
         heading(Ui.Icon.CAMERA, n == 1 ? "The shot" : "The shots", fold);
-        if (n == 0) add(Ui.text(c, "This guide holds no shot.", 14, false, p.muted), 6);
+        if (n == 0) add(Ui.text(c, "This guide has no shots.", 14, false, p.muted), 6);
         if (guideList) {
             add(rule(), 8);
             for (int i = 0; i < n; i++) shotRow(shots.optJSONObject(i), i + 1);
         } else for (int i = 0; i < n; i++) shotCard(g, shots.optJSONObject(i), i + 1);
-        if (g.has("results")) results(g, mine);
+        if (g.has("results")) results(g);
         comments(g);
         // 6.40: no "Open the web page" key: Share holds the link, and a tapped link comes back to the app now (app links)
     }
@@ -3368,13 +3354,10 @@ final class PeopleScreen extends FrameLayout {
     }
 
     /** 6.40: under a guide's shots, the photos others took of it: who, and when; one opens whole. */
-    private void results(JSONObject g, boolean mine) {
+    private void results(JSONObject g) {
         Context c = getContext();
         int n = g.optInt("results");
-        if (n == 0) {
-            if (!mine) add(Ui.text(c, "Been there? Add your photo: I shot this.", 14, 400, p.muted), 18);
-            return;
-        }
+        if (n == 0) return;                          // 6.41: no line about it: I shot this is a key over the shots
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         add(box, 0);
@@ -3467,7 +3450,7 @@ final class PeopleScreen extends FrameLayout {
         more.setOnClickListener(v -> {
             if (!r.optBoolean("canDelete")) reportThing("result", r.optString("id"), o::close);
             else confirm(mine ? "Take your photo down?" : "Take this photo off your guide?", "Take it down", () -> Social.deleteResult(a, r.optString("id"), (er, js, ca) -> {
-                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
                 else {
                     try {
                         g.put("results", Math.max(0, g.optInt("results") - 1));
@@ -3509,7 +3492,7 @@ final class PeopleScreen extends FrameLayout {
             PickSheet.open((Activity) c, p, "What is wrong with it?", why, null, -1, i -> {
                 Social.Answer done = (er, js, ca) -> {
                     if (er != null) {
-                        host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+                        host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
                         return;
                     }
                     hide(kind, id);
@@ -3566,7 +3549,7 @@ final class PeopleScreen extends FrameLayout {
         LinearLayout to = row();                       // 6.40: whom the words answer, over the box
         to.setVisibility(GONE);
         add(to, 8);
-        if (!prefs.getBoolean("said_kind", false)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Be kind, and don't show anyone's home."), 10);
+        if (!prefs.getBoolean("said_kind", false)) add(Ui.note(c, p, Ui.Icon.PEOPLE, "Be kind. Do not say where anyone lives."), 10);
         LinearLayout box = row();
         box.setGravity(Gravity.BOTTOM);
         box.setBackground(Ui.shape(c, p.panel, p.line, p.keyRadius() > 20 ? 24 : 12, false));
@@ -3614,7 +3597,7 @@ final class PeopleScreen extends FrameLayout {
             if (!Social.signedIn(c)) {                  // 6.40: the account first, then the comment goes, and the page shows it
                 Ui.hideKeyboard(f);
                 account("Make an account to comment", () -> Social.comment(c, g.optString("id"), t, parent, (error, json, cached) -> {
-                    if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network: the comment was not sent." : error);
+                    if (error != null) host.say(Social.NEEDS_NETWORK.equals(error) ? "No network. Your comment was not sent." : error);
                     else {
                         TYPED.remove(on);
                         TYPED_TO.remove(on);
@@ -3633,7 +3616,7 @@ final class PeopleScreen extends FrameLayout {
                 }
                 if (gen != generation) return;
                 if (error != null) {
-                    host.say(Social.NEEDS_NETWORK.equals(error) ? "Needs a network: the comment was not sent." : error);
+                    host.say(Social.NEEDS_NETWORK.equals(error) ? "No network. Your comment was not sent." : error);
                     return;
                 }
                 f.setText("");
@@ -3720,7 +3703,7 @@ final class PeopleScreen extends FrameLayout {
         if (m.optBoolean("canDelete")) {
             items.add("Take it down");
             acts.add(() -> confirm("Take this comment down?", "Take it down", () -> Social.deleteComment(c, m.optString("id"), (er, js, ca) -> {
-                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? "Needs a network." : er);
+                if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
                 else reload[0].run();
             })));
         }
@@ -3730,7 +3713,7 @@ final class PeopleScreen extends FrameLayout {
         }
         if (!m.optBoolean("mine") && !handle.isEmpty()) {
             items.add("Block @" + handle);
-            acts.add(() -> account("Make an account to block", () -> confirm("Block @" + handle + "? You stop seeing each other here.", "Block",
+            acts.add(() -> account("Make an account to block", () -> confirm(blockWords(handle), "Block",
                     () -> Social.block(c, handle, then("Blocked @" + handle + ".")))));
         }
         if (!items.isEmpty()) {
@@ -3820,11 +3803,12 @@ final class PeopleScreen extends FrameLayout {
         TextView count = Ui.text(c, "", compact ? 12 : 13, 600, soft);
         count.setSingleLine(true);
         count.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        if (shots.size() == 1 && shots.get(0).timeMs > 0) {      // one shot: its side of the day and its time
+        // 6.41 (audit: "Sun going down · 11:06…"): one shot: its time first, then its side of the day; a tile: its time
+        if (shots.size() == 1 && shots.get(0).timeMs > 0) {
             Trip.Line l = shots.get(0);
             double[] a = l.moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
             double[] b = l.moon ? Astro.moon(l.timeMs + 300_000, l.youLat, l.youLon) : Astro.sun(l.timeMs + 300_000, l.youLat, l.youLon);
-            count.setText(Fmt.side(l.moon, b[1] > a[1], a[1]) + " · " + Fmt.time(c, l.timeMs, tz));
+            count.setText(Fmt.time(c, l.timeMs, tz) + (compact ? "" : " · " + Fmt.sideLine(l.moon, b[1] > a[1], a[1], "")));
             count.setTextColor(l.moon ? Trip.CoverArt.MOON_INK : Trip.CoverArt.SUN_INK);
         } else count.setText(Trip.shotCount(sun, moon));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
@@ -3874,7 +3858,7 @@ final class PeopleScreen extends FrameLayout {
         img.setImageDrawable(new FeedMedia.Poster(c, l, city));
         img.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         left.addView(img, new FrameLayout.LayoutParams(-1, -1));
-        TextView num = Ui.text(c, String.valueOf(number), 13, 700, 0xFFFFFFFF);
+        TextView num = Ui.text(c, String.valueOf(number), 13, 700, Ui.onBody(p, moon));
         num.setGravity(Gravity.CENTER);
         num.setBackground(Ui.shape(c, bodyColour, 0, 99, false));
         num.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -3918,13 +3902,18 @@ final class PeopleScreen extends FrameLayout {
             right.addView(day);
         }
         double dist = Astro.distance(l.youLat, l.youLon, l.subLat, l.subLon);
-        TextView side = Ui.text(c, l.timeMs > 0 ? Fmt.shotLine(moon, rising, alt, moon ? Astro.moonLit(l.timeMs) : 0, dist, "")
-                : (moon ? "Moon " : "Sun ") + l.where(), 13.5f, 700, bodyColour);
+        // 6.41: as a trip's card (Trip.guideCard): the side of the day, then where you stand; where the body is only when it
+        // is not behind the subject, and never "off the line" (6.30: a shared guide's shot)
+        String at = l.where();
+        TextView side = Ui.text(c, l.timeMs > 0 ? Fmt.side(moon, rising, alt) + ("behind subject".equals(at) ? "" : " · " + at)
+                : (moon ? "Moon " : "Sun ") + at, 13.5f, 700, bodyColour);
         side.setMaxLines(2);
         side.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams sdl = new LinearLayout.LayoutParams(-1, -2);
         sdl.topMargin = Ui.dp(c, 4);
         right.addView(side, sdl);
+        right.addView(Ui.text(c, "Distance " + Fmt.distance(dist).replace(' ', '\u00A0') + (l.timeMs > 0 ? " · " + Fmt.up(alt).replace(' ', '\u00A0')
+                + (moon ? " · " + Math.round(Astro.moonLit(l.timeMs) * 100) + "%\u00A0lit" : "") : ""), 12.5f, 400, p.muted));
         View rl = rule();
         LinearLayout.LayoutParams rll = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
         rll.topMargin = Ui.dp(c, 8);
@@ -3934,10 +3923,6 @@ final class PeopleScreen extends FrameLayout {
         what.setMaxLines(2);
         what.setEllipsize(android.text.TextUtils.TruncateAt.END);
         right.addView(what);
-        TextView where = Ui.text(c, (moon ? "Moon " : "Sun ") + l.where(), 12.5f, 400, p.muted);   // 6.30: a shared guide says where the body is, never "off the line"
-        where.setSingleLine(true);
-        where.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        right.addView(where);
         if (l.timeMs > System.currentTimeMillis()) {
             Ui.Note sky = Weather.note(c, p, l.subLat, l.subLon, l.timeMs, tz, moon, p.muted);
             LinearLayout.LayoutParams skl = new LinearLayout.LayoutParams(-1, -2);
@@ -4061,20 +4046,22 @@ final class PeopleScreen extends FrameLayout {
         r.addView(no);
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28));
         gl.setMarginStart(Ui.dp(c, 8));
-        r.addView(new Ui.GlyphView(c, moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN, moon ? p.violet : p.amber, 28), gl);
+        Ui.GlyphView disc = new Ui.GlyphView(c, moon ? Ui.GlyphView.Kind.MOON : Ui.GlyphView.Kind.SUN, moon ? p.violet : p.amber, 28);
+        if (moon && l.timeMs > 0) disc.setMoon((float) Astro.moonLit(l.timeMs), Astro.moonWaxing(l.timeMs));   // 6.41: as lit as it is then
+        r.addView(disc, gl);
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView nm = Ui.text(c, shot.optString("name"), 16, 600, p.text);
         nm.setMaxLines(2);
         nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(nm);
-        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        TimeZone tz = l == null ? TimeZone.getDefault() : Zones.of(c, l.subLat, l.subLon);     // 6.41: the place's, as its card
         if (l != null) {
             String side = (moon ? "Moon " : "Sun ") + l.where();
             if (l.timeMs > 0) {
                 double[] a = moon ? Astro.moon(l.timeMs, l.youLat, l.youLon) : Astro.sun(l.timeMs, l.youLat, l.youLon);
                 double[] b = moon ? Astro.moon(l.timeMs + 300_000, l.youLat, l.youLon) : Astro.sun(l.timeMs + 300_000, l.youLat, l.youLon);
-                side = Fmt.side(moon, b[1] > a[1], a[1]) + " · " + Fmt.day(c, l.timeMs, tz);
+                side = Fmt.dayShort(c, l.timeMs, tz) + " · " + Fmt.side(moon, b[1] > a[1], a[1]);   // 6.41: the day was the part cut
             }
             TextView sd = Ui.text(c, side, 13, 400, p.muted);
             sd.setSingleLine(true);

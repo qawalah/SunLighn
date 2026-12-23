@@ -72,7 +72,12 @@ public class ShotLinkTest {
         assertTrue("code is " + code.length(), code.length() < 220);
         assertEquals(code, ShotLink.codeOf(Uri.parse("sunwhere://shot?d=" + code)));
         assertEquals(code, ShotLink.codeOf(Uri.parse(ShotLink.PAGE + "#" + code)));
-        assertTrue(ShotLink.url(shot()).startsWith(ShotLink.PAGE + "#"));
+        assertEquals(code, ShotLink.codeOf(Uri.parse(ShotLink.url(shot()))));       // 6.41: the server can read it, for the chat's preview
+        assertNull(ShotLink.idOf(Uri.parse(ShotLink.url(shot()))));
+        assertEquals("k3Xr9TqB", ShotLink.idOf(Uri.parse(ShotLink.PAGE + "k3Xr9TqB")));
+        assertEquals("k3Xr9TqB", ShotLink.idOf(Uri.parse("sunwhere://link?id=k3Xr9TqB")));
+        assertNull(ShotLink.idOf(Uri.parse("https://sunwhere.fly.dev/s/shot.ics")));
+        assertNull(ShotLink.idOf(Uri.parse("https://sunwhere.fly.dev/g/k3Xr9TqB")));
     }
 
     @Test public void whatIsNotAShotIsRefused() {

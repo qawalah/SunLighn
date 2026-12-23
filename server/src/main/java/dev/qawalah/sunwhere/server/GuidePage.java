@@ -2,6 +2,7 @@ package dev.qawalah.sunwhere.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.javalin.http.Context;
 
 import java.nio.file.Files;
@@ -55,8 +56,17 @@ final class GuidePage {
         } catch (java.io.IOException e) {
             return out;                                     // the shots were checked when they were saved; the page goes without them
         }
-        out.sort(Comparator.comparing((Moment m) -> m.shot == null || m.at < now).thenComparingLong(m -> m.at));
+        out.sort(soonest(now));
         return out;
+    }
+
+    private static Comparator<Moment> soonest(long now) { return Comparator.comparing((Moment m) -> m.shot == null || m.at < now).thenComparingLong(m -> m.at); }
+
+    /** Whose time the times are in, once for all the shots. */
+    private static String times(List<Moment> ms) {
+        Set<String> zs = new LinkedHashSet<>();
+        for (Moment m : ms) if (m.at > 0) zs.add(Say.zone(m.zone));
+        return zs.isEmpty() ? "" : "<p class=\"mute small\">" + (zs.size() == 1 ? "Times are " + esc(zs.iterator().next()) + "." : "Each time is in the local time of its place.") + "</p>";
     }
 
     Site.Page page(Context ctx, Store.Guide g, List<Store.Guide> more, String moreTitle, Pages pages) {
@@ -77,13 +87,7 @@ final class GuidePage {
         if (!words.isEmpty()) b.append("<p class=\"lead\">").append(esc(words)).append("</p>");
         int likes = app.store.likeCounts(g.id)[0];
         b.append("<p class=\"cnt\">").append(counts(ms)).append(likes > 0 ? "<span class=\"mute\"> · " + Say.count(likes, "like") + "</span>" : "").append("</p>");
-        Set<String> zs = new LinkedHashSet<>();
-        boolean timed = false;
-        for (Moment m : ms) if (m.at > 0) {
-            timed = true;
-            zs.add(Say.zone(m.zone));
-        }
-        if (timed) b.append("<p class=\"mute small\">").append(zs.size() == 1 ? "Times are " + esc(zs.iterator().next()) + "." : "Each time is its own place's time.").append("</p>");
+        b.append(times(ms));
 
         boolean soon = false;
         for (Moment m : ms) soon |= m.shot != null && m.ahead(now);
@@ -95,7 +99,7 @@ final class GuidePage {
         }
 
         b.append("<h2>").append(one ? "The shot" : "The shots").append("</h2>");
-        if (!g.spot) b.append("<p class=\"again\">Open it in SunWhere to see where to stand.</p>");
+        if (!g.spot) b.append("<p class=\"again\">The exact spot is shown only in the SunWhere app for Android.</p>");
         else {
             String over = Plan.all(ms);
             if (over != null) b.append("<div class=\"over\">").append(over).append("</div>");
@@ -337,15 +341,19 @@ final class GuidePage {
 
     /** The calendar of one shot (from 1) or of all of them; null when there is no moment to put in one. */
     byte[] calendar(Store.Guide g, int n) {
+        return calendar(moments(g, System.currentTimeMillis()), n, g.id, cfg.publicUrl + "/g/" + g.id + "#s", g.spot, g.updated);
+    }
+
+    /** {@code url} ends in #s where the shot's number belongs. */
+    private byte[] calendar(List<Moment> ms, int n, String id, String url, boolean spot, long stamp) {
         long now = System.currentTimeMillis();
-        List<Moment> ms = moments(g, now);
         List<Ics.Event> ev = new ArrayList<>();
         boolean ahead = ms.stream().anyMatch(m -> m.ahead(now));
         for (Moment m : ms) {
             if (m.shot == null || m.at == 0 || n > 0 && m.n != n || n == 0 && ahead && !m.ahead(now)) continue;
-            ev.add(event(m, g.id + "-" + m.n + "@" + host(), cfg.publicUrl + "/g/" + g.id + "#s" + m.n, g.spot));
+            ev.add(event(m, id + "-" + m.n + "@" + host(), url.endsWith("#s") ? url + m.n : url, spot));
         }
-        return ev.isEmpty() ? null : Ics.file(ev, g.updated);
+        return ev.isEmpty() ? null : Ics.file(ev, stamp);
     }
 
     Ics.Event event(Moment m, String uid, String url, boolean spot) {
@@ -367,35 +375,152 @@ final class GuidePage {
 
     private static final String JS = new String(Site.resource("/open.js"), java.nio.charset.StandardCharsets.UTF_8);
 
+    /** A name the app gave by itself ("Shot 2") says nothing. */
+    private static boolean unnamed(String s) { return s.isEmpty() || s.matches("(?i)shot( \\d+)?"); }
+
+    /** A shared shot's moment, named by the first of these that says something: {@code names}, its own name, its subject. */
+    private Moment moment(Shot shot, int n, ZoneId z, long now, String... names) {
+        String title = unnamed(shot.name) ? shot.subject.isEmpty() ? "A shot" : shot.subject : shot.name;
+        for (int i = names.length - 1; i >= 0; i--) if (!unnamed(names[i])) title = names[i];
+        return new Moment(shot, n, title, "", 0, z, cache, false, now);
+    }
+
+    Moment moment(Shot shot) { return moment(shot, 1, zones.of("", shot.subLat, shot.subLon, false), System.currentTimeMillis()); }
+
     /** /s/?d=CODE: the shot drawn whole by the server; not kept, not logged, not for search engines. */
     Site.Page shared(Context ctx, Shot shot) {
-        long now = System.currentTimeMillis();
-        String title = shot.name.isEmpty() || shot.name.matches("(?i)shot( \\d+)?") ? shot.subject.isEmpty() ? "A shot" : shot.subject : shot.name;
-        Moment m = new Moment(shot, 1, title, "", 0, zones.of("", shot.subLat, shot.subLon, false), cache, false, now);
+        Moment m = moment(shot);
+        Site.Page p = shared(ctx, m, "shot?d=" + shot.code, "/s/?d=" + shot.code, "/s/shot.ics?d=" + shot.code);
+        p.image = "/s/card.jpg?d=" + shot.code + "&v=" + version(m.title, List.of(m));
+        return p;
+    }
+
+    private Site.Page shared(Context ctx, Moment m, String app, String self, String ics) {
+        Shot shot = m.shot;
         boolean android = Site.android(ctx);
-        String self = "/s/?d=" + shot.code;
         StringBuilder b = new StringBuilder();
-        b.append("<h1>").append(esc(title)).append("</h1><p class=\"mute\">A shot from SunWhere</p>");
-        if (android) b.append("<div class=\"keys\">").append(Site.key(Site.open("shot?d=" + shot.code, cfg.publicUrl + self + "#get"), "Open in SunWhere", true)).append("</div>");
-        shot(b, m, 1, true, true, now, "/s/shot.ics?d=" + shot.code, null, !android);
+        b.append("<h1>").append(esc(m.title)).append("</h1><p class=\"mute\">A shot from SunWhere</p>");
+        if (android) b.append("<div class=\"keys\">").append(Site.key(Site.open(app, cfg.publicUrl + self + "#get"), "Open in SunWhere", true)).append("</div>");
+        shot(b, m, 1, true, true, System.currentTimeMillis(), ics, null, !android);
         if (m.at > 0 && m.zone != null) b.append("<p class=\"again\">Times are ").append(esc(Say.zone(m.zone))).append(".</p>");
         b.append(Site.getApp(ctx, "Plan your own", false));
-        String when = m.at == 0 ? "" : ", " + Say.shortDay(Say.day(m.at, m.zone)) + ", " + Say.time(m.at, m.zone);
-        Site.Page p = site.new Page((title + when).replace('\u00a0', ' '), (m.at == 0 ? "" : m.light() + ". ").replace('\u00a0', ' ') + Plan.words(m).replace('\u00a0', ' '), null).noindex();
+        // 0.12: as a chat shows it: "Big Ben, sunset" over "Saturday, Nov 28 at 5:12 PM. Stand 410 m NE of Big Ben."
+        String side = m.at == 0 ? "" : ", " + Say.side(shot.moon, m.alt, m.rising).toLowerCase(Locale.ROOT);
+        String when = when(m), stand = "Stand " + Say.distance(shot.distance()) + " " + Astro.compass(shot.bearing() + 180) + " of " + m.subject() + ".";
+        Site.Page p = site.new Page(m.title + side, (when + ". " + stand).replace('\u00a0', ' '), null).noindex();
         p.css = shot.moon ? "mo" : "";
         p.body = b.toString();
-        p.foot = "<p>Worked out on level ground: a hill or a building can hide a low " + (shot.moon ? "moon" : "sun") + ".</p>";
-        p.image = sky(m);
-        p.imageAlt = shot.moon ? "The moon over a tower" : "The sun over a tower";
+        p.foot = level(shot.moon);
+        p.imageAlt = (m.title + side + (m.at == 0 ? "" : ". " + when)).replace('\u00a0', ' ');
+        p.imageW = LinkCard.W;
+        p.imageH = LinkCard.H;
         return p;
+    }
+
+    private static String level(boolean moon) { return "<p>Worked out on level ground: a hill or a building can hide a low " + (moon ? "moon" : "sun") + ".</p>"; }
+
+    private static String when(Moment m) {
+        if (m.at == 0) return "Any day the " + (m.shot.moon ? "moon" : "sun") + " lines up";
+        LocalDate d = Say.day(m.at, m.zone);                    // the year when the day is over or far away
+        boolean far = m.over || m.at > System.currentTimeMillis() + 300 * App.DAY;
+        return (m.next ? "Next time: " : "") + (far ? Say.full(d) : Say.weekday(d)) + " at " + Say.time(m.at, m.zone);
     }
 
     byte[] sharedCalendar(Shot shot) {
         long now = System.currentTimeMillis();
-        String title = shot.name.isEmpty() ? shot.subject.isEmpty() ? "A shot" : shot.subject : shot.name;
-        Moment m = new Moment(shot, 1, title, "", 0, null, cache, false, now);
+        Moment m = moment(shot, 1, null, now);
         return m.at == 0 ? null : Ics.file(List.of(event(m, Text.hash(shot.code).substring(0, 20) + "@" + host(), cfg.publicUrl + "/s/#" + shot.code, true)), now / 1000);
     }
+
+    // ---- a short link (0.12)
+
+    /** Its shots, soonest first, as a guide's; a time zone found since is kept with it. */
+    List<Moment> moments(Links.Link l, long now) {
+        List<Moment> out = new ArrayList<>();
+        boolean found = false;
+        for (JsonNode s : l.shots()) {
+            Shot shot = Shot.decode(s.path("code").asText());
+            if (shot == null) continue;                         // each was read when the link was made
+            String known = s.path("zone").asText("");
+            ZoneId z = zones.of(known, shot.subLat, shot.subLon, false);
+            if (known.isEmpty() && z != null) {
+                ((ObjectNode) s).put("zone", z.getId());
+                found = true;
+            }
+            out.add(l.shots().size() == 1 ? moment(shot, 1, z, now, s.path("name").asText(), l.title()) : moment(shot, out.size() + 1, z, now, s.path("name").asText()));
+        }
+        if (found) app.links.keepZones(l);
+        out.sort(soonest(now));
+        return out;
+    }
+
+    String title(Links.Link l, List<Moment> ms) { return ms.size() == 1 ? ms.get(0).title : l.title().isEmpty() ? Say.count(ms.size(), "shot") : l.title(); }
+
+    /** The days a trip was planned for, "Dec 29 to 31"; "" when none of its shots has a time. */
+    static String days(List<Moment> ms) {
+        LocalDate a = null, b = null;
+        for (Moment m : ms) if (m.shot.time > 0) {
+            LocalDate d = Say.day(m.shot.time, m.zone);
+            if (a == null || d.isBefore(a)) a = d;
+            if (b == null || d.isAfter(b)) b = d;
+        }
+        return a == null ? "" : Say.days(a, b);
+    }
+
+    private static String version(String title, List<Moment> ms) { return Thumbs.cardKey(title, ms).substring(0, 8); }
+
+    /** /s/k3Xr9TqB: one shot as /s/?d= shows it, or a trip: its days and each shot, without an author. */
+    Site.Page link(Context ctx, Links.Link l) {
+        long now = System.currentTimeMillis();
+        List<Moment> ms = moments(l, now);
+        String self = "/s/" + l.id(), title = title(l, ms), app = "link?id=" + l.id();
+        Site.Page p;
+        if (ms.size() == 1) p = shared(ctx, ms.get(0), app, self, self + "/shot/1.ics");
+        else {
+            boolean android = Site.android(ctx), moon = allMoon(ms);
+            String days = days(ms);
+            StringBuilder b = new StringBuilder(8192);
+            b.append("<h1>").append(esc(title)).append("</h1><p class=\"mute\">A trip from SunWhere</p>");
+            if (!days.isEmpty()) b.append("<p class=\"lead\">").append(days).append("</p>");
+            b.append("<p class=\"cnt\">").append(counts(ms)).append("</p>").append(times(ms)).append("<div class=\"keys\">");
+            if (android) b.append(Site.key(Site.open(app, cfg.publicUrl + self + "#get"), "Open in SunWhere", true));
+            if (ms.stream().anyMatch(m -> m.ahead(now))) b.append(Site.key(self + "/all.ics", "Add to calendar", !android));
+            b.append("</div><h2>The shots</h2>");
+            String over = Plan.all(ms);
+            if (over != null) b.append("<div class=\"over\">").append(over).append("</div>");
+            int i = 0;
+            for (Moment m : ms) shot(b, m, ++i, false, true, now, self + "/shot/" + m.n + ".ics", android ? Site.open("shot?d=" + m.shot.code, cfg.publicUrl + self + "#get") : null, false);
+            b.append(Site.getApp(ctx, "Plan your own", false));
+            String said = Say.count(ms.size(), "shot") + (days.isEmpty() ? "" : ", " + days.replace('\u00a0', ' '));
+            p = site.new Page(title, said, null).noindex();
+            p.css = moon ? "mo" : "";
+            p.body = b.toString();
+            p.foot = level(moon);
+            p.imageAlt = title.equals(said) ? title : title + ". " + said;
+            p.imageW = LinkCard.W;
+            p.imageH = LinkCard.H;
+        }
+        p.path = self;
+        p.image = self + ".jpg?v=" + version(title, ms);
+        p.foot += "<p>This link keeps " + (ms.size() == 1 ? "the shot, where to stand and the time," : "the shots, where to stand and the times,") + " until nobody has opened it for " + Links.KEPT_DAYS + " days.</p>";
+        return p;
+    }
+
+    /** The calendar of one of its shots (from 1) or of all; null when there is no moment to put in one. */
+    byte[] calendar(Links.Link l, int n) {
+        String url = cfg.publicUrl + "/s/" + l.id();
+        List<Moment> ms = moments(l, System.currentTimeMillis());
+        return calendar(ms, n, l.id(), ms.size() == 1 ? url : url + "#s", true, l.created());
+    }
+
+    /** An address that is no link's (any more): said as /s/ says it when there is no shot in it. */
+    Site.Page noLink(Context ctx) {
+        Site.Page p = site.new Page("A shot from SunWhere", "This link has no shot in it.", null).noindex();
+        p.body = "<h1>A shot from SunWhere</h1><p class=\"lead\">" + NO_SHOT + "</p><div class=\"keys\">" + Site.key("/#guides", "See the guides", true) + "</div>" + Site.getApp(ctx, "Get the app", false);
+        return p;
+    }
+
+    private static final String NO_SHOT = "This link has no shot in it. Ask the person who sent it to share the shot again.";
 
     /** /s/#CODE: the code never reaches the server, so the page's one script reads it here and fills in the shot. */
     Site.Page handOver(Context ctx) {
@@ -409,8 +534,8 @@ final class GuidePage {
                 + "<article class=\"shot\" id=\"shot\" hidden><p class=\"time\" id=\"time\"></p><p class=\"day\" id=\"day\"></p><p class=\"kind\" id=\"kind\"></p><p class=\"stand\" id=\"stand\"></p>"
                 + "<p class=\"again\" id=\"zone\"></p><div class=\"keys\"><a class=\"key\" id=\"go\" href=\"#get\">Directions</a><a class=\"key" + (android ? "" : " main") + "\" id=\"ics\" href=\"#get\">Add to calendar</a></div>"
                 + "<p class=\"links\"><a id=\"look\" href=\"#get\">Look from there in Street View</a> · <a id=\"map\" href=\"#get\">Open on a map</a></p></article>"
-                + "<div id=\"none\" hidden><p class=\"lead\">This link holds no shot. Ask for it again from Your shot, Share.</p><div class=\"keys\">" + Site.key("/#guides", "See the guides", true) + "</div></div>"
-                + "<noscript><p class=\"lead\">This page needs JavaScript to read the shot in its link, or open the link in SunWhere.</p></noscript>"
+                + "<div id=\"none\" hidden><p class=\"lead\">" + NO_SHOT + "</p><div class=\"keys\">" + Site.key("/#guides", "See the guides", true) + "</div></div>"
+                + "<noscript><p class=\"lead\">Turn on JavaScript to see this shot, or open the link in SunWhere.</p></noscript>"
                 + Site.getApp(ctx, "Get the app", false);
         return p;
     }

@@ -287,7 +287,7 @@ public class SweepTest {
         waitForPrefix(" of Big Ben", " of the subject");
         recreate();
         assertNotNull("restart keeps the compose view", ofType(root(), ComposeScreen.class));
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         assertNotNull(byDescription("Done: show the answer"));
         recreate();
         assertNotNull("restart with settings open keeps the compose view", ofType(root(), ComposeScreen.class));
@@ -480,7 +480,7 @@ public class SweepTest {
         launch(clean().putBoolean("drone", true), null, SUB, "3,0,1");
         click(describedFrom("Continue"));
         waitForPrefix(" of Big Ben");
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         doubleTap(byDescription("Done: show the answer"));
         assertNotNull("the answer is back", find("Fly here"));
         assertNull("settings folded", walk(root(), "Done: show the answer", false, true));
@@ -698,7 +698,7 @@ public class SweepTest {
         TextView head = (TextView) walk(root(), "No spot on land", true, false);
         assertNotNull("the headline says there is no land", head);
         assertFalse("Stand here is greyed", stand.isEnabled());
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         SeekBar dist = (SeekBar) byDescription("Distance from the subject");
         waitUntil(() -> ((ComposeScreen) ofType(root(), ComposeScreen.class)).distanceChecked(), 20000);
         shot("water-settings");
@@ -933,7 +933,7 @@ public class SweepTest {
     }
 
     private void openSettings() {
-        if (walk(root(), "Done: show the answer", false, true) == null) click(describedFrom("Settings: "));
+        if (walk(root(), "Done: show the answer", false, true) == null) click(describedFrom("More choices: "));
     }
 
     private void pickIn(String label, String value) {
@@ -994,9 +994,9 @@ public class SweepTest {
         launch(clean().putBoolean("drone", true), null, SUB, "3,0,1");
         click(describedFrom("Continue"));
         // no wait: straight in while the first answer is worked out
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         click(byDescription("Done: show the answer"));
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         click(byDescription("Done: show the answer"));
         waitForPrefix(" of Big Ben");
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 20000);
@@ -1014,15 +1014,15 @@ public class SweepTest {
         waitForPrefix(" of Big Ben");
         waitUntil(() -> walk(root(), "Working it out", true, false) == null, 20000);
         String sunsetHead = headline().getText().toString().replace("\u00a0·", " ·");
-        click(describedFrom("Settings: "));
+        click(describedFrom("More choices: "));
         click(describedFrom("Light: "));
         byDescription("Sunrise").performClick();               // from here no idle: the new answer cannot arrive
         byDescription("Done: show the answer").performClick();
         String head = headline().getText().toString().replace("\u00a0·", " ·");
         View fly = find("Fly here");
         View when = describedFrom(root(), "When: ");
-        String settings = describedFrom(root(), "Settings: ").getContentDescription().toString();
-        assertTrue("the settings say Sunrise: " + settings, settings.startsWith("Settings: Sunrise"));
+        String settings = describedFrom(root(), "More choices: ").getContentDescription().toString();
+        assertTrue("the settings say Sunrise: " + settings, settings.startsWith("More choices: Sunrise"));
         if (fly.isEnabled() && !head.startsWith("Working it out")) {
             ComposeScreen cs = (ComposeScreen) ofType(root(), ComposeScreen.class);
             java.lang.reflect.Field rf = ComposeScreen.class.getDeclaredField("runs");
@@ -1133,7 +1133,7 @@ public class SweepTest {
         // the bell, on and off
         click(byDescription("Remind me 30 minutes before"));
         assertEquals(1, Reminders.all(act).size());
-        click(byDescription("Reminder set. Press to take it off"));
+        click(byDescription("Reminder set. Tap to take it off"));
         assertEquals(0, Reminders.all(act).size());
         click(byDescription("Remind me 30 minutes before"));
         // open it: Your shot at its moment, the name kept
@@ -1162,7 +1162,7 @@ public class SweepTest {
         click(tab("Trips"));
         openTrip();
         waitUntil(() -> walk(root(), "Place 1", false, true) != null, 30000);
-        View planned = walk(root(), "Reminder set. Press to take it off", false, true);
+        View planned = walk(root(), "Reminder set. Tap to take it off", false, true);
         assertNotNull("the reminder set on the shot shows lit on its moment in Trip", planned);
         act.onBackPressed();                              // 4.19: the open trip closes onto the shelf first
         idle();
@@ -1380,17 +1380,8 @@ public class SweepTest {
         View more = byDescription("More");
         more.performClick();
         idle();
-        android.widget.PopupMenu m = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
-        assertNotNull("the three dots open a menu", m);
-        android.view.Menu menu = m.getMenu();
-        for (int i = 0; i < menu.size(); i++) {
-            if (menu.getItem(i).getTitle().toString().equals(item)) {
-                shadowOf(m).getOnMenuItemClickListener().onMenuItemClick(menu.getItem(i));
-                idle();
-                return;
-            }
-        }
-        fail("no menu item " + item);
+        click(byDescription(item));
+        idle();
     }
 
     /** The Day chart's next day a year on, and back; All times opened from the Day chart. */
@@ -1460,13 +1451,9 @@ public class SweepTest {
         for (int i = 0; i < 2; i++) {
             ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
             idle();
-            Dialog d = ShadowDialog.getLatestDialog();
-            assertNotNull("a dialog offers to save the shared shot", d);
-            ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-            idle();
-            assertTrue("Your shot opens: " + stepBar(), stepBar().equals("Step Your shot"));
+            assertTrue("Your shot opens at once, nothing saved yet: " + stepBar(), stepBar().equals("Step Your shot"));
         }
-        assertEquals("the same link opened twice: two shots (or one, if the app notices)", true, Trip.loadLines(act).size() >= 1);
+        assertEquals("seen, not saved (6.41)", 0, Trip.loadLines(act).size());
         assertBackLeaves("shared link");
     }
 
@@ -1506,10 +1493,6 @@ public class SweepTest {
         Trip.Line l = new Trip.Line("z", "Any time", YOU_LAT, YOU_LON, SUB_LAT, SUB_LON, 0);
         ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ShotLink.url(l))));
         idle();
-        Dialog d = ShadowDialog.getLatestDialog();
-        assertNotNull(d);
-        ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-        idle();
         shot("shared-link-any-time");
         assertBackLeaves("shared link, any time");
     }
@@ -1521,13 +1504,8 @@ public class SweepTest {
         same.timeMs = System.currentTimeMillis() + 86400000L;
         ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ShotLink.url(same))));
         idle();
-        Dialog d = ShadowDialog.getLatestDialog();
-        if (d != null && d.isShowing()) {
-            ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-            idle();
-            shot("shared-link-same-spot");
-            assertBackLeaves("shared link, same spot");
-        }
+        shot("shared-link-same-spot");
+        assertBackLeaves("shared link, same spot");
     }
 
     /** Build the shot: the lens to both ends, the subject's height dialog with Back, Help with Back. */
@@ -1547,7 +1525,8 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertNotNull(ofType(root(), ComposeScreen.class));
-        click(byDescription("Help: how Compose it yourself works"));
+        click(byDescription("More: turn the camera, help"));
+        click(byDescription("Help"));
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
@@ -1695,7 +1674,7 @@ public class SweepTest {
     }
 
     private View seeItOrNull() {
-        View v = findOrNull("See it in the viewfinder");
+        View v = findOrNull("Open the viewfinder");
         return v != null ? v : walk(root(), "See the soonest in the viewfinder", false, true);
     }
 

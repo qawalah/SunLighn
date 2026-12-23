@@ -72,11 +72,11 @@ public final class PeopleCheck extends JobService {
             case "like": return " liked " + it;
             case "comment": return " commented on " + it;
             case "reply": return " replied to you on " + (title.isEmpty() ? "a guide" : title);
-            case "result": return " shot your " + (title.isEmpty() ? "guide" : title);
+            case "result": return " added a photo to " + it;
             case "save": return " saved " + it;
             case "follow": return " started following you";
             case "friend_ask": return " asked to be friends";
-            case "friend_ok": return " accepted: you are friends";
+            case "friend_ok": return " accepted your friend request";
             default: return "";
         }
     }

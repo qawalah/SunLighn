@@ -207,6 +207,23 @@ time) is taken out. An account has room for 200 MB; under 100 MB free, new pictu
 the next is told to try again. The day's cap here
 does not replace a monthly spend limit in the Anthropic Console: set one there too.
 
+## Server 0.12: short links
+
+What "Send to someone" sends: `/s/k3Xr9TqB`, with a preview in the chat. No account needed.
+
+| | |
+|---|---|
+| `POST /api/links {title, shots:[{name, code, zone?}]}` | 1 to 20 shots, 64 KB. `{id, url}`: 201, or 200 with the same `id` when the same title, names and codes were sent before. A code that is no shot is a 400. 60 an hour a network, 300 a day. `zone` (`Asia/Riyadh`) is the place's; without it the server asks for it, and a preview made before the answer says UTC |
+| `GET /api/links/{id}` | `{title, shots:[{name, code}]}`, 404 when there is none; 600 an hour a network, pages and pictures counted too |
+| `DELETE /api/admin/links/{id}` | the admin's: also in `/admin`, Server. The count is in the numbers (`links`) |
+
+**The server keeps what a short link holds**: the names, where to stand and the times (table `link`), until nobody has opened it for 400
+days; then the daily round deletes it. The page says so. It is in the backups like the rest. A long link (`/s/#CODE`, what the app
+sent before) never reaches the server, and a `/s/?d=CODE` one is drawn and not kept. In the app: `sunwhere://link?id=ID`.
+
+`LinkCard.draw(title, moments)` draws the preview picture, 1200 x 630, with `Poster.java` (the app's own file with another package line: `WebTest` fails when the two differ), in the app's typeface (`resources/fonts/*.ttf`: Java reads no woff2).
+Pictures are never uploaded with a link. On a machine that cannot write words it is the sky alone, and `/admin` says why.
+
 ## The web pages (server 0.11)
 
 `Pages.java` (home, a city, a person, files), `GuidePage.java` (a guide, a shared shot), `Site.java` (the frame, headers, fonts).
@@ -219,7 +236,8 @@ No script (but the one on `/s/`), nothing loaded from elsewhere, a strict CSP: c
 | `/g/{id}/shots.sunwhere` | the app's shots file, only with `spot` |
 | `/g/{id}/card.jpg`, `/g/{id}/photo/{n}-800.jpg`, `/sky/{s or m}{height}.jpg` | small pictures, made once and kept beside the originals; the drawn sky |
 | `/g/{id}/report` | a report without an account: table `web_report`, never hides a guide by itself |
-| `/s/#CODE`, `/s/?d=CODE` | a shared shot: read in the browser, or drawn by the server (nothing kept; 60 an hour a network) |
+| `/s/{id}`, `/s/{id}.jpg`, `/s/{id}/shot/{n}.ics`, `/s/{id}/all.ics` | a short link (0.12): one shot or a trip, its preview picture, calendars; kept until not opened for 400 days |
+| `/s/#CODE`, `/s/?d=CODE`, `/s/card.jpg?d=CODE` | a long link: read in the browser, or drawn by the server, with its picture (0.12); nothing kept; 60 an hour a network |
 
 "Same picture again" and an old guide's time zone are worked out beside the requests and kept in `web_cache`; a page never waits for them.
 `Astro.java` is the app's own file with another package line: `WebTest` fails when the two differ.

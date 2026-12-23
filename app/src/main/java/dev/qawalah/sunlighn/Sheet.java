@@ -33,6 +33,7 @@ final class Sheet extends LinearLayout {
     private final ScrollView scroll;
     private final LinearLayout more;          // 3.8: "more below" under a sheet that has more than it shows
     private final android.widget.TextView moreText;
+    private final android.widget.ImageView moreUp;
     private final float k;
     private final int slop;
     private Listener listener;
@@ -151,10 +152,10 @@ final class Sheet extends LinearLayout {
         more.addView(hair, new LayoutParams(-1, Math.max(1, Ui.dp(c, 1))));
         LinearLayout moreRow = new LinearLayout(c);
         moreRow.setGravity(Gravity.CENTER);
-        android.widget.ImageView up = new android.widget.ImageView(c);
-        up.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, p.accent));
-        up.setRotation(180);
-        moreRow.addView(up, new LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        moreUp = new android.widget.ImageView(c);
+        moreUp.setRotation(180);
+        recolour();
+        moreRow.addView(moreUp, new LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
         moreText = Ui.text(c, "Pull up for more", 13.5f, 600, p.text);
         LayoutParams ml = new LayoutParams(-2, -2);
         ml.setMarginStart(Ui.dp(c, 6));
@@ -170,8 +171,12 @@ final class Sheet extends LinearLayout {
         applyPadding();
     }
 
+    /** 6.41 (audit: the chevron stayed orange for the moon): the hint's chevron takes the accent of the body chosen. */
+    void recolour() { moreUp.setImageDrawable(Ui.icon(getContext(), Ui.Icon.CHEV_DOWN, p.accent)); }
+
     /** What the hint says, by step ("All the times below"). */
     void setMoreWords(String words) {
+        recolour();
         moreText.setText(words);
         moreText.setContentDescription(words);
     }

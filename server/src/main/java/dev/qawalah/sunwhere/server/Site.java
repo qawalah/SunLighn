@@ -157,10 +157,10 @@ final class Site {
     /** Get the app: where it is and what it does; on an iPhone, that there is none. */
     static String getApp(Context ctx, String title, boolean main) {
         StringBuilder b = new StringBuilder("<section class=\"app\" id=\"get\"><h2>").append(esc(title)).append("</h2>");
-        if (apple(ctx)) return b.append("<p>SunWhere is an Android app. Everything on this page works here too.</p></section>").toString();
+        if (apple(ctx)) return b.append("<p>SunWhere is an Android app. There is no iPhone app yet. You can read every guide here.</p></section>").toString();
         return b.append("<p>SunWhere tells you where to stand and when the sun or the moon sits exactly behind what you photograph. Free, for Android.</p>")
                 .append("<a class=\"key one").append(main ? " main" : "").append("\" href=\"").append(GET).append("\" rel=\"noopener\">Get SunWhere for Android</a>")
-                .append("<p class=\"small\">On that page, open the .apk file. Android asks once to allow installs from your browser. Have it already? Update it there, so every link opens.</p></section>").toString();
+                .append("<p class=\"small\">On that page, download the file that ends in .apk, then open it. Android asks once if your browser may install apps. Already have SunWhere? Get the newest version there, so links open in the app.</p></section>").toString();
     }
 
     /** Sends a page with the headers every public page has; {@code scriptHash} lets the page's one script run. */

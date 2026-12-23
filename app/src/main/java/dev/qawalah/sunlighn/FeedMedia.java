@@ -302,6 +302,7 @@ final class FeedMedia extends FrameLayout {
         if (shots.size() == 1 && first.timeMs > 0) {
             ShareCard.Data d = new ShareCard.Data();
             ShareCard.moment(c, d, first, tz);
+            d.day = Fmt.day(c, first.timeMs, tz);
             TextView time = Ui.figures(c, Ui.text(c, d.time, compact ? 20 : 34, 700, 0xFFFFFFFF), 600);
             time.setShadowLayer(Ui.dp(c, 6), 0, Ui.dp(c, 1), 0x99000000);
             words.addView(time);

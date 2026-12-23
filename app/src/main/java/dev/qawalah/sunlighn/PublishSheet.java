@@ -56,7 +56,7 @@ final class PublishSheet extends OverPage {
 
     private PublishSheet(Activity a, Ui.Palette p, Host host, String id, Trip.Line shot, Trip.TripDef trip, List<Trip.Line> shots, String dates,
             org.json.JSONObject guide) {
-        super(a, p, name(trip, guide), false);
+        super(a, p, name(trip, guide != null || Social.levelOf(a, id) != null), false);
         this.guide = guide;
         this.host = host;
         this.id = id;
@@ -72,8 +72,9 @@ final class PublishSheet extends OverPage {
         form();
     }
 
-    private static String name(Trip.TripDef trip, org.json.JSONObject guide) {
-        return guide != null ? "Your guide" : trip != null ? "Publish the trip" : "Publish the shot";
+    /** 6.41: one that is up already is your guide, wherever it is opened from. */
+    private static String name(Trip.TripDef trip, boolean up) {
+        return up ? "Your guide" : trip != null ? "Publish the trip" : "Publish the shot";
     }
 
     /** 6.40: your own guide by itself: its shot or trip is not on this phone, so its words, who sees it, or down. */
@@ -96,8 +97,8 @@ final class PublishSheet extends OverPage {
     private void form() {
         body.removeAllViews();
         foot.removeAllViews();
-        title(name(trip, guide));
         boolean up = guide != null || Social.levelOf(a, id) != null;
+        title(name(trip, up));
         List<File> photos = new ArrayList<>();
         for (Trip.Line l : shots) for (File f : Social.sharedPhotos(a, l.id)) photos.add(f);
         int kept = -photos.size();                      // photos that stay on this phone
@@ -110,13 +111,15 @@ final class PublishSheet extends OverPage {
                     if (b != null) at.addView(framed(a, p, b), new LinearLayout.LayoutParams(-1, -1));
                 });
             }
-            body.addView(Ui.note(a, p, Ui.Icon.PHONE, "Its shot is not on this phone."), under(a, 8));
+            body.addView(Ui.note(a, p, Ui.Icon.PHONE, "The shot is not on this phone. You can still change the words and who sees it."), under(a, 8));
         } else if (!photos.isEmpty()) body.addView(photo(photos), new LinearLayout.LayoutParams(-1, photoHeight()));
         else if (shot != null && kept == 0) {
             body.addView(addPhoto(a, p, "Add your photo", this::pick), new LinearLayout.LayoutParams(-1, Ui.dp(a, 176)));
-            TextView or = Ui.text(a, "Or publish the plan without one.", 14, 400, p.muted);
-            or.setGravity(Gravity.CENTER);
-            body.addView(or, under(a, 8));
+            if (!up) {                                   // 6.41: a guide that is up went without one already
+                TextView or = Ui.text(a, "Or publish the plan without one.", 14, 400, p.muted);
+                or.setGravity(Gravity.CENTER);
+                body.addView(or, under(a, 8));
+            }
         } else if (kept == 0) body.addView(Ui.note(a, p, Ui.Icon.PHOTO, "No photos yet: add them on each shot."), under(a, 4));
 
         if (kept > 0) {                                  // kept off it once, or never offered for it (an older app's guide)
@@ -151,7 +154,7 @@ final class PublishSheet extends OverPage {
         paint[0].run();
         body.addView(holder, under(a, 14));
         body.addView(Ui.note(a, p, Ui.Icon.LOCATE, "It shows where you stand, to a few metres."), under(a, 12));
-        body.addView(Ui.note(a, p, Ui.Icon.HOME, "Your own photos, and nobody's home."), under(a, 6));
+        body.addView(Ui.note(a, p, Ui.Icon.HOME, "Only photos you took. Nobody's home."), under(a, 6));
         if (up) {
             TextView down = Ui.button(a, p, "Take it down", false);
             down.setOnClickListener(v -> {
@@ -161,7 +164,7 @@ final class PublishSheet extends OverPage {
         }
         if (Social.signedIn(a)) account = null;
         else {
-            TextView who = Ui.text(a, "Published as you", 18, 700, p.text);
+            TextView who = Ui.text(a, "You need an account to publish", 18, 700, p.text);
             Ui.asHeading(who);
             body.addView(who, under(a, 24));
             // the fields stay as typed when the page is drawn again (a photo added)
@@ -271,7 +274,7 @@ final class PublishSheet extends OverPage {
     /** Down only once the server says so: until then it says what it waits for. */
     private void takeDown() {
         DRAFTS.remove(id);
-        done("Taking it down…", "It comes down by itself when there is a network.", false);
+        done("Taking it down…", "This takes a few seconds.", false);
         String mine = guide == null ? id : Social.entryOf(a, guide.optString("id"));
         if (mine != null) Social.unpublish(a, mine, () -> downWas(!Social.waiting(a, mine), Social.lastError));
         else Social.deleteGuide(a, guide.optString("id"), (error, json, cached) -> {
@@ -292,7 +295,7 @@ final class PublishSheet extends OverPage {
             new Thread(() -> {
                 File f = Photos.add(a, shot.id, uri);
                 a.runOnUiThread(() -> {
-                    if (f == null) android.widget.Toast.makeText(a, "That could not be used as a photo.", android.widget.Toast.LENGTH_LONG).show();
+                    if (f == null) android.widget.Toast.makeText(a, "This photo could not be opened. Choose another.", android.widget.Toast.LENGTH_LONG).show();
                     host.changed();
                     form();
                 });
@@ -303,7 +306,7 @@ final class PublishSheet extends OverPage {
     private void publish() {
         boolean first = !a.getSharedPreferences("sunlighn", Activity.MODE_PRIVATE).getBoolean("notes_asked", false);
         DRAFTS.put(id, words);                     // let go of once it is up, or safe in what waits
-        done("Publishing…", "Your photo and your words go with it.", first);
+        done("Publishing…", "This takes a few seconds.", first);
         Runnable after = () -> {
             host.changed();
             if (getParent() != null) result(first);
@@ -311,7 +314,7 @@ final class PublishSheet extends OverPage {
         if (guide != null) Social.changeGuide(a, guide, LEVELS[level], words, (error, json, cached) -> {
             host.changed();
             if (getParent() == null) return;
-            if (error != null) notUp(Social.NEEDS_NETWORK.equals(error) ? "Changing it needs a network." : error);
+            if (error != null) notUp(Social.NEEDS_NETWORK.equals(error) ? Social.OFFLINE : error);
             else {
                 DRAFTS.remove(id);
                 done("Published", "Your changes are up.", first);
@@ -383,7 +386,7 @@ final class PublishSheet extends OverPage {
         LinearLayout box = column(a);
         box.setBackground(Ui.shape(a, p.panel, p.line, 16, false));
         box.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 14));
-        box.addView(Ui.text(a, "Tell you when someone likes it?", 16, 700, p.text));
+        box.addView(Ui.text(a, "Get a notification when someone likes or comments?", 16, 700, p.text));
         box.addView(Ui.text(a, "At most twice a day.", 14, 400, p.muted), under(a, 2));
         LinearLayout keys = new LinearLayout(a);
         TextView yes = Ui.smallButton(a, p, "Allow"), no = Ui.smallButton(a, p, "Not now");

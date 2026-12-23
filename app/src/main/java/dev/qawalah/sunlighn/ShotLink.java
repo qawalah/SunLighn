@@ -1,11 +1,13 @@
 package dev.qawalah.sunlighn;
 
+import android.content.Context;
 import android.net.Uri;
 import android.util.Base64;
 
 import java.io.ByteArrayOutputStream;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.zip.DataFormatException;
@@ -15,18 +17,61 @@ import java.util.zip.Inflater;
 /**
  * A shot as a link (3.18, owner: "make the shots shareable by a link that the other person can get and save"). The
  * shot's own words (line, moment, name, subject, framing) are packed into one short code and sent as a web address
- * whose page opens the app ({@code docs/s/index.html}), or straight as {@code sunwhere://shot?d=CODE}. No server and no
- * account: everything the other phone needs is in the code.
+ * whose page opens the app, or straight as {@code sunwhere://shot?d=CODE}. 6.41 (owner: "the sharable links were shit"): the
+ * server keeps the code and gives a short address, {@code /s/k3Xr9TqB}, that a chat shows with the shot's own picture and
+ * words; with no network the long address goes out, which holds everything itself. No account.
  */
 final class ShotLink {
     private ShotLink() {}
 
-    /** The page that hands the code to the app (GitHub Pages of this repository); the code is after the #. */
+    /** The page of a shared shot. */
     static final String PAGE = "https://sunwhere.fly.dev/s/";
     static final String SCHEME = "sunwhere";
     private static final String VERSION = "1";
 
-    static String url(Trip.Line l) { return PAGE + "#" + encode(l); }
+    /** The long address: the shot in the address itself, read by the server only to draw its page and preview. */
+    static String url(Trip.Line l) { return PAGE + "?d=" + encode(l); }
+
+    /** The id of a short address ({@code /s/k3Xr9TqB}, {@code sunwhere://link?id=k3Xr9TqB}), or null. */
+    static String idOf(Uri u) {
+        if (u == null) return null;
+        String id = SCHEME.equals(u.getScheme()) ? ("link".equals(u.getHost()) ? u.getQueryParameter("id") : null)
+                : u.getPathSegments().size() == 2 && u.getPathSegments().get(0).equals("s") ? u.getPathSegments().get(1) : null;
+        return id != null && id.matches("[A-Za-z0-9]{8}") ? id : null;
+    }
+
+    /** The short address of these shots, or null when the server cannot be asked; the same shots give the same one. On a worker. */
+    static String make(Context c, String title, List<Trip.Line> shots) {
+        if ("robolectric".equals(android.os.Build.FINGERPRINT) && Social.base(c).equals(Social.DEFAULT_BASE)) return null;   // a test never writes to the real server
+        try {
+            org.json.JSONArray list = new org.json.JSONArray();
+            for (Trip.Line l : shots) {
+                org.json.JSONObject o = new org.json.JSONObject().put("name", l.name == null ? "" : l.name).put("code", encode(l));
+                java.util.TimeZone tz = Zones.of(c, l.subLat, l.subLon);
+                if (tz.getID().contains("/")) o.put("zone", tz.getID());
+                list.put(o);
+            }
+            byte[] body = new org.json.JSONObject().put("title", title).put("shots", list).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            Social.Reply r = Social.call(c, "POST", "/api/links", null, body, "application/json", 4000, 6000);
+            if (r.status != 200 && r.status != 201) return null;       // an older server: the long address works there
+            String url = new org.json.JSONObject(r.text()).optString("url");
+            return url.isEmpty() ? null : url;
+        } catch (java.io.IOException | org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    /** What a short address holds, {title, shots: [{name, code}]}: null when there is no such link. IOException with no network. */
+    static org.json.JSONObject open(Context c, String id) throws java.io.IOException {
+        Social.Reply r = Social.call(c, "GET", "/api/links/" + id, null, null, null, 8000, 12000);
+        if (r.status == 404) return null;
+        if (r.status != 200) throw new java.io.IOException("status " + r.status);
+        try {
+            return new org.json.JSONObject(r.text());
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
 
     /** The code for a shot: URL-safe, deflated. */
     static String encode(Trip.Line l) {

@@ -110,6 +110,14 @@ class WebTest {
     }
 
     @Test
+    void thePostersArtIsTheAppsOwn() throws Exception {
+        Path theirs = Path.of("../app/src/main/java/dev/qawalah/sunlighn/Poster.java");
+        if (!Files.exists(theirs)) return;
+        String a = Files.readString(theirs), b = Files.readString(Path.of("src/main/java/dev/qawalah/sunwhere/server/Poster.java"));
+        assertEquals(a.substring(a.indexOf("class Poster")), b.substring(b.indexOf("class Poster")), "copy app's Poster.java again (only its package line and first words differ)");
+    }
+
+    @Test
     void aCodeReadsBackAndABadOneIsNoShot() {
         Shot s = Shot.decode(code("Evening & dome", you, sub, 1_800_000_000_000L, true, "St Peter's"));
         assertEquals("Evening & dome", s.name);
@@ -134,7 +142,7 @@ class WebTest {
         }
         assertTrue(with.contains("Stand <b>1.4 km NE</b> of <bdi>St Peter&#39;s</bdi>, looking SW."), with);
         assertTrue(with.contains("class=\"plan\"") && with.contains("google.com/maps/dir") && with.contains("openstreetmap.org") && with.contains("shots.sunwhere") == false);
-        assertTrue(less.contains("Open it in SunWhere to see where to stand."));
+        assertTrue(less.contains("The exact spot is shown only in the SunWhere app for Android."));
         for (String s : List.of(less, get("/g/guide-less/shot/1.ics"), get("/g/guide-less/all.ics"), get("/c/rome"), get("/u/sara"), get("/")))
             for (String tell : List.of("41.9101", "12.4669", "41.91,", "google.com/maps", "openstreetmap", "LOCATION", "GEO:", "1.4 km"))
                 assertFalse(s.replace('\u00a0', ' ').contains(tell), tell);

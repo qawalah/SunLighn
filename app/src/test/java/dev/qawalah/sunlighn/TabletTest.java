@@ -226,7 +226,7 @@ public class TabletTest {
     /** When's main key, once the times are worked out (on a worker thread). */
     private View seeSoonest() throws Exception {
         for (int i = 0; i < 100; i++) {
-            View v = findOrNull("See it in the viewfinder");
+            View v = findOrNull("Open the viewfinder");
             if (v == null) v = walk(root(), "See the soonest in the viewfinder", true);
             if (v != null) return v;
             Thread.sleep(100);

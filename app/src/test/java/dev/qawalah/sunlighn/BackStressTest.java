@@ -633,7 +633,7 @@ public class BackStressTest {
         assertBackLeaves("to plan");
     }
 
-    /** Saved → Reschedule → Back: the list closes, the shot is as it was; Back: Home. */
+    /** Saved → Another day → Back: the list closes, the shot is as it was; Back: Home. */
     @Test public void rescheduleBackChangesNothing() throws Exception {
         launch(null, null, null);
         long day = System.currentTimeMillis() + 2 * Spots.DAY;
@@ -649,8 +649,8 @@ public class BackStressTest {
         waitFor("Big Ben");
         click(describedFrom("More for Big Ben"));
         idle();
-        click(walk(root().findViewWithTag("pick-sheet"), "Reschedule", false, true));
-        waitFor("Reschedule Big Ben");
+        click(walk(root().findViewWithTag("pick-sheet"), "Another day", false, true));
+        waitFor("Another day for Big Ben");
         back();
         assertNull("the list closed", root().findViewWithTag("pick-sheet"));
         assertNotNull("still Saved", ofType(root(), Trip.class));
@@ -669,7 +669,7 @@ public class BackStressTest {
         java.lang.reflect.Field curF = Trip.class.getDeclaredField("cur");
         curF.setAccessible(true);
         Object cur = curF.get(book);
-        java.lang.reflect.Method del = Trip.class.getDeclaredMethod("confirmDelete", cur.getClass());
+        java.lang.reflect.Method del = Trip.class.getDeclaredMethod("deleteWithUndo", cur.getClass());
         del.setAccessible(true);
         del.invoke(book, cur);
         idle();
@@ -909,7 +909,7 @@ public class BackStressTest {
     }
 
     private View seeItOrNull() {
-        View v = findOrNull("See it in the viewfinder");
+        View v = findOrNull("Open the viewfinder");
         return v != null ? v : walk(root(), "See the soonest in the viewfinder", false, true);
     }
 

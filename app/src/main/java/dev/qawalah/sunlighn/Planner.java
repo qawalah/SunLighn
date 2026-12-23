@@ -1332,8 +1332,7 @@ final class Planner {
                 p = wide;
             }
         }
-        if (p.widenedOne > 0 && p.note.isEmpty()) p.note = p.widenedOne + (p.widenedOne == 1 ? " idea" : " ideas")
-                + " needed another place to stand or another height than Claude chose.";
+        // 6.41 (three blind runs: "what should I do about it?"): how many ideas were widened is in Debug the plan, not on the plan
         if (fake == null && !p.shots.isEmpty()) {
             progress.detail("Looking at the forecast for each day");
             String w = preferWeather(p, (s, t) -> {

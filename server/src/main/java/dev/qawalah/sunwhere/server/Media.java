@@ -63,7 +63,7 @@ final class Media {
             throw new ApiError(507, "The server is full. Try again later.");
         }
         if (bytesOf(store, account) + b.length > cfg.bytesPerAccount)
-            throw new ApiError(507, "Your pictures take all the room an account has. Take a guide or a photo down first.");
+            throw new ApiError(507, "Your account has no room for more pictures. Take down a guide or a photo first.");
         Files.createDirectories(p.getParent());
         Path tmp = p.resolveSibling(p.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");   // its own: the same picture can come twice at once
         try {

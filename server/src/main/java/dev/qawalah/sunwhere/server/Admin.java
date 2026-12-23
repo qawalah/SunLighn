@@ -128,6 +128,12 @@ final class Admin {
         web.post("/api/admin/{kind}/{id}/hide", admin(ctx -> decide(ctx, "hide")));
         web.post("/api/admin/{kind}/{id}/unhide", admin(ctx -> decide(ctx, "show")));
         web.post("/api/admin/{kind}/{id}/clear-reports", admin(ctx -> decide(ctx, "clear")));
+        web.delete("/api/admin/links/{id}", admin(ctx -> {   // 0.12
+            String id = ctx.pathParam("id");
+            if (!app.links.delete(id)) throw ApiError.notFound();
+            log("delete", "link " + id, "");
+            return null;
+        }));
         web.delete("/api/admin/comments/{id}", admin(ctx -> decide(ctx, "comment", ctx.pathParam("id"), "hide")));
         web.delete("/api/admin/results/{id}", admin(ctx -> decide(ctx, "result", ctx.pathParam("id"), "hide")));
     }
@@ -333,6 +339,7 @@ final class Admin {
         m.put("comments", store.count("SELECT COUNT(*) FROM comment WHERE hidden=0"));
         m.put("results", store.count("SELECT COUNT(*) FROM result WHERE photo>0 AND hidden=0"));
         m.put("saves", store.count("SELECT COUNT(*) FROM save_"));
+        m.put("links", store.count("SELECT COUNT(*) FROM link"));
         m.put("follows", store.count("SELECT COUNT(*) FROM follow"));
         m.put("friendships", store.count("SELECT COUNT(*) FROM friend WHERE state='accepted'"));
         m.put("pending_requests", store.count("SELECT COUNT(*) FROM friend WHERE state='pending'"));

@@ -294,7 +294,7 @@ final class SearchScreen extends FrameLayout {
         Context c = getContext();
         lastPlaces = places;
         if (places == null) {
-            note("No answer from the map search. Check the connection and press search again, "
+            note("No answer from the map search. Check the connection and search again, "
                     + "or type coordinates like 51.5007, -0.1246.");
             return;
         }

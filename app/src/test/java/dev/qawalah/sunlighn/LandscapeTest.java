@@ -135,7 +135,7 @@ public class LandscapeTest {
         // the soonest is worked out off the main thread: wait for it (with the whole suite the workers can be busy)
         View see = null;
         for (int i = 0; i < 600 && see == null; i++) {
-            see = findOrNull("See it in the viewfinder");
+            see = findOrNull("Open the viewfinder");
             if (see == null) see = walk(root(), "See the soonest in the viewfinder", true);
             if (see == null) { Thread.sleep(50); idle(); }
         }

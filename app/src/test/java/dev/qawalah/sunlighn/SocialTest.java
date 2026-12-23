@@ -135,7 +135,7 @@ public class SocialTest {
         serverUp();
         Social.syncNow(c);                                           // (a pass a save started may have sent it already)
         assertTrue(Social.published(c, l.id));
-        assertEquals("Published in the city's guides", Social.status(c, l.id));
+        assertEquals("Published. Everyone sees it.", Social.status(c, l.id));
         assertTrue(Social.url(c, l.id).startsWith("https://guides.test/g/"));
         assertTrue(seen.get(0).startsWith("PUT /api/guides/"));
         JSONObject body = new JSONObject(bodies.get(0));
@@ -154,7 +154,7 @@ public class SocialTest {
         serverUp();
         Social.queue(c, l.id, "put", Social.LINK);
         Social.syncNow(c);
-        assertEquals("Link only, not listed", Social.status(c, l.id));
+        assertEquals("Published. Only people with the link see it.", Social.status(c, l.id));
         stop();
         Social.queue(c, l.id, "delete", Social.LINK);
         assertFalse(Social.syncNow(c));

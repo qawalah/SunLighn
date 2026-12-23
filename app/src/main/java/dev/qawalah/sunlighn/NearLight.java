@@ -98,13 +98,13 @@ final class NearLight {
         Strip s = new Strip();
         s.kind = NEAR;
         s.title = "Near you";
-        s.words = "Guides within " + (int) NEAR_KM + " km of where you are.";
+        s.words = "";                                // 6.41: each card says how far it is
         fill(c, s, nearest(places, here[0], here[1], NEAR_KM * 1000, 8), me, now, now + 14 * 86_400_000L, true);
         if (!s.tiles.isEmpty()) return s;
         s = new Strip();
         s.kind = FIRST;
         s.title = "Be the first near you";
-        s.words = "Landmarks nobody has made a guide of.";
+        s.words = "Landmarks with no guide yet.";
         s.tiles.addAll(unclaimed(landmarks(c, here, now), places, here, now));
         return s.tiles.isEmpty() ? null : s;
     }

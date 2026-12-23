@@ -43,7 +43,7 @@ final class Social {
     static volatile String lastError;
     /** 6.40: what the server refused, by the shot's, trip's or photo's id, until it is tried again. */
     private static final java.util.Map<String, String> REFUSED = new java.util.concurrent.ConcurrentHashMap<>();
-    static final String SIGN_IN_AGAIN = "Your account was not accepted. Sign in again in Settings.";
+    static final String SIGN_IN_AGAIN = "Your sign-in has ended. In Settings, Account, sign out on this phone, then tap I have an account.";
 
     static String refused(String id) { return REFUSED.get(id); }
 
@@ -122,7 +122,7 @@ final class Social {
             } catch (IOException e) {
                 err = "No network. Try again when you are online; the app works fully without an account.";
             } catch (JSONException e) {
-                err = "The server's answer was not understood.";
+                err = "Something went wrong. Try again in a minute.";
             }
             cb.done(err, recovery);
         });
@@ -142,7 +142,7 @@ final class Social {
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {
-                err = "The server's answer was not understood.";
+                err = "Something went wrong. Try again in a minute.";
             }
             cb.done(err, null);
         });
@@ -159,7 +159,7 @@ final class Social {
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {
-                err = "The server's answer was not understood.";
+                err = "Something went wrong. Try again in a minute.";
             }
             cb.done(err, null);
         });
@@ -181,7 +181,7 @@ final class Social {
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {
-                err = "The server's answer was not understood.";
+                err = "Something went wrong. Try again in a minute.";
             }
             cb.done(err, null);
         });
@@ -202,7 +202,7 @@ final class Social {
             } catch (IOException e) {
                 err = "No network. Try again when you are online.";
             } catch (JSONException e) {
-                err = "The server's answer was not understood.";
+                err = "Something went wrong. Try again in a minute.";
             }
             cb.done(err, null);
         });
@@ -239,8 +239,9 @@ final class Social {
             JSONObject d = done(c).optJSONObject(shotId);
             if (d == null) return null;
             String lv = level(d.optString("level"));
-            if (held(c, shotId)) return "Published. Others see it in 10 minutes";
-            return lv.equals(LISTED) ? "Published in the city's guides" : lv.equals(FRIENDS) ? "Published for friends only" : "Link only, not listed";
+            if (held(c, shotId)) return "Published. Others see it in about 10 minutes.";
+            return lv.equals(LISTED) ? "Published. Everyone sees it." : lv.equals(FRIENDS) ? "Published. Your friends see it."
+                    : "Published. Only people with the link see it.";
         }
     }
 
@@ -616,7 +617,7 @@ final class Social {
         if (r.status == 401) return 401;
         if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
         if (r.status != 200 && r.status != 201) {
-            refuse(l.id, r.error("The server did not take this shot."));
+            refuse(l.id, r.error("This shot could not be published. Try again."));
             return 400;
         }
         // the picture the link shows, then the photos: a failure here is a network failure (the entry stays)
@@ -731,32 +732,18 @@ final class Social {
         if (r.status == 401) return 401;
         if (r.status == 429 || r.status >= 500) throw new IOException("server busy: " + r.status);
         if (r.status != 200 && r.status != 201) {
-            refuse(key, r.error("The server did not take this trip."));
+            refuse(key, r.error("This trip could not be published. Try again."));
             return 400;
         }
         byte[] card = null;
         try {
-            java.util.LinkedHashMap<String, ShareCard.City> cities = new java.util.LinkedHashMap<>();
+            android.graphics.Bitmap photo = null;                    // the first photo of yours among its shots
             for (Trip.Line l : shots) {
-                String cn = l.city == null || l.city.isEmpty() ? "Other places" : l.city;
-                ShareCard.City ct = cities.get(cn);
-                if (ct == null) {
-                    ct = new ShareCard.City();
-                    ct.name = cn;
-                    if (l.city != null && !l.city.isEmpty()) ct.cover = Covers.cached(c, l.city);
-                    cities.put(cn, ct);
-                }
-                ct.shots++;
-                if (ct.cover == null && ct.photo == null) {
-                    ct.photo = Landmarks.kept(c, l.subjectName, l.subLat, l.subLon);
-                    if (ct.photo == null) {
-                        List<File> ph = sharedPhotos(c, l.id);
-                        if (!ph.isEmpty()) ct.photo = Photos.decode(ph.get(0), 900);
-                    }
-                }
+                List<File> ph = sharedPhotos(c, l.id);
+                if (!ph.isEmpty()) { photo = Photos.decode(ph.get(0), 1600); break; }
             }
             ByteArrayOutputStream o = new ByteArrayOutputStream();
-            ShareCard.trip(c, name, dates, shots.size(), new java.util.ArrayList<>(cities.values()), false)
+            ShareCard.trip(c, name, dates, shots, photo, ShareCard.WIDE)
                     .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
             card = o.toByteArray();
         } catch (Throwable t) {                                      // a card that cannot be drawn must not stop the guide
@@ -905,7 +892,7 @@ final class Social {
                         f.getParentFile().mkdirs();
                         Files.write(f.toPath(), jpeg);
                     }
-                } else error = r.status == 404 ? "The server does not take avatars yet: it needs its update." : failure(r);
+                } else error = r.status == 404 ? "Your picture could not be saved. Try again later." : failure(r);
             } catch (IOException e) {
                 error = NEEDS_NETWORK;
             }
@@ -926,15 +913,10 @@ final class Social {
             ShareCard.Data d = new ShareCard.Data();
             d.title = l.name == null || l.name.isEmpty() ? "Shot" : l.name;
             d.city = l.city == null || l.city.isEmpty() ? null : l.city;
-            d.moon = l.moon;
-            d.moment = (l.moon ? "Moon " : "Sun ") + l.where() + (l.timeMs > 0 ? " · " + Fmt.when(c, l.timeMs, TimeZone.getDefault()) : "");
-            d.detail = l.subjectName != null && !l.subjectName.equals(d.title) ? l.subjectName : null;
-            d.hasLine = true;
-            d.youLat = l.youLat; d.youLon = l.youLon; d.subLat = l.subLat; d.subLon = l.subLon;
-            ShareCard.moment(c, d, l, TimeZone.getDefault());
+            ShareCard.fill(c, d, l, Zones.of(c, l.subLat, l.subLon));
             List<File> ph = sharedPhotos(c, l.id);
             if (!ph.isEmpty()) d.photo = Photos.decode(ph.get(0), 1600);
-            android.graphics.Bitmap b = ShareCard.shot(c, d, false);
+            android.graphics.Bitmap b = ShareCard.shot(c, d, ShareCard.WIDE);
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
             return o.toByteArray();
@@ -1071,6 +1053,8 @@ final class Social {
     }
 
     static final String NEEDS_NETWORK = "Needs a network";
+    /** 6.41: no network, said one way everywhere, with what to do. */
+    static final String OFFLINE = "No network. Try again when you are online.";
 
     static void profile(Context c, String handle, Answer cb) { get(c, personPath(handle), cb, true); }
 
@@ -1321,7 +1305,7 @@ final class Social {
     }
 
     private static String failure(Reply r) {
-        return r.status == 401 ? "Your account was not accepted. Sign in again in Settings." : r.error("The server could not do that.");
+        return r.status == 401 ? SIGN_IN_AGAIN : r.error("The server could not do that.");
     }
 
     private static Object parse(String text) {
@@ -1355,10 +1339,14 @@ final class Social {
 
     /** One request. Throws IOException when the server cannot be reached (offline, no route, timeout). */
     static Reply call(Context c, String method, String path, String token, byte[] body, String type) throws IOException {
+        return call(c, method, path, token, body, type, 8000, 20000);
+    }
+
+    static Reply call(Context c, String method, String path, String token, byte[] body, String type, int connect, int read) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(base(c) + path).openConnection();
         h.setRequestMethod(method);
-        h.setConnectTimeout(8000);
-        h.setReadTimeout(20000);
+        h.setConnectTimeout(connect);
+        h.setReadTimeout(read);
         h.setRequestProperty("User-Agent", Places.USER_AGENT);
         if (token != null && !token.isEmpty()) h.setRequestProperty("Authorization", "Bearer " + token);
         if (body != null) {

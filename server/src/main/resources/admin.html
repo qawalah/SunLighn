@@ -135,7 +135,7 @@ const PAGES={
       return el('div',{},el('h2',{},w),el('p',{cls:'small mute'},sum.toLocaleString('en')+' in 30 days, at most '+(sum?max:0).toLocaleString('en')+' a day'),
         el('div',{cls:'bars',role:'img','aria-label':w+', the last 30 days: '+sum},j.days.map(d=>{const i=el('i',{title:d.day+': '+d[k]});i.style.height=(d[k]/max*100)+'%';return i})),
         el('p',{cls:'ends small mute'},el('span',{},day(Date.parse(j.days[0].day)/1000)),el('span',{},'Today')))};
-    const rest=el('div',{cls:'nums',hidden:true},num(j.guides.total,'guides of every kind'),num(j.guides.link,'link only'),num(j.guides.friends,'for friends'),num(j.guides.hidden,'hidden'),num(j.photos,'photos'),num(j.results,'results'),num(j.saves,'saves'),num(j.follows,'follows'),
+    const rest=el('div',{cls:'nums',hidden:true},num(j.guides.total,'guides of every kind'),num(j.guides.link,'link only'),num(j.guides.friends,'for friends'),num(j.guides.hidden,'hidden'),num(j.photos,'photos'),num(j.results,'results'),num(j.saves,'saves'),num(j.links,'short links'),num(j.follows,'follows'),
       num(j.friendships,'friendships'),num(j.pending_requests,'friend requests waiting'),num(j.blocks,'blocks'),num(j.ratings,'ratings'),num(j.accounts.banned,'banned'),num(j.open_reports,'open reports'));
     const more=key('More numbers',()=>{rest.hidden=!rest.hidden;more.textContent=rest.hidden?'More numbers':'Fewer numbers'});
     return [el('div',{cls:'nums'},num(j.accounts.total,'accounts'),num(j.accounts.new_7d,'new this week'),num(j.accounts.active_7d,'active this week'),num(j.guides.public,'public guides'),
@@ -144,11 +144,17 @@ const PAGES={
       el('h2',{},'Top cities'),...list(j.top_cities.map(x=>el('div',{cls:'row flat',style:'padding:10px 0'},el('span',{},x.name),el('span',{cls:'mute'},n(x.guides,'guide')))),'None yet.'),
       el('p',{style:'padding-top:24px'},more),rest]},
   async server(){const j=await call('health'),c=j.claude,line=(k,...v)=>el('div',{},el('dt',{},k),el('dd',{},v));
+    const link=el('div',{cls:'find one'},el('input',{type:'text',value:'',placeholder:'A short link to delete: /s/k3Xr9TqB','aria-label':'A short link to delete',autocomplete:'off'}));
+    const drop=key('Delete this link',()=>{const id=link.firstChild.value.trim().replace(/[?#].*$/,'').split('/').pop();
+      if(!/^[A-Za-z0-9]{8}$/.test(id)){say('A short link ends in 8 letters and digits.');return}
+      if(drop.textContent!=='Press again to delete '+id){drop.textContent='Press again to delete '+id;return}
+      run(async()=>{await call('links/'+id,'DELETE');say('The link is deleted.');show()})},'bad');
     return [...j.warnings.map(w=>el('div',{cls:'row flat'},el('p',{cls:'no'},w))),el('h2',{},'Now'),el('dl',{},
       line('Version',j.version),line('Up since',when(j.started)),line('Address',j.public_url),line('Data',j.data_dir+(j.volume?', on its own volume':', not on a volume')),
       line('Disk',size(j.disk_free)+' free of '+size(j.disk_total)),line('Database',size(j.db_bytes)),line('Pictures',size(j.media_bytes)),
       line('Last backup',j.backup_at?when(j.backup_at)+', '+size(j.backup_bytes):'None yet',el('p',{style:'padding-top:8px'},key('Back up now',()=>run(async()=>{await call('backup','POST');say('Backed up.');show()})))),
       line('Mail',j.mail?'Set up':'Not set up'),line('Claude',c.set?n(c.calls,'request')+' today of '+c.calls_max+', $'+c.usd.toFixed(2)+' of $'+c.usd_max.toFixed(2)+'; $'+c.usd_30d.toFixed(2)+' in 30 days':'Not set up')),
+      el('h2',{},'Short links'),link,el('p',{style:'padding-top:8px'},drop),
       el('h2',{},'Errors since it started'),...list(j.errors.map(e=>el('div',{cls:'row flat'},el('p',{},e.what),el('span',{cls:'small mute'},when(e.at)))),'None.'),
       el('h2',{},'What was done here'),...list(j.log.map(e=>el('div',{cls:'row flat'},el('p',{},e.action[0].toUpperCase()+e.action.slice(1)+' '+e.target+(e.note?': '+e.note:'')),el('span',{cls:'small mute'},when(e.at)))),'Nothing yet.')]}};
 const TABS=[['todo','To do'],['guides','Guides'],['people','People'],['comments','Comments'],['numbers','Numbers'],['server','Server']];

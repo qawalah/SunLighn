@@ -48,6 +48,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         boolean moveYou(double lat, double lon);
         /** Save this moment as a shot, in one press. */
         void saveShot(long ms);
+        /** The words and the link that open this moment on another phone (6.41); null with no line. */
+        void shareWords(long ms, boolean moon, double panDeg, double pitch, java.util.function.Consumer<String> go);
         /** The map look the user chose, for the Move map. */
         void styleMap(org.osmdroid.views.MapView m);
         /** AR (3.5): may the camera be used? If not asked yet, ask, and call back with the answer. */
@@ -248,7 +250,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bothKey.setLit(false);
             bothName.setText(now);
             bothKey.setContentDescription("Showing: " + (showing == -1 ? "the sun and the moon" : showing == 1 ? "the moon" : "the sun")
-                    + ". Press for " + next);
+                    + ". Tap for " + next);
         };
         sayBoth.run();
         bothKey.setOnClickListener(v -> {
@@ -1126,10 +1128,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         boolean on = host.planned(cursorMs);
         bell.setIcon(on ? Ui.Icon.BELL_ON : Ui.Icon.BELL);
         ((TextView) ((LinearLayout) bell.getParent()).getChildAt(1)).setText(on ? "Reminder set" : "Remind me");   // 6.39: as on Your shot
-        bell.setContentDescription(on ? "Reminder set. Press to take it off"
+        bell.setContentDescription(on ? "Reminder set. Tap to take it off"
                 : "Remind me 30 minutes before (keeps the shot)");
         hint.setVisibility(live ? VISIBLE : GONE);
-        hint.setText("AR is on: turn and tilt the phone to look around. Double tap the sky to aim at the subject again.");
+        hint.setText("AR is on: turn the phone to look around. Double tap the picture to end it.");
     }
 
     /** The lens in one short line: its length, and the phone zoom like it. */
@@ -1438,7 +1440,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         calibrate.setVisibility(on ? VISIBLE : GONE);
         if (on) host.askCamera(ok -> { if (ok && live) startCamera(); });   // AR: the camera behind, when allowed
         liveKey.setLit(on);
-        liveKey.setContentDescription(on ? "AR is on. Press to aim at the subject again" : "AR: follow the way the phone points");
+        liveKey.setContentDescription(on ? "AR is on. Tap to aim at the subject again" : "AR: follow the way the phone points");
         update();
     }
 
@@ -1844,25 +1846,23 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void shareMenu(View anchor) {
         PickSheet.open((android.app.Activity) getContext(), p, "Share this moment", new String[]{"Send to someone", "Add to calendar"},
-                new String[]{"The time and the place, in words", "With where to stand"}, null,
+                new String[]{"A link that opens this shot", "Starts 30 minutes before"}, null,
                 new Ui.Icon[]{Ui.Icon.SEND, Ui.Icon.CLOCK}, null, -1, i -> {
-            try {
-                if (i == 0) {
-                    Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, shareText());
-                    getContext().startActivity(Ui.chooser(getContext(), send, "Share this moment"));
-                } else {
-                    getContext().startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+            host.shareWords(cursorMs, focusMoon(), line.panDeg, framePitch(), words -> {
+                try {
+                    if (i == 0) getContext().startActivity(Ui.chooser(getContext(), new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, words), "Share this moment"));
+                    else getContext().startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                             .putExtra(CalendarContract.Events.TITLE, title())
                             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, cursorMs - 30 * 60000L)
                             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, cursorMs + 15 * 60000L)
                             .putExtra(CalendarContract.Events.EVENT_LOCATION,
                                     String.format(Locale.US, "%.5f, %.5f", line.youLat, line.youLon))
-                            .putExtra(CalendarContract.Events.DESCRIPTION, shareText()));
+                            .putExtra(CalendarContract.Events.DESCRIPTION, words));
+                } catch (android.content.ActivityNotFoundException e) {
+                    host.say(i == 0 ? "No app on this phone can share text." : "No calendar app on this phone.");
                 }
-            } catch (android.content.ActivityNotFoundException e) {
-                host.say(i == 0 ? "No app on this phone can share text." : "No calendar app on this phone.");
-            }
+            });
         });
     }
 
@@ -1871,15 +1871,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         boolean moon = Math.abs(FrameMath.diff(m[0], lineAz())) < Math.abs(FrameMath.diff(s[0], lineAz())) && m[1] > -1;
         String subject = line.name == null ? "subject" : line.name;
         return (moon ? "Moon " : "Sun ") + (line.mode == 0 ? "behind " + subject : "behind you, on " + subject);
-    }
-
-    String shareText() {
-        Context c = getContext();
-        return title() + "\n" + Fmt.when(c, cursorMs, line.tz) + " (" + Fmt.zoneName(line.tz) + ")\n"
-                + String.format(Locale.US, "Stand here: https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=17/%.5f/%.5f\n",
-                line.youLat, line.youLon, line.youLat, line.youLon)
-                + String.format(Locale.US, "Subject: %.5f, %.5f · distance %s · %d mm lens",
-                line.subLat, line.subLon, Fmt.distance(distance()), Math.round(focal));
     }
 
     // ---- Move: a small map over the lower part, to drag where you stand ----

@@ -198,10 +198,11 @@ final class Store {
         update("DELETE FROM session WHERE account=? AND token_hash<>?", account, token == null ? "" : Text.hash(token));
     }
 
-    /** Sessions nobody used for over a year, and yearly leftovers. */
+    /** Sessions nobody used for over a year, short links nobody opened, and yearly leftovers. */
     void tidy() {
         long now = now();
         update("DELETE FROM session WHERE last_seen<?", now - 400 * 86400L);
+        update("DELETE FROM link WHERE seen<?", now - Links.KEPT_DAYS * 86400L);         // 0.12: short links nobody opened
         update("DELETE FROM handle_kept WHERE until<?", now);
         update("DELETE FROM claude_usage WHERE who<>'all' AND day<?", java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(40).toString());
     }
