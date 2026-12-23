@@ -582,7 +582,7 @@ public class SweepTest {
         boolean said = false;
         for (int i = 0; i < 200 && !said; i++) {
             Thread.sleep(50);
-            idle();
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));   // 6.42: it asks once more after a moment
             for (TextView t : texts(root())) {
                 String s = t.getText().toString().replace("\u00a0·", " ·").toLowerCase();
                 said |= s.contains("network") || s.contains("connection") || s.contains("could not") || s.contains("nothing found") || s.contains("no place");

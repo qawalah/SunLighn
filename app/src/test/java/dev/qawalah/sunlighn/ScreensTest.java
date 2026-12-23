@@ -1616,7 +1616,7 @@ public class ScreensTest {
             act.onBackPressed();
             idle();
             assertNotNull(walk(root(), "Save the trip", true, false));
-            assertNotNull(findOrNull("Three evenings on the river."));
+            assertNull("6.42: no sentence of Claude's over a plan with shots", findOrNull("Three evenings on the river."));
             // 4.11 (owner): one list in time order under day headings, not split by sun and moon
             assertNull(walk(root(), "Sun shots", true, false));
             assertNotNull("a heading per day", describedFrom("Day: "));

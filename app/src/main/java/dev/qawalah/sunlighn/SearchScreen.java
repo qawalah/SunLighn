@@ -202,7 +202,7 @@ final class SearchScreen extends FrameLayout {
         Places.shapes = farEnd;                    // 6.39: a street comes with its line, so both its ends are known
         Places.search(q, from != null ? from : host.searchNear(), from != null, places -> {
             if (g != generation || getParent() == null) return;
-            if (places == null && again) {
+            if (places == null && again && Covers.online(getContext())) {
                 postDelayed(() -> { if (g == generation && getParent() != null) search(false); }, 1200);
                 return;
             }
