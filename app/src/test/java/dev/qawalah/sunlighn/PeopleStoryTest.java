@@ -113,6 +113,16 @@ public class PeopleStoryTest {
         assertTrue(sharedWords().contains("\nhttps://sunwhere.fly.dev/s/?d="));
     }
 
+    @Test public void aWholeTripGoesInOneLinkUnderItsOwnName() throws Exception {
+        srv.on("POST /api/links", 201, "{\"id\":\"trip2222\",\"url\":\"https://sunwhere.fly.dev/s/trip2222\"}");
+        open();
+        act.sendTrip(java.util.Arrays.asList(benShot(), benShot()), "London: a weekend", "Dec 26 to 27");
+        assertEquals("London: a weekend: 2 shots, Dec 26 to 27\nhttps://sunwhere.fly.dev/s/trip2222", sharedWords());
+        org.json.JSONObject sent = new org.json.JSONObject(bodyOf("POST /api/links"));
+        assertEquals("London: a weekend", sent.getString("title"));
+        assertEquals(2, sent.getJSONArray("shots").length());
+    }
+
     @Test public void aShortLinkOpensTheShotAndATripIsOffered() throws Exception {
         Trip.Line a = benShot(), b = benShot();
         b.name = "Tower Bridge";
