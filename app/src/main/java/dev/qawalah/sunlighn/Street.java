@@ -10,6 +10,27 @@ import java.util.List;
  * where the sun or moon at a height clears them. Plain Java, tested.
  */
 final class Street {
+    /**
+     * 6.42: why the sun is not on this line now: "sets too far south" (or north; or "rises …"), or "" when it does cross it
+     * today. Worked out from today's sky alone, so it is true whatever stands in the way.
+     */
+    static String outOfReach(double lat, double lon, double bearing, long now) {
+        double[] edge = null;                          // where it meets the horizon on the line's side: {azimuth}
+        boolean west = Astro.norm360(bearing) >= 180;
+        double before = Double.NaN;
+        for (long t = now; t <= now + 86_400_000L; t += 240_000L) {
+            double[] s = Astro.sun(t, lat, lon);
+            if (s[1] > 0 && Math.abs(FrameMath.diff(s[0], bearing)) < 1.5) return "";
+            if (!Double.isNaN(before) && (west ? before > 0 && s[1] <= 0 : before <= 0 && s[1] > 0)) edge = new double[]{s[0]};
+            before = s[1];
+        }
+        if (edge == null) return "";                   // the midnight sun, or a day with none
+        double by = FrameMath.diff(edge[0], bearing); // clockwise from the line
+        if (Math.abs(by) < 1) return "";
+        boolean south = west ? by < 0 : by > 0;
+        return (west ? "sets" : "rises") + " too far " + (south ? "south" : "north");
+    }
+
     private Street() {}
 
     /** 6.39: how far a street's line may bend from straight, how long a straight stretch must be, and the longest used. */

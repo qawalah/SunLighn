@@ -83,6 +83,24 @@ final class SearchScreen extends FrameLayout {
             return true;
         });
         bar.addView(field, new LinearLayout.LayoutParams(0, Ui.dp(c, 52), 1f));
+        // 6.42 (the sharing run: "no clear key; Back and reopen was the only way"): as Describe it's
+        Ui.IconButton clear = new Ui.IconButton(c, p, Ui.Icon.CLOSE, "Clear the words").bare();
+        clear.setVisibility(GONE);
+        clear.setOnClickListener(v -> {
+            generation++;
+            lastPlaces = null;
+            field.setText("");
+            start();
+            field.requestFocus();
+            InputMethodManager im = (InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (im != null) im.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+        });
+        bar.addView(clear);
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) { clear.setVisibility(s.length() > 0 ? VISIBLE : GONE); }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
         Ui.IconButton go = new Ui.IconButton(c, p, Ui.Icon.SEARCH, "Search").bare();
         go.setOnClickListener(v -> search());
         bar.addView(go);
@@ -168,7 +186,10 @@ final class SearchScreen extends FrameLayout {
         if (im != null) im.hideSoftInputFromWindow(field.getWindowToken(), 0);
     }
 
-    private void search() {
+    private void search() { search(true); }
+
+    /** {@code again}: with no answer it asks once more by itself (6.42, a blind run: a dead end that a second press solved). */
+    private void search(boolean again) {
         String q = field.getText().toString().trim();
         if (q.length() < 2) {
             note("Type at least two letters.");
@@ -181,6 +202,10 @@ final class SearchScreen extends FrameLayout {
         Places.shapes = farEnd;                    // 6.39: a street comes with its line, so both its ends are known
         Places.search(q, from != null ? from : host.searchNear(), from != null, places -> {
             if (g != generation || getParent() == null) return;
+            if (places == null && again) {
+                postDelayed(() -> { if (g == generation && getParent() != null) search(false); }, 1200);
+                return;
+            }
             if (farEnd && places != null) Places.streetsFirst(places, q);
             show(places);
         });
@@ -227,7 +252,7 @@ final class SearchScreen extends FrameLayout {
         // 6.14 (Ali: five rows read "Tower Bridge, set as Subject" alike): the row says where it is too
         String where = Places.heading(pl);
         row.setContentDescription(pl.name + (d.length() > 0 ? ", " + d : "") + (where.isEmpty() ? "" : ", " + where)
-                + ", set as " + (asYou ? "You" : farEnd ? "Far end" : "Subject"));
+                + (asYou ? ", set as You" : farEnd && Places.isStreet(pl) ? ", choose this street" : farEnd ? ", set as Far end" : ", set as Subject"));
         row.setOnClickListener(v -> host.placePicked(pl, asYou));
         return row;
     }

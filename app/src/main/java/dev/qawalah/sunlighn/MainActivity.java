@@ -3639,7 +3639,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.38 (Ali: "Soonest · Tuesday, Apr 20 … in 119 days", the reason under the fold): when the soonest is weeks away
         // because lower, sooner times are hidden, the head says why, once (the list below no longer repeats it)
         headSaidHides = false;
-        if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
+        // 6.42 (blind runs: "in 69 days. Nothing explained why"): first the season: a street far south of where the sun sets
+        // today has no sooner time to hide
+        String season = chart || first == null || firstMoon || lineSits != 0 || first.timeMs - now <= 14 * 86_400_000L ? ""
+                : Street.outOfReach(you.getLatitude(), you.getLongitude(), lineBearing(), now);
+        if (!season.isEmpty()) {
+            sheet.head.addView(note(Ui.Icon.SUN, "For now the sun " + season + (streetPlaced() ? " of this street." : " of this line.")), top(6));
+        } else if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
                 // 6.39: one short line; which building, and how high, is under Sun height
@@ -4583,8 +4589,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Runnable changed = pendingChanged;
             pendingReminder = null;
             pendingChanged = null;
-            if (item == null) return;
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            Runnable allowed = pendingNotify;
+            pendingNotify = null;
+            if (item == null && allowed == null) return;
+            if (allowed != null && Notes.may(this)) {
+                allowed.run();
+                return;
+            }
+            if (item != null && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
                 setReminder(item, pendingLine, changed); // the bell does its job once allowed, no second press
             } else {
                 say("Without notifications SunWhere cannot remind you. "
@@ -4897,11 +4909,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** "west": the way you look down the street. */
     private String looks() { return Fmt.compassWord(lineBearing()); }
 
+    /** "Looking west · sunset": which way, and what the sun or moon does there; a street running north has neither. */
+    private String lookName(String way, double bearing) {
+        double off = Math.abs(((bearing % 180) + 180) % 180 - 90);          // from due east or west
+        if (off > 60) return "Looking " + way;
+        return "Looking " + way + " · " + (flow.moon ? bearing < 180 ? "moonrise" : "moonset" : bearing < 180 ? "sunrise" : "sunset");
+    }
+
     /** 6.40: which way to look down a placed street, right under the answer; the way that never works says so. */
     private void addStreetLooks(LinearLayout into, Astro.Hit first, String bn) {
         String here = looks(), there = turned(this::looks);
         boolean second = lineBearing() < 180;       // the westward look stands first, whichever is on
-        String[] names = second ? new String[]{"Looking " + there, "Looking " + here} : new String[]{"Looking " + here, "Looking " + there};
+        // 6.42 (three blind runs: "Looking west, with no word on what it means"): the side of the day comes with it
+        String now = lookName(here, lineBearing()), turn = lookName(there, Astro.norm360(lineBearing() + 180));
+        String[] names = second ? new String[]{turn, now} : new String[]{now, turn};
         int on = second ? 1 : 0;
         into.addView(Ui.segmented(this, p, names, on, i -> { if (i != on) turnStreet(); }), top(12));
         if (streetTurn == null || mode == 1) return;
@@ -5727,6 +5748,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    private Runnable pendingNotify;
+
+    @Override public void askNotify(Runnable allowed) {
+        if (Notes.may(this)) {
+            allowed.run();
+            return;
+        }
+        pendingNotify = allowed;
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+    }
+
     @Override public void plannerSaved(int shots, int reminded) {
         closePlanner();
         if (trip != null) closeTrip();
@@ -5737,22 +5769,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             say(saved);
             return;
         }
-        // 5.0: the reminders were set with the trip; the bar says so, and Android asks for notifications once
-        Runnable off = () -> {
-            for (Trip.Line l : Trip.loadLines(this)) {
-                String key = Reminders.key(l.id, l.moon, l.timeMs);
-                if (l.timeMs > 0 && Reminders.has(this, key)) Reminders.remove(this, key);
-            }
-            if (trip != null) trip.refresh();
-            say("Reminders taken off.");
-        };
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && !prefs.getBoolean("asked_notify_trip", false)) {
-            // 6.39 (Ali, round 2: the bar asked, then Android asked again): the tick under Save the trip gave the reason
-            prefs.edit().putBoolean("asked_notify_trip", true).apply();
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
-        }
-        say(saved + " Reminders 30 min before.", "No reminders", off);
+        // 6.42: only a trip whose box was ticked has reminders, so there is nothing left to ask here
+        say(saved + " Reminders set.");
     }
 
     @Override public void openShot(String code, String guide) {
@@ -6824,9 +6842,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (frame != null) setShotFraming(frame.panDeg(), frame.framePitch());   // as framed on screen now (a double tap re-centres)
         Trip.Line have = savedShot();
         if (have != null) {
-            boolean same = have.panDeg == shotPan && (have.pitch == shotPitch || (Double.isNaN(have.pitch) && Double.isNaN(shotPitch)));
+            boolean same = Math.abs(have.lens - focal) < 0.1 && have.panDeg == shotPan && (have.pitch == shotPitch || (Double.isNaN(have.pitch) && Double.isNaN(shotPitch)));
             if (!same) {                          // the same shot, framed again: keep the framing on screen (review)
-                Trip.setFraming(this, have.id, shotPan, shotPitch);
+                Trip.setFraming(this, have.id, shotPan, shotPitch, focal);
                 have = savedShot();
             }
             // 6.26.1 (owner: "I saved only line of sight and it didn't save"): a new height or kind (a line of sight
@@ -6887,6 +6905,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         draft.subjectName = subjectName;
         draft.panDeg = onMap.panDeg;             // as framed (3.3)
         draft.pitch = onMap.pitch;
+        draft.lens = focal;
         draft.extras = shotExtras;                // 6.3: Describe it's other subject, and both bodies
         draft.hide = shotHide;
         draft.both = shotBoth;
@@ -6899,7 +6918,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             mapLineIs(twin);
             setSavedShot(twin.id);
             if (Math.abs(twin.height - draft.height) > 1e-6 || twin.kind != draft.kind) Trip.setHeight(this, twin.id, draft.height, draft.kind);
-            Trip.setFraming(this, twin.id, shotPan, shotPitch);
+            Trip.setFraming(this, twin.id, shotPan, shotPitch, focal);
             if (tell) say("Already in your shots: " + twin.name + ".");
             buildSheet();
             return savedShot();
@@ -6957,6 +6976,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         m.subjectName = subjectName != null ? subjectName : o.subjectName;
         m.panDeg = onMap.panDeg;
         m.pitch = onMap.pitch;
+        m.lens = focal;
         m.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : flow.tool == Flow.AI ? Flow.BUILD : o.tool;
         m.extras = shotExtras;
         m.hide = shotHide;
@@ -6991,11 +7011,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * One request for the place's name and city; the shot keeps its number name if there is no answer. A shot already
      * named still asks once for its city (3.29: Saved is grouped by city).
      */
-    @Override public void nameShot(Trip.Line l) {
+    @Override public void nameShot(Trip.Line l) { nameShot(l, 0); }
+
+    /** 6.42 (a blind run: a new shot under "Place not named yet"): no answer is asked again after 5 and 15 seconds. */
+    private void nameShot(Trip.Line l, int tries) {
         if ((l.named && l.city != null) || !online()) return;
         final String id = l.id;
         Places.reverse(l.subLat, l.subLon, (place, city) -> {
-            if (isFinishing() || (place == null && city == null)) return;
+            if (isFinishing()) return;
+            if (place == null && city == null) {
+                if (tries < 2) root.postDelayed(() -> nameShot(l, tries + 1), tries == 0 ? 5000 : 15000);
+                return;
+            }
             Trip.Line now = null;                     // as it is now: renamed by hand while we waited?
             for (Trip.Line x : Trip.loadLines(this)) if (x.id.equals(id)) now = x;
             if (now == null) return;
@@ -7047,6 +7074,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             shotMs = l.timeMs;
             setSavedShot(l.id);
             setOrigin(l.id);
+            // 6.42: with its own lens (a plan's card said "0.6x zoom", the viewfinder opened at the last lens used); a shot
+            // saved before with a subject's height gets the lens that makes it a third of the picture, as Find the spot does
+            double lens = l.lens > 0 ? l.lens : l.tool == Flow.FIND && l.height > 0 ? Spots.lens(14, 400, l.height,
+                    Astro.distance(l.youLat, l.youLon, l.subLat, l.subLon), FIND_PORTRAIT) : 0;
+            if (lens > 0) frameLens(lens, portrait);
             setShotFraming(l.panDeg, l.pitch);   // framed as it was saved, before the sheet is drawn
             fromSaved = true;      // Back goes back to Saved, where the shot was opened (audit 3.2.2); set first, so the
             goShot(l.timeMs, true);   // step bar says "Your shot" (4.25)
@@ -9253,11 +9285,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** "85 mm makes the subject a third of the picture." (or how much it fills, and what to do). */
     private String lensWords(double f, double dist) {
         double fill = Spots.fill(f, heightNow(), dist, FIND_PORTRAIT);
-        String lens = findLensLo <= 14 && findLensHi >= 400 ? "" : "With " + lensRange(findLensLo, findLensHi) + ": ";
-        String says = fill >= 0.28 && fill <= 0.4 ? Math.round(f) + " mm (" + Spots.phoneZoom(f) + ") makes the subject a third of the picture."
-                : fill > 0.4 ? "at " + Math.round(f) + " mm the subject fills " + Math.min(100, Math.round(fill * 100)) + "%: a lower sun puts you farther back."
-                : "at " + Math.round(f) + " mm the subject fills " + Math.max(1, Math.round(fill * 100)) + "%: a longer lens fills more.";
-        return lens.isEmpty() ? Character.toUpperCase(says.charAt(0)) + says.substring(1) : lens + says;
+        // 6.42 (two blind runs: "With 14 to 72 mm: 32 mm (1.3x) makes the subject a third of the picture" meant nothing): what
+        // to set on the camera, first; the range asked for is on the row under it
+        String use = "Use " + Math.round(f) + " mm (" + Spots.phoneZoom(f) + " on a phone).";
+        return fill > 0.4 ? use + " The subject fills " + Math.min(100, Math.round(fill * 100)) + "%: a lower sun puts you farther back."
+                : fill < 0.28 ? use + " The subject fills " + Math.max(1, Math.round(fill * 100)) + "%: a longer lens fills more." : use;
     }
 
     /** The choice made on How you want the sun, as one row; a tap goes back there to change it. */

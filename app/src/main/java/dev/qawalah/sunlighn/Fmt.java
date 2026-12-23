@@ -209,10 +209,9 @@ final class Fmt {
         return "Distance " + distance(dist) + " · " + (moon ? "Moon " : "Sun ") + up(alt) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
     }
 
-    /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Going up, behind Big Ben" (at: "behind Big Ben", or ""). */
+    /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Moon going up behind Big Ben" (at: "behind Big Ben", or ""). */
     static String sideLine(boolean moon, boolean rising, double alt, String at) {
-        if (low(alt)) return side(moon, rising, alt) + (at.isEmpty() ? "" : " " + at);
-        return (rising ? "Going up" : "Going down") + (at.isEmpty() ? "" : ", " + at);
+        return side(moon, rising, alt) + (at.isEmpty() ? "" : " " + at);
     }
 
     /**

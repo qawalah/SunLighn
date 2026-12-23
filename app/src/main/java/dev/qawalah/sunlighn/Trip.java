@@ -48,6 +48,7 @@ final class Trip extends FrameLayout {
         String subjectName;           // the subject's own name ("Big Ben"), apart from the shot's name (3.3)
         double panDeg = 0;            // the framing from Build the shot (3.3): degrees off the subject
         double pitch = Double.NaN;    // its tilt; NaN: the usual tilt (shots from the other tools, and before 3.3)
+        double lens;                  // 6.42: the lens it was worked out or framed for, full-frame mm; 0: not known (before 6.42)
         int tool = Flow.LINE;         // the tool it was made in (3.25, phase 3 B-14): it reopens there
         String city;                  // the subject's city (3.29): null = not asked yet, "" = asked, none named
         /** 4.25 (audit: two trips on the same days showed each other's shots): the trip it belongs to; null: none named
@@ -552,6 +553,7 @@ final class Trip extends FrameLayout {
                 l.subjectName = o.has("subj") ? o.optString("subj") : null;
                 l.panDeg = o.optDouble("pan", 0);
                 l.pitch = o.has("pitch") ? o.optDouble("pitch", Double.NaN) : Double.NaN;
+                l.lens = o.optDouble("mm", 0);
                 l.tool = o.optInt("tool", Flow.LINE);
                 l.city = o.has("city") ? o.optString("city", "") : null;
                 l.trip = o.has("trip") ? o.optString("trip", null) : null;
@@ -576,6 +578,7 @@ final class Trip extends FrameLayout {
                 if (l.subjectName != null) o.put("subj", l.subjectName);
                 if (l.panDeg != 0 && !Double.isNaN(l.panDeg)) o.put("pan", l.panDeg);   // a NaN would drop every shot after it
                 if (!Double.isNaN(l.pitch)) o.put("pitch", l.pitch);
+                if (l.lens > 0) o.put("mm", Math.round(l.lens * 10) / 10.0);
                 if (l.tool != Flow.LINE) o.put("tool", l.tool);
                 if (l.city != null) o.put("city", l.city);
                 if (l.trip != null) o.put("trip", l.trip);
@@ -638,10 +641,14 @@ final class Trip extends FrameLayout {
         l.subjectName = from.subjectName;
         l.panDeg = from.panDeg;      // the framing goes with the shot (3.3)
         l.pitch = from.pitch;
+        l.lens = from.lens;
         l.tool = from.tool;          // 4.2: it was set and dropped here, so every shot reopened in Line up a street
         l.city = from.city;
         l.trip = from.trip;          // 4.25: the trip it was saved into
         if (l.trip == null && !from.looseOnPurpose) l.trip = tripFor(c, l);   // 4.28.4: joins its trip once, when saved
+        l.extras = from.extras;      // 6.42: a shot between two subjects lost the second one here, and sun and moon together the other body
+        l.hide = from.hide;
+        l.both = from.both;
         l.todo = from.todo;          // 4.27: a landmark kept to plan
         all.add(l);
         saveLines(c, all);
@@ -649,12 +656,13 @@ final class Trip extends FrameLayout {
     }
 
     /** The framing of a saved shot, as it is on screen now (3.4). */
-    static void setFraming(Context c, String id, double panDeg, double pitch) {
+    static void setFraming(Context c, String id, double panDeg, double pitch, double lens) {
         List<Line> all = loadLines(c);
         for (Line l : all) {
             if (!l.id.equals(id)) continue;
             l.panDeg = panDeg;
             l.pitch = pitch;
+            l.lens = lens;
         }
         saveLines(c, all);
     }

@@ -448,6 +448,9 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.42.0: **For now the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
+street's way and its side of the day; **may hide** = a building whose height is a guess; **Use 32 mm (1.3x on a phone)** = the lens to set;
+**Clear the words** also = the search's ✕. Gone: "No reminders" after Save the trip.
 Added in 6.41.0: **Post / Story** = the two shapes of a shared picture (were Feed / Story); **Save the trip** = keeps a trip someone sent; **Tap** = the one word for a press (Press and hold stays); **More choices / Fewer choices** = every folded row of choices (Build
 the shot's Settings went); **Open the viewfinder** = the one name of that key (See it in the viewfinder went); **Another day** = a saved
 shot on another day (was Reschedule); **City and days** = back to the Trip planner's form from a plan (was Change); **Ask Claude** = the
@@ -944,6 +947,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.42.0 (2026-12-23)
+Owner: "Do the open ones and reduce confusion" (what the runs on 6.41.0 left open). Each was measured or looked up before it was changed;
+three of them were the test's own (`docs/first-use-review-2026-12-23.md`). Claude's calls (not yet confirmed):
+- **The plan's wait is about a minute, not three to four**: the driver's `wait 90` took 20 s and was added up as 90. Claude answers in
+  about 40 s; the app's own half (the places, the ground, the buildings, the forecast) is about 15 s, since what the sums need is read while the
+  places are still looked up (`Planner.readAhead`; one search a second stays). `PlannerLiveTest` times it. The screen has **one count
+  for the whole wait** ("Usually 1 to 2 minutes · 0:48 so far"); it started again at every step.
+- **A plan prefers a spot that shows most of the subject** (`Sight.open`, `OPEN_SHARE`): "on top" asked only that the top was clear, so a
+  house at the kerb hid two thirds of the Eiffel Tower. Now a clearer place nearby is taken when there is one.
+- **A building of guessed height "may hide"** the subject; its height and "(its height is a guess)" went.
+- **A street says why it has to wait** (`Street.outOfReach`): "For now the sun sets too far south of this street." The season comes before
+  the buildings. The two ways are **Looking west · sunset** and **Looking east · sunrise**.
+- **Remind me 30 minutes before each shot is ticked only when the phone allows notifications**; pressing it asks Android, and Save the trip
+  asks nothing. This changes 6.40's "a saved trip's reminders on by default" on a phone not asked yet. The bar's No reminders
+  went: it took off every other trip's reminders too.
+- **A saved shot keeps its lens** (`Trip.Line.lens`): a plan's card said 0.6x and the viewfinder opened at the last lens used.
+- **A bug fixed**: saving Describe it's shot between two subjects, or of the sun and moon together, lost the other subject and body.
+- **The lens said as what to set**: "Use 32 mm (1.3x on a phone)."; Claude's sentence of praise over a plan went.
+- **Search** has a ✕ (Clear the words) and asks once more by itself before it says there is no answer; a new shot's place is asked again
+  after 5 and 15 seconds, so it does not stay under "Place not named yet".
+- "Moon going up behind Tower Bridge" (was "Going up, behind Tower Bridge"); on a shared page a long run says only its own end.
 
 ## Decisions for 6.41.1 (2026-12-23)
 Owner: "Run Ali again on 6.41.0 and compare". Three blind runs of the eight tasks (58, 51, 43; 6.40.0 averaged 53) and the first of sharing

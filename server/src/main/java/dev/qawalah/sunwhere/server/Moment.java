@@ -138,7 +138,9 @@ final class Moment {
             if (a.equals(b)) {
                 if (!a.equals(lead)) parts.add(day(a, today) + ", " + Say.time(r[0], zone));
             } else if (!a.isAfter(lead) && !b.isBefore(lead)) {
-                parts.add("every day to " + day(b, today));
+                String to = "every day to " + day(b, today);
+                if (b.toEpochDay() - lead.toEpochDay() >= 3) return to;     // 0.12: enough days; next winter's only confused
+                parts.add(to);
             } else {
                 parts.add(range(a, b, today));
             }

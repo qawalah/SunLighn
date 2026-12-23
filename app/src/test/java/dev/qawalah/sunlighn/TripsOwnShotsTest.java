@@ -47,6 +47,23 @@ public class TripsOwnShotsTest {
         assertFalse("a shot named for no trip shows in no trip", Trip.holds(qassim, loose) || Trip.holds(amman, loose));
     }
 
+    /** 6.42: a shot between two towers lost the second one, and sun and moon together the other body, when it was saved. */
+    @Test public void aSavedShotKeepsItsOtherSubjectAndItsLens() {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        Trip.Line s = shot("between", "Riyadh", START + DAY);
+        s.extras = "[{\"n\":\"Faisaliah\",\"lat\":24.69,\"lon\":46.685,\"h\":267,\"k\":4}]";
+        s.hide = s.both = true;
+        s.lens = 72;
+        String id = Trip.addShot(c, s).id;
+        for (Trip.Line l : Trip.loadLines(c)) if (l.id.equals(id)) {
+            assertEquals(s.extras, l.extras);
+            assertTrue(l.hide && l.both);
+            assertEquals(72, l.lens, 0.01);
+            return;
+        }
+        assertTrue("saved", false);
+    }
+
     /** 4.28.4: a shot saved by itself joins the one trip holding its day, once; two trips on that day: neither. */
     @Test public void aShotSavedByItselfJoinsItsOneTripWhenSaved() {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();

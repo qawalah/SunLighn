@@ -251,7 +251,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.SAVED, "Save the trip.")
                         .more("The landmark's photo is a free one from Wikipedia: hold it for another. The cloud line is the forecast at that hour.",
                                 "Another day, sunset or sunrise, closer or farther. To change the whole plan, use Change it by asking: say it in your words.",
-                                "Save the trip is under the plan's summary, and at its foot. The shots go to Saved, with a reminder 30 minutes before each unless you untick it."),
+                                "Save the trip is under the plan's summary, and at its foot. The shots go to Saved, with a reminder 30 minutes before each if you tick it."),
         };
     }
 

@@ -34,6 +34,18 @@ public class StreetTest {
         assertEquals(0, Street.nearest(Street.clear(off, new double[]{0, 0, 0, 0, 0, 0, 0}, 3)), 1e-9);
     }
 
+    /** 6.42: why a street has to wait: where the sun meets the horizon today, against where the street points. */
+    @Test public void whyTheSunIsNotOnAStreetNow() {
+        long dec = 1797984000000L, jun = dec - 183 * 86_400_000L;           // 2026-12-23 and late June, 00:00 UTC
+        assertEquals("sets too far south", Street.outOfReach(51.515, -0.14, 262, dec));
+        assertEquals("rises too far south", Street.outOfReach(51.515, -0.14, 82, dec));
+        assertEquals("", Street.outOfReach(51.515, -0.14, 262, jun));       // it crosses it every day, higher up
+        assertEquals("", Street.outOfReach(51.515, -0.14, 200, dec));
+        assertEquals("sets too far north", Street.outOfReach(-33.87, 151.2, 262, jun));
+        assertEquals("", Street.outOfReach(-33.87, 151.2, 262, dec));
+        assertEquals("", Street.outOfReach(78.2, 15.6, 262, dec));          // no sun at all
+    }
+
     @Test public void words() {
         assertEquals("where you stand", Street.words(2));
         assertTrue(Street.words(120).endsWith("towards the far end"));

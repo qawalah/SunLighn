@@ -671,3 +671,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   three-day trip read "Dec 28 to 29". Give it noon of the last day. → DevStore
 - **What arrives from another phone needs what this phone looks up when you make it here.** (2026-12-23, SunWhere 6.41.1) A place's time zone was asked
   when a shot was opened; a trip from a link was never opened, so its times were an hour off. List every way data comes in, and check each. → DevStore
+- **Time a wait before you explain it.** (2026-12-23, SunWhere 6.42.0) "The plan takes 3 to 4 minutes: Claude's time" stood in three reviews. The tester
+  had added up the seconds it asked to wait, which its remote control cut to 20 each; it was 75 s, half of it the app's own requests, one
+  after another. Read the clock on the files, then find whose seconds they are. → DevStore
+- **A box ticked by the app is not the person's choice.** (2026-12-23, SunWhere 6.42.0) Reminders were ticked by default, so Android's permission question
+  came after Save with no reason in sight. Ask for a permission at the press that needs it, never as the tail of another one. → DevStore
+- **When a field is added to a record, find every place that copies it.** (2026-12-23, SunWhere 6.42.0) `addShot` copies a shot field by field; the second
+  subject and the lens were set by the caller and dropped there (as `tool` and `city` once were). One test that saves a full record
+  and reads it back finds all of them. → DevStore

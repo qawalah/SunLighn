@@ -84,3 +84,17 @@ the map calls Big Ben Elizabeth Tower, and Wikipedia, which knows both names, re
 ## Left
 - The plan's wait; a street's soonest 69 to 76 days away; Android's notification question after Save the trip (all runs); the link is long until
   the server is updated (two runs).
+
+# What was left, looked into (6.42.0)
+
+Owner: "Do the open ones and reduce confusion".
+
+**Three complaints were the test's own**, and are fixed in `AliDriver`:
+- "The plan takes 3 to 4 minutes" (every run, and this file twice): `wait 90` is cut to 20 s without saying so, and the runs added up 60 + 90 + 120. The
+  files' own times say about 75 seconds.
+- "Text runs into one line with no separator" (three runs): the driver joined a text's two lines with a space. It shows " / " now.
+- Big Ben not found: Wikipedia refuses this computer (not checked on a phone).
+
+**Real, and changed in 6.42.0**: the wait's counter that started again; no reason for a street's 69 days; "Looking west" unexplained; Android's question after
+Save the trip; a wall hiding two thirds of the Eiffel Tower; the lens sentence; a failed search that a second press solved; no clear key; a new shot under "Place
+not named yet"; Claude's sentence of praise, cut. Found on the way: a saved shot did not keep its lens, and a shot between two subjects lost one.

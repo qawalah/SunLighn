@@ -294,14 +294,14 @@ final class Buildings {
     /** What a cover says, in words, for the sheets and the viewfinder (""  when there is none). */
     static String coverWords(Cover c) {
         if (c == null) return "";
-        String tall = (c.guessed ? "about " : "") + Fmt.height(c.height);
         // 6.25 (review C2: "116 m tall hides the lower 118 m" read as a mistake): a near building hides more of a far
         // subject than its own height, so the part hidden is said as a share of the subject, from here
         String part = c.whole ? "the subject from here"
                 : !Double.isNaN(c.share) ? "the lower " + share(c.share) + " of the subject"
                 : "the subject's lower " + Fmt.height(c.hides);
-        return "A building " + Fmt.distance(c.dist) + " from you (" + tall + " tall) hides " + part
-                + (c.guessed ? " (its height is a guess)." : ".") + (c.whole ? "" : " Its top is clear.");   // 6.41 (two blind runs: "is the shot still good?")
+        // 6.42 (a blind run: "about 9.0 m tall … its height is a guess" for the Eiffel Tower read as a bug): a guess is a "may"
+        return "A building " + Fmt.distance(c.dist) + " from you " + (c.guessed ? "may hide " : "hides ") + part + "."
+                + (c.whole ? "" : " Its top is clear.");   // 6.41 (two blind runs: "is the shot still good?")
     }
 
     /** "a quarter", "a third", "half", "two thirds", "three quarters", else "90%". */

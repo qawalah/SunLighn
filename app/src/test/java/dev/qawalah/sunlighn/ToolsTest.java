@@ -118,6 +118,14 @@ public class ToolsTest {
         assertNotNull("the search opens at once", ofType(root(), SearchScreen.class));
         assertNotNull(byDescription("Tap the map instead"));
         shot("43d-search-at-once");
+        // 6.42 (the sharing run: "no clear key"): one press empties it, and the ways in are back
+        SearchScreen s = (SearchScreen) ofType(root(), SearchScreen.class);
+        assertNull("nothing to clear yet", describedFrom(root(), "Clear the words"));
+        s.showFor("Oxford Street", new java.util.ArrayList<>());
+        assertNull(findOrNull("Tap the map instead"));
+        click(byDescription("Clear the words"));
+        assertEquals("", ((android.widget.EditText) byDescription("Search for a place")).getText().toString());
+        assertNotNull(find("Tap the map instead"));
         back();
         assertNull(ofType(root(), SearchScreen.class));
         assertNotNull("the step's own two keys", find("Tap the map"));
@@ -236,12 +244,12 @@ public class ToolsTest {
         // 6.40: straight to the times, both ways worked out, on the sooner one (a December or January sun: whichever it is)
         assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
         waitForPrefix("end of Oxford Street");
-        if (Double.parseDouble(read().getString("you_lon", "0")) < -0.145) click(find("Looking west"));
+        if (Double.parseDouble(read().getString("you_lon", "0")) < -0.145) click(find("Looking west · sunset"));
         idle();
         assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
         assertEquals(-0.1500, Double.parseDouble(read().getString("subject_lon", "0")), 1e-6);
         shot("41b-street-both-ends");
-        click(find("Looking east"));
+        click(find("Looking east · sunrise"));
         idle();
         assertEquals(-0.1500, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
         assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
@@ -250,7 +258,7 @@ public class ToolsTest {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
         }
         assertEquals("your choice stays", -0.1500, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
-        assertNotNull(find("Looking west"));
+        assertNotNull(find("Looking west · sunset"));
         shot("41c-street-when");
         back();
         assertEquals("Back: the street", "Step 1 of 2 · The street", describedFrom("Step ").getContentDescription().toString());

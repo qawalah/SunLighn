@@ -1696,6 +1696,49 @@ public class ScreensTest {
      * 4.30 (owner: "all recommendations": test the flow before each release): a sunset asked of the planner, saved as a
      * trip, opened from its book and back, edited and back, and found in Saved's Shots under its trip, not loose.
      */
+    /**
+     * 6.42 (every blind run: Android's question right after Save the trip, for a box nobody had ticked): not ticked until the
+     * phone allows notifications; pressing it asks, and Save asks nothing. The saved shot opens with the card's own lens.
+     */
+    @Test public void aTripRemindsOnlyWhenAsked() throws Exception {
+        fresh(null, null, null);
+        Planner.fake = r -> Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"A lovely mix.\",\"ideas\":["
+                + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,"
+                + "\"body\":\"sun\",\"sits\":\"horizon\",\"side\":\"behind_subject\",\"light\":\"sunset\",\"height_low\":0,"
+                + "\"height_high\":6,\"lens_low_mm\":24,\"lens_high_mm\":200,\"why\":\"The sun going down by the tower.\"}]}", r.bodies);
+        try {
+            prefs().edit().putString("plan_city", "London").putInt("plan_days", 7).putFloat("focal_mm", 300).apply();
+            shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+            goHome();
+            click(byDescription("Trip planner"));
+            click(find("Make the plan"));
+            waitForPrefix("Save the trip · ");
+            assertNull("no filler over a plan with shots", findOrNull("A lovely mix."));
+            assertNotNull("not ticked by itself", describedFrom("Remind me 30 minutes before each shot, not ticked"));
+            click(describedFrom("Remind me 30 minutes before each shot"));
+            org.robolectric.shadows.ShadowActivity.PermissionsRequest q = shadowOf(act).getLastRequestedPermission();
+            assertNotNull("Android asks when it is pressed", q);
+            assertEquals(android.Manifest.permission.POST_NOTIFICATIONS, q.requestedPermissions[0]);
+            shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+            act.onRequestPermissionsResult(q.requestCode, q.requestedPermissions, new int[]{android.content.pm.PackageManager.PERMISSION_GRANTED});
+            idle();
+            assertNotNull("ticked once allowed", describedFrom("Remind me 30 minutes before each shot, ticked"));
+            shot("45a-plan-remind");
+            click(walk(root(), "Save the trip · ", true, false));
+            idle();
+            Trip.Line r = Trip.loadLines(act).get(0);
+            assertTrue("reminded", Reminders.has(act, Reminders.key(r.id, r.moon, r.timeMs)));
+            Trip.Line l = Trip.loadLines(act).get(0);
+            assertTrue("the shot keeps its lens: " + l.lens, l.lens >= 24 && l.lens <= 200);
+            waitForDescribed("Big Ben, Sunset");
+            click(describedFrom("Big Ben, Sunset"));
+            idle();
+            assertEquals("the viewfinder opens with it, not the last lens used", l.lens, prefs().getFloat("focal_mm", 0), 0.1);
+        } finally {
+            Planner.fake = null;
+        }
+    }
+
     @Test public void aSunsetPlannedEndsInItsTripBook() throws Exception {
         fresh(null, null, null);
         Planner.fake = r -> Planner.parse("{\"question\":\"\",\"options\":[],\"note\":\"\",\"ideas\":["

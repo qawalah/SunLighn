@@ -82,6 +82,10 @@ final class Reschedule {
         m.subjectName = l.subjectName;
         m.panDeg = l.panDeg;
         m.pitch = l.pitch;
+        m.lens = l.lens;
+        m.extras = l.extras;
+        m.hide = l.hide;
+        m.both = l.both;
         m.tool = l.tool;
         m.city = l.city;
         m.trip = l.trip;

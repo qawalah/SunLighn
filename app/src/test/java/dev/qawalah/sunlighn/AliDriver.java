@@ -217,6 +217,8 @@ public class AliDriver {
             case "wait": {
                 int s = a.length > 1 ? Math.max(1, Math.min(20, Integer.parseInt(a[1]))) : 3;
                 for (int i = 0; i < s * 10; i++) { Thread.sleep(100); advance(100); }
+                // 6.42: a "wait 90" that took 20 s was added up as 90 (three runs said a 75 s plan took "3 to 4 minutes")
+                notes.add("You waited " + s + " seconds" + (a.length > 1 && Integer.parseInt(a[1]) > s ? " (20 at most each time)." : "."));
                 break;
             }
             case "phone": phone(); break;
@@ -704,7 +706,7 @@ public class AliDriver {
         }
         if (v instanceof TextView && !(v instanceof EditText)) {
             CharSequence tx = ((TextView) v).getText();
-            if (tx != null && tx.toString().trim().length() > 0 && seen(root, v, vis, 0, 0)) words.add("\"" + tx.toString().trim().replace('\n', ' ') + "\"");
+            if (tx != null && tx.toString().trim().length() > 0 && seen(root, v, vis, 0, 0)) words.add("\"" + tx.toString().trim().replace("\n", " / ") + "\"");   // 6.42: two lines read as one run-on sentence
         } else if (v instanceof EditText) {
             EditText e = (EditText) v;
             words.add("[text field: " + (e.getText().length() > 0 ? "\"" + e.getText() + "\"" : "empty, hint \"" + e.getHint() + "\"") + "]");

@@ -254,7 +254,11 @@ final class Planner {
     }
 
     /** 4.9: whether the subject can be seen from a spot (a building in the way says no); null: every spot is clear. */
-    interface Sight { boolean clear(Idea i, Spots.Spot s); }
+    interface Sight {
+        boolean clear(Idea i, Spots.Spot s);
+        /** 6.42: most of the subject shows too; a spot that is only just clear is kept when none better is near. */
+        default boolean open(Idea i, Spots.Spot s) { return true; }
+    }
 
     /** A spot's view is asked of at most this many days an idea (each can mean reading the buildings there). */
     static final int VIEW_TRIES = 20;   // 8 until 5.8
@@ -270,6 +274,13 @@ final class Planner {
         Calendar k = Calendar.getInstance(tz);
         k.setTimeInMillis(ms);
         return k.get(Calendar.HOUR_OF_DAY) < 5;
+    }
+
+    /** Apart from the shots taken, and out of every time they have planned. */
+    private static boolean free(long t, List<Long> taken, List<long[]> busy) {
+        for (long o : taken) if (Math.abs(o - t) < APART) return false;
+        for (long[] b : busy) if (t >= b[0] - BUSY_MARGIN && t <= b[1] + BUSY_MARGIN) return false;
+        return true;
     }
 
     static Placed place(Idea i, double[] lens, long firstDay, int days, TimeZone tz, List<Long> taken, List<long[]> busy, Sight view) {
@@ -349,6 +360,17 @@ final class Planner {
                         }
                         all.set(k, along);
                         moved++;
+                    }
+                    // 6.42 (a blind run: "a building hides the lower two thirds of the Eiffel Tower", from a spot the plan
+                    // chose): the top was clear, which is all "on top" asks; a place that shows most of it is taken first
+                    if (!view.open(i, all.get(k))) {
+                        for (Spots.Spot alt : alternates(i, a, all.get(k), tz)) {
+                            if (view.clear(i, alt) && view.open(i, alt) && free(alt.timeMs, taken, busy)) {
+                                all.set(k, alt);
+                                moved++;
+                                break;
+                            }
+                        }
                     }
                 }
                 pick = k;
@@ -721,7 +743,13 @@ final class Planner {
      * inside a building (the map's colours, {@link Ground}), or a building hiding the part of the subject the shot is about
      * (when Settings counts the buildings). Asks the network: never on the main thread. Unknown (offline) is no problem.
      */
-    static String problem(android.content.Context c, Idea i, Spots.Spot s) {
+    static String problem(android.content.Context c, Idea i, Spots.Spot s) { return problem(c, i, s, null); }
+
+    /** Less of the subject than this hidden is an open view. */
+    static final double OPEN_SHARE = 0.4;
+
+    /** The same; {@code hidden[0]}: how much of the subject a building hides from there (0 to 1), blocked or not. */
+    static String problem(android.content.Context c, Idea i, Spots.Spot s, double[] hidden) {
         int g = Ground.at(s.lat, s.lon, c.getPackageName());
         if (g == Ground.WATER) return "This spot is on water";
         Buildings.Area area = Buildings.loadNow(c, s.lat, s.lon, i.lat, i.lon, true);
@@ -731,6 +759,7 @@ final class Planner {
         if (!Buildings.on(c)) return null;
         if (Buildings.ignored(c, i.lat, i.lon)) return null;    // 5.14 (owner): a building you said is not in the way
         Buildings.Cover cover = Buildings.cover(area, s.lat, s.lon, i.lat, i.lon, i.height);
+        if (hidden != null && cover != null) hidden[0] = cover.whole ? 1 : i.height > 0 ? cover.hides / i.height : 0;
         return Buildings.blocks(cover, i.height, i.behindYou ? Spots.HORIZON : i.sits) ? Buildings.coverWords(cover) : null;
     }
 
@@ -910,6 +939,7 @@ final class Planner {
         l.subjectName = i.name;
         l.named = !i.name.isEmpty();
         l.tool = Flow.FIND;
+        l.lens = s.lens;                                   // 6.42: the card's own lens, not the last one used
         l.city = city;
         if (i.street) {                                    // 5.8: a street reopens in Line up a street, the far end its end
             boolean atTo = Astro.distance(sp.lat, sp.lon, i.toLat, i.toLon) < Astro.distance(sp.lat, sp.lon, i.lat, i.lon);
@@ -1271,7 +1301,43 @@ final class Planner {
         progress.detail(r.plans.trim().isEmpty() ? "Reading your words, your camera and your days"
                 : "Reading your words, your camera, your days and your plans");
         Answer a = ask(apiKey, r);
-        if (a.ideas.isEmpty()) return a;
+        return a.ideas.isEmpty() ? a : work(c, r, a, progress);
+    }
+
+    /**
+     * 6.42 (measured: after Claude's 40 s the app's own half took as long again, one request after another): what the sums
+     * read of each place (its buildings, the map's picture, the forecast) is fetched while the places are still looked
+     * up, a few at a time. Only what they would ask for anyway; a failure here is asked again there.
+     */
+    private static void readAhead(Context c, Request r, Idea i, java.util.concurrent.Executor ex) {
+        final double lat = i.lat, lon = i.lon;
+        final boolean street = i.street;
+        ex.execute(() -> {
+            try {
+                Weather.blocking(c, lat, lon);
+                if (r.drone || street) return;
+                for (double b = 45; b < 360; b += 90) {          // the squares round it, where the spots will be
+                    double[] at = Astro.destination(lat, lon, b, 450);
+                    Ground.at(at[0], at[1], c.getPackageName());
+                    Buildings.loadNow(c, at[0], at[1], lat, lon, true);
+                }
+            } catch (RuntimeException e) {
+                CrashLog.caught(c, "planner read ahead", e);
+            }
+        });
+    }
+
+    /** The app's half: the places on the map, then every sum. Tried on its own against the real network by PlannerLiveTest. */
+    static Plan work(Context c, Request r, Answer a, Progress progress) {
+        java.util.concurrent.ExecutorService ahead = java.util.concurrent.Executors.newFixedThreadPool(3);
+        try {
+            return work(c, r, a, progress, ahead);
+        } finally {
+            ahead.shutdownNow();
+        }
+    }
+
+    private static Plan work(Context c, Request r, Answer a, Progress progress, java.util.concurrent.Executor ahead) {
         for (Idea i : a.ideas) i.maxDist = r.drone ? Spots.FARTHEST : ON_FOOT_MAX;
         StringBuilder names = new StringBuilder();
         for (Idea i : a.ideas) names.append(names.length() > 0 ? ", " : "").append(i.name);
@@ -1282,7 +1348,9 @@ final class Planner {
         progress.step("Finding the places on the map");
         if (fake == null) for (Idea i : a.ideas) {
             progress.detail(i.name + " (" + (++n) + " of " + a.ideas.size() + ")");
+            readAhead(c, r, i, ahead);
             if (i.street) continue;                          // 5.8: a street's ends are its own; the map's point is its middle
+            long asked = System.currentTimeMillis();
             List<Places.Place> found = Places.searchNow(i.name, new double[]{r.lat, r.lon});
             if (found != null) for (Places.Place p : found) {
                 if (Astro.distance(p.lat, p.lon, i.lat, i.lon) < 3000) {     // the map's point for the same thing
@@ -1296,7 +1364,8 @@ final class Planner {
                 }
             }
             try {
-                Thread.sleep(1100);                                        // Nominatim: one search a second
+                // Nominatim: one search a second, counted from when it was asked (6.42: it slept after the answer too)
+                if (n < a.ideas.size()) Thread.sleep(Math.max(0, 1100 - (System.currentTimeMillis() - asked)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
@@ -1310,15 +1379,23 @@ final class Planner {
         double[] range = r.range();
         // 4.9: on foot, a spot is kept only when no building hides the subject's part the shot is about;
         // 4.11.1 (owner: "still suggesting places in the water"): and only when it is on land, not in a building
-        java.util.Map<String, Boolean> seen = new java.util.HashMap<>();   // 5.0.2: the days share their places (~10 m)
-        Sight view = fake != null || r.drone ? null : (i, s) -> {
-            String key = System.identityHashCode(i) + ":" + Math.round(s.lat * 1e4) + ":" + Math.round(s.lon * 1e4);
-            Boolean ok = seen.get(key);
-            if (ok != null) return ok;
-            progress.detail("Checking " + i.name + "'s spot: on land, and nothing in the way");
-            ok = problem(c, i, s) == null;
-            seen.put(key, ok);
-            return ok;
+        java.util.Map<String, Double> seen = new java.util.HashMap<>();   // 5.0.2: the days share their places (~10 m)
+        Sight view = fake != null || r.drone ? null : new Sight() {
+            /** How much of the subject is hidden from there; 2 when nobody can stand there or it hides the shot's part. */
+            private double hidden(Idea i, Spots.Spot s) {
+                String key = System.identityHashCode(i) + ":" + Math.round(s.lat * 1e4) + ":" + Math.round(s.lon * 1e4);
+                Double got = seen.get(key);
+                if (got != null) return got;
+                progress.detail("Checking " + i.name + "'s spot: on land, and nothing in the way");
+                double[] h = {0};
+                got = problem(c, i, s, h) == null ? Math.min(1, h[0]) : 2.0;
+                seen.put(key, got);
+                return got;
+            }
+
+            @Override public boolean clear(Idea i, Spots.Spot s) { return hidden(i, s) <= 1; }
+
+            @Override public boolean open(Idea i, Spots.Spot s) { return hidden(i, s) < OPEN_SHARE; }
         };
         Plan p = assemble(a.ideas, r.firstDay, r.days, range, r.tz, a.busy, view);
         if (p.shots.isEmpty() && !a.ideas.isEmpty()) {
@@ -1344,7 +1421,8 @@ final class Planner {
         progress.step("Sharing out the days");
         progress.detail(p.shots.size() + (p.shots.size() == 1 ? " shot" : " shots") + ", no two in the same hour"
                 + (p.busy.isEmpty() ? "" : ", none in your plans") + (p.leftOut.isEmpty() ? "" : "; " + p.leftOut.size() + " left out"));
-        p.note = p.note.isEmpty() ? a.note : a.note.isEmpty() ? p.note : p.note + " " + a.note;
+        // 6.42 (blind runs: a sentence of praise, cut): Claude's words on the plan as a whole only when there is no shot to show
+        if (p.shots.isEmpty() && !a.note.isEmpty()) p.note = p.note.isEmpty() ? a.note : p.note + " " + a.note;
         return p;
     }
 

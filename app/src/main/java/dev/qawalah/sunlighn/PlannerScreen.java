@@ -36,6 +36,8 @@ final class PlannerScreen extends FrameLayout {
         void plannerSaved(int shots, int reminded);
         /** 4.5: speech to text through the phone's own voice typing; {@code heard} gets the words (main thread). */
         void listen(String prompt, java.util.function.Consumer<String> heard);
+        /** 6.42: Android's question about notifications; {@code allowed} runs once it says yes. */
+        void askNotify(Runnable allowed);
     }
 
     private static final int FORM = 0, WORKING = 1, QUESTION = 2, PLAN = 3, DEBUG = 4, EDIT = 5;
@@ -61,14 +63,14 @@ final class PlannerScreen extends FrameLayout {
     private String error;
     /** 4.5: what the planner is doing, step by step: {words, more}; the last is under way. */
     private final List<String[]> steps = new ArrayList<>();
-    private long stepStarted;
+    private long workStarted;
     private LinearLayout stepsBox;
     private PlannerAnim anim;
     private TextView elapsed;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (stage != WORKING || elapsed == null) return;
-            elapsed.setText(((System.currentTimeMillis() - stepStarted) / 1000) + " s");
+            elapsed.setText(waitWords());
             main.postDelayed(this, 1000);
         }
     };
@@ -495,8 +497,9 @@ final class PlannerScreen extends FrameLayout {
         stepsBox.setOrientation(LinearLayout.VERTICAL);
         add(stepsBox, 8);
         fillSteps();
-        // 6.40: how long in all, and what to expect (a blind run waited 3 minutes under "About a minute")
-        add(Ui.note(c, p, Ui.Icon.CLOCK, "Often 1 to 4 minutes. Not saved yet."), 14);
+        // 6.42 (blind runs: "a counter that restarted, 21 s, then 4 s"): one count for the whole wait, not one a step
+        elapsed = Ui.text(c, waitWords(), 14, false, p.muted);
+        add(elapsed, 16);
         TextView stop = Ui.button(c, p, "Stop", false);
         stop.setOnClickListener(v -> back());
         add(stop, 14);
@@ -507,7 +510,6 @@ final class PlannerScreen extends FrameLayout {
         if (stepsBox == null) return;
         Context c = getContext();
         stepsBox.removeAllViews();
-        elapsed = null;
         for (int i = 0; i < steps.size(); i++) {
             boolean now = i == steps.size() - 1;
             LinearLayout row = new LinearLayout(c);
@@ -528,10 +530,6 @@ final class PlannerScreen extends FrameLayout {
                 words.addView(more, ml);
             }
             row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            if (now) {
-                elapsed = Ui.text(c, ((System.currentTimeMillis() - stepStarted) / 1000) + " s", 13, 600, p.muted);
-                row.addView(elapsed);
-            }
             row.setContentDescription(steps.get(i)[0] + (now ? ", under way. " : ", done. ") + steps.get(i)[1]);
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
             rl.topMargin = Ui.dp(c, i == 0 ? 4 : 12);
@@ -542,9 +540,14 @@ final class PlannerScreen extends FrameLayout {
         main.postDelayed(tick, 1000);
     }
 
+    /** "Usually 1 to 2 minutes · 0:48 so far". */
+    private String waitWords() {
+        long s = Math.max(0, (System.currentTimeMillis() - workStarted) / 1000);
+        return "Usually 1 to 2 minutes · " + s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60 + " so far";
+    }
+
     private void step(String words) {
         steps.add(new String[]{words, ""});
-        stepStarted = System.currentTimeMillis();
         if (stage == WORKING) fillSteps();
         speak(words);
     }
@@ -695,7 +698,7 @@ final class PlannerScreen extends FrameLayout {
     }
 
     /** 6.39: a saved trip's shots are reminded (5.0): kept as last ticked. */
-    private boolean remindAll() { return prefs.getBoolean("plan_remind", true); }
+    private boolean remindAll() { return Notes.may(getContext()) && prefs.getBoolean("plan_remind", true); }
 
     /**
      * 6.39 (Ali, every run: "reminders set on shots I never set"): 5.0's reminders are said before Save the trip, as a box
@@ -722,6 +725,15 @@ final class PlannerScreen extends FrameLayout {
         Ui.pressable(row);
         row.setContentDescription("Remind me 30 minutes before each shot, " + (on ? "ticked" : "not ticked"));
         row.setOnClickListener(v -> {
+            // 6.42 (every blind run: Android's question right after Save the trip, for a box nobody had ticked): the box is
+            // ticked only when the phone allows notifications, and Android asks when it is pressed
+            if (!on && !Notes.may(c)) {
+                host.askNotify(() -> {
+                    prefs.edit().putBoolean("plan_remind", true).apply();
+                    if (stage == PLAN) render();
+                });
+                return;
+            }
             prefs.edit().putBoolean("plan_remind", !on).apply();
             render();
         });
@@ -1287,6 +1299,7 @@ final class PlannerScreen extends FrameLayout {
         int gen = ++generation;
         stage = WORKING;
         steps.clear();
+        workStarted = System.currentTimeMillis();
         render();
         step("Finding " + r.city + " on the map");
         long first = firstDay;
@@ -1962,6 +1975,7 @@ final class PlannerScreen extends FrameLayout {
             m.subjectName = o.subjectName;
             m.panDeg = o.panDeg;
             m.pitch = o.pitch;
+            m.lens = n.lens;
             m.tool = n.tool;
             m.city = o.city;
             m.trip = o.trip;
@@ -2089,6 +2103,7 @@ final class PlannerScreen extends FrameLayout {
             m.subjectName = n.subjectName;
             m.panDeg = o.panDeg;
             m.pitch = o.pitch;
+            m.lens = n.lens;
             m.tool = n.tool;
             m.city = o.city != null ? o.city : n.city;
             m.trip = into.id;
