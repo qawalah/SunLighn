@@ -248,6 +248,7 @@ public class BackStressTest {
         waitForPrefix("Save the trip · ");
         click(walk(root(), "Save the trip · ", true, false));
         idle();
+        waitUntil(this::inBook, 15000);                 // the book works its shots out off the main thread
         assertTrue("the trip's book is open", inBook());
     }
 

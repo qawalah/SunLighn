@@ -2414,7 +2414,9 @@ final class Trip extends FrameLayout {
     private void askZones() {
         host.learnZones(new ArrayList<>(lines), () -> {
             if (!isAttachedToWindow()) return;
+            List<Moment> shown = moments;
             compute();
+            moments = shown;            // the book stays as it is until the new answer is there
             renderSoon();
         });
     }
