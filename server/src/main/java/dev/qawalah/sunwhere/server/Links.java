@@ -49,6 +49,7 @@ final class Links {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("name", s.path("name").asText());
                 m.put("code", s.path("code").asText());
+                if (!s.path("zone").asText("").isEmpty()) m.put("zone", s.path("zone").asText());   // so the app says the page's times at once
                 shots.add(m);
             }
             Map<String, Object> out = new LinkedHashMap<>();

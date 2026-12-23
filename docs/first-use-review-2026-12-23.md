@@ -38,3 +38,49 @@ scores do not measure that. Part of run 7's extra is the driver's (its key numbe
 - Two shots of one landmark have the same name in Saved; the time and the side of the day tell them apart.
 - Android's notification question right after Save the trip.
 - Links and pictures were checked by tests and by looking at them, not by a blind run, and not in a real chat: that needs server 0.12 up.
+
+# Again on the released 6.41.0 (same day)
+
+Owner: "Run Ali again on 6.41.0 and compare". Three more blind runs of the eight tasks on exactly what was released, and the first run of
+**sharing** (a practice copy of server 0.12 on this computer, with a drawn chat and a real browser for what the friend sees). No crash.
+
+| Task | 6.38.0 | 6.39.0 (2 runs) | 6.40.0 (5 runs) | Run 8 | Run 9 | Run 10 | **6.41.0 released (3 runs)** |
+|---|---|---|---|---|---|---|---|
+| T1 Sunset behind Big Ben | 8 | 7.0 | 6.6 | 6 | 6 | 6 | **6.0** |
+| T2 Sun down Oxford Street | 12 | 10.5 | 7.4 | 10 | 5 | 5 | **6.7** |
+| T3 "Full moon over Tower Bridge" | 7 | 6.5 | 6.8 | 7 | 7 | 5 | **6.3** |
+| T4 3 days in Paris from next week | 9 | 7.5 | 9.0 | 9 | 8 | 8 | **8.3** |
+| T5 Viewfinder at the moment | 5 | 7.5 | 5.0 | 7 | 4 | 6 | **5.7** |
+| T6 Save, reminder, find in Saved | 7 | 6.0 | 7.4 | 8 | 7 | 6 | **7.0** |
+| T7 Sun and moon now | 6 | 5.0 | 5.0 | 6 | 6 | 4 | **5.3** |
+| T8 Share | 7 | 8.5 | 5.6 | 5 | 8 | 3 | **5.3** |
+| **Sum** | **61** | **58.5** | **52.8** | **58** | **51** | **43** | **50.7** |
+| Commands | 68 | 87 | 61 | 63 | 60 | 74 | **66** |
+
+**A little lower than 6.40.0, not proof of a gain**: the three runs lie 15 apart, and all five of 6.41.0 average 52.0. 43 is the lowest sum of any
+run. What holds is the step 6.40.0 made (about 60 to about 52). No one met the wrong trip dates or "7 sun · 1 moon shots" again. Easiest:
+sharing, Now. Hardest: the trip, whose plan takes 3 to 4 minutes.
+
+## Sharing, the first run
+| Task | Commands | Score (3 to 15) |
+|---|---|---|
+| S1 Sunset behind Big Ben, saved | 22 | 10 |
+| S2 Send it to a friend; the chat and the page | 2 | 4 |
+| S3 A picture for a story | 7 | 6 |
+| S4 Open and keep a friend's shot | 2 | 5 |
+| S5 Open and keep a friend's trip | 4 | 8 |
+| S6 Send the trip on | 2 | 4 |
+
+All six done. "The title, the day and time, the line and the picture tell a friend what it is"; of the story: "I would post it." S1 was the search:
+the map calls Big Ben Elizabeth Tower, and Wikipedia, which knows both names, refuses this computer (not a phone).
+
+## Fixed in 6.41.1
+- **A trip from a link showed the wrong times** (S5): 3:30 PM in the app, 4:30 PM in the chat. A place's time zone was asked only when a shot
+  was opened, so shots that came by a link, a file or the account showed the phone's time in Saved. Now asked for all.
+- **Several rows called "Eiffel Tower"** (every run): "Eiffel Tower, moon", "Eiffel Tower, sunset".
+- "Sunset behind Big Ben (Elizabeth", cut: the other name in brackets is left out.
+- "Soonest · Lines up on one day: Today": "Soonest · Only this day".
+
+## Left
+- The plan's wait; a street's soonest 69 to 76 days away; Android's notification question after Save the trip (all runs); the link is long until
+  the server is updated (two runs).

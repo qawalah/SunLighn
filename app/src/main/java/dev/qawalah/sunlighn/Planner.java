@@ -1119,7 +1119,7 @@ final class Planner {
             JSONObject x = ideas.optJSONObject(k);
             if (x == null) continue;
             Idea i = new Idea();
-            i.name = x.optString("name", "").trim();
+            i.name = plainName(x.optString("name", ""));
             i.lat = x.optDouble("lat", Double.NaN);
             i.lon = x.optDouble("lon", Double.NaN);
             if (i.name.isEmpty() || Double.isNaN(i.lat) || Double.isNaN(i.lon) || Math.abs(i.lat) > 85 || Math.abs(i.lon) > 180) continue;
@@ -1387,6 +1387,12 @@ final class Planner {
         }
         if (moved.isEmpty()) return "";
         return "Moved for a better sky: " + String.join("; ", moved) + ".";
+    }
+
+    /** 6.41.1 (a blind run: "Sunset behind Big Ben (Elizabeth"): a landmark's name without its other name in brackets. */
+    static String plainName(String s) {
+        String n = s.trim(), cut = n.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim();
+        return cut.isEmpty() ? n : cut;
     }
 
     static final String WIDENED = "Nothing worked as asked, so the plan was widened: any light (sunset or sunrise), "

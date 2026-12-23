@@ -611,12 +611,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             runOnUiThread(() -> {
                 if (isFinishing()) return;
                 hideSnack.run();
+                for (int i = 0; g != null && g.optJSONArray("shots") != null && i < g.optJSONArray("shots").length(); i++) {
+                    org.json.JSONObject s = g.optJSONArray("shots").optJSONObject(i);        // the place's time, as the chat and the page say it
+                    Trip.Line l = s == null || s.optString("zone").isEmpty() ? null : ShotLink.decode(s.optString("code"));
+                    java.util.TimeZone z = l == null ? null : java.util.TimeZone.getTimeZone(s.optString("zone"));
+                    if (z != null && (!"GMT".equals(z.getID()) || "GMT".equals(s.optString("zone")))) Zones.remember(this, l.subLat, l.subLon, z);
+                }
                 java.util.List<Trip.Line> shots = g == null ? java.util.Collections.emptyList() : FeedMedia.shots(g);
                 if (shots.isEmpty()) say(none ? "This link needs a network. Tap it again when you have one." : "That link does not hold a shot SunWhere can open.");
                 else if (shots.size() == 1) offerShots(shots);
                 else offerTrip(g, shots);
             });
         }).start();
+    }
+
+    @Override public void learnZones(java.util.List<Trip.Line> shots, Runnable found) {
+        java.util.List<Trip.Line> ask = new java.util.ArrayList<>();
+        for (Trip.Line l : shots) if (!Zones.known(this, l.subLat, l.subLon)) ask.add(l);
+        if (ask.isEmpty() || !online()) return;
+        new Thread(() -> {
+            boolean any = false;
+            for (Trip.Line l : ask) {
+                if (Zones.known(this, l.subLat, l.subLon)) continue;       // one nearby has just been learnt
+                if (Zones.fetchNow(this, l.subLat, l.subLon) == null) break;   // no answer: another time
+                any = true;
+            }
+            if (any) runOnUiThread(() -> { if (!isFinishing()) found.run(); });
+        }, "zones").start();
     }
 
     private void offerTrip(org.json.JSONObject g, java.util.List<Trip.Line> shots) {
@@ -9149,7 +9170,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     // 6.41 (a blind run: "works every day to Tomorrow")
                     : r.days.size() == 2 ? ("Also on " + Fmt.day(this, r.last().timeMs, tz)).replace("on Tomorrow", "tomorrow")
                     : "Works every day to " + Fmt.dayShort(this, r.last().timeMs, tz))
-                    : (later ? "First day with " + first + ": " : "Lines up on one day: ") + Fmt.day(this, s.timeMs, tz)) + (todoTrip() != null ? " · on your trip" : "");
+                    : (later ? "First day with " + first + ": " + Fmt.day(this, s.timeMs, tz)
+                    : soonest ? "Only this day" : "Only " + Fmt.day(this, s.timeMs, tz))) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, Fmt.low(s.alt), s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),
                     spotWords(s), moreKey()));

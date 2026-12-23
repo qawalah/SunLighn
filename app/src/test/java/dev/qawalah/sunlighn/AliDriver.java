@@ -84,6 +84,7 @@ public class AliDriver {
             + "  allow | deny              answer the phone's permission question\n"
             + "  wait [seconds]            wait (things that load from the internet), default 3\n"
             + "  phone                     what the phone itself shows: notifications, alarms set\n"
+            + "  open LINK                 tap a link a friend sent you in a chat\n"
             + "  reopen                    close the app and open it again\n"
             + "  dark on|off               the phone's dark mode\n"
             + "  quit                      end the test\n";
@@ -219,6 +220,12 @@ public class AliDriver {
                 break;
             }
             case "phone": phone(); break;
+            case "open": {                        // 6.41: a link in a chat, tapped
+                ctl.newIntent(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a[1])));
+                settle(1500);
+                notes.add("You tapped the link in the chat, and the phone opened SunWhere.");
+                break;
+            }
             case "reopen": {
                 ctl.pause().stop().destroy();
                 ctl = Robolectric.buildActivity(MainActivity.class).setup();
@@ -630,7 +637,8 @@ public class AliDriver {
         if (Intent.ACTION_CHOOSER.equals(a)) {
             Intent in = i.getParcelableExtra(Intent.EXTRA_INTENT);
             String text = in == null ? null : in.getStringExtra(Intent.EXTRA_TEXT);
-            return "The phone's share menu opened (to send to another app), with this text:\n---\n" + text + "\n---";
+            return "The phone's share menu opened (to send to another app), with "
+                    + (in != null && in.hasExtra(Intent.EXTRA_STREAM) ? "a picture and " : "") + "this text:\n---\n" + text + "\n---";
         }
         if (Intent.ACTION_INSERT.equals(a)) return "Your calendar app opened a new event: \"" + i.getStringExtra("title")
                 + "\", " + i.getStringExtra("eventLocation") + ". You came back to SunWhere.";

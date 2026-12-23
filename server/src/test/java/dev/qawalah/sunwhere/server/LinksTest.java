@@ -81,7 +81,7 @@ class LinksTest extends Rig {
         assertEquals(id, again.j().get("id").asText());
         assertNotEquals(id, make(link("Big Ben, London", "Big Ben", c)));
         JsonNode j = call("GET", "/api/links/" + id, null, null).j();
-        assertEquals(JSON.readTree(JSON.writeValueAsString(Map.of("title", "Big Ben", "shots", List.of(Map.of("name", "Big Ben", "code", c))))), j);
+        assertEquals(JSON.readTree(JSON.writeValueAsString(Map.of("title", "Big Ben", "shots", List.of(Map.of("name", "Big Ben", "code", c, "zone", "Europe/London"))))), j);   // 6.41.1: the zone, so the app says the chat's times
         assertEquals(404, call("GET", "/api/links/AAAAAAAA", null, null).status());
         assertEquals(404, call("GET", "/api/links/a%27b", null, null).status());
         String longer = make(link("x".repeat(79) + "😀", "y".repeat(200), c));

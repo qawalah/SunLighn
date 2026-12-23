@@ -135,6 +135,8 @@ final class Trip extends FrameLayout {
         void shareTrip(List<Line> shots, String name, String dates);
         /** Trip, Send to someone (6.41): these shots in one short link. */
         void sendTrip(List<Line> shots, String name, String dates);
+        /** Learns the time zones of these shots' places that are not known yet; {@code found} runs when one came. */
+        void learnZones(List<Line> shots, Runnable found);
         /** Trip, Publish online (5.3): the trip as one guide, offline first; the label says what the key will do. */
         void publishTrip(TripDef trip, List<Line> shots, String dates);
         /** The map's look and colours, as on the main map (4.3: the trip's map). */
@@ -1956,13 +1958,20 @@ final class Trip extends FrameLayout {
         return row;
     }
 
+    /** 6.41.1 (met by every blind run: "three rows called Eiffel Tower"): a name another shot has too says which it is: "Eiffel Tower, moon". */
+    private String rowName(Line l) {
+        if (l.timeMs <= 0) return l.name;
+        for (Line o : lines) if (o != l && !o.todo && o.name.equals(l.name)) return l.name + ", " + (l.moon ? "moon" : side(l).toLowerCase(Locale.ROOT));
+        return l.name;
+    }
+
     private View shotRow(Line l) {
         Context c = getContext();
         LinearLayout row = row();
         if (l.timeMs > 0) row.addView(thumb(l), thumbParams());   // 5.22: the moment drawn, as People's guides
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.text(c, l.name, 16, true, p.text);
+        TextView title = Ui.text(c, rowName(l), 16, true, p.text);
         title.setSingleLine(true);                 // 5.22: "Kingdom / Centre" was broken over two lines
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title);
@@ -1985,7 +1994,7 @@ final class Trip extends FrameLayout {
         }
         text.setClickable(true);
         Ui.pressable(text);
-        text.setContentDescription("Open " + l.name);
+        text.setContentDescription("Open " + rowName(l));
         text.setOnClickListener(v -> host.openShot(l));
         text.setOnLongClickListener(v -> {
             askRename(l);
@@ -2366,6 +2375,7 @@ final class Trip extends FrameLayout {
 
     /** Shots still called "Shot 3" get a place name, and shots with no city their city, a second apart (Nominatim's rule). */
     void nameUnnamed() {
+        askZones();
         int n = 0;
         for (Line l : lines) {
             if ((l.named && l.city != null) || n >= 20) continue;   // 3.29: named shots still ask for their city
@@ -2394,6 +2404,19 @@ final class Trip extends FrameLayout {
         }
         compute();
         renderSoon();
+        askZones();
+    }
+
+    /**
+     * 6.41.1 (a blind run: a trip from a link said 3:30 PM where the chat said 4:30): a shot that came by a link, a file or
+     * the account was never opened here, so its place's zone was never asked and its times were the phone's.
+     */
+    private void askZones() {
+        host.learnZones(new ArrayList<>(lines), () -> {
+            if (!isAttachedToWindow()) return;
+            compute();
+            renderSoon();
+        });
     }
 
     // Answers that arrive by themselves (moments worked out, a place name) wait while a finger is on the screen:

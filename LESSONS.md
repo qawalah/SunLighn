@@ -669,3 +669,5 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   sender the picture before it goes. → DevStore
 - **A date range must not end at midnight.** (2026-12-23, SunWhere 6.41.0) Android's `formatDateRange` counts an end at 00:00 as the day before: a
   three-day trip read "Dec 28 to 29". Give it noon of the last day. → DevStore
+- **What arrives from another phone needs what this phone looks up when you make it here.** (2026-12-23, SunWhere 6.41.1) A place's time zone was asked
+  when a shot was opened; a trip from a link was never opened, so its times were an hour off. List every way data comes in, and check each. → DevStore

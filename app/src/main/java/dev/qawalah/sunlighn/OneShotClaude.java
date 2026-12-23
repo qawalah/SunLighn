@@ -175,7 +175,7 @@ final class OneShotClaude {
             JSONObject x = subs.optJSONObject(k);
             if (x == null) continue;
             OneShot.Thing t = new OneShot.Thing();
-            t.name = x.optString("name", "").trim();
+            t.name = Planner.plainName(x.optString("name", ""));
             t.lat = x.optDouble("lat", Double.NaN);
             t.lon = x.optDouble("lon", Double.NaN);
             if (t.name.isEmpty() || Double.isNaN(t.lat) || Double.isNaN(t.lon) || Math.abs(t.lat) > 85 || Math.abs(t.lon) > 180) continue;

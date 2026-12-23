@@ -945,6 +945,15 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.41.1 (2026-12-23)
+Owner: "Run Ali again on 6.41.0 and compare". Three blind runs of the eight tasks (58, 51, 43; 6.40.0 averaged 53) and the first of sharing
+(`docs/first-use-review-2026-12-23.md`). Claude's calls (not yet confirmed):
+- **Shots that come from elsewhere are in their place's time**: `Trip.askZones` asks the time zone of every saved shot whose place is not known
+  (a link, a file, the account), and a short link brings its zones along (server 0.12). The trip's days follow.
+- **A name two shots share says which it is** in Saved's rows: "Eiffel Tower, moon", "Eiffel Tower, sunset".
+- A landmark's other name in brackets is left out ("Big Ben (Elizabeth Tower)"); a soonest that works once says "Only this day".
+- `AliDriver` has `open LINK`, to test links.
+
 ## Decisions for 6.41.0 (2026-12-23)
 Owner: "Do what it takes to reduce complexity, ensure consistency, review descriptions to ensure clarity, u can assign agents as u see
 fit". Three audits (every screen's picture, every path and guide against the code, every word of People and the web pages), then the fixes.

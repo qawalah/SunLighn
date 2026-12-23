@@ -124,10 +124,9 @@ public class PeopleStoryTest {
     }
 
     @Test public void aShortLinkOpensTheShotAndATripIsOffered() throws Exception {
-        Trip.Line a = benShot(), b = benShot();
-        b.name = "Tower Bridge";
-        b.timeMs += 86_400_000L;
-        String one = "{\"name\":\"Big Ben\",\"code\":\"" + ShotLink.encode(a) + "\"}", two = "{\"name\":\"Tower Bridge\",\"code\":\"" + ShotLink.encode(b) + "\"}";
+        Trip.Line a = benShot(), b = new Trip.Line("s2", "Tokyo Tower", 35.6610, 139.7490, 35.6586, 139.7454, 0);
+        b.timeMs = a.timeMs + 86_400_000L;
+        String one = "{\"name\":\"Big Ben\",\"code\":\"" + ShotLink.encode(a) + "\"}", two = "{\"name\":\"Tokyo Tower\",\"code\":\"" + ShotLink.encode(b) + "\",\"zone\":\"Asia/Tokyo\"}";
         srv.on("GET /api/links/k3Xr9TqB", 200, "{\"title\":\"Big Ben\",\"shots\":[" + one + "]}")
                 .on("GET /api/links/trip2222", 200, "{\"title\":\"London weekend\",\"shots\":[" + one + "," + two + "]}")
                 .on("GET /api/links/gone2222", 404, "{}");
@@ -146,6 +145,20 @@ public class PeopleStoryTest {
         ((android.app.AlertDialog) d).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
         waitForPrefix("Saved 2 shots to a new trip");
         assertEquals(2, Trip.loadLines(act).size());
+        assertEquals("6.41.1: in the place's time, as the chat says it", "Asia/Tokyo", Zones.of(act, 35.6586, 139.7454).getID());
+    }
+
+    /** 6.41.1: two shots of one landmark say which is which. */
+    @Test public void twoShotsOfOneNameAreToldApart() throws Exception {
+        Trip.Line moon = new Trip.Line("s2", "Big Ben", 51.5034, -0.1205, 51.50073, -0.12463, 0);
+        moon.timeMs = benShot().timeMs + 3_600_000L;
+        moon.moon = true;
+        Trip.addShot(RuntimeEnvironment.getApplication(), benShot());
+        Trip.addShot(RuntimeEnvironment.getApplication(), moon);
+        open();
+        click(byDescription("Saved"));
+        waitForDescription("Open Big Ben, moon");
+        assertNull(described("Open Big Ben"));
     }
 
     /** Share as a picture: seen before it is sent, as a post and as a story. */

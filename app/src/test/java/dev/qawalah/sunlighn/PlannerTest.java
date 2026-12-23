@@ -37,6 +37,12 @@ public class PlannerTest {
         return i;
     }
 
+    @Test public void aLandmarksOtherNameInBracketsIsLeftOut() {
+        assertEquals("Big Ben", Planner.plainName(" Big Ben (Elizabeth Tower) "));
+        assertEquals("(Untitled)", Planner.plainName("(Untitled)"));
+        assertEquals("St Paul's", Planner.plainName("St Paul's"));
+    }
+
     @Test public void readsClaudesAnswerAndKeepsItInRange() throws Exception {
         String json = "{\"question\":\"\",\"options\":[],\"note\":\"Two evenings by the river.\",\"ideas\":["
                 + "{\"name\":\"Big Ben\",\"lat\":51.5007,\"lon\":-0.1246,\"kind\":\"tower\",\"height_m\":96,\"body\":\"moon\","
