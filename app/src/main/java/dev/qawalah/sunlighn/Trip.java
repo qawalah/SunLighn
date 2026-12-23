@@ -855,7 +855,7 @@ final class Trip extends FrameLayout {
         top.addView(files);
         body.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
-        body.addView(Ui.tabs(c, p, new String[]{"Shots", "Trips"}, tab, t -> {
+        body.addView(Ui.tabs(c, p, new String[]{"All shots", "Trips"}, tab, t -> {
             tab = t;
             prefs.edit().putInt("saved_tab3", tab).apply();
             render();
@@ -2139,15 +2139,18 @@ final class Trip extends FrameLayout {
     }
 
     /** The cities folded in Saved (3.34, owner: "make the cities collapsible"), kept as you go. */
-    /** 6.30: the trips whose shots are shown under their row in Shots (folded by default). */
+    /**
+     * The trips folded in All shots. 6.30 (owner) folded them all until opened; 6.43 (owner: "do the open ones", after both
+     * blind runs looked for a saved shot and saw none): open until folded.
+     */
     private boolean tripOpen(String id) {
-        return prefs.getStringSet("trips_open", java.util.Collections.emptySet()).contains(id);
+        return !prefs.getStringSet("trips_folded", java.util.Collections.emptySet()).contains(id);
     }
 
     private void setTripOpen(String id, boolean open) {
-        java.util.Set<String> f = new java.util.HashSet<>(prefs.getStringSet("trips_open", java.util.Collections.emptySet()));
-        if (open) f.add(id); else f.remove(id);
-        prefs.edit().putStringSet("trips_open", f).apply();
+        java.util.Set<String> f = new java.util.HashSet<>(prefs.getStringSet("trips_folded", java.util.Collections.emptySet()));
+        if (open) f.remove(id); else f.add(id);
+        prefs.edit().putStringSet("trips_folded", f).apply();
     }
 
     private boolean folded(String city) {
@@ -2666,7 +2669,7 @@ final class Trip extends FrameLayout {
             days = cur.days;
         }
         changed();
-        if (now) host.say(withShots ? "Trip deleted, with its " + (gone == 1 ? "shot." : "shots.") : "Trip deleted. Its shots stay in Shots.");
+        if (now) host.say(withShots ? "Trip deleted, with its " + (gone == 1 ? "shot." : "shots.") : "Trip deleted. Its shots stay in All shots.");
     }
 
     private void changed() {

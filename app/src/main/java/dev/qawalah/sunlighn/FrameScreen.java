@@ -1921,7 +1921,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         } else {
             words = "Getting the buildings…";
         }
-        String cover = a == null || line.free ? "" : Buildings.coverWords(Buildings.cover(a, line.youLat, line.youLon, line.subLat, line.subLon,
+        String cover = a == null || line.free ? "" : Buildings.coverTold(Buildings.cover(a, line.youLat, line.youLon, line.subLat, line.subLon,
                 line.height > 0 ? line.height : FrameMath.KIND_HEIGHTS[line.kind]));
         // 6.24 (owner: "reduce the amount of information in one screen"): only what needs you is said here (a building
         // hiding the subject, or no buildings to count); the count of buildings is When's to say

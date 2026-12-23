@@ -71,15 +71,16 @@ final class Weather {
     }
 
     static Verdict verdict(Hour h, boolean moon) {
-        String t = Math.round(h.temp) + "°";
-        if (h.rain >= 50) return new Verdict("Rain likely (" + h.rain + "%) · " + t, -1);
+        // 6.43: no percentages, and the temperature with its unit (a bare "9°" beside "4° up" read as another height)
+        String t = Math.round(h.temp) + "\u00a0°C";
+        if (h.rain >= 50) return new Verdict("Rain likely · " + t, -1);
         if (h.code >= 45 && h.code <= 48 || h.visibility >= 0 && h.visibility < 2000) return new Verdict("Fog or haze · " + t, -1);
-        if (h.low >= 70) return new Verdict("Low clouds " + h.low + "%: the " + (moon ? "moon" : "sun") + " may be hidden · " + t, -1);
+        if (h.low >= 70) return new Verdict("Low clouds: the " + (moon ? "moon" : "sun") + " may be hidden · " + t, -1);
         if (h.cloud <= 15) return new Verdict("Clear sky · " + t, 1);
         if (!moon && h.low < 40 && (h.high >= 30 || h.mid >= 30) && h.cloud <= 75)
-            return new Verdict("High clouds " + Math.max(h.high, h.mid) + "%: they may glow · " + t, 1);
-        if (h.cloud >= 85) return new Verdict("Overcast " + h.cloud + "% · " + t, -1);
-        return new Verdict("Partly cloudy " + h.cloud + "%" + (h.rain >= 20 ? ", rain " + h.rain + "%" : "") + " · " + t, 0);
+            return new Verdict("High clouds: they may glow · " + t, 1);
+        if (h.cloud >= 85) return new Verdict("Overcast · " + t, -1);
+        return new Verdict("Partly cloudy" + (h.rain >= 20 ? ", some rain" : "") + " · " + t, 0);
     }
 
     /** Open-Meteo's hourly answer (unix times) as a forecast. */

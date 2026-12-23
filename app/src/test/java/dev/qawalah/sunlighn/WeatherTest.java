@@ -34,13 +34,13 @@ public class WeatherTest {
         Weather.Forecast f = Weather.parse(ANSWER);
         Weather.Verdict clear = Weather.verdict(f.hours.get(0), false);
         assertEquals(1, clear.kind);
-        assertTrue(clear.words.startsWith("Clear sky · 18°"));
+        assertTrue(clear.words.startsWith("Clear sky · 18\u00a0°C"));
         Weather.Verdict glow = Weather.verdict(f.hours.get(1), false);
         assertEquals("high clouds over a clear horizon may glow", 1, glow.kind);
         assertTrue(glow.words.startsWith("High clouds"));
         assertEquals("a moon behind high clouds is not a glow", 0, Weather.verdict(f.hours.get(1), true).kind);
         Weather.Verdict rain = Weather.verdict(f.hours.get(2), false);
         assertEquals(-1, rain.kind);
-        assertTrue(rain.words.startsWith("Rain likely (70%)"));
+        assertTrue(rain.words.startsWith("Rain likely"));
     }
 }

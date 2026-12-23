@@ -195,10 +195,10 @@ final class Fmt {
     static boolean low(double alt) { return alt < 6.5; }        // 6.40: the height itself, so no caller rounds it first
 
     /** 4.30 (owner: "all recommendations": one answer card): the side of the day, said the same on Your shot, a plan's
-     *  card and a trip's card: Sunset / Sunrise (Moonset / Moonrise) when low, else "Sun going down" and the like. */
+     *  card and a trip's card: Sunset / Sunrise (Moonset / Moonrise) when low, else "Sun" or "Moon" (6.43). */
     static String side(boolean moon, boolean rising, double alt) {
         if (low(alt)) return moon ? (rising ? "Moonrise" : "Moonset") : (rising ? "Sunrise" : "Sunset");
-        return (moon ? "Moon" : "Sun") + (rising ? " going up" : " going down");
+        return moon ? "Moon" : "Sun";      // 6.43 ("Sun going down · 1:43 PM" read as a sunset at lunch): the time says which way
     }
 
     /** 4.30: "2°\u00A0up", or "on the horizon" under half a degree. 6.40 (audit): no "low" or "medium" before the degrees. */
@@ -209,7 +209,7 @@ final class Fmt {
         return "Distance " + distance(dist) + " · " + (moon ? "Moon " : "Sun ") + up(alt) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
     }
 
-    /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Moon going up behind Big Ben" (at: "behind Big Ben", or ""). */
+    /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Moon behind Big Ben" (at: "behind Big Ben", or ""). */
     static String sideLine(boolean moon, boolean rising, double alt, String at) {
         return side(moon, rising, alt) + (at.isEmpty() ? "" : " " + at);
     }

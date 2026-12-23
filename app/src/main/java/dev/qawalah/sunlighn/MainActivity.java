@@ -2913,6 +2913,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 icons.add(Ui.Icon.MOVE);
                 runs.add(this::swapPoints);
             }
+            if (flow.bodyInMore()) {
+                names.add(flow.moon ? "The sun instead" : "The moon instead");
+                icons.add(flow.moon ? Ui.Icon.SUN : Ui.Icon.MOON);
+                runs.add(() -> setMoon(!flow.moon));
+            }
             names.add("Guide: " + Flow.toolName(flow.tool));   // 3.20: its guide again
             icons.add(Ui.Icon.GUIDE);
             runs.add(this::showToolGuide);
@@ -3369,7 +3374,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (coverIgnored(subject.getLatitude(), subject.getLongitude())) return "";   // 5.13: the owner said it does not
         if (shotHeight() <= 0 && flow.tool != Flow.LINE) return "";   // 6.26.1: a line of sight has no subject to hide
         Buildings.Area a = Buildings.get(this, you.getLatitude(), you.getLongitude(), lineBearing());
-        return Buildings.coverWords(Buildings.cover(a, you.getLatitude(), you.getLongitude(),
+        return Buildings.coverTold(Buildings.cover(a, you.getLatitude(), you.getLongitude(),
                 subject.getLatitude(), subject.getLongitude(), heightNow()));
     }
 
@@ -3631,7 +3636,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         } else if (first == null) {
             sheet.head.addView(headRow(badge, headline, sub, moreKey()));
         } else {
-            sheet.head.addView(answerCard(first, firstMoon));
+            if (p.readoutLike() || Ui.almanac) sheet.head.addView(answerCard(first, firstMoon));
+            else {
+                // 6.43 (blind runs: the day that answers was in small grey words over a large clock time, and "lines up" was
+                // never said): the head of Where to stand, word for word: the day and the time, what it is, then the soonest
+                sheet.head.addView(headRow(badge, headline, (firstMoon ? "Moon " : "Sun ") + where() + " · " + up(first)
+                        + (firstMoon ? " · " + Math.round(first.lit * 100) + "% lit" : ""), moreKey()));   // the light is on each row
+                String until = Fmt.until(first.timeMs, now);
+                TextView soon = Ui.text(this, "Soonest it lines up" + (until.isEmpty() ? "" : " · " + until), 13, 600, p.accent);
+                soon.setSingleLine(true);
+                soon.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                sheet.head.addView(soon, top(4));
+            }
         }
         Astro.Near near = firstMoon ? nearMoon : nearSun;
         String offWords = chart ? null : offStreet();     // 6.37: where you stand is on another street
@@ -6267,8 +6283,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // day on the second; a subject with no name is not said
         String at = mode == 0 && subjectName == null && shotWhere(ms, moon).equals(where()) ? "" : shotWhere(ms, moon);
         String side = Fmt.sideLine(moon, rising, pos[1], at);
-        String sub = Fmt.standLine(moon, pos[1], lit, m0) + "\n" + (wd.isEmpty() ? side : wd + " · "
-                + (side.startsWith("Going") ? Character.toLowerCase(side.charAt(0)) + side.substring(1) : side));
+        if (at.isEmpty() && !Fmt.low(pos[1])) side = "";      // 6.43: "Sun" alone says nothing the first line did not
+        String line2 = wd.isEmpty() || side.isEmpty() ? wd + side : wd + " · " + side;
+        String sub = Fmt.standLine(moon, pos[1], lit, m0) + (line2.isEmpty() ? "" : "\n" + line2);
         double back = Astro.bearing(subject.getLatitude(), subject.getLongitude(), you.getLatitude(), you.getLongitude());
         double m = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
         String ground = groundWords(you.getLatitude(), you.getLongitude());
@@ -7606,8 +7623,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         saveState();
         enterStep();
         // 6.39 (Ali, round 2: the bar lay over the note that says the same): the switch is the step's own note
-        String words = (w.said + " " + moved).trim();
-        if (!words.isEmpty()) say(words);
+        // 6.43: Claude's own telling of your words went too: the sheet under it says the same ("Sunset behind Big Ben")
+        if (!moved.trim().isEmpty()) say(moved.trim());
         // 6.36.1: a clear-spot move said a moment later used to replace these words in the bar before they were read
         String again = moved.trim();
         findSaid = again.isEmpty() ? null : again;
@@ -8790,7 +8807,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 6.41: the same two lines as Your shot: "Distance 410 m · Sun 4°\u00A0up", then "Sunset behind Big Ben". */
     private String spotWords(Spots.Spot s) {
         String at = subjectName == null ? "" : (findBehind == 1 ? "at " : "behind ") + subjectName;
-        return Fmt.standLine(flow.moon, s.alt, s.lit, s.dist) + "\n" + Fmt.sideLine(flow.moon, s.rises, s.alt, at);
+        String line = Fmt.standLine(flow.moon, s.alt, s.lit, s.dist);
+        // 6.43: a subject with no name and a high body leave nothing for the second line but "Sun"
+        return at.isEmpty() && !Fmt.low(s.alt) ? line : line + "\n" + Fmt.sideLine(flow.moon, s.rises, s.alt, at);
     }
 
     /** Take the picked spot (Your shot), then do what was pressed there; nothing when the spot was refused. */
@@ -9200,11 +9219,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String first = findSkippedWhy.equals("behind a building") ? "a clear view" : "a spot on land";
             if (findSkippedWhy.equals("inside a building")) first = "a spot outdoors";
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1
-                    ? (later ? "First with " + first + " · every day to " + Fmt.dayShort(this, r.last().timeMs, tz)
+                    ? (later ? "The soonest with " + first + " · also every day to " + Fmt.dayShort(this, r.last().timeMs, tz)
                     // 6.41 (a blind run: "works every day to Tomorrow")
                     : r.days.size() == 2 ? ("Also on " + Fmt.day(this, r.last().timeMs, tz)).replace("on Tomorrow", "tomorrow")
-                    : "Works every day to " + Fmt.dayShort(this, r.last().timeMs, tz))
-                    : (later ? "First day with " + first + ": " + Fmt.day(this, s.timeMs, tz)
+                    // 6.43 ("Works every day" under one day's time read odd; the day itself stood twice)
+                    : "Also every day to " + Fmt.dayShort(this, r.last().timeMs, tz))
+                    : (later ? "The soonest with " + first
                     : soonest ? "Only this day" : "Only " + Fmt.day(this, s.timeMs, tz))) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, Fmt.low(s.alt), s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),
@@ -9279,7 +9299,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             sb.addView(note(Ui.Icon.VIEWFINDER, lensWords(f, s.dist)), top(8));
         }
         // What was asked, with a way back to change it (the step before)
-        sb.addView(findAskedRow(), top(14));
+        View asked = findAskedRow();
+        sb.addView(asked, top(14));
+        if (r != null) sheet.setHalfMark(asked);       // 6.43: half shows the picture and its lens whole (the line was cut in two)
         addSpotList(sb);
         if (!zoneSame()) sb.addView(note(Ui.Icon.CLOCK, zoneNote()), top(16));
     }
@@ -10053,13 +10075,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             pendingReminder = item;
             pendingChanged = changed;
             pendingLine = line;
-            // 6.16 (first-use review): why first, as the camera (3.25, B-18); then Android asks
-            new android.app.AlertDialog.Builder(this, dlg())
-                    .setTitle("Remind you of this shot?")
-                    .setMessage("SunWhere sends a notification 30 minutes before the moment. Android asks next whether it may.")
-                    .setPositiveButton("Go on", (d, w) -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY))
-                    .setNegativeButton("Not now", (d, w) -> pendingReminder = null)
-                    .show();
+            // 6.43 (every blind run: "reminders ask two questions"): Remind me was just pressed, so Android's own question
+            // needs none of ours before it (6.16 had one)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
             return;
         }
         setReminder(item, line, changed);
@@ -10073,17 +10091,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         Reminders.add(this, item);
         Shoots.put(this, item.key, item.timeMs, line, focal, portrait);
-        long at = Reminders.fireAt(item.timeMs);
-        // 3.23 (phase 3, B-25): one "reminder", and the phone's own time when the place keeps another
-        String t = Fmt.time(this, at, tz);
-        if (tz.getOffset(at) != TimeZone.getDefault().getOffset(at)) t += " there (" + Fmt.time(this, at, TimeZone.getDefault()) + " your time)";
+        // 6.43 (blind runs: "8:47 AM there (7:47 AM your time) means holding two times in mind"): no clock time at all
         String when = item.timeMs - Reminders.LEAD_MS < System.currentTimeMillis()
-                ? "It is less than 30 minutes away, so the reminder comes in a moment."
-                : "I'll remind you at " + t + ", 30 minutes before.";
-        if (savedByBell && item.timeMs - Reminders.LEAD_MS >= System.currentTimeMillis()) when = "Saved, with a reminder 30 minutes before.";
-        else if (savedByBell) when = "Saved. " + when;
+                ? "Under 30 minutes to go, so the reminder comes now."
+                : savedByBell ? "Saved, with a reminder 30 minutes before." : "Reminder set, 30 minutes before the shot.";
+        if (savedByBell && when.startsWith("Under")) when = "Saved. " + when;
         savedByBell = false;
-        say((trip != null ? "Planned. " : "") + when);
+        say(when);
         if (changed != null) changed.run();
     }
 

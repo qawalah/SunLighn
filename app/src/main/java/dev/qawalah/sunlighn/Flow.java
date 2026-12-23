@@ -172,8 +172,11 @@ final class Flow {
     /** 6.40: the steps whose answer the sun or the moon changes: the bar's key shows on these only. */
     boolean asksBody() {
         int s = current();
-        return s == SUN || s == SPOTS || s == WHEN || s == COMPOSE || s == LOOK || s == HERE;
+        return s == SUN || s == COMPOSE || s == HERE;
     }
+
+    /** 6.43 (every blind run pressed the sun beside the house once by mistake): on an answer the other body is in the three dots. */
+    boolean bodyInMore() { return current() == SPOTS || current() == WHEN; }
 
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {

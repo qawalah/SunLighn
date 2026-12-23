@@ -291,6 +291,14 @@ final class Buildings {
         return cover(loadNow(c, lat, lon, subLat, subLon), lat, lon, subLat, subLon, subjectHeight);
     }
 
+    /**
+     * 6.43 (blind runs: "hides the lower 16% of the subject … is it still good?"): under a third hidden, with the top clear, is
+     * nothing you need to act on: not said beside a shot. The checks of a spot still count it.
+     */
+    static String coverTold(Cover c) {
+        return c != null && !c.whole && !Double.isNaN(c.share) && c.share < 0.3 ? "" : coverWords(c);
+    }
+
     /** What a cover says, in words, for the sheets and the viewfinder (""  when there is none). */
     static String coverWords(Cover c) {
         if (c == null) return "";

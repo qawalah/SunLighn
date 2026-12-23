@@ -348,11 +348,12 @@ public class SweepTest {
         act.onBackPressed();
         idle();
         assertTrue(stepBar(), stepBar().startsWith("Step 3 of 3"));
-        click(byDescription("Sun or moon: Sun"));
+        assertNull("6.43: no sun beside the house on an answer", visible("Sun or moon: Sun"));
+        click(byDescription("More"));
+        assertNotNull("the other body is in the three dots", find("The moon instead"));
         act.onBackPressed();
         idle();
-        assertTrue("Back closed the body list, still on When: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
-        assertNotNull(byDescription("Sun or moon: Sun"));
+        assertTrue("Back closed the list, still on When: " + stepBar(), stepBar().startsWith("Step 3 of 3"));
         // Search from the subject step
         act.onBackPressed();
         idle();
@@ -1211,7 +1212,7 @@ public class SweepTest {
         return null;
     }
 
-    private boolean onSaved() { return walk(root(), "Shots", false, false) != null && walk(root(), "Trips", false, false) != null; }
+    private boolean onSaved() { return walk(root(), "All shots", false, false) != null && walk(root(), "Trips", false, false) != null; }
 
     private View visible(String d) {
         View v = walk(root(), d, false, true);
@@ -1542,17 +1543,16 @@ public class SweepTest {
         click(describedFrom("Continue"));
         for (int step = 0; step < 4; step++) {
             String before = stepBar();
-            if (visible("Sun or moon: Sun") != null) {      // 6.40: only where the body changes the answer
-                click(byDescription("Sun or moon: Sun"));
-                click(byDescription("Moon"));
+            if (before.contains("When")) {      // 6.43: on an answer, in the three dots
+                click(byDescription("More"));
+                click(byDescription("The moon instead"));
                 Reveal.finishAll();
                 idle();
-                assertNotNull(before + ": the bar says Moon", walk(root(), "Sun or moon: Moon", false, true));
-                click(byDescription("Sun or moon: Moon"));
-                click(byDescription("Sun"));
+                click(byDescription("More"));
+                click(byDescription("The sun instead"));
                 Reveal.finishAll();
                 idle();
-            } else assertFalse("When has it", before.contains("When"));
+            } else assertNull("no body key where it changes nothing", visible("Sun or moon: Sun"));
             if (step < 3) {
                 View next = findOrNull("Next");
                 if (next != null) click(next);

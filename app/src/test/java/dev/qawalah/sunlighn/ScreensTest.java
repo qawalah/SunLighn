@@ -719,8 +719,8 @@ public class ScreensTest {
         fresh(YOU, SUB, "1,1,2");
         click(describedFrom("Continue"));
         waitForPrefix("Moon at Big Ben");
-        click(byDescription("Sun or moon: Moon"));
-        click(byDescription("Sun"));
+        click(byDescription("More"));
+        click(byDescription("The sun instead"));
         waitForPrefix("Sun at Big Ben");
         assertNull(walk(root(), "Moon at ", true, false));
         assertTrue(stepBar().startsWith("Step 3 of 3"));
@@ -906,8 +906,8 @@ public class ScreensTest {
         // The moon, behind you (the body at your back): the picture is built for it and draws.
         act.onBackPressed();                                // to When
         idle();
-        click(byDescription("Sun or moon: Sun"));
-        click(byDescription("Moon"));
+        click(byDescription("More"));
+        click(byDescription("The moon instead"));
         click(describedFrom("More choices: "));             // 6.40: folded
         click(find("Behind you"));
         waitForPrefix(" behind you");
@@ -1791,7 +1791,7 @@ public class ScreensTest {
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
             act.onBackPressed();                                  // the book closes onto the shelf
             idle();
-            click(tab("Shots"));
+            click(tab("All shots"));
             idle();
             assertNotNull("the trip is a row in Shots", describedFrom("Open the trip"));
             assertNull("its shot is not repeated loose", findOrNull("Not in a trip"));
@@ -1972,7 +1972,7 @@ public class ScreensTest {
         shot("51f-trip-book-head");
         act.onBackPressed();
         idle();
-        click(find("Shots"));
+        click(find("All shots"));
         idle();
         assertNotNull("the city's banner", describedFrom("Cover of Madinah"));
         shot("51g-city-banner");
@@ -2595,7 +2595,6 @@ public class ScreensTest {
     /** Review 1, 6.40: Your shot is one body's moment: the bar offers no Sun / Moon there (it threw you back a step). */
     @Test public void yourShotHasNoBodySwitch() throws Exception {
         waitForPrefix("Sun at the far end");
-        assertNotNull(describedFrom("Sun or moon: Sun"));
         useSoonest();
         assertTrue(stepBar().equals("Step Your shot"));
         View body = walk(root(), "Sun or moon: Sun", false, true);
@@ -2963,7 +2962,7 @@ public class ScreensTest {
         f.set(act, null);                                 // the map moved on to another subject
         goHome();
         click(byDescription("Saved"));
-        click(tab("Shots"));
+        click(tab("All shots"));
         click(describedFrom("Open "));
         waitForPrefix("at Big Ben");
         act.onBackPressed();

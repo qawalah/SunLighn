@@ -228,6 +228,9 @@ final class OneShotClaude {
     static Fake fake;
     static String lastPrompt = "", lastAnswer = "";
 
+    /** How long Claude thinks ({@code ClaudeLiveTest} times the choices). */
+    static OutputConfig.Effort EFFORT = OutputConfig.Effort.MEDIUM;
+
     /** One request to Claude, on this thread; the JSON it answered. */
     static String ask(String apiKey, String prompt) {
         lastPrompt = prompt;
@@ -239,7 +242,7 @@ final class OneShotClaude {
                     .maxTokens(4000L)
                     .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
-                    .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM)
+                    .outputConfig(OutputConfig.builder().effort(EFFORT)
                             .format(JsonOutputFormat.builder().schema(schema()).build()).build())
                     .addUserMessage(prompt)
                     .build();

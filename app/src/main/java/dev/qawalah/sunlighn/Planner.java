@@ -1201,6 +1201,9 @@ final class Planner {
         return a;
     }
 
+    /** How long Claude thinks ({@code ClaudeLiveTest} times the choices). */
+    static OutputConfig.Effort EFFORT = OutputConfig.Effort.MEDIUM;
+
     /** One request to Claude, on this thread. */
     static Answer ask(String apiKey, Request r) throws JSONException {
         if (fake != null) return fake.answer(r);
@@ -1211,7 +1214,7 @@ final class Planner {
                     .maxTokens(16000L)
                     .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
                     .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
-                    .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM)
+                    .outputConfig(OutputConfig.builder().effort(EFFORT)
                             .format(JsonOutputFormat.builder().schema(schema()).build()).build())
                     .addUserMessage(lastPrompt = prompt(r, Locale.getDefault()))
                     .build();

@@ -60,12 +60,12 @@ final class Say {
         return a > 0 ? a + "° up" : a == 0 ? "on the horizon" : -a + "° below the horizon";
     }
 
-    /** The app's rule: Sunset and Sunrise up to 6°, above it which way the body goes. */
+    /** The app's rule: Sunset and Sunrise up to 6°, above it just the body (the app says it so since 6.43). */
     static String side(boolean moon, double alt, boolean rising) {
         String b = moon ? "Moon" : "Sun";
         if (Math.round(alt) < 0) return rising ? "Before " + b.toLowerCase(Locale.ROOT) + "rise" : "After " + b.toLowerCase(Locale.ROOT) + "set";
         if (Math.round(alt) <= 6) return b + (rising ? "rise" : "set");
-        return b + (rising ? " going up" : " going down");
+        return b;
     }
 
     static String count(int n, String one) { return n + " " + (n == 1 ? one : one + "s"); }
