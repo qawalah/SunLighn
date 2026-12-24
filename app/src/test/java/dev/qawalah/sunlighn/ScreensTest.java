@@ -904,6 +904,12 @@ public class ScreensTest {
         assertTrue(byDescription("Show the moon").isSelected());
         assertFalse(byDescription("Show the sun").isSelected());
         shot("7e-frame-look-at-the-moon");
+        android.graphics.RectF back = v.subjectChip();        // the way back to the subject, on the picture
+        assertFalse("the subject is out of the picture: a chip says where", back.isEmpty());
+        tapAt(v, back.centerX(), back.centerY());
+        assertEquals("back at the subject", 0, FrameMath.diff(v.lookingAt(), Astro.bearing(lat, lon, SUB_LAT, SUB_LON)), 1);
+        click(byDescription("Show the moon"));
+        idle();
         click(byDescription("Show the sun"));
         idle();
         assertEquals("back as it was framed", tilt, v.pitch(), 0.5);
@@ -1694,7 +1700,6 @@ public class ScreensTest {
         click(find("Look through the camera"));
         // 6.45: Sun and Moon at the foot, both lit on Now; one press shows it alone, both again under More choices
         assertTrue(byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
-        assertTrue(describedFrom("More choices: ").getContentDescription().toString().endsWith("Sun and moon"));
         click(byDescription("Show the moon"));
         assertTrue(byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
         click(describedFrom("More choices: "));

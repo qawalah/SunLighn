@@ -30,6 +30,8 @@ final class FrameView extends View {
     interface Listener {
         /** 6.45: the chip of a body out of the picture was tapped: turn to it. */
         default void onLook(boolean moon) { }
+        /** 6.45: the subject's chip: back to it. */
+        default void onLookBack() { }
         /** 6.45: a tap on the picture, on nothing. */
         default void onTap() { }
         void onScrubPx(float dxPx);
@@ -118,6 +120,7 @@ final class FrameView extends View {
                 if (listener == null || still || compose) return false;
                 if (near(chipMoon, e)) listener.onLook(true);
                 else if (near(chipSun, e)) listener.onLook(false);
+                else if (near(chipSubject, e)) listener.onLookBack();
                 else listener.onTap();
                 return true;
             }
@@ -155,16 +158,19 @@ final class FrameView extends View {
     /** How far up the picture looks, in degrees. */
     double pitch() { return pitch; }
 
+    /** The subject's chip, where it was last drawn (empty when the subject is in the picture). */
+    RectF subjectChip() { return chipSubject; }
+
     /** The bearing the picture looks at. */
     double lookingAt() { return Astro.norm360(azCenter); }
 
-    private final RectF chipSun = new RectF(), chipMoon = new RectF();
+    private final RectF chipSun = new RectF(), chipMoon = new RectF(), chipSubject = new RectF();
 
     private boolean near(RectF r, MotionEvent e) {
         return !r.isEmpty() && e.getX() > r.left - 12 * k && e.getX() < r.right + 12 * k && Math.abs(e.getY() - r.centerY()) < 22 * k;
     }
 
-    private boolean onChip(MotionEvent e) { return near(chipMoon, e) || near(chipSun, e); }
+    private boolean onChip(MotionEvent e) { return near(chipMoon, e) || near(chipSun, e) || near(chipSubject, e); }
 
     // ---- buildings (3.14): walls standing on the land, from OpenStreetMap; optional (Settings, Buildings) ----
 
@@ -769,6 +775,7 @@ final class FrameView extends View {
             chipMoon.setEmpty();
             if (drawsSun()) { int fl = faded(c, sunFade); tag(c, "Sun", sunAz, sunAlt, sun, sunR, SUN_INK, 0); unfade(c, fl); }
             if (drawsMoon()) { int fl = faded(c, moonFade); tag(c, "Moon", moonAz, moonAlt, moon, moonR, 0xFFD9DEF2, drawsSun() ? 1 : 0); unfade(c, fl); }
+            tagSubject(c, drawsSun() && drawsMoon() ? 2 : 1);
         }
 
         if (!ar) {
@@ -1450,6 +1457,22 @@ final class FrameView extends View {
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(color);
         c.drawText(s, tmp.centerX(), tmp.centerY() + text.getTextSize() * 0.35f, text);
+    }
+
+    /** 6.45 (a blind run, looking at the moon: "Big Ben is gone, and nothing says where"): the way back to the subject. */
+    private void tagSubject(Canvas c, int slot) {
+        chipSubject.setEmpty();
+        if (free || still) return;
+        double off = FrameMath.diff(subjectAz, azCenter), halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
+        if (Math.abs(off) < halfW) return;
+        String n = name == null ? "Subject" : name.length() > 18 ? name.substring(0, 17).trim() + "\u2026" : name;
+        chipAt(off < 0 ? "\u2190 " + n : n + " \u2192", slot, chipSubject);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x990B1220);
+        c.drawRoundRect(chipSubject, chipSubject.height() / 2, chipSubject.height() / 2, paint);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setColor(0xFFF5F2EC);
+        c.drawText(off < 0 ? "\u2190 " + n : n + " \u2192", chipSubject.centerX(), chipSubject.centerY() + text.getTextSize() * 0.35f, text);
     }
 
     /** What the chip of a body out of sight says; null when it is in the picture. */

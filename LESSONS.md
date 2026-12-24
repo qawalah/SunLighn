@@ -11,6 +11,11 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **Test the way the user did it, not the state they ended in.** A tester let the time play past midnight and "Lined up" went to
+  tomorrow. The fix was tested by jumping the time 22 hours, which passed; playing goes through another path (it changes the
+  day as it runs), so 6.44.0 went out with the bug still there for the very case reported. (2026-12-24) → DevStore
+- **When people keep guessing a direction wrong, give them a way with no direction.** Nearly every tester dragged the time scale
+  the other way first. A tap on a time goes there; nobody has to know which way it runs. (2026-12-24) → DevStore
 - **A test driver that copies the phone must also copy what the phone does after the app closes.** Back on Home closed the
   app, but Robolectric kept the closed screen. Every later Back then read "the app closed", and the location answer was
   dropped (the app ignores a closing screen). Ali scored two tasks hard for a bug that was only in the driver. Check a tester's

@@ -164,6 +164,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         view.setListener(new FrameView.Listener() {
             @Override public void onScrubPx(float dx) { ruler.dragBy(dx); }
             @Override public void onLook(boolean moon) { look(moon); }
+            @Override public void onLookBack() { if (framed != null) unlook(); else turnTo(0, Double.NaN); }
             @Override public void onTap() { if (playing != 0) play(0); }   // 6.45: a tap anywhere on the picture stops the play
             @Override public void onTilt(double pitch) {
                 stopTurn();
@@ -1222,7 +1223,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             view.setBehindSaid(at && behind);
             String rel = at ? (behind ? "Lined up behind you" : "Lined up") : hit < 0 ? "Not lined up these days"
                     : fromLinedUp(hit);
-            bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
+            String on = Fmt.dayShort(c, cursorMs, line.tz);
+            // 6.45 (a blind run: "Moon lines up in 4 h · Tomorrow" at 11:59 PM tomorrow): the day is the picture's, so it comes first
+            bandLabel.setText(!at && hit > 0 && fm != line.moon ? on + " · " + rel : rel + " · " + on);
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             // 6.43 (blind runs: "Golden hour" on a moon shot): the light's name is the sun's; the moon says how lit it is
             bandNums.setText((fm ? litNow.substring(3) : light) + " · " + up(here[1])      // 6.39: the way is on the compass in the picture; it cut the distance
@@ -1424,7 +1427,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** What More choices says, and which of the three bodies' keys is lit. */
     private void sayMore() {
         if (moreRow == null || moreBox == null) return;
-        String said = Math.round(focal) + " mm lens" + (showing == -1 ? " · Sun and moon" : line.free ? "" : " · Now");
+        String said = Math.round(focal) + " mm lens" + (line.free ? "" : " · Now");
         moreTitle.setText(moreOpen ? "Fewer choices" : "More choices");
         moreSaid.setText(moreOpen ? "" : said);
         moreRow.setContentDescription(moreOpen ? "Fewer choices" : "More choices: " + said);
