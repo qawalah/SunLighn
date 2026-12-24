@@ -196,6 +196,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ruler.setStyle(layout == Ui.VF_BAND ? TimeRuler.TUNING : TimeRuler.SLIM);
         ruler.setPlace(line.youLat, line.youLon, line.tz);
         ruler.setListener(this::scrubbed);
+        ruler.setHint();
 
         // 6.44 (owner: "simplify the viewfinder"; a blind run: "twenty keys … I expected to see the picture and one time
         // control"): Back, whose picture it is, and ⋯, which holds what is done once in a while (Remind me, Share, the
@@ -956,21 +957,27 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (own && framed != null) { unlook(); return; }
         if (live) return;                                    // the phone is the camera: the picture's chip says which way
         double[] at = moon ? Astro.moon(cursorMs, line.youLat, line.youLon) : Astro.sun(cursorMs, line.youLat, line.youLon);
-        String name = moon ? "The moon" : "The sun";
-        if (at[1] < -1) {
-            long up = risesAfter(moon, cursorMs);
-            if (up < 0) { host.say(name + " is down, and does not rise in the next two days."); return; }
-            double az = (moon ? Astro.moon(up, line.youLat, line.youLon) : Astro.sun(up, line.youLat, line.youLon))[0];
-            boolean today = Fmt.midnight(up, line.tz) == Fmt.midnight(cursorMs, line.tz);
-            host.say(name + " is down. It rises " + (today ? "" : "the next day ") + "at " + Fmt.time(getContext(), up, line.tz) + " in the "
-                    + Astro.compass(az) + ".", "Go there", () -> { play(0); jump(up); look(moon); });
-            return;
-        }
+        if (at[1] < -1) { sayDown(moon); return; }
         double az = subjectAz() + line.panDeg, halfH = FrameMath.fovH(focal, portrait) / 2, halfV = FrameMath.fovV(focal, portrait) / 2;
         if (Math.abs(FrameMath.diff(at[0], az)) < halfH * 0.85 && Math.abs(at[1] - view.pitch()) < halfV * 0.85) return;
         if (!line.free && framed == null) framed = new double[]{line.panDeg, manualPitch};
         turnTo(Astro.norm360(at[0] - subjectAz() + 180) - 180, FrameMath.aimPitch(halfV * 2, at[1]));
     }
+
+    /** The body is under the horizon at the time on screen: when it comes up, and the way there. */
+    void sayDown(boolean moon) {
+        String name = moon ? "The moon" : "The sun";
+        long up = risesAfter(moon, cursorMs);
+        if (up < 0) { host.say(name + " is down, and does not rise in the next two days."); return; }
+        double az = (moon ? Astro.moon(up, line.youLat, line.youLon) : Astro.sun(up, line.youLat, line.youLon))[0];
+        boolean today = Fmt.midnight(up, line.tz) == Fmt.midnight(cursorMs, line.tz);
+        host.say(name + " is down. It rises " + (today ? "" : "the next day ") + "at " + Fmt.time(getContext(), up, line.tz) + " in the "
+                + Astro.compass(az) + ".", "Go there", () -> { play(0); jump(up); look(moon); });
+    }
+
+    /** 6.46: the picture as it is seen now, turned to the sun or the moon or not. */
+    double lookPan() { return line.panDeg; }
+    double lookPitch() { return view.pitch(); }
 
     /** When the body next comes half a degree over the horizon, within two days; -1 if it does not. */
     private long risesAfter(boolean moon, long from) {
@@ -1277,7 +1284,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (!line.free) {
             boolean on = host.planned(cursorMs);
             names.add(on ? "Reminder set" : "Remind me");
-            under.add(on ? "Tap to take it off" : "30 minutes before; keeps the shot");
+            boolean fm = focusMoon();                 // 6.46: which body it is for, when the shot's other one is shown
+            under.add(on ? "Tap to take it off" : fm == line.moon ? "30 minutes before; keeps the shot"
+                    : "For the " + (fm ? "moon" : "sun") + " at " + Fmt.time(getContext(), cursorMs, line.tz));
             icons.add(on ? Ui.Icon.BELL_ON : Ui.Icon.BELL);
             runs.add(() -> host.planShoot(cursorMs, this::update));
             names.add("Share");

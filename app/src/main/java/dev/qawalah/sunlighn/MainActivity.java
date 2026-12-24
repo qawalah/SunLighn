@@ -3106,13 +3106,78 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 5.26 (owner: "when starting the Now tab the map is too far zoomed out"): this refit, when the sheet settles,
             // cut short the zoom in that opening Now (or a location) had started, and kept the map where it had got to;
             // a map further out than a city's (the day's paths are drawn at the screen's size) is brought in
-            if (here != null) map.view().post(() -> map.animateTo(here, map.zoom() < NOW_LEAST_ZOOM ? NOW_ZOOM : Double.NaN));
+            if (here != null) map.view().post(() -> centreDay(here, map.zoom() < NOW_LEAST_ZOOM ? NOW_ZOOM : Double.NaN));
             return;
         }
         if (you == null || subject == null) return;
         int st = flow.current();
-        if (st == Flow.WHEN && tab == 1) map.view().post(() -> map.animateTo(you, Double.NaN));   // the day's path is round you
+        if (st == Flow.WHEN && tab == 1) map.view().post(() -> centreDay(you, Double.NaN));   // the day's path is round you
         else if (st == Flow.WHEN || st == Flow.SHOT || st == Flow.FOUND) map.view().post(() -> fit(you, subject));
+    }
+
+    /**
+     * 6.46 (owner, Now: "I can't see the curve on the map"): the day's paths were drawn 104 dp round a point in the middle of the
+     * map view, whose top lies under the masthead: on a phone the sun's was wholly under the sheet. They take the room there is to
+     * see: under the masthead, above the credit and the sheet, left of the round keys. {middle x, middle y, radius}, in the
+     * map view's pixels.
+     */
+    float[] dayRoomForTest() {
+        Point at = flow.current() == Flow.HERE ? map.toPixels(here) : map.toPixels(you);
+        float[] r = dayRoom();
+        return new float[]{r[0], r[1], r[2], at.x, at.y, topBar.getBottom() - map.view().getTop(), sheet.getY() - map.view().getY()};
+    }
+
+    private float[] dayRoom() {
+        float k = Ui.dp(this, 1), pad = 23 * k;           // the body's halo, and a little
+        View mv = map.view();
+        float w = mv.getWidth(), top = 0, foot = mv.getHeight(), right = w;
+        if (w == 0 || foot == 0) return new float[]{0, 0, 104 * k};
+        if (wide) top = insetTop;
+        else {
+            if (topBar != null && topBar.getVisibility() == View.VISIBLE) top = topBar.getBottom() - mv.getTop();
+            if (sheet != null && sheet.getVisibility() == View.VISIBLE) foot = Math.min(foot, foot - Ui.dp(this, 22));
+        }
+        if (credit != null && credit.getVisibility() == View.VISIBLE && credit.getHeight() > 0) {
+            FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
+            foot = Math.min(foot, root.getHeight() - cr.bottomMargin - credit.getHeight() - mv.getTop());
+        }
+        float r = Math.max(46 * k, Math.min(104 * k, Math.min((foot - top) / 2 - pad, w / 2 - pad)));
+        float cy = (top + foot) / 2;
+        if (sideKeys != null && sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
+                && sideKeys.getBottom() - mv.getTop() > cy - r - pad) right = sideKeys.getLeft() - mv.getLeft();
+        float cx = Math.max(r + pad, Math.min(w / 2, right - r - pad));
+        return new float[]{cx, cy, r};
+    }
+
+    /** The map moved so that the day's paths round this point are in the room there is to see. */
+    private void centreDay(GeoPoint g, double zoom) { centreDay(g, zoom, 0); }
+
+    private void centreDay(GeoPoint g, double zoom, int tries) {
+        View mv = map.view();
+        float w = mv.getWidth(), h = mv.getHeight();
+        GeoPoint mid = map.ready() && w > 0 && h > 0 ? map.fromPixels(w / 2, h / 2) : null;
+        float[] at = dayRoom();
+        GeoPoint to = mid == null ? null : map.fromPixels(at[0], at[1]);
+        if (to == null) {
+            map.animateTo(g, zoom);
+            // the 3D map starts a moment after the screen: the room is taken once it can place things
+            int st = flow.current();
+            if (tries < 12) mv.postDelayed(() -> {
+                if (!isFinishing() && flow.current() == st && g == (st == Flow.HERE ? here : you)) centreDay(g, zoom, tries + 1);
+            }, 400);
+            return;
+        }
+        // how far the middle of the map lies from that spot, at the zoom it goes to
+        double by = Double.isNaN(zoom) ? 1 : Math.pow(2, map.zoom() - zoom);
+        double lon = g.getLongitude() + (((mid.getLongitude() - to.getLongitude()) + 540) % 360 - 180) * by;
+        double y = mercator(g.getLatitude()) + (mercator(mid.getLatitude()) - mercator(to.getLatitude())) * by;
+        double lat = Math.toDegrees(Math.atan(Math.sinh(y)));
+        map.animateTo(new GeoPoint(Math.max(-85, Math.min(85, lat)), (lon + 540) % 360 - 180), zoom);
+    }
+
+    private static double mercator(double lat) {
+        double s = Math.sin(Math.toRadians(Math.max(-85, Math.min(85, lat))));
+        return 0.5 * Math.log((1 + s) / (1 - s));
     }
 
     private void fit(GeoPoint a, GeoPoint b) {
@@ -5195,6 +5260,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public boolean planned(long ms) {
+        if (looksAside(ms)) return lookReminded(ms, frame.focusMoon()) != null;   // 6.46: the bell is the moon's own while it is looked at
         Trip.Line l = savedShot();
         return l != null && Reminders.has(this, Reminders.key(l.id, flow.moon, ms));
     }
@@ -5204,6 +5270,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The bell in the viewfinder: the same as Remind me on Your shot. */
     @Override public void planShoot(long ms, Runnable changed) {
         if (you == null || subject == null) return;
+        if (looksAside(ms)) { remindLook(ms, frame.focusMoon(), changed); return; }
         checkedMoment(ms, true, at -> {
             if (at != shotMs) {
                 shotMs = at;
@@ -5213,6 +5280,67 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             remind(at, changed);
         });
     }
+
+    /**
+     * 6.46 (owner, asked what Remind me should be for after a look at the moon: "Remind me for the moon"): the viewfinder shows
+     * the body the shot is not about, away from the line. When it is lined up then, it is a shot of that body, as Save's.
+     */
+    private boolean looksAside(long ms) {
+        if (frame == null || you == null || subject == null || frame.focusMoon() == flow.moon) return false;
+        return Math.abs(FrameMath.diff(bodyAt(ms, frame.focusMoon())[0], lineBearing())) >= 1.5 || bodyAt(ms, frame.focusMoon())[1] < -0.5;
+    }
+
+    private double[] bodyAt(long ms, boolean moon) {
+        return moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
+    }
+
+    /** The shot kept by a look at that body at that minute, while its reminder is set; else null. */
+    private Trip.Line lookReminded(long ms, boolean moon) {
+        for (Trip.Line l : Trip.loadLines(this))
+            if (l.moon == moon && l.timeMs / 60000 == ms / 60000 && Math.abs(l.youLat - you.getLatitude()) < 1e-6
+                    && Math.abs(l.youLon - you.getLongitude()) < 1e-6 && Math.abs(l.subLat - subject.getLatitude()) < 1e-6
+                    && Math.abs(l.subLon - subject.getLongitude()) < 1e-6 && Reminders.has(this, Reminders.key(l.id, moon, l.timeMs))) return l;
+        return null;
+    }
+
+    /**
+     * Remind me for the body looked at, at the time on screen: a shot of its own, framed as it is seen, with its reminder. The
+     * shot being planned stays as it is. Below the horizon there is nothing to be reminded of: the bar says when it rises.
+     */
+    private void remindLook(long ms, boolean moon, Runnable changed) {
+        double[] pos = bodyAt(ms, moon);
+        if (pos[1] < -0.5) { frame.sayDown(moon); return; }
+        if (ms <= System.currentTimeMillis()) { say("That moment has passed."); return; }
+        Trip.Line l = lookReminded(ms, moon);
+        if (l == null) {
+            Trip.Line d = new Trip.Line(MAP_LINE, subjectName, you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude(), 0);
+            d.height = heightToSave();
+            d.kind = subjectKind;
+            d.timeMs = ms;
+            d.moon = moon;
+            d.named = false;
+            d.subjectName = subjectName;
+            d.panDeg = frame.lookPan();
+            d.pitch = frame.lookPitch();
+            d.lens = focal;
+            d.extras = shotExtras;
+            d.hide = shotHide;
+            d.tool = Flow.LINE;                 // its words say how far off the line it is
+            l = sameSaved(d);
+            if (l == null) {
+                l = Trip.addShot(this, d);
+                savesMade++;
+                nameShot(l);
+                if (trip != null) trip.reload();
+            }
+            lookSaid = "The " + (moon ? "moon" : "sun") + " at " + Fmt.time(this, ms, tz);
+        }
+        String aside = Fmt.beside(FrameMath.diff(pos[0], lineBearing()), subjectName == null ? street() ? "the far end" : "the subject" : subjectName);
+        toggleReminder(new Reminders.Item(Reminders.key(l.id, moon, l.timeMs), l.timeMs,
+                (moon ? "Moon " : "Sun ") + aside + (aside.isEmpty() ? "at " : " at ") + Fmt.time(this, l.timeMs, tz), l.name), l, changed);
+    }
+
+    private String lookSaid;                   // the bar after it: which body, and when
 
     /** You moved in the viewfinder: the same You everywhere; the answers are worked out again. */
     @Override public boolean moveYou(double lat, double lon) {
@@ -9751,7 +9879,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         enterStep();
         fetchHere();
         guideOnce(Tutorial.Kind.NOW);
-        if (here != null) map.view().post(() -> map.animateTo(here, Math.max(map.zoom(), NOW_ZOOM)));
+        if (here != null) map.view().post(() -> centreDay(here, Math.max(map.zoom(), NOW_ZOOM)));
         boolean allowed = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         if (allowed) {
@@ -9784,6 +9912,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         dropPin();
         fetchHere();
         buildSheet();
+        map.view().post(() -> {           // 6.46: your location, or a tap by the map's edge: the day round it in sight again
+            if (here == pt && flow.current() == Flow.HERE) centreDay(here, map.zoom() < NOW_LEAST_ZOOM ? NOW_ZOOM : Double.NaN);
+        });
     }
 
     /** The buildings round where Now looks from, for the shadows on the 3D map and in the camera's view. */
@@ -9966,8 +10097,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (pos[1] < -1) {                    // 3.25 (B-07): at night, when it comes up
             long rise = nextRise(cursorMs, moonBody);
             // 6.38 (Ali: "Sun below the horizon, up tomorrow at 8:07 AM · Night" wrapped, "· Night" alone): shorter
-            if (rise > 0) where += " · rises " + (Fmt.midnight(rise, tz) == Fmt.midnight(cursorMs, tz) ? ""
-                    : Fmt.dayShort(this, rise, tz).toLowerCase(Locale.getDefault()) + " ") + "at " + Fmt.time(this, rise, tz);
+            // 6.46: without the day: the next rise is what is meant, and the wrapped line took its height from the map
+            if (rise > 0) where += " · rises at " + Fmt.time(this, rise, tz);
         }
         return (moonBody ? "Moon " : "Sun ") + where + " · " + light + shadow;
     }
@@ -10195,6 +10326,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (savedByBell && when.startsWith("Under")) when = "Saved. " + when;
         // which shot, by its body and time: "Saved, with a reminder" left a tester unsure if it was the moon on screen
         if (remindedBack) when = "For your shot, the " + (flow.moon ? "moon" : "sun") + " at " + Fmt.time(this, item.timeMs, tz) + ". " + when;
+        // 6.46: the moon looked at, not the shot: said, since a shot of its own is kept with it
+        if (lookSaid != null) when = lookSaid + ": saved" + (when.startsWith("Under") ? ". " + when : ", with a reminder 30 minutes before.");
+        lookSaid = null;
         remindedBack = false;
         savedByBell = false;
         say(when);
@@ -11111,7 +11245,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         /** The day's paths round you, and the sun and moon where the cursor is on the Day tab. */
         private void drawDay(Canvas c, Point a, float k, long ms) {
             if (sunHits == null || centre() == null) return;
-            float rSun = 104 * k, rMoon = 78 * k;
+            float rSun = dayRoom()[2], rMoon = 0.75f * rSun;       // 6.46: as large as the map in sight holds
             double lat = centre().getLatitude(), lon = centre().getLongitude();
             if (nowBoth && flow.current() == Flow.HERE) {   // 4.10: Now with both, the other one first (inside), under
                 if (flow.moon) {
@@ -11148,7 +11282,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 standLon = lon;
                 standDay = day;
             }
-            float rSun = 104 * k, rMoon = 78 * k;
+            float rSun = dayRoom()[2], rMoon = 0.75f * rSun;
             trailOf(c, a, moonAz, moonAlt, rMoon, p.violet, k);
             body(c, a, Astro.moon(ms, lat, lon), rMoon, p.violet, (float) Astro.moonLit(ms), true, k);
             trailOf(c, a, sunAz, sunAlt, rSun, p.amber, k);
@@ -11167,11 +11301,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(5 * k);
-            paint.setColor(Ui.withAlpha(p.bg, 120));
+            paint.setStrokeWidth(7 * k);                 // 6.46: it read as one more road
+            paint.setColor(Ui.withAlpha(p.bg, 190));
             c.drawPath(trail, paint);
-            paint.setStrokeWidth(2.5f * k);
-            paint.setColor(Ui.withAlpha(color, 200));
+            paint.setStrokeWidth(3.5f * k);
+            paint.setColor(color);
             c.drawPath(trail, paint);
         }
 
@@ -11222,7 +11356,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             float fade = Math.min(1f, dropT * 3f);
             Ui.drawPinHalo(c, a.x, a.y, u, youColor(), drag == 1 ? 1.15f : Math.min(1f, dropT * 2f));
             Ui.drawPin(c, a.x, a.y, u, rise, fade);
-            label(c, "You", a.x, a.y + rise - Ui.PIN_HEIGHT * u - 5 * k, k);
+            // 6.46: on Now's short map the name lay on the day's path; the pin is the only one there
+            if (flow.current() != Flow.HERE || dayRoom()[2] > 90 * k) label(c, "You", a.x, a.y + rise - Ui.PIN_HEIGHT * u - 5 * k, k);
         }
 
         /** The subject's mark: blue in Classic, ink (the printed map's pin) in the Braun designs. */

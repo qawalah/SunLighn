@@ -699,3 +699,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A report's empty table is a missing step, not an empty result.** (2026-12-24, SunWhere 6.44.0) "How hard each screen was" stayed blank for seven
   releases because nothing filled it, and the owner had to ask. When a report gains a section, the run that feeds it asks for it, and
   the page says where a figure came from. → DevStore
+- **Fit what you draw to what can be seen, not to the view.** (2026-12-24, SunWhere 6.46.0) The sun's path was a fixed size round the middle of the map view; the
+  bar and the sheet cover its ends, so on a phone the path lay under the sheet. The screen tests' own pictures showed it for weeks and nobody looked for it.
+  Take the free rectangle between everything laid over the view, and test that the drawing is inside it. → DevStore

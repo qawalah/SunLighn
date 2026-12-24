@@ -385,7 +385,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A bookmark (6.40); filled when kept | Keeps a guide of someone else's | People's posts and an open guide; the kept ones in Saved |
 | Save beside the filled key, outlined; Done once saved (6.40) | Keeps the shot; then leaves the path | When, Where to stand, Your shot |
 | A picture of a choice, tapped (6.40) | The choice and the way on in one | How you want it's four pictures |
-| The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder's ⋯ |
+| The bell / Remind me | The shot's reminder (saves the shot too); lit when set; in the viewfinder, of the sun or the moon looked at (6.46) | Your shot, Shots, Trip moments, the viewfinder's ⋯ |
 | A house on the masthead's disc (6.39) | Goes Home from any step | Every step in Pocket map and Almanac, upright; not on Now (it has the tabs) |
 | Three dots | What has no key of its own, always the app's own list (`PickSheet`, 6.41) | A path's steps: The moon instead / The sun instead (6.43, on an answer), Save this spot, Swap the two ends, Guide: (the path), Clear (not on Your shot); a saved shot: Edit, Another day, Send to someone (6.43), Rename, Published online, Remove; a trip: its days, name, cover, delete; the viewfinder: Remind me, Share, Subject's height, Turn the camera, Help (6.44); Compose it yourself: Turn the camera, Help |
 | A row card: name and words on the left, icon on the right | Starts a mode | Home (6.0: AI planner and Plan one shot, each under its own rule, the same size) |
@@ -961,6 +961,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.46.0 (2026-12-24)
+Owner, with Now on the phone (a short map, the moon chosen, only an end of its path in sight): "Remind me for the moon, and do the open one. I can't see the
+curve on map". Claude's calls (not yet confirmed):
+- **Remind me is for the body looked at** (`MainActivity.looksAside`, `remindLook`): the moon shown in a sun shot's viewfinder, away from the line, and Remind
+  me sets the moon's reminder at the time on screen. It is kept as a shot of its own (framed as it is seen, "The moon at 23:35: saved, with a
+  reminder 30 minutes before."); the sun shot stays as it was. The ⋯ row says which ("For the moon at 23:35"). With the moon down nothing is kept: the bar
+  says when it rises, with Go there. With the shot's own body shown it is for the shot, at its lined-up moment (6.44).
+- **The day's paths fit the map in sight** (`dayRoom`, `centreDay`): they were 104 dp round a point in the middle of the map view, whose top lies under the
+  masthead, so on Now the sun's was wholly under the sheet. Now they take the room between the masthead and the credit, clear of the round keys, with where you are
+  in its middle; at least 46 dp. The same on When's Day chart. A thicker line on a paler edge; no "You" beside the pin on a short map. A rise is said
+  without its day ("rises at 8:09 AM"), which keeps the words on one line and the map taller.
+- **The time scale says it can be tapped** ("Tap a time to go to it, or drag", under its hours) until a tap has been used, or six viewfinders.
 
 ## Decisions for 6.45.0 (2026-12-24)
 Owner: "Do the open ones and make the moon easier to find, and make scrolling through time possible during moving through the map, minimal

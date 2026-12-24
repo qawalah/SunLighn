@@ -838,24 +838,26 @@ public class ScreensTest {
         waitForPrefix("Sun behind subject");
         useSoonest();
         long sunset = prefs().getLong("shot_ms", 0);
+        java.util.TimeZone lon = java.util.TimeZone.getTimeZone("Europe/London");   // after sunset the soonest is tomorrow's
+        String day = Fmt.dayShort(act, sunset, lon), next = Fmt.dayShort(act, sunset + 86400000L, lon);
         click(byDescription("Viewfinder: see the shot as the camera will"));
         waitForPrefix("Lined up · ");
         FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
         f.jumpTo(sunset + 6 * 3600000L);
-        click(byDescription("Show the moon"));
+        // 6.46: with the shot's own body shown; the moon shown is reminded of itself (theMoonIsOneTapAway)
         click(byDescription("More: remind me, share, height, turn, help"));
         click(describedFrom("Remind me"));
         waitForPrefix("For your shot, the sun at ");   // no question: the shot's own moment
         Trip.Line l = Trip.loadLines(act).get(0);
         assertFalse("still a sun shot", l.moon);
-        assertEquals("at its lined-up moment", sunset, l.timeMs, 60000);
+        assertEquals("at its lined-up moment", sunset, (double) l.timeMs, 60000);
         assertTrue(byDescription("Show the sun").isSelected());
         shot("7c-frame-reminded");
         // 6.44: twenty-two hours on, tomorrow's moment is nearer; Lined up still goes back to the one it came from
         f.jumpTo(sunset + 22 * 3600000L);
         waitForPrefix("22 h after lined up");
         click(byDescription("Back to the lined-up moment"));
-        waitForPrefix("Lined up · Today");
+        waitForPrefix("Lined up · " + day);
         // 6.45: played there, across midnight, too (the play's own day change had forgotten it)
         click(byDescription("Play the hours"));
         for (int i = 0; i < 40 && f.time() < sunset + 14 * 3600000L; i++)
@@ -863,17 +865,17 @@ public class ScreensTest {
         click(byDescription("Stop the hours"));
         assertTrue("past midnight", f.time() > sunset + 13 * 3600000L);
         click(byDescription("Back to the lined-up moment"));
-        waitForPrefix("Lined up · Today");
+        waitForPrefix("Lined up · " + day);
         // at the moment the key by the day goes on to the next one; away from it, back
         assertNull(walk(root(), "Back to the lined-up moment", false, true));
         click(byDescription("The next time it lines up from here"));
-        waitForPrefix("Lined up · Tomorrow");
+        waitForPrefix("Lined up · " + next);
         click(byDescription("Play the hours"));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
         click(byDescription("Stop the hours"));
         shot("7d-frame-played");
         click(byDescription("Back to the lined-up moment"));
-        waitForPrefix("Lined up · Tomorrow");
+        waitForPrefix("Lined up · " + next);
     }
 
     /** 6.45 (owner: "make the moon easier to find"): one key at the foot turns the picture to it, and the shot's framing stays. */
@@ -914,6 +916,34 @@ public class ScreensTest {
         idle();
         assertEquals("back as it was framed", tilt, v.pitch(), 0.5);
         assertTrue(byDescription("Show the sun").isSelected());
+        // 6.46 (owner: "Remind me for the moon"): looked at, Remind me is for it, as a shot of its own
+        click(byDescription("Show the moon"));
+        idle();
+        double seen = FrameMath.diff(v.lookingAt(), Astro.bearing(lat, lon, SUB_LAT, SUB_LON));
+        int kept = Trip.loadLines(act).size();
+        click(byDescription("More: remind me, share, height, turn, help"));
+        assertNotNull("the row says which", walk(root(), "For the moon at ", true, false));
+        shot("7e2-frame-remind-moon");
+        click(describedFrom("Remind me"));
+        waitForPrefix("The moon at ");
+        shot("7e3-frame-reminded-moon");
+        assertEquals(kept + 1, Trip.loadLines(act).size());
+        Trip.Line ml = Trip.loadLines(act).get(kept);
+        assertTrue(ml.moon);
+        assertEquals("at the time looked at", up, (double) ml.timeMs, 60000);
+        assertEquals("framed on the moon", seen, ml.panDeg, 1);
+        assertTrue(Reminders.has(act, Reminders.key(ml.id, true, ml.timeMs)));
+        assertEquals("the sun shot stays the shot", sunset, prefs().getLong("shot_ms", 0));
+        assertTrue("still looking at the moon", byDescription("Show the moon").isSelected());
+        click(byDescription("More: remind me, share, height, turn, help"));
+        assertNotNull(describedFrom("Reminder set"));
+        act.onBackPressed();
+        f.jumpTo(down);
+        click(byDescription("More: remind me, share, height, turn, help"));
+        click(describedFrom("Remind me"));
+        waitForPrefix("The moon is down. It rises ");
+        assertEquals("nothing kept for a moon that is down", kept + 1, Trip.loadLines(act).size());
+        click(byDescription("Show the sun"));
         f.jumpTo(down);
         click(byDescription("Show the moon"));
         waitForPrefix("The moon is down. It rises ");
@@ -938,7 +968,7 @@ public class ScreensTest {
         float k = act.getResources().getDisplayMetrics().density;
         TimeRuler scale = (TimeRuler) ofType(f, TimeRuler.class);
         tapAt(scale, scale.getWidth() / 2f - 128 * k, scale.getHeight() * 0.75f);
-        assertEquals("two hours to the left is two hours earlier", t0 - 2 * 3600000L, f.time(), 61000);
+        assertEquals("two hours to the left is two hours earlier", t0 - 2 * 3600000L, (double) f.time(), 61000);
         assertFalse(f.linedUp());
         scale.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(scale.getWidth(), scale.getHeight(),
                 android.graphics.Bitmap.Config.ARGB_8888)));
@@ -953,11 +983,11 @@ public class ScreensTest {
         long before = f.time();
         slim.dragBy(-64 * k);
         idle();
-        assertEquals("an hour later", before + 3600000L, f.time(), 60000);
+        assertEquals("an hour later", before + 3600000L, (double) f.time(), 60000);
         assertEquals("you stand where you stood", lat, f.walkMapYou()[0], 1e-9);
         shot("10b-viewfinder-walking-time");
         click(byDescription("Done: stop walking"));
-        assertEquals("the time stays", before + 3600000L, f.time(), 60000);
+        assertEquals("the time stays", before + 3600000L, (double) f.time(), 60000);
     }
 
     private void tapAt(View v, float x, float y) {
@@ -1684,6 +1714,15 @@ public class ScreensTest {
         assertTrue("half: the whole chart shows above the tabs", cat[1] + chartV.getHeight() <= sat[1] + sheet.getHeight() - act.navBottomForTest());
         // 5.26 (owner: "Pull up for the day is not correct here, it can be hidden in an info bubble; the Now button should
         // not be next to Look through the camera"): no pull line, the notes behind a ?, Now in the day's row
+        // 6.46 (owner: "I can't see the curve on the map"): the whole day's path is between the masthead and the sheet
+        for (int i = 0; i < 12; i++) idle();
+        float[] day = act.dayRoomForTest();
+        float dk = act.getResources().getDisplayMetrics().density;
+        assertEquals("where you are is in the middle of the map in sight", day[0], day[3], 3 * dk);
+        assertEquals(day[1], day[4], 3 * dk);
+        assertTrue("clear of the masthead", day[4] - day[2] - 13 * dk >= day[5]);
+        assertTrue("clear of the sheet", day[4] + day[2] + 13 * dk <= day[6]);
+        assertTrue("and large enough to read", day[2] >= 46 * dk);
         assertNull("5.26: no 'Pull up' line on Now", walk(root(), "Pull up", true, false));
         assertNull("5.26: the notes are not on the sheet", walk(root(), "Tap the map to look from somewhere else.", true, false));
         assertNull("6.40: nothing to go back to while it is now", walk(root(), "Back to the time now", false, true));

@@ -129,6 +129,25 @@ final class TimeRuler extends View {
         return f.format(new java.util.Date(timeMs));
     }
 
+    /**
+     * 6.46 (blind runs: nobody tried a tap, both dragged, one the wrong way first): the big scale says it under its hours until
+     * a tap has been used, or it has been seen a few times.
+     */
+    static final String TAPPED = "scale_tapped", SEEN = "scale_seen";
+    private boolean hint;
+
+    private android.content.SharedPreferences prefs() {
+        return getContext().getSharedPreferences("sunlighn", Context.MODE_PRIVATE);
+    }
+
+    void setHint() {
+        android.content.SharedPreferences s = prefs();
+        int seen = s.getInt(SEEN, 0);
+        hint = !s.getBoolean(TAPPED, false) && seen < 6;
+        if (hint) s.edit().putInt(SEEN, seen + 1).apply();
+        requestLayout();
+    }
+
     void setStyle(int style) {
         this.style = style;
         requestLayout();
@@ -196,7 +215,7 @@ final class TimeRuler extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((style == TUNING ? 92 : style == SLIM ? 64 : style == MINI ? 40 : 104) * k));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(((style == TUNING ? 92 : style == SLIM ? 64 : style == MINI ? 40 : 104) + (hint ? 16 : 0)) * k));
     }
 
     private float x(long t) { return getWidth() / 2f + (t - timeMs) * pxPerMs; }
@@ -427,11 +446,23 @@ final class TimeRuler extends View {
             }
         }
 
+        drawHint(c, base + 32 * k);
+
         // The needle: the time on screen, with its knob on the bands.
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(NEEDLE);
         c.drawRect(mid - k, 4 * k, mid + k, base + 5 * k, paint);
         c.drawCircle(mid, 7.5f * k, 5.5f * k, paint);
+    }
+
+    private void drawHint(Canvas c, float y) {
+        if (!hint) return;
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(sp(12f));
+        text.setTypeface(Ui.font(getContext(), 500));
+        text.setColor(0xFFEDEAE3);
+        c.drawText("Tap a time to go to it, or drag", getWidth() / 2f, y, text);
+        text.setTypeface(Ui.font(getContext(), 600));
     }
 
     /** Slider (Camera): the light along a thin track, the moments as ticks, hours under it, a yellow thumb. */
@@ -481,6 +512,7 @@ final class TimeRuler extends View {
             }
         }
 
+        drawHint(c, 71 * k);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFF1A1208);
         c.drawCircle(mid, track, 9.5f * k, paint);
@@ -534,6 +566,8 @@ final class TimeRuler extends View {
      * the moment whose name or tick is there, so no one has to guess which way it runs.
      */
     private void goTo(float px, float py) {
+        if (hint) { hint = false; requestLayout(); }
+        prefs().edit().putBoolean(TAPPED, true).apply();
         long t = downTime + (long) ((px - getWidth() / 2f) / pxPerMs);
         Mark on = null;
         float best = 14 * k;
