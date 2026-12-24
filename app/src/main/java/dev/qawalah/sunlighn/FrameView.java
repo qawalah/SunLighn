@@ -28,6 +28,10 @@ import java.util.Random;
  */
 final class FrameView extends View {
     interface Listener {
+        /** 6.45: the chip of a body out of the picture was tapped: turn to it. */
+        default void onLook(boolean moon) { }
+        /** 6.45: a tap on the picture, on nothing. */
+        default void onTap() { }
         void onScrubPx(float dxPx);
         void onTilt(double pitch);
         void onFocal(double focalMm, boolean settled);
@@ -107,7 +111,14 @@ final class FrameView extends View {
         }
         taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDoubleTap(MotionEvent e) {
-                if (listener != null) listener.onAimReset();
+                if (listener != null && !onChip(e)) listener.onAimReset();
+                return true;
+            }
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                if (listener == null || still || compose) return false;
+                if (near(chipMoon, e)) listener.onLook(true);
+                else if (near(chipSun, e)) listener.onLook(false);
+                else listener.onTap();
                 return true;
             }
         });
@@ -140,6 +151,20 @@ final class FrameView extends View {
     }
 
     void setListener(Listener l) { listener = l; }
+
+    /** How far up the picture looks, in degrees. */
+    double pitch() { return pitch; }
+
+    /** The bearing the picture looks at. */
+    double lookingAt() { return Astro.norm360(azCenter); }
+
+    private final RectF chipSun = new RectF(), chipMoon = new RectF();
+
+    private boolean near(RectF r, MotionEvent e) {
+        return !r.isEmpty() && e.getX() > r.left - 12 * k && e.getX() < r.right + 12 * k && Math.abs(e.getY() - r.centerY()) < 22 * k;
+    }
+
+    private boolean onChip(MotionEvent e) { return near(chipMoon, e) || near(chipSun, e); }
 
     // ---- buildings (3.14): walls standing on the land, from OpenStreetMap; optional (Settings, Buildings) ----
 
@@ -740,6 +765,8 @@ final class FrameView extends View {
         } else {
             // 6.24 (owner: the "moon is behind" pills covered the subject): fixed slots on the picture's side, under the
             // compass, the sun's first and the moon's under it
+            chipSun.setEmpty();
+            chipMoon.setEmpty();
             if (drawsSun()) { int fl = faded(c, sunFade); tag(c, "Sun", sunAz, sunAlt, sun, sunR, SUN_INK, 0); unfade(c, fl); }
             if (drawsMoon()) { int fl = faded(c, moonFade); tag(c, "Moon", moonAz, moonAlt, moon, moonR, 0xFFD9DEF2, drawsSun() ? 1 : 0); unfade(c, fl); }
         }
@@ -1419,6 +1446,7 @@ final class FrameView extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x990B1220);
         c.drawRoundRect(tmp, tmp.height() / 2, tmp.height() / 2, paint);
+        (name.equals("Moon") ? chipMoon : chipSun).set(tmp);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(color);
         c.drawText(s, tmp.centerX(), tmp.centerY() + text.getTextSize() * 0.35f, text);

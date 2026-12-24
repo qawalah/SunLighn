@@ -856,6 +856,14 @@ public class ScreensTest {
         waitForPrefix("22 h after lined up");
         click(byDescription("Back to the lined-up moment"));
         waitForPrefix("Lined up · Today");
+        // 6.45: played there, across midnight, too (the play's own day change had forgotten it)
+        click(byDescription("Play the hours"));
+        for (int i = 0; i < 40 && f.time() < sunset + 14 * 3600000L; i++)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        click(byDescription("Stop the hours"));
+        assertTrue("past midnight", f.time() > sunset + 13 * 3600000L);
+        click(byDescription("Back to the lined-up moment"));
+        waitForPrefix("Lined up · Today");
         // at the moment the key by the day goes on to the next one; away from it, back
         assertNull(walk(root(), "Back to the lined-up moment", false, true));
         click(byDescription("The next time it lines up from here"));
@@ -866,6 +874,101 @@ public class ScreensTest {
         shot("7d-frame-played");
         click(byDescription("Back to the lined-up moment"));
         waitForPrefix("Lined up · Tomorrow");
+    }
+
+    /** 6.45 (owner: "make the moon easier to find"): one key at the foot turns the picture to it, and the shot's framing stays. */
+    @Test public void theMoonIsOneTapAway() throws Exception {
+        prefs().edit().putFloat("subject_h", 96).putInt("subject_kind", 4).apply();
+        open();
+        waitForPrefix("Sun behind subject");
+        useSoonest();
+        long sunset = prefs().getLong("shot_ms", 0);
+        click(byDescription("Viewfinder: see the shot as the camera will"));
+        waitForPrefix("Lined up · ");
+        FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
+        FrameView v = (FrameView) ofType(f, FrameView.class);
+        double lat = Double.parseDouble(prefs().getString("you_lat", "0")), lon = Double.parseDouble(prefs().getString("you_lon", "0"));
+        long up = -1, down = -1;
+        for (long t = sunset; t < sunset + 86400000L; t += 1800000L) {
+            double alt = Astro.moon(t, lat, lon)[1];
+            if (up < 0 && alt > 15) up = t;
+            if (down < 0 && alt < -5) down = t;
+        }
+        f.jumpTo(up);
+        double pan = f.panDeg(), tilt = v.pitch();
+        click(byDescription("Show the moon"));
+        idle();
+        double[] m = Astro.moon(up, lat, lon);
+        assertEquals("the picture looks at the moon", 0, FrameMath.diff(m[0], v.lookingAt()), 1);
+        assertEquals("the shot's framing is kept", pan, f.panDeg(), 1e-6);
+        assertTrue(byDescription("Show the moon").isSelected());
+        assertFalse(byDescription("Show the sun").isSelected());
+        shot("7e-frame-look-at-the-moon");
+        click(byDescription("Show the sun"));
+        idle();
+        assertEquals("back as it was framed", tilt, v.pitch(), 0.5);
+        assertTrue(byDescription("Show the sun").isSelected());
+        f.jumpTo(down);
+        click(byDescription("Show the moon"));
+        waitForPrefix("The moon is down. It rises ");
+        shot("7f-frame-moon-down");
+        click(find("Go there"));
+        idle();
+        assertTrue("risen", Astro.moon(f.time(), lat, lon)[1] > 0);
+        assertEquals("and looked at", 0, FrameMath.diff(Astro.moon(f.time(), lat, lon)[0], v.lookingAt()), 1);
+        click(byDescription("Back to the lined-up moment"));   // the moon's own, framed as the shot
+        idle();
+        assertEquals(pan, FrameMath.diff(v.lookingAt(), Astro.bearing(lat, lon, SUB_LAT, SUB_LON)), 1);
+    }
+
+    /** 6.45: a tap on the scale goes to the time under it; walking has the same time in one line. */
+    @Test public void theTimeByATapAndWhileWalking() throws Exception {
+        waitForPrefix(" at the far end");
+        useSoonest();
+        click(byDescription("Viewfinder: see the shot as the camera will"));
+        FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
+        for (int i = 0; i < 100 && !f.linedUp(); i++) idle();
+        long t0 = f.time();
+        float k = act.getResources().getDisplayMetrics().density;
+        TimeRuler scale = (TimeRuler) ofType(f, TimeRuler.class);
+        tapAt(scale, scale.getWidth() / 2f - 128 * k, scale.getHeight() * 0.75f);
+        assertEquals("two hours to the left is two hours earlier", t0 - 2 * 3600000L, f.time(), 61000);
+        assertFalse(f.linedUp());
+        scale.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(scale.getWidth(), scale.getHeight(),
+                android.graphics.Bitmap.Config.ARGB_8888)));
+        tapAt(scale, scale.getWidth() / 2f + 122 * k, scale.getHeight() * 0.75f);
+        assertTrue("a tap by the lined-up tick goes to that very moment", f.linedUp());
+        double lat = f.walkMapYou()[0];
+        click(byDescription("Move: walk where you stand"));
+        idle();
+        TimeRuler slim = null;
+        for (TimeRuler r : all(f, TimeRuler.class)) if (r.isShown() && r.getHeight() < 60 * k) slim = r;
+        assertNotNull("a slim scale while walking", slim);
+        long before = f.time();
+        slim.dragBy(-64 * k);
+        idle();
+        assertEquals("an hour later", before + 3600000L, f.time(), 60000);
+        assertEquals("you stand where you stood", lat, f.walkMapYou()[0], 1e-9);
+        shot("10b-viewfinder-walking-time");
+        click(byDescription("Done: stop walking"));
+        assertEquals("the time stays", before + 3600000L, f.time(), 60000);
+    }
+
+    private void tapAt(View v, float x, float y) {
+        int[] at = new int[2];
+        v.getLocationInWindow(at);
+        long t = android.os.SystemClock.uptimeMillis();
+        act.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, at[0] + x, at[1] + y, 0));
+        act.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, at[0] + x, at[1] + y, 0));
+        for (int i = 0; i < 12; i++) { idle(); v.computeScroll(); org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); }
+    }
+
+    private static <V extends View> java.util.List<V> all(View v, Class<V> type) {
+        java.util.List<V> out = new java.util.ArrayList<>();
+        if (type.isInstance(v)) out.add(type.cast(v));
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++)
+            out.addAll(all(((android.view.ViewGroup) v).getChildAt(i), type));
+        return out;
     }
 
     /**
@@ -1589,14 +1692,16 @@ public class ScreensTest {
         idle();
         shot("57-now-both-notes");
         click(find("Look through the camera"));
-        // 6.44: Sun, Moon, Both side by side under More choices, whose row says what shows
-        click(describedFrom("More choices: "));
-        click(byDescription("Show the sun"));
+        // 6.45: Sun and Moon at the foot, both lit on Now; one press shows it alone, both again under More choices
+        assertTrue(byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
+        assertTrue(describedFrom("More choices: ").getContentDescription().toString().endsWith("Sun and moon"));
         click(byDescription("Show the moon"));
-        assertTrue(byDescription("Show the moon").isSelected());
+        assertTrue(byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
+        click(describedFrom("More choices: "));
+        click(byDescription("Show the sun and the moon"));
+        assertTrue(byDescription("Show the sun").isSelected());
         shot("58b-now-camera-more");
         click(byDescription("Fewer choices"));
-        assertTrue(describedFrom("More choices: ").getContentDescription().toString().endsWith("Moon"));
         shot("58-now-camera");
     }
 

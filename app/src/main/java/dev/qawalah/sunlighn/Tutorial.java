@@ -428,7 +428,7 @@ final class Tutorial extends FrameLayout {
                         Ui.Icon.LOCATE, "Double tap to aim again.")
                         .more("It frames your photo, as you would turn your camera. In AR the phone is the camera, so a drag there moves the time.",
                                 "The day row over it goes to any day: ‹ › a day, or tap the date.",
-                                "The sun or moon may leave the picture: words at the edge say where it went.",
+                                "The sun or moon may leave the picture: words at the edge say where it went. Tap them to turn to it.",
                                 "The picture goes back to how it opened. In AR it ends AR."),
                 new Page("Pinch", null, A_PINCH,
                         "Two fingers zoom in and out.",
@@ -436,16 +436,17 @@ final class Tutorial extends FrameLayout {
                 new Page("The time", null, A_TIME,
                         camera ? "The time is over the sky, and how far it is from lined up." : "The band shows the time on screen.",
                         Ui.Icon.SUN, "Lined up goes back to the moment.",
-                        Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
+                        Ui.Icon.CLOCK, "Tap a time on the scale, or drag it.",
                         Ui.Icon.PLAY, "The play key runs the hours."),
                 new Page("The keys", null, A_SHOT,
-                        "Three keys at the foot. The rest is behind the three dots.",
+                        "At the foot. The rest is behind the three dots.",
+                        Ui.Icon.MOON, "Sun or Moon turns to it.",
                         Ui.Icon.LIVE, "AR follows your phone.",
                         Ui.Icon.MOVE, "Move walks you elsewhere.",
                         Ui.Icon.SAVED, camera ? "The shutter saves the shot."
                                 : "Save keeps the shot.")
-                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.SAVED, Ui.Icon.MOVE, Ui.Icon.MORE},
-                                new String[]{"AR", camera ? "Shutter" : "Save", "Move", "More"}),
+                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.SUN, Ui.Icon.SAVED, Ui.Icon.MOON, Ui.Icon.MOVE},
+                                new String[]{"AR", "Sun", camera ? "Shutter" : "Save", "Moon", "Move"}),
         };
     }
 

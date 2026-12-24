@@ -30,6 +30,8 @@ final class TimeRuler extends View {
         final long timeMs;
         final String label;
         final int color;
+        /** Where its name is drawn, for a tap on it (6.45); empty when it is not. */
+        final android.graphics.RectF hit = new android.graphics.RectF();
         Mark(long timeMs, String label, int color) {
             this.timeMs = timeMs;
             this.label = label;
@@ -40,9 +42,10 @@ final class TimeRuler extends View {
     /**
      * 3.16: the viewfinder's two layouts draw time their own way. TUNING (Answer band): a radio's tuning scale, the
      * light's stretches are its bands, the moments are stations, a yellow needle is the time on screen. SLIM (Camera): a
-     * slider over the land, the light along its track and a yellow thumb. CLASSIC is the 3.13 ruler.
+     * slider over the land, the light along its track and a yellow thumb. CLASSIC is the 3.13 ruler. MINI (6.45): one line
+     * for the walking panel, the light, the hours and the lined-up moment; the band over the picture says the time.
      */
-    static final int CLASSIC = 0, TUNING = 1, SLIM = 2;
+    static final int CLASSIC = 0, TUNING = 1, SLIM = 2, MINI = 3;
     static final int NEEDLE = 0xFFF2C230;
     private int style = CLASSIC;
 
@@ -65,6 +68,10 @@ final class TimeRuler extends View {
     private java.util.List<Mark> marks = new java.util.ArrayList<>();
     private float lastX;
     private boolean dragging;
+    private final int slop;
+    private float downX;
+    private long downTime, goal = -1;            // 6.45: where a tap sent the scale, reached to the millisecond
+    private boolean tap;
     private long flingBase;
     private Mark under;
 
@@ -76,7 +83,8 @@ final class TimeRuler extends View {
         pxPerMs = 64 * k / 3600000f;                // an hour is 64 dp
         scroller = new OverScroller(c);
         text.setTypeface(Ui.font(c, 600));
-        setContentDescription("Time ruler. Drag sideways to change the time.");
+        setContentDescription("Time scale. Tap a time to go to it, or drag the scale under the needle.");
+        slop = ViewConfiguration.get(c).getScaledTouchSlop();
     }
 
     void setListener(Listener l) { listener = l; }
@@ -110,6 +118,7 @@ final class TimeRuler extends View {
 
     private void stepBy(long ms) {
         scroller.forceFinished(true);
+        goal = -1;
         move(timeMs + ms);
     }
 
@@ -150,6 +159,7 @@ final class TimeRuler extends View {
     /** Moves the time as if the ruler had been dragged dx pixels (the viewfinder's sideways drag). */
     void dragBy(float dx) {
         scroller.forceFinished(true);
+        goal = -1;
         move(timeMs - (long) (dx / pxPerMs));
     }
 
@@ -186,7 +196,7 @@ final class TimeRuler extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((style == TUNING ? 92 : style == SLIM ? 64 : 104) * k));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((style == TUNING ? 92 : style == SLIM ? 64 : style == MINI ? 40 : 104) * k));
     }
 
     private float x(long t) { return getWidth() / 2f + (t - timeMs) * pxPerMs; }
@@ -211,6 +221,7 @@ final class TimeRuler extends View {
         if (hourFormat == null) return;
         if (style == TUNING) { drawTuning(c); return; }
         if (style == SLIM) { drawSlim(c); return; }
+        if (style == MINI) { drawMini(c); return; }
         int w = getWidth();
         float lane1 = 30 * k, lane2 = 14 * k, stripTop = 42 * k, stripBottom = 60 * k, mid = w / 2f;
         long from = timeMs - (long) (mid / pxPerMs), to = timeMs + (long) (mid / pxPerMs);
@@ -386,6 +397,7 @@ final class TimeRuler extends View {
         for (Mark m : sorted) {
             if (m.timeMs < from || m.timeMs > to) continue;
             float px = x(m.timeMs);
+            m.hit.setEmpty();
             String label = m.label + " " + Fmt.time(getContext(), m.timeMs, tz);
             float half = text.measureText(label) / 2;
             float lx = Math.max(half + 2 * k, Math.min(w - half - 2 * k, px));
@@ -411,6 +423,7 @@ final class TimeRuler extends View {
             if (!Float.isNaN(lane)) {
                 text.setColor(m.color);
                 c.drawText(label, lx, lane, text);
+                m.hit.set(lx - half, lane - 11 * k, lx + half, lane + 3 * k);
             }
         }
 
@@ -454,6 +467,7 @@ final class TimeRuler extends View {
             if (m.timeMs < from || m.timeMs > to) continue;
             float px = x(m.timeMs);
             paint.setStyle(Paint.Style.FILL);
+            m.hit.setEmpty();
             paint.setColor(m.color);
             c.drawRect(px - k, track - 7 * k, px + k, track + 7 * k, paint);
             String label = m.label + " " + Fmt.time(getContext(), m.timeMs, tz);
@@ -462,6 +476,7 @@ final class TimeRuler extends View {
             if (lx - half > end + 8 * k && Math.abs(px - mid) > 12 * k) {
                 text.setColor(m.color);
                 c.drawText(label, lx, track - 12 * k, text);
+                m.hit.set(lx - half, track - 24 * k, lx + half, track - 8 * k);
                 end = lx + half;
             }
         }
@@ -471,6 +486,70 @@ final class TimeRuler extends View {
         c.drawCircle(mid, track, 9.5f * k, paint);
         paint.setColor(NEEDLE);
         c.drawCircle(mid, track, 8 * k, paint);
+    }
+
+    /**
+     * 6.45 (owner: "make scrolling through time possible during moving through the map, minimal scrolling bar"): one line, the
+     * light, the hours under it and a tick where it lines up.
+     */
+    private void drawMini(Canvas c) {
+        int w = getWidth();
+        float mid = w / 2f, track = 12 * k;
+        long from = timeMs - (long) (mid / pxPerMs), to = timeMs + (long) (mid / pxPerMs);
+        lightRuns(c, track - 1.5f * k, 3 * k, 0, false, 255);
+        Calendar cal = Calendar.getInstance(tz);
+        cal.setTimeInMillis(from);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        text.setTextSize(sp(10.5f));
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTypeface(Ui.font(getContext(), 500));
+        paint.setStyle(Paint.Style.FILL);
+        for (long t = cal.getTimeInMillis(); t <= to + 3600000L; t += 3600000L) {
+            cal.setTimeInMillis(t);
+            boolean midnight = cal.get(Calendar.HOUR_OF_DAY) == 0;
+            String h = midnight ? dayFormat.format(new Date(t)) : hourFormat.format(new Date(t));
+            float hw = text.measureText(h) / 2, px = x(t);
+            if (px - hw < 2 * k || px + hw > w - 2 * k) continue;      // never cut at the edge
+            paint.setColor(0x99C9C5BC);
+            c.drawRect(px - 0.5f * k, track + 4 * k, px + 0.5f * k, track + 8 * k, paint);
+            text.setColor(midnight ? 0xFFEDEAE3 : 0xFFC9C5BC);
+            c.drawText(h, px, 33 * k, text);
+        }
+        for (Mark m : marks) {
+            m.hit.setEmpty();
+            if (m.timeMs < from || m.timeMs > to) continue;
+            paint.setColor(m.color);
+            c.drawRect(x(m.timeMs) - k, track - 7 * k, x(m.timeMs) + k, track + 7 * k, paint);
+        }
+        paint.setColor(0xFF1C1C1A);
+        c.drawCircle(mid, track, 8 * k, paint);
+        paint.setColor(NEEDLE);
+        c.drawCircle(mid, track, 6.5f * k, paint);
+    }
+
+    /**
+     * 6.45 (nearly every blind tester dragged the scale the other way first): a tap goes to the time under the finger, or to
+     * the moment whose name or tick is there, so no one has to guess which way it runs.
+     */
+    private void goTo(float px, float py) {
+        long t = downTime + (long) ((px - getWidth() / 2f) / pxPerMs);
+        Mark on = null;
+        float best = 14 * k;
+        for (Mark m : marks) {
+            if (!m.hit.isEmpty() && m.hit.contains(px, py)) { on = m; break; }
+            float d = Math.abs(getWidth() / 2f + (m.timeMs - downTime) * pxPerMs - px);
+            if (d < best) { best = d; on = m; }
+        }
+        if (on != null) t = on.timeMs;
+        else t = Math.round(t / 60000.0) * 60000L;
+        if (Math.abs(t - timeMs) < 1000) { move(t); return; }
+        if (!Reveal.motion(getContext())) { move(t); return; }
+        goal = t;
+        flingBase = timeMs;
+        scroller.startScroll(0, 0, Math.round((t - timeMs) * pxPerMs), 0, 260);
+        postInvalidateOnAnimation();
     }
 
     private void nameRun(Canvas c, Light.Kind kind, float a, float b, float top, float bottom) {
@@ -487,12 +566,17 @@ final class TimeRuler extends View {
         velocity.addMovement(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                tap = scroller.isFinished();              // a finger that stops a fling only stops it
                 scroller.forceFinished(true);
-                lastX = e.getX();
+                goal = -1;
+                lastX = downX = e.getX();
+                downTime = timeMs;
                 dragging = true;
                 getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (tap && Math.abs(e.getX() - downX) < slop) return true;
+                if (tap) { tap = false; lastX = e.getX(); return true; }      // from here the scale follows the finger
                 move(timeMs - (long) ((e.getX() - lastX) / pxPerMs));
                 lastX = e.getX();
                 return true;
@@ -504,6 +588,10 @@ final class TimeRuler extends View {
                 velocity.recycle();
                 velocity = null;
                 getParent().requestDisallowInterceptTouchEvent(false);
+                if (tap) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP) goTo(e.getX(), e.getY());
+                    return true;
+                }
                 if (Math.abs(v) > ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity() * 4) {
                     flingBase = timeMs;
                     scroller.fling(0, 0, (int) -v, 0, Integer.MIN_VALUE, Integer.MAX_VALUE, 0, 0);
@@ -520,6 +608,14 @@ final class TimeRuler extends View {
     @Override public void computeScroll() {
         if (dragging || scroller.isFinished()) return;
         if (scroller.computeScrollOffset()) {
+            boolean there = scroller.isFinished() || scroller.getCurrX() == scroller.getFinalX();
+            if (there && goal > 0) {
+                long g = goal;
+                goal = -1;
+                scroller.forceFinished(true);
+                move(g);
+                return;
+            }
             move(flingBase + (long) (scroller.getCurrX() / pxPerMs));
             if (scroller.isFinished()) settle();
             else postInvalidateOnAnimation();

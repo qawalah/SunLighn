@@ -2424,7 +2424,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      */
     private void why(String reason) { say(reason); }
 
-    private void say(String message, String action, Runnable run) {
+    @Override public void say(String message, String action, Runnable run) {
         say(message, action, run, null, null);
     }
 
@@ -9251,7 +9251,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet.setPullable(true);
         sheet.setHalfShare(0.5f);
         // 6.44 (a blind run: "a violet shape with no key"): what the map's dots are, where the eyes go next
-        sheet.setMoreWords(findRuns != null && findRuns.size() > 1 ? "Each dot is another day. Pull up for all." : "Pull up for every spot and day");
+        sheet.setMoreWords(findRuns != null && findRuns.size() > 1 ? "Dots: spots for other days. Pull up to list them." : "Pull up for every spot and day");
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
         computeSpots();
         String bn = bodyWord();
@@ -9301,15 +9301,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.39 round 2 (Ali: "Jan 23" over a list that starts Dec 23): a later day picked for you says what it is, with
             // no second date; the sooner one's row says why it was passed over
             boolean later = !soonest && findPickAutoLater && findSkipped != null && r != findSkipped;
-            String first = findSkippedWhy.equals("behind a building") ? "a clear view" : "a spot on land";
-            if (findSkippedWhy.equals("inside a building")) first = "a spot outdoors";
+            // 6.45 ("The soonest with a spot outdoors": all three testers asked what it meant): what is wrong with the sooner ones
+            java.util.Set<String> wrongs = new java.util.LinkedHashSet<>();
+            if (later) {
+                wrongs.add(findSkippedWhy);
+                for (Spots.Run o : findRuns) if (nextDay(o).timeMs < s.timeMs && findBad.get(o) != null) wrongs.add(findBad.get(o));
+            }
+            String first = "Sooner spots are " + android.text.TextUtils.join(" or ", wrongs);
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1
-                    ? (later ? "The soonest with " + first      // 6.43: one thing said; its other days are on its row
+                    ? (later ? first      // 6.43: one thing said; its other days are on its row
                     // 6.41 (a blind run: "works every day to Tomorrow")
                     : r.days.size() == 2 ? ("Also on " + Fmt.day(this, r.last().timeMs, tz)).replace("on Tomorrow", "tomorrow")
                     // 6.43 ("Works every day" and "Also every day" under one day's time: "which day do I go?")
                     : "or any day to " + Fmt.dayShort(this, r.last().timeMs, tz))
-                    : (later ? "The soonest with " + first
+                    : (later ? first
                     : soonest ? "Only this day" : "Only " + Fmt.day(this, s.timeMs, tz))) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
             sheet.head.addView(headRow(badge(flow.moon, Fmt.low(s.alt), s.lit, s.timeMs), Fmt.whenShort(this, s.timeMs, tz),

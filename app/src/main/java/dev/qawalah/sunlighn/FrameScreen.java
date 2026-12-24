@@ -40,6 +40,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         void frameLens(double focalMm, boolean portrait);
         void subjectHeight(double metres, int kind);
         void say(String message);
+        /** With one key. */
+        default void say(String message, String action, Runnable run) { say(message); }
         /** Is this moment a planned shoot? */
         boolean planned(long ms);
         /** Plan this moment as a shoot (with its reminder), or take it off the list. */
@@ -161,7 +163,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         view.setShowing(showing);
         view.setListener(new FrameView.Listener() {
             @Override public void onScrubPx(float dx) { ruler.dragBy(dx); }
+            @Override public void onLook(boolean moon) { look(moon); }
+            @Override public void onTap() { if (playing != 0) play(0); }   // 6.45: a tap anywhere on the picture stops the play
             @Override public void onTilt(double pitch) {
+                stopTurn();
                 manualPitch = Math.max(-30, Math.min(89, pitch));
                 update();
             }
@@ -172,6 +177,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             }
             @Override public void onAimReset() { aimAgain(); }
             @Override public void onTurn(double d) {
+                stopTurn();
                 line.panDeg = Astro.norm360(line.panDeg + d + 180) - 180;
                 update();
             }
@@ -188,13 +194,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         ruler = new TimeRuler(c, p);
         ruler.setStyle(layout == Ui.VF_BAND ? TimeRuler.TUNING : TimeRuler.SLIM);
         ruler.setPlace(line.youLat, line.youLon, line.tz);
-        ruler.setListener(ms -> {
-            if (!ticking && playing != 0) play(0);   // 6.2: a hand on the scale stops the play
-            cursorMs = ms;
-            if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
-            update();
-            host.frameTime(ms);
-        });
+        ruler.setListener(this::scrubbed);
 
         // 6.44 (owner: "simplify the viewfinder"; a blind run: "twenty keys … I expected to see the picture and one time
         // control"): Back, whose picture it is, and ⋯, which holds what is done once in a while (Remind me, Share, the
@@ -230,6 +230,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         keys.setTag("weighted");
         liveKey = key(keys, Ui.Icon.LIVE, "AR", "AR: follow the way the phone points");   // was Compass (owner, 3.26)
         liveKey.setOnClickListener(v -> setLive(!live));
+        // 6.45 (owner: "make the moon easier to find"; it was the hardest thing in three rounds of blind runs, folded under More
+        // choices): the sun and the moon stand either side of Save, and pressing one turns the picture to it
+        showKeys[0] = key(keys, Ui.Icon.SUN, "Sun", "Show the sun");
+        showKeys[0].setOnClickListener(v -> look(false));
         // 6.2 (owner): Save is the main key, in the middle of the row at the foot, filled in the body's colour.
         // The Camera layout keeps its shutter ("Take the shot", 3.19.6) for it.
         if (layout != Ui.VF_CAMERA) {
@@ -245,6 +249,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             saveKey = save;
         }
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
+        showKeys[1] = key(keys, Ui.Icon.MOON, "Moon", "Show the moon");
+        showKeys[1].setOnClickListener(v -> look(true));
         Ui.IconButton move = key(keys, Ui.Icon.MOVE, "Move", "Move: walk where you stand");
         move.setOnClickListener(v -> { if (walkPanel == null) openWalk(); else closeWalk(); });
 
@@ -325,7 +331,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         band.setOnClickListener(v -> {
             if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
             long t = homeHit();
-            if (t > 0) jump(t);
+            if (t > 0) { unlook(); jump(t); }
             else host.say("The " + (focusMoon() ? "moon" : "sun") + " does not line up here in these days.");
         });
         bandTime = Ui.text(c, "", 26, 700, ink);
@@ -432,7 +438,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         status.setClickable(true);                     // the jump to the moment the body is on the line (was the shutter's)
         status.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
         status.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
-        status.setOnClickListener(v -> { long t2 = homeHit(); if (t2 > 0) jump(t2); });
+        status.setOnClickListener(v -> { long t2 = homeHit(); if (t2 > 0) { unlook(); jump(t2); } });
         read = Ui.text(c, "", 12, 400, 0xFFD3D7DE);
         read.setFontFeatureSettings("tnum");
         for (TextView t : new TextView[]{headline, status, read}) t.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), 0x80000000);
@@ -861,6 +867,14 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         return Math.round(min / 1440.0) + " days";
     }
 
+    /** "9 h before lined up"; a look at the other body names it (6.45: "4 h before lined up" on a look at the moon: of what?). */
+    private String fromLinedUp(long hit) {
+        String far = apart(hit - cursorMs);
+        if (focusMoon() == line.moon) return far + (hit > cursorMs ? " before lined up" : " after lined up");
+        String who = focusMoon() ? "Moon " : "Sun ";
+        return hit > cursorMs ? who + "lines up in " + far : who + "lined up " + far + " ago";
+    }
+
     /** A height in degrees, to a tenth when low (where a tenth is what you see). */
     private static String up(double alt) {
         if (alt < 0.5 && alt >= -1) return "on the horizon";
@@ -870,6 +884,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** Double tap: aimed at the subject again, centred, at the usual tilt (the framing goes). */
     void aimAgain() {
+        stopTurn();
+        framed = null;
         manualPitch = Double.NaN;
         aimBody = Double.NaN;
         line.panDeg = 0;
@@ -879,9 +895,109 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /** The framing now (for saving the shot). */
-    double panDeg() { return line.panDeg; }
+    double panDeg() { return framed != null ? framed[0] : line.panDeg; }
 
-    double framePitch() { return !Double.isNaN(manualPitch) ? manualPitch : line.pitch; }   // 6.5: the tilt as framed
+    double framePitch() {                                    // 6.5: the tilt as framed
+        double by = framed != null ? framed[1] : manualPitch;
+        return !Double.isNaN(by) ? by : line.pitch;
+    }
+
+    // ---- 6.45: looking at the sun or the moon ----
+
+    /** The shot's own framing {turn, tilt by hand}, kept while the picture is turned to a body out of it; else null. */
+    private double[] framed;
+    private android.animation.ValueAnimator turning;
+
+    private void stopTurn() {
+        if (turning != null) turning.cancel();
+        turning = null;
+    }
+
+    /** The picture's turn and tilt go to these; a tilt of NaN is the usual one. */
+    private void turnTo(double pan, double pitch) {
+        stopTurn();
+        double from = line.panDeg, by = FrameMath.diff(pan, from), tilt0 = view.pitch();
+        if (!Reveal.motion(getContext()) || !isShown() || Math.abs(by) < 0.5) {
+            line.panDeg = pan;
+            manualPitch = pitch;
+            update();
+            return;
+        }
+        turning = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        turning.setDuration(Math.round(300 + Math.min(180, Math.abs(by)) * 1.5));
+        turning.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        turning.addUpdateListener(an -> {
+            float t = (float) an.getAnimatedValue();
+            line.panDeg = t >= 1 ? pan : Astro.norm360(from + by * t + 180) - 180;
+            manualPitch = t >= 1 ? pitch : Double.isNaN(pitch) ? tilt0 : tilt0 + (pitch - tilt0) * t;
+            update();
+        });
+        turning.start();
+    }
+
+    /** Back to the shot's own framing, if the picture was turned to a body. */
+    private void unlook() {
+        if (framed == null) return;
+        double[] was = framed;
+        framed = null;
+        turnTo(was[0], was[1]);
+    }
+
+    /**
+     * Shows the sun or the moon, and turns the picture to it when it is out of it. The shot's framing is kept: its own body, a
+     * lined-up moment and Save bring it back. Below the horizon there is nothing to turn to: the bar says when it rises, with
+     * a key that goes there.
+     */
+    private void look(boolean moon) {
+        boolean own = !line.free && moon == line.moon;
+        boolean only = showing == (moon ? 1 : 0);
+        if (!only) show(moon ? 1 : 0);
+        if (own && framed != null) { unlook(); return; }
+        if (live) return;                                    // the phone is the camera: the picture's chip says which way
+        double[] at = moon ? Astro.moon(cursorMs, line.youLat, line.youLon) : Astro.sun(cursorMs, line.youLat, line.youLon);
+        String name = moon ? "The moon" : "The sun";
+        if (at[1] < -1) {
+            long up = risesAfter(moon, cursorMs);
+            if (up < 0) { host.say(name + " is down, and does not rise in the next two days."); return; }
+            double az = (moon ? Astro.moon(up, line.youLat, line.youLon) : Astro.sun(up, line.youLat, line.youLon))[0];
+            boolean today = Fmt.midnight(up, line.tz) == Fmt.midnight(cursorMs, line.tz);
+            host.say(name + " is down. It rises " + (today ? "" : "the next day ") + "at " + Fmt.time(getContext(), up, line.tz) + " in the "
+                    + Astro.compass(az) + ".", "Go there", () -> { play(0); jump(up); look(moon); });
+            return;
+        }
+        double az = subjectAz() + line.panDeg, halfH = FrameMath.fovH(focal, portrait) / 2, halfV = FrameMath.fovV(focal, portrait) / 2;
+        if (Math.abs(FrameMath.diff(at[0], az)) < halfH * 0.85 && Math.abs(at[1] - view.pitch()) < halfV * 0.85) return;
+        if (!line.free && framed == null) framed = new double[]{line.panDeg, manualPitch};
+        turnTo(Astro.norm360(at[0] - subjectAz() + 180) - 180, FrameMath.aimPitch(halfV * 2, at[1]));
+    }
+
+    /** When the body next comes half a degree over the horizon, within two days; -1 if it does not. */
+    private long risesAfter(boolean moon, long from) {
+        long step = 600000L;
+        for (long t = from; t < from + 2 * 86400000L; t += step) {
+            if (altAt(moon, t + step) < 0.5 || altAt(moon, t) >= 0.5) continue;
+            long lo = t, hi = t + step;
+            while (hi - lo > 20000) { long m = (lo + hi) / 2; if (altAt(moon, m) >= 0.5) hi = m; else lo = m; }
+            return hi;
+        }
+        return -1;
+    }
+
+    private double altAt(boolean moon, long t) {
+        return (moon ? Astro.moon(t, line.youLat, line.youLon) : Astro.sun(t, line.youLat, line.youLon))[1];
+    }
+
+    /** The usual tilt again (the lens, the height or the spot changed), not while the picture is turned to a body. */
+    private void retilt() { if (framed == null) manualPitch = Double.NaN; }
+
+    /** The time changed under a finger, on either scale. */
+    private void scrubbed(long ms) {
+        if (!ticking && playing != 0) play(0);   // 6.2: a hand on the scale stops the play
+        cursorMs = ms;
+        if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
+        update();
+        host.frameTime(ms);
+    }
 
     /** The host found a new moment (You moved): show it. */
     void jumpTo(long ms) { jump(ms); }
@@ -970,7 +1086,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             final long t = found;
             post(() -> {
                 seeking = false;
-                if (t > 0) jump(t);
+                if (t > 0) { unlook(); jump(t); }
                 else host.say("The " + (fm ? "moon" : "sun") + " does not line up here " + (forward ? "in the coming year." : "in the year before."));
             });
         }, "seek-lined").start();
@@ -985,7 +1101,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void setFocal(double f) {
         focal = f;
-        manualPitch = Double.NaN;
+        retilt();
         host.frameLens(focal, portrait);
         update();
     }
@@ -1047,6 +1163,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         paths();
         marks();
         ruler.setTime(cursorMs);
+        if (walkRuler != null) walkRuler.setTime(cursorMs);
 
         long now = System.currentTimeMillis(), hit = nearestHit();
         boolean at = hit > 0 && Math.abs(hit - cursorMs) < 60000;
@@ -1104,7 +1221,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             boolean behind = Math.abs(FrameMath.diff(here[0], Astro.bearing(line.youLat, line.youLon, line.subLat, line.subLon))) > 120;
             view.setBehindSaid(at && behind);
             String rel = at ? (behind ? "Lined up behind you" : "Lined up") : hit < 0 ? "Not lined up these days"
-                    : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up");
+                    : fromLinedUp(hit);
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             // 6.43 (blind runs: "Golden hour" on a moon shot): the light's name is the sun's; the moon says how lit it is
@@ -1118,7 +1235,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // 6.40 (visual audit 6): at the moment the chip on the picture says it, so this line says the light; the day
             // is in the day row
             String lightNow = fm ? Math.round(lit * 100) + "% lit" : light;
-            status.setText(at ? lightNow : (hit > 0 ? apart(hit - cursorMs) + (hit > cursorMs ? " before lined up" : " after lined up")
+            status.setText(at ? lightNow : (hit > 0 ? fromLinedUp(hit)
                     : "Not lined up these days") + " · " + lightNow);
             read.setText(up(here[1]) + " in the " + Astro.compass(here[0]) + " · " + stand);
             linedKey.setAt(at);
@@ -1184,7 +1301,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** The camera turned on its side, or back upright. */
     private void turn() {
         portrait = !portrait;
-        manualPitch = Double.NaN;
+        retilt();
         host.frameLens(focal, portrait);
         update();
         if (fitBox) sceneBox.post(this::fitPicture);
@@ -1256,26 +1373,23 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (!cam) a.addView(lensBar);
         else if (!line.free) a.addView(jumps);
         a.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        String[] what = {"Show the sun", "Show the moon", "Show the sun and the moon"};
-        Ui.Icon[] icons = {Ui.Icon.SUN, Ui.Icon.MOON, Ui.Icon.BOTH};
-        for (int i = 0; i < 3; i++) {
-            final int shows = i == 2 ? -1 : i;
-            showKeys[i] = playKey(c, a, icons[i], what[i]);
-            a.removeView(showKeys[i]);                    // its name under it (a blind run found the moon "by guessing the crescent")
-            LinearLayout named = new LinearLayout(c);
-            named.setOrientation(LinearLayout.VERTICAL);
-            named.setGravity(Gravity.CENTER_HORIZONTAL);
-            named.addView(showKeys[i], new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 40)));
-            TextView n = Ui.text(c, i == 0 ? "Sun" : i == 1 ? "Moon" : "Both", 11, 400, SOFT);
-            n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            n.setOnClickListener(v -> show(shows));
-            n.setGravity(Gravity.CENTER_HORIZONTAL);
-            named.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 44), -2));
-            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
-            kl.setMarginStart(Ui.dp(c, 6));
-            a.addView(named, kl);
-            showKeys[i].setOnClickListener(v -> show(shows));
-        }
+        // 6.45: the sun and the moon have keys of their own at the foot; both at once is the choice left here
+        View.OnClickListener both = v -> {
+            unlook();
+            show(showing != -1 ? -1 : line.moon ? 1 : 0);
+        };
+        showKeys[2] = playKey(c, a, Ui.Icon.BOTH, "Show the sun and the moon");
+        a.removeView(showKeys[2]);
+        LinearLayout named = new LinearLayout(c);
+        named.setOrientation(LinearLayout.VERTICAL);
+        named.setGravity(Gravity.CENTER_HORIZONTAL);
+        named.addView(showKeys[2], new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 40)));
+        TextView n = Ui.text(c, "Sun and moon", 11, 400, SOFT);
+        n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        n.setOnClickListener(both);
+        named.addView(n, new LinearLayout.LayoutParams(-2, -2));
+        a.addView(named, new LinearLayout.LayoutParams(-2, -2));
+        showKeys[2].setOnClickListener(both);
         if (line.free) {                                  // with no subject the play keys and Now are beside the day
             rows.remove(b);
             box.removeView(b);
@@ -1293,7 +1407,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /** The shot's body shown again (6.44: Save or Remind me went back to its moment). */
-    void showBody(boolean moon) { show(moon ? 1 : 0); }
+    void showBody(boolean moon) { unlook(); show(moon ? 1 : 0); }
 
     private void show(int what) {
         showing = what;
@@ -1310,8 +1424,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** What More choices says, and which of the three bodies' keys is lit. */
     private void sayMore() {
         if (moreRow == null || moreBox == null) return;
-        String shows = showing == -1 ? "Sun and moon" : showing == 1 ? "Moon" : "Sun";
-        String said = Math.round(focal) + " mm lens · " + shows;
+        String said = Math.round(focal) + " mm lens" + (showing == -1 ? " · Sun and moon" : line.free ? "" : " · Now");
         moreTitle.setText(moreOpen ? "Fewer choices" : "More choices");
         moreSaid.setText(moreOpen ? "" : said);
         moreRow.setContentDescription(moreOpen ? "Fewer choices" : "More choices: " + said);
@@ -1319,9 +1432,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         moreBox.setVisibility(moreOpen ? VISIBLE : GONE);
         int[] ink = {0xFFF7A33A, 0xFFAE9FFF, TEXT};
         for (int i = 0; i < 3; i++) {
-            boolean on = showing == (i == 2 ? -1 : i);
-            showKeys[i].tint(on ? ink[i] : MUTED);
+            boolean on = i == 2 ? showing == -1 : showing == i || showing == -1;
+            showKeys[i].tint(on ? ink[i] : SOFT);
             showKeys[i].setBackground(on ? Ui.shape(getContext(), 0x26FFFFFF, 0, 10, false) : null);
+            if (i < 2) ((TextView) ((LinearLayout) showKeys[i].getParent()).getChildAt(1)).setTextColor(on ? ink[i] : SOFT);
             showKeys[i].setSelected(on);
         }
         view.setHeights(moreOpen);                       // the degrees down the side are for setting, not for looking
@@ -1563,7 +1677,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             }
         }
         marks.sort((a, b) -> Long.compare(a.timeMs, b.timeMs));
+        shownMarks = marks;
         ruler.setMarks(marks);
+        if (walkRuler != null) walkRuler.setMarks(marks);
     }
 
     // ---- Live: the phone's compass and tilt aim the view ----
@@ -1988,7 +2104,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void setHeight(double h, int kind) {
         line.height = h;
         line.kind = kind;
-        manualPitch = Double.NaN;
+        retilt();
         host.subjectHeight(h, kind);
         update();
     }
@@ -2123,7 +2239,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             play(0);
             if (homeNext) { seekLined(true); return; }
             long t = line.free ? System.currentTimeMillis() : homeHit();
-            if (t > 0) jump(t);
+            if (t > 0) { unlook(); jump(t); }
         });
         row.addView(homeKey, new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 36)));
         return row;
@@ -2197,7 +2313,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void setDay(long ms) {
         pathCenter = marksCenter = Long.MIN_VALUE;   // the day's path and marks are drawn again
-        homeMs = -1;                              // a day picked by hand: its own moment is the one to go to
+        if (!ticking) homeMs = -1;                // a day picked by hand: its own moment is the one to go to (6.45: play is not a pick)
         jump(ms);
         if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
     }
@@ -2238,7 +2354,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         askGround();
         pathCenter = marksCenter = Long.MIN_VALUE;
         ruler.setPlace(lat, lon, line.tz);
-        manualPitch = Double.NaN;
+        retilt();
         update();
     }
 
@@ -2246,6 +2362,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private FrameLayout walkPanel;
     private TextView walkWords;
+    private List<TimeRuler.Mark> shownMarks = new ArrayList<>();
+    private TimeRuler walkRuler;                    // 6.45: the time, in one line, while you walk
     private org.osmdroid.views.MapView walkMap;   // where you are as you walk: you, the subject and the line (3.4.2)
 
     private double shownAz;                         // where the picture looks now (the phone's way in AR)
@@ -2343,7 +2461,24 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.addView(walkMap, ml);
         row.addView(col, new LinearLayout.LayoutParams(-2, -1));
         col.setGravity(Gravity.CENTER);
-        walkPanel.addView(row, new LayoutParams(-1, -1));
+        // 6.45 (owner: "make scrolling through time possible during moving through the map, minimal scrolling bar")
+        walkRuler = new TimeRuler(c, p);
+        walkRuler.setStyle(TimeRuler.MINI);
+        walkRuler.setPlace(line.youLat, line.youLon, line.tz);
+        walkRuler.setMarks(shownMarks);
+        walkRuler.setTime(cursorMs);
+        walkRuler.setListener(this::scrubbed);
+        FrameLayout walkTime = new FrameLayout(c);
+        walkTime.setBackground(Ui.shape(c, layout == Ui.VF_BAND ? CARD : 0xB31C1C1A, 0, 12, false));
+        walkTime.setPadding(Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 4), 0);
+        walkTime.addView(walkRuler, new LayoutParams(-1, -2));
+        LinearLayout all = new LinearLayout(c);
+        all.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+        tl.bottomMargin = Ui.dp(c, 6);
+        all.addView(walkTime, tl);
+        all.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+        walkPanel.addView(all, new LayoutParams(-1, -1));
         // The lower part of the screen is the map and the stick while you walk (owner, 3.4.3): the sheet and the lens
         // bar step aside, and the picture sits above, whole
         int walkH = Ui.dp(c, 280);
@@ -2383,6 +2518,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (walkPanel == null) return;
         if (walkMap != null) walkMap.onDetach();
         walkMap = null;
+        walkRuler = null;
         lensBar.setVisibility(VISIBLE);
         panel.setVisibility(VISIBLE);
         keysRow.setVisibility(VISIBLE);
@@ -2448,6 +2584,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         pathCenter = marksCenter = Long.MIN_VALUE;
         ruler.setPlace(line.youLat, line.youLon, line.tz);
+        if (walkRuler != null) walkRuler.setPlace(line.youLat, line.youLon, line.tz);
         update();
         sayWhere();
         if (walkMap != null) {                      // the small map follows you
