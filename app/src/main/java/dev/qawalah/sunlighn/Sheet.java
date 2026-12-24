@@ -334,7 +334,7 @@ final class Sheet extends LinearLayout {
         int most = Math.round(screen() * 0.62f);
         if (s == HALF && !hint && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
             return Math.max(peek, Math.min(Math.min(full, Math.round(screen() * 0.78f)), Math.round(24 * k)
-                    + head.getHeight() + halfMark.getTop() + insetBottom + Math.round(20 * k)));
+                    + head.getHeight() + halfMark.getTop() + insetBottom + Math.round(6 * k)));   // 6.46: 20 left a band under the hours, taken from the map
         if (s == HALF && halfMark != null && halfMark.getParent() == body && halfMark.getTop() > 0)
             // the tabs and the navigation bar under it (insetBottom), and the "Pull up" line over its foot
             return Math.max(peek, Math.min(Math.min(full, Math.max(most, Math.round(screen() * 0.66f))), Math.round(24 * k)
