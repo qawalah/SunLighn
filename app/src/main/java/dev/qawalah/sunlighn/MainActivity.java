@@ -10184,7 +10184,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 ? "Under 30 minutes to go, so the reminder comes now."
                 : savedByBell ? "Saved, with a reminder 30 minutes before." : "Reminder set, 30 minutes before the shot.";
         if (savedByBell && when.startsWith("Under")) when = "Saved. " + when;
-        if (remindedBack) when = "Back to the lined-up moment. " + when;
+        // which shot, by its body and time: "Saved, with a reminder" left a tester unsure if it was the moon on screen
+        if (remindedBack) when = "For your shot, the " + (flow.moon ? "moon" : "sun") + " at " + Fmt.time(this, item.timeMs, tz) + ". " + when;
         remindedBack = false;
         savedByBell = false;
         say(when);

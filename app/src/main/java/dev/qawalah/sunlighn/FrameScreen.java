@@ -324,7 +324,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // 6.15 (first-use review: a tap on the band did nothing in a view with no subject): it always answers
         band.setOnClickListener(v -> {
             if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
-            long t = nearestHit();
+            long t = homeHit();
             if (t > 0) jump(t);
             else host.say("The " + (focusMoon() ? "moon" : "sun") + " does not line up here in these days.");
         });
@@ -432,7 +432,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         status.setClickable(true);                     // the jump to the moment the body is on the line (was the shutter's)
         status.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
         status.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
-        status.setOnClickListener(v -> { long t2 = nearestHit(); if (t2 > 0) jump(t2); });
+        status.setOnClickListener(v -> { long t2 = homeHit(); if (t2 > 0) jump(t2); });
         read = Ui.text(c, "", 12, 400, 0xFFD3D7DE);
         read.setFontFeatureSettings("tnum");
         for (TextView t : new TextView[]{headline, status, read}) t.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), 0x80000000);
@@ -829,6 +829,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         update();
     }
 
+    private long homeMs = -1;
+    private String homeOf;
+
+    private String whose() { return focusMoon() + "," + line.youLat + "," + line.youLon + "," + line.subLat + "," + line.subLon; }
+
+    /**
+     * 6.44: where "Lined up" goes back to: the lined-up moment you came from (this body, this spot), else the nearest. A blind
+     * run let the time play into the next day, pressed it, and saved tomorrow's shot for today's.
+     */
+    private long homeHit() { return homeMs > 0 && whose().equals(homeOf) ? homeMs : nearestHit(); }
+
     /** The lined-up moment nearest the time shown (two days either side), or the next one; -1 if none. */
     private long nearestHit() {
         long best = -1, bestD = Long.MAX_VALUE;
@@ -966,7 +977,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /** 6.22: the nearest lined-up moment of the body shown, or -1 (Save offers it instead of a wrong moment). */
-    long nearestLinedUp() { return nearestHit(); }
+    long nearestLinedUp() { return homeHit(); }
 
     private void stepLens(int dir) {
         setFocal(FrameMath.stepFocal(focal, dir));
@@ -1040,6 +1051,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         long now = System.currentTimeMillis(), hit = nearestHit();
         boolean at = hit > 0 && Math.abs(hit - cursorMs) < 60000;
         linedUp = at;
+        if (at) {
+            homeMs = hit;
+            homeOf = whose();
+        } else hit = homeHit();                           // "9 h after lined up" counts from where the key goes back to
         if (homeKey != null) {
             if (line.free) homeKey.setVisibility(Math.abs(now - cursorMs) > 90000 ? VISIBLE : INVISIBLE);
             else {
@@ -2107,7 +2122,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         homeKey.setOnClickListener(v -> {
             play(0);
             if (homeNext) { seekLined(true); return; }
-            long t = line.free ? System.currentTimeMillis() : nearestHit();
+            long t = line.free ? System.currentTimeMillis() : homeHit();
             if (t > 0) jump(t);
         });
         row.addView(homeKey, new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 36)));
@@ -2182,6 +2197,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void setDay(long ms) {
         pathCenter = marksCenter = Long.MIN_VALUE;   // the day's path and marks are drawn again
+        homeMs = -1;                              // a day picked by hand: its own moment is the one to go to
         jump(ms);
         if (dayText != null) dayText.setText(Fmt.dayShort(getContext(), ms, line.tz));
     }

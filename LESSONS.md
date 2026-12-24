@@ -686,7 +686,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   rewritten three times in two releases; each version was clear to its writer and stopped the next tester. After the second
   rewording the words are not the fault, the place is: it stood beside the answer and seemed to deny it. Move it or drop it. → DevStore
 - **Fewer controls on screen is not simpler until someone has to use it.** (2026-12-24, SunWhere 6.44.0) The viewfinder went from about twenty keys to
-  seven; it looked calm and scored worse (52 against 49), because play and "next time" had gone under More choices and testers hunted for them.
+  seven; it was meant to be calm and scored worse (52 against 49), because play and "next time" had gone under More choices and testers hunted for them.
   Before folding a control away, list what people come to the screen to do; those stay. Run the same tasks on the old and the new
   build, not only the new. → DevStore
 - **Two ways to the same result need the same checks.** (2026-12-24, SunWhere 6.44.0) Save asked about a moment with the sun down, Remind me (which

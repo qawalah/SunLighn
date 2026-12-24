@@ -972,6 +972,8 @@ confirmed); the measurements are in `docs/viewfinder-review-2026-12-24.md`:
 - **Remind me is about the shot** (`checkedMoment`): after a look at the moon at 11:35 PM it had saved "Sunset behind Big Ben" at 11:35 PM. It now
   goes back to the lined-up moment, sets the reminder there and says so. (Asking which time, as Save does, was built first: both testers who
   met the question had meant neither.) **A look at the other body leaves the shot's own** unless that body is lined up then (narrows 6.22).
+- **Lined up goes back to the moment you came from** (`homeHit`), not the nearest one (play into the next day, and tomorrow's was nearer); a day
+  picked by hand has its own.
 - **The day arrows keep a lined-up moment lined up**: the next day's own (3:38), not the same clock time (3:37).
 - **The reason beside Android's question** (`why`): said in the bar as Android asks; still one question (6.43).
 - **The lens in the words of a phone's camera first**: "Zoom: 1.3x on a phone, 32 mm on a camera."

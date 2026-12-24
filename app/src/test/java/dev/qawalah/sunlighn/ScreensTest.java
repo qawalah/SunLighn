@@ -845,12 +845,17 @@ public class ScreensTest {
         click(byDescription("Show the moon"));
         click(byDescription("More: remind me, share, height, turn, help"));
         click(describedFrom("Remind me"));
-        waitForPrefix("Back to the lined-up moment. ");   // no question: the shot's own moment
+        waitForPrefix("For your shot, the sun at ");   // no question: the shot's own moment
         Trip.Line l = Trip.loadLines(act).get(0);
         assertFalse("still a sun shot", l.moon);
         assertEquals("at its lined-up moment", sunset, l.timeMs, 60000);
         assertTrue(byDescription("Show the sun").isSelected());
         shot("7c-frame-reminded");
+        // 6.44: twenty-two hours on, tomorrow's moment is nearer; Lined up still goes back to the one it came from
+        f.jumpTo(sunset + 22 * 3600000L);
+        waitForPrefix("22 h after lined up");
+        click(byDescription("Back to the lined-up moment"));
+        waitForPrefix("Lined up · Today");
         // at the moment the key by the day goes on to the next one; away from it, back
         assertNull(walk(root(), "Back to the lined-up moment", false, true));
         click(byDescription("The next time it lines up from here"));
