@@ -1092,6 +1092,17 @@ final class Trip extends FrameLayout {
     }
 
     /** Back on an open trip closes the book onto the shelf; false when the shelf is already shown. */
+    /** 6.43: the lit Saved tab, pressed again: every shot, from the top. */
+    void allShots() {
+        if (tab != 0 || reading) {
+            tab = 0;
+            reading = false;
+            prefs.edit().putBoolean("trip_reading", false).putInt("saved_tab3", 0).apply();
+            render();
+        }
+        scroll.scrollTo(0, 0);
+    }
+
     boolean back() {
         if (tab != 1 || !reading) return false;
         reading = false;

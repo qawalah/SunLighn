@@ -432,7 +432,7 @@ final class PeopleScreen extends FrameLayout {
             back.setOnClickListener(v -> back());
             r.addView(back);
         }
-        r.addView(Ui.pageTitle(c, p, savedOpen ? "Guides you saved" : sub ? (tab == 1 ? "Friends" : "You") : "People"), new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(Ui.pageTitle(c, p, savedOpen ? "Guides you saved" : sub ? (tab == 1 ? "Friends and followers" : "You") : "People"), new LinearLayout.LayoutParams(0, -2, 1f));
         if (savedOpen) return r;
         if (!Social.signedIn(c) || atTop && !sub) {                         // 6.31: the search opens its box over the feed
             Ui.IconButton find = new Ui.IconButton(c, p, Ui.Icon.SEARCH, "Search people, cities and landmarks").small();
@@ -1930,7 +1930,7 @@ final class PeopleScreen extends FrameLayout {
             // 5.21: Follow is the main key until you follow; then the friend key, when it asks to be accepted
             LinearLayout k1 = iconKey(following ? Ui.Icon.PERSON_CHECK : Ui.Icon.PERSON_ADD, f[0], f[1], !following,
                     () -> account("Make an account to follow", rel.followAction(c, handle)));
-            LinearLayout k2 = iconKey(iconFor(fr[0]), "Ask to be friends".equals(fr[0]) ? "" : fr[0], fr[1],
+            LinearLayout k2 = iconKey(iconFor(fr[0]), fr[0], fr[1],
                     "Accept".equals(fr[0]), () -> account("Make an account to be friends", rel.friendAction(c, handle)));
             Runnable block = () -> account("Make an account to block", () -> confirm(blockWords(handle), "Block", () -> Social.block(c, handle, (er, js, ca) -> {
                 if (er != null) host.say(Social.NEEDS_NETWORK.equals(er) ? Social.OFFLINE : er);
@@ -1942,14 +1942,21 @@ final class PeopleScreen extends FrameLayout {
                 render();
             })));
             boolean newer = Social.newer(c);                 // 6.40: a server that takes the report of a person
-            LinearLayout more = iconKey(Ui.Icon.MORE, "", "More: " + (newer ? "report or " : "") + "block @" + handle, false, () -> {
-                if (!newer) block.run();
-                else PickSheet.open((Activity) c, p, name, new String[]{"Report @" + handle, "Block @" + handle}, null, -1, i -> {
-                    if (i == 1) block.run();
-                    else reportThing("person", handle, null);
-                });
+            // 6.43 (a blind run: an icon beside Follow, with no words): asking to be friends is in the ⋯, in words; once asked,
+            // or friends, or to be accepted, it is a key again, which says so
+            boolean ask = "Ask to be friends".equals(fr[0]);
+            LinearLayout more = iconKey(Ui.Icon.MORE, "", "More: " + (ask ? "ask to be friends, " : "") + (newer ? "report or " : "") + "block @" + handle, false, () -> {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                java.util.List<Runnable> acts = new java.util.ArrayList<>();
+                if (ask) { names.add("Ask to be friends"); acts.add(() -> account("Make an account to be friends", rel.friendAction(c, handle))); }
+                if (newer) { names.add("Report @" + handle); acts.add(() -> reportThing("person", handle, null)); }
+                names.add("Block @" + handle);
+                acts.add(block);
+                if (acts.size() == 1) block.run();
+                else PickSheet.open((Activity) c, p, name, names.toArray(new String[0]), null, -1, i -> acts.get(i).run());
             });
-            Profile view = profile(name, handle, pr.optLong("avatar"), pr.optString("bio"), false, k1, k2, more);
+            Profile view = ask ? profile(name, handle, pr.optLong("avatar"), pr.optString("bio"), false, k1, more)
+                    : profile(name, handle, pr.optLong("avatar"), pr.optString("bio"), false, k1, k2, more);
             add(view.card, 8);
             rise(view.card, cardsShown++);
             JSONObject st = pr.optJSONObject("stats");

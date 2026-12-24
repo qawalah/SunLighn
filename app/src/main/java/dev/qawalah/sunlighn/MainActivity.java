@@ -716,7 +716,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     else if (which == 3) {
                         if (!ShotFile.send(this, java.util.Collections.singletonList(d)))
                             say("The file could not be made or sent from this phone.");
-                    } else sendLink("", headline(d, tz), java.util.Collections.singletonList(d), this::shareText);
+                    } else sendLink("", headline(d, tz) + standWords(d), java.util.Collections.singletonList(d), this::shareText);
                 });
     }
 
@@ -729,6 +729,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         boolean here = zone.getOffset(d.timeMs) == java.util.TimeZone.getDefault().getOffset(d.timeMs);
         return Fmt.side(d.moon, b[1] > a[1], a[1]) + (d.mode == 0 ? " behind " : " on ") + at + "\n" + Fmt.date(this, d.timeMs, zone) + " at "
                 + Fmt.time(this, d.timeMs, zone) + (here ? "" : " (" + Fmt.zoneName(zone) + ")");
+    }
+
+    /** 6.43 (a blind run: "the text does not say where"): "\nStand 710 m NE of Big Ben", the server's own words. */
+    private static String standWords(Trip.Line d) {
+        String at = d.subjectName != null && !d.subjectName.isEmpty() ? d.subjectName : d.name == null || d.name.isEmpty() ? "the subject" : d.name;
+        return "\nStand " + Fmt.distance(Astro.distance(d.youLat, d.youLon, d.subLat, d.subLon)) + " "
+                + Astro.compass(Astro.bearing(d.subLat, d.subLon, d.youLat, d.youLon)) + " of " + at;
     }
 
     /** The words with a short address under them (6.41); the long one, which needs no server, when there is no network. */
@@ -756,7 +763,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         String title = ShareCard.withoutDates(name, dates);
-        if (timed.size() == 1) sendLink("", headline(timed.get(0), Zones.of(this, timed.get(0).subLat, timed.get(0).subLon)), timed, this::shareText);
+        if (timed.size() == 1) sendLink("", headline(timed.get(0), Zones.of(this, timed.get(0).subLat, timed.get(0).subLon)) + standWords(timed.get(0)), timed, this::shareText);
         else sendLink(title, title + ": " + timed.size() + " shots, " + dates, timed, this::shareText);
     }
 
@@ -772,7 +779,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         d.subjectName = subjectName;
         d.panDeg = panDeg;
         d.pitch = pitch;
-        sendLink("", headline(d, tz), java.util.Collections.singletonList(d), go);
+        sendLink("", headline(d, tz) + standWords(d), java.util.Collections.singletonList(d), go);
     }
 
     /** Share's fourth choice: publish online, or (once up or waiting) change it or take it down. */
@@ -2375,7 +2382,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (t == tabs.selected() && tabsShown && !(t == TabBar.SAVED && people != null)) {   // 6.41: not from Guides you saved
             // 6.38 (Ali, the Paris book open after Save the trip: a press on Saved did nothing): the shown tab goes to its
             // top, as other apps' tabs do: an open trip closes onto the trips
-            if (t == TabBar.SAVED && trip != null) trip.back();
+            // 6.43 (three blind runs looked for the shot they had just saved): onto All shots, where the tab always starts
+            if (t == TabBar.SAVED && trip != null) trip.allShots();
             return;
         }
         setFromPeople(false);
@@ -3650,7 +3658,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 // 6.43 (blind runs: the day that answers was in small grey words over a large clock time, and "lines up" was
                 // never said): the head of Where to stand, word for word: the day and the time, what it is, then the soonest
                 sheet.head.addView(headRow(badge, headline, (looks && mode == 0      // 6.43 (a blind run: "I could not tell which end I stand at"): what to do, first
-                        ? "Look " + looks() + " down " + (subjectName == null ? "the street" : subjectName) + "\n" + (firstMoon ? "Moon " : "Sun ")
+                        ? "Look " + looks() + " down " + (subjectName == null ? "the street" : subjectName) + "\n" + Fmt.side(firstMoon, Astro.norm360(lineBearing()) < 180, first.alt) + " at its end · "
                         : (firstMoon ? "Moon " : "Sun ") + where() + " · ") + up(first)
                         + (firstMoon ? " · " + Math.round(first.lit * 100) + "% lit" : ""), moreKey()));   // the light is on each row
                 String until = Fmt.until(first.timeMs, now);
@@ -3671,7 +3679,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String season = chart || first == null || firstMoon || lineSits != 0 || first.timeMs - now <= 14 * 86_400_000L ? ""
                 : Street.outOfReach(you.getLatitude(), you.getLongitude(), lineBearing(), now);
         if (!season.isEmpty()) {
-            sheet.head.addView(note(Ui.Icon.SUN, "Until then the sun " + season + (streetPlaced() ? " of the street." : " of your line.")), top(6));
+            sheet.head.addView(note(Ui.Icon.SUN, "Today the sun " + season + (streetPlaced() ? " of the street's end." : " of your line.")), top(6));
         } else if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
@@ -8336,9 +8344,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 6.25: the soonest run passed over for its spot (on water, inside or behind a building), and why. */
     private Spots.Run findSkipped;
     private String findSkippedWhy = "";
+    private boolean findLooking;                 // 6.43: the spot shown is no place to stand, and a later one is looked for
+    /** 6.43 (a blind run picked four days one by one, all on water): the runs found to be no place to stand, and why. */
+    private final java.util.Map<Spots.Run, String> findBad = new java.util.IdentityHashMap<>();
+
+    private static String badWhy(int ground) {
+        return ground == Ground.WATER ? "on water" : ground == Ground.BUILDING ? "inside a building" : "behind a building";
+    }
     private boolean findPickAutoLater;           // 6.39: the run shown was picked for you after a sooner one was passed over
     private int findPick = -1;                   // the run picked (-1: the soonest)
-    private boolean findPickAuto;                // 5.15: the soonest was picked for you, not by a tap
+    private volatile boolean findPickAuto;                // 5.15: the soonest was picked for you, not by a tap
     private java.util.List<Spots.Run> findRuns;  // null while worked out
     private String findKey = "";                 // what the runs were worked out for
     private int findGen, findGround = Ground.UNKNOWN;
@@ -8585,6 +8600,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 findWorking = -1;
                 findRuns = out;
                 findSkipped = null;
+                findBad.clear();
                 findPickAutoLater = false;
                 findPick = soonestRun();
                 findPickAuto = true;
@@ -8618,6 +8634,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         final Spots.Run r = pickedRun();
         findGround = Ground.UNKNOWN;
         findCover = null;
+        findLooking = false;
         if (r == null || drone || subject == null) return;
         final int g = findGen;
         final Spots.Spot shown = nextDay(r);
@@ -8663,15 +8680,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (auto && clear == null && bad((int) got[0], (Buildings.Cover) got[1]) && runs != null) {
                 java.util.List<Spots.Run> order = new java.util.ArrayList<>(runs);
                 order.sort((a, b) -> Long.compare(a.first().timeMs, b.first().timeMs));
-                int tried = 0;
+                // 6.43 (a blind run, a full moon over the Thames: the first 24 were on water, and the search ended there with
+                // "This spot is on water"): the whole year is looked through, and the page says it is still looking
+                final int bk = (int) got[0];
+                final Buildings.Cover bc = (Buildings.Cover) got[1];
+                runOnUiThread(() -> {
+                    if (g != findGen || pickedRun() != r || !findPickAuto || isFinishing()) return;
+                    findGround = bk;
+                    findCover = bc;
+                    findLooking = true;
+                    if (flow.current() == Flow.SPOTS) buildSheet();
+                });
+                long stop = System.currentTimeMillis() + 40_000;
                 for (Spots.Run o : order) {
                     if (o == r) continue;
-                    if (++tried > 24 || g != findGen) break;
+                    if (g != findGen || !findPickAuto || System.currentTimeMillis() > stop) break;
                     Object[] x = spotProblem(nextDay(o), sla, slo, h, sits);
                     if (!bad((int) x[0], (Buildings.Cover) x[1])) {
                         landRun = runs.indexOf(o);
                         break;
                     }
+                    final String w = badWhy((int) x[0]);
+                    runOnUiThread(() -> { if (g == findGen && findRuns == runs) findBad.put(o, w); });
                 }
             }
             final int k = (int) got[0];
@@ -8680,8 +8710,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             final int other = landRun;
             runOnUiThread(() -> {
                 if (g != findGen || pickedRun() != r || isFinishing()) return;
+                boolean looked = findLooking;
+                findLooking = false;
+                if (bad(k, cover)) findBad.put(r, badWhy(k));
                 if (other >= 0 && findPickAuto && findRuns == runs) {
-                    String why = k == Ground.WATER ? "on water" : k == Ground.BUILDING ? "inside a building" : "behind a building";
+                    String why = badWhy(k);
                     findPick = other;
                     findPickAuto = false;
                     findSkipped = r;                 // 6.25 (review B3): said on its row and under the head, not only in the bar
@@ -8710,7 +8743,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 }
                 findGround = k;
                 findCover = cover;
-                if (flow.current() == Flow.SPOTS && (moved != null || (k != Ground.UNKNOWN && k != Ground.LAND) || cover != null)) {
+                if (flow.current() == Flow.SPOTS && (looked || moved != null || (k != Ground.UNKNOWN && k != Ground.LAND) || cover != null)) {
                     buildSheet();
                     map.redraw();
                 }
@@ -9225,7 +9258,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String first = findSkippedWhy.equals("behind a building") ? "a clear view" : "a spot on land";
             if (findSkippedWhy.equals("inside a building")) first = "a spot outdoors";
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1
-                    ? (later ? "The soonest with " + first + " · or any day to " + Fmt.dayShort(this, r.last().timeMs, tz)
+                    ? (later ? "The soonest with " + first      // 6.43: one thing said; its other days are on its row
                     // 6.41 (a blind run: "works every day to Tomorrow")
                     : r.days.size() == 2 ? ("Also on " + Fmt.day(this, r.last().timeMs, tz)).replace("on Tomorrow", "tomorrow")
                     // 6.43 ("Works every day" and "Also every day" under one day's time: "which day do I go?")
@@ -9259,7 +9292,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             cl.setMarginStart(Ui.dp(this, 8));
             keys.addView(save, cl);
             sheet.head.addView(keys, top(12));
-            if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
+            if (bad && findLooking) sheet.head.addView(note(Ui.Icon.CLOCK, "This spot is " + badWhy(findGround) + ". Looking for one "
+                    + (findGround == Ground.WATER ? "on land" : "in the open") + "…"), top(8));
+            else if (bad && findCover != null && findGround != Ground.WATER && findGround != Ground.BUILDING)
             {
                 sheet.head.addView(note(Ui.Icon.WARNING, Buildings.coverWords(findCover) + " " + coverAdvice())
                         .color(p.bad).size(13, 600), top(8));
@@ -9532,6 +9567,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String days = r.days.size() == 1 ? Fmt.dayShort(this, a.timeMs, tz) : Fmt.days(this, a.timeMs, b.timeMs, tz);
         col.addView(Ui.text(this, days, 16, 700, p.text));
         if (r == findSkipped) col.addView(Ui.tag(this, "Soonest, but " + findSkippedWhy, p.bad), wrapTop(3));
+        else if (findBad.containsKey(r)) col.addView(Ui.tag(this, Character.toUpperCase(findBad.get(r).charAt(0)) + findBad.get(r).substring(1), p.bad), wrapTop(3));
         String times = r.days.size() == 1 ? Fmt.time(this, a.timeMs, tz) : Fmt.times(this, a.timeMs, b.timeMs, tz);
         String light = flow.moon ? Math.round(a.lit * 100) + "% lit" : Light.name(Light.of(Astro.sun(a.timeMs, a.lat, a.lon)[1]));
         col.addView(Ui.text(this, times + " · " + Fmt.distance(a.dist) + " " + Astro.compass(a.bearing) + " · " + light

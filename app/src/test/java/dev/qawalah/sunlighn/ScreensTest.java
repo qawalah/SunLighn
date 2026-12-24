@@ -2111,9 +2111,11 @@ public class ScreensTest {
             click(byDescription("Open @omran's page"));
             waitForPrefix("Moonrises");
             waitForPrefix("No public guides yet");
-            assertNotNull(byDescription("More: block @omran"));             // 5.21: Block is under More
+            assertNotNull(byDescription("More: ask to be friends, block @omran"));             // 5.21: Block is under More
             shot("22b-people-person");
-            click(byDescription("Ask @omran to be friends"));
+            click(byDescription("More: ask to be friends, block @omran"));   // 6.43: in words, not an icon alone
+            idle();
+            click(byDescription("Ask to be friends"));
             for (int i = 0; i < 100 && !srv.saw("POST /api/people/omran/friend"); i++) { Thread.sleep(20); idle(); }
             assertTrue(srv.saw("POST /api/people/omran/friend"));
             assertTrue(byDescription("People").isShown());                // the tabs stay after the bar spoke (Ali)

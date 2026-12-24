@@ -314,7 +314,16 @@ final class Places {
         // ("Riyadh, Kingdom Tower" is "Kingdom Centre" on the map, which Nominatim cannot find from those words).
         // And Wikipedia for the famous ones: "big ben" is Elizabeth Tower on the map, and neither map search finds it.
         final List<List<Place>> got = new ArrayList<>(java.util.Arrays.asList(null, null, null));
-        Thread a = new Thread(() -> got.set(0, wikipedia(query)));
+        Thread a = new Thread(() -> {
+            // 6.43 (two blind runs: Wikipedia did not answer once, and "Big Ben" was a list of Australian peaks): asked twice
+            List<Place> w = wikipedia(query);
+            if (w == null) try {
+                Thread.sleep(1500);
+                w = wikipedia(query);
+            } catch (InterruptedException ignored) {
+            }
+            got.set(0, w);
+        });
         Thread b = new Thread(() -> got.set(1, nominatim(query, near, local)));
         Thread c = new Thread(() -> got.set(2, photon(query, near)));
         a.start();

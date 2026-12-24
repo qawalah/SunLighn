@@ -111,7 +111,7 @@ estimate in red, or yours) with a **Height** key (the shot is worked out again) 
 trip** puts the shots in Saved under the city (Find the spot's shots: they reopen there), sets the trip's days and opens
 Saved's Trip. Claude (`Planner.ask`, the owner's key, as City covers) only names the subjects and how to shoot each; every
 time and spot comes from `Spots.find` (`Planner.assemble`, tested), no two shots within 90 minutes.
-The step bar on top of the map says `3 of 4 · When` (Now: just `Now`), has Back and a Sun / Moon dropdown. Sun and moon
+The step bar on top of the map says `3 of 4 · When` (Now: just `Now`), has Back, the house (Home) and, only where the body is a choice (6.43: How you want it, Compose it yourself, Now), a Sun / Moon dropdown. Sun and moon
 are never in one list. Saved and Settings are on Home.
 
 - `Astro.java` sun and moon positions plus the search. Plain Java, tested in `app/src/test` against PyEphem values.
@@ -385,7 +385,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A picture of a choice, tapped (6.40) | The choice and the way on in one | How you want it's four pictures |
 | The bell / Remind me | The shot's reminder (saves the shot too); lit when set | Your shot, Shots, Trip moments, the viewfinder |
 | A house on the masthead's disc (6.39) | Goes Home from any step | Every step in Pocket map and Almanac, upright; not on Now (it has the tabs) |
-| Three dots | What has no key of its own, always the app's own list (`PickSheet`, 6.41) | A path's steps: Save this spot, Swap the two ends, Guide: (the path), Clear (not on Your shot); a saved shot: Edit, Another day, Rename, Published online, Remove; a trip: its days, name, cover, delete; the viewfinder and Compose it yourself: Turn the camera, Help |
+| Three dots | What has no key of its own, always the app's own list (`PickSheet`, 6.41) | A path's steps: The moon instead / The sun instead (6.43, on an answer), Save this spot, Swap the two ends, Guide: (the path), Clear (not on Your shot); a saved shot: Edit, Another day, Send to someone (6.43), Rename, Published online, Remove; a trip: its days, name, cover, delete; the viewfinder and Compose it yourself: Turn the camera, Help |
 | A row card: name and words on the left, icon on the right | Starts a mode | Home (6.0: AI planner and Plan one shot, each under its own rule, the same size) |
 | A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
@@ -450,7 +450,9 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Added in 6.43.0: **All shots** = Saved's first tab (was Shots); **The moon instead / The sun instead** = the other body, in an answer's three
 dots; **Soonest it lines up** = the line under a street's day and time; **The soonest with a spot on land** (a clear view, a spot outdoors);
-**Also every day to Dec 31** = a run's other days (was Works every day to); **Sun / Moon** = a shot's side of the day when the body is above 6° (was
+**or any day to Dec 31** = a run's other days (was Works every day to); **A shot sent to you** / **A trip sent to you** = what a link or a file opens; **6° to the right of Eiffel Tower** =
+a body beside its subject (was 6° off the line); **Look west down Oxford Street** = a street's answer; **Until then the sun sets to the left of the street** = why
+it has to wait (was Before then … too far south); **Move steps you past it** = what to do about a building in the viewfinder; **Sun / Moon** = a shot's side of the day when the body is above 6° (was
 Sun going down, Moon going up; the choices between the two sides keep Afternoon, going down).
 Added in 6.42.0: **Before then the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
 street's way and its side of the day; **may hide** = a building whose height is a guess; **Use 32 mm (1.3x on a phone)** = the lens to set;
@@ -968,6 +970,19 @@ Owner: "Do the open ones and reduce confusion, and full test for difficulty scor
   "9°" beside "4° up" read as a height).
 - **Claude's thinking time was measured, and kept** (`ClaudeLiveTest`, needs `CLAUDE_LIVE`): a trip at low effort took 22 s, not 47, and kept 3
   shots, not 6; a shot's words 3 s, not 5, but the full moon "over" a bridge came on the horizon, not on top.
+- **From the first blind round on it** (`docs/first-use-review-2026-12-24.md`):
+  - **A plan and its saved trip say the same times** (two runs: an hour apart): when a city's zone cannot be asked, its country's is used, if the
+    country keeps one time (`Zones.ofCountry`, Android's own table); else the phone's, said.
+  - **A moon shot in the viewfinder says only moon words**: how lit it is, not "Golden hour"; "Moon rises", not "Sun rises".
+  - **The Saved tab opens on All shots, always** (it kept the last tab: a shot just saved was "not there" under Trips). This replaces 6.40's
+    "opens on the tab the last shot was kept in" for the tab itself; Save the trip still opens the trip's book.
+  - **A street's answer says what to do first**: "Look west down Oxford Street"; and why it waits as you see it: "Until then the sun sets to the
+    left of the street." ("too far south of this street" was asked about by every run on 6.42).
+  - **A link's shot says whose it is** ("A shot sent to you"); a body beside its subject is said by degrees left or right of it, not "off the line".
+  - **When Claude is refused** the words fit an app user ("Claude is busy.", "Make an account in Settings, or try again tomorrow."), not a key's owner
+    ("the account is out of credit").
+  - "A moon shot, from your words." (6.38) went: with the Sun / Moon key gone there is nothing that turned by itself. A building in the
+    viewfinder says **Move steps you past it**. A shot's ⋯ in Saved has **Send to someone**. Rows say the shot's name alone (6.41.1's ", moon" was cut).
 
 ## Decisions for 6.42.0 (2026-12-23)
 Owner: "Do the open ones and reduce confusion" (what the runs on 6.41.0 left open). Each was measured or looked up before it was changed;

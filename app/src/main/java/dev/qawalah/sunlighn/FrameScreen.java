@@ -951,6 +951,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     private android.animation.ValueAnimator bodyFade;
+    private boolean keptNow;                     // 6.43: the moment on screen is saved: Save is a state then, with no disc
     private int[] painted;                       // the band, its ink and the body's colour, as shown
 
     private void paintColours(int[] col) {
@@ -962,7 +963,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandNums.setTextColor(col[1]);
         }
         if (status != null) status.setTextColor(col[2]);
-        if (saveKey != null) {
+        if (saveKey != null && !keptNow) {
             android.graphics.drawable.Drawable bg = saveKey.getBackground();
             if (bg instanceof android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.GradientDrawable) bg).setColor(col[0]);
             else saveKey.setBackground(Ui.shape(getContext(), col[0], 0, 99, false));
@@ -1110,7 +1111,9 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // light and the body then; the line under the picture says only how far that is from lined up (no clock
             // time). A tap on the band still goes to the lined-up moment.
             String litNow = fm ? " · " + Math.round(lit * 100) + "% lit" : "";
-            String rel = at ? "Lined up" : hit < 0 ? "Not lined up these days"
+            // 6.43 (a blind run: "Lined up" beside the chip "Sun behind you" read as a contradiction)
+            boolean behind = Math.abs(FrameMath.diff(here[0], Astro.bearing(line.youLat, line.youLon, line.subLat, line.subLon))) > 120;
+            String rel = at ? (behind ? "Lined up behind you" : "Lined up") : hit < 0 ? "Not lined up these days"
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up");
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
@@ -1137,9 +1140,14 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         bell.setContentDescription(on ? "Reminder set. Tap to take it off"
                 : "Remind me 30 minutes before (keeps the shot)");
         if (saveKey != null) {   // 6.42 (both blind runs: Save on a shot already saved "gave no visible result")
-            boolean kept = host.kept(cursorMs);
+            boolean kept = keptNow = host.kept(cursorMs);
             ((TextView) ((LinearLayout) saveKey.getParent()).getChildAt(1)).setText(kept ? "Saved" : "Save");
             saveKey.setContentDescription(kept ? "Saved" : "Save this shot");
+            // 6.43 (three blind runs: the lit Saved "looks like a key to press again"): kept, it is a state, not the main key
+            int[] col = focusMoon() ? new int[]{BAND_MOON, INK_MOON} : new int[]{BAND_SUN, INK_SUN};
+            saveKey.setBackground(kept ? null : Ui.shape(getContext(), col[0], 0, 99, false));
+            saveKey.setIcon(kept ? Ui.Icon.SAVED_ON : Ui.Icon.SAVED);
+            saveKey.tint(kept ? TEXT : col[1]);
         }
         hint.setVisibility(live ? VISIBLE : GONE);
         hint.setText("AR is on: turn the phone to look around. Double tap the picture to end it.");
