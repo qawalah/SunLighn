@@ -5204,7 +5204,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The bell in the viewfinder: the same as Remind me on Your shot. */
     @Override public void planShoot(long ms, Runnable changed) {
         if (you == null || subject == null) return;
-        checkedMoment(ms, "Remind", at -> {
+        checkedMoment(ms, true, at -> {
             if (at != shotMs) {
                 shotMs = at;
                 prefs.edit().putLong("shot_ms", at).apply();
@@ -5241,7 +5241,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             saveState();
         }
         if (you == null || subject == null) return;
-        checkedMoment(ms, "Save", this::saveShotAt);
+        checkedMoment(ms, false, this::saveShotAt);
     }
 
     /**
@@ -5249,7 +5249,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * one picked when it is not. 6.44 (a blind run looked at the moon at 11:35 PM, pressed Remind me, and got "Sunset behind
      * Big Ben" at 11:35 PM): Remind me asked nothing.
      */
-    private void checkedMoment(long ms, String verb, java.util.function.LongConsumer go) {
+    private void checkedMoment(long ms, boolean remind, java.util.function.LongConsumer go) {
         // 6.22 (owner, the moon shown lined up and Save saying "the sun is below the horizon"): the viewfinder showing the
         // other body alone saves a shot of that body; 6.44: when it is lined up then. A look at the moon leaves a sun shot one
         if (frame != null && frame.focusMoon() != flow.moon) {
@@ -5275,21 +5275,28 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.39: a sheet rebuilt under this question (an answer coming in) drops Where I'll stand's view, and saving
         // then stopped the app: the points asked about are the points saved
         final GeoPoint youThen = you, subjectThen = subject;
-        boolean save = verb.equals("Save");
+        java.util.function.LongConsumer back = at -> {
+            if (frame != null) {                           // the picture goes to what is kept
+                if (frame.focusMoon() != flow.moon) frame.showBody(flow.moon);
+                frame.jumpTo(at);
+            }
+            askedAbout(youThen, subjectThen, at, go);
+        };
+        boolean save = !remind;
+        if (remind && lined > 0) {
+            // asked which of two times, both testers had meant neither: Remind me is about the shot, so it goes there and says so
+            remindedBack = true;
+            back.accept(lined);
+            return;
+        }
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, p.night
                 ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle((save ? "Save " : "Remind you of ") + Fmt.time(this, ms, tz) + "?")
                 .setMessage(wrong)
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton(save ? "Save it anyway" : "Yes, " + Fmt.time(this, ms, tz), (d, i) -> askedAbout(youThen, subjectThen, ms, go));
-        if (lined > 0) b.setPositiveButton(save ? "Save " + Fmt.time(this, lined, tz) + " instead" : "Lined up, " + Fmt.time(this, lined, tz),
-                (d, i) -> {
-                    if (frame != null) {                   // the picture goes to what is kept
-                        if (frame.focusMoon() != flow.moon) frame.showBody(flow.moon);
-                        frame.jumpTo(lined);
-                    }
-                    askedAbout(youThen, subjectThen, lined, go);
-                });
+        if (lined > 0) b.setPositiveButton("Save " + Fmt.time(this, lined, tz) + " instead",
+                (d, i) -> back.accept(lined));
         b.show();
     }
 
@@ -7108,6 +7115,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         });
     }
 
+    private boolean remindedBack;              // 6.44: Remind me went back to the shot's moment first
     private boolean savedByBell;               // 6.40: Remind me kept the shot too: the bar says both
 
     /** The bell: saves the shot too (a reminder belongs to a shot), then sets or takes off its reminder. */
@@ -10176,6 +10184,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 ? "Under 30 minutes to go, so the reminder comes now."
                 : savedByBell ? "Saved, with a reminder 30 minutes before." : "Reminder set, 30 minutes before the shot.";
         if (savedByBell && when.startsWith("Under")) when = "Saved. " + when;
+        if (remindedBack) when = "Back to the lined-up moment. " + when;
+        remindedBack = false;
         savedByBell = false;
         say(when);
         if (changed != null) changed.run();

@@ -685,3 +685,12 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Changed words are not better words until a stranger has read them.** (2026-12-24, SunWhere 6.43.0) The line that says why a street has to wait was
   rewritten three times in two releases; each version was clear to its writer and stopped the next tester. After the second
   rewording the words are not the fault, the place is: it stood beside the answer and seemed to deny it. Move it or drop it. → DevStore
+- **Fewer controls on screen is not simpler until someone has to use it.** (2026-12-24, SunWhere 6.44.0) The viewfinder went from about twenty keys to
+  seven; it looked calm and scored worse (52 against 49), because play and "next time" had gone under More choices and testers hunted for them.
+  Before folding a control away, list what people come to the screen to do; those stay. Run the same tasks on the old and the new
+  build, not only the new. → DevStore
+- **Two ways to the same result need the same checks.** (2026-12-24, SunWhere 6.44.0) Save asked about a moment with the sun down, Remind me (which
+  saves too) did not, and a reminder was set for a sunset at 11:35 PM. Put the check where both pass. → DevStore
+- **A report's empty table is a missing step, not an empty result.** (2026-12-24, SunWhere 6.44.0) "How hard each screen was" stayed blank for seven
+  releases because nothing filled it, and the owner had to ask. When a report gains a section, the run that feeds it asks for it, and
+  the page says where a figure came from. → DevStore

@@ -832,7 +832,7 @@ public class ScreensTest {
     }
 
     /** 6.44 (a blind run): a look at the moon at night, then Remind me, never makes "Sunset" of an hour with no sun. */
-    @Test public void remindMeAsksAboutAWrongMoment() throws Exception {
+    @Test public void remindMeGoesToTheShotsMoment() throws Exception {
         prefs().edit().putFloat("subject_h", 96).putInt("subject_kind", 4).putBoolean("vf_more", true).apply();
         open();
         waitForPrefix("Sun behind subject");
@@ -845,10 +845,7 @@ public class ScreensTest {
         click(byDescription("Show the moon"));
         click(byDescription("More: remind me, share, height, turn, help"));
         click(describedFrom("Remind me"));
-        android.app.AlertDialog d = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
-        assertTrue(d.isShowing());
-        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-        idle();
+        waitForPrefix("Back to the lined-up moment. ");   // no question: the shot's own moment
         Trip.Line l = Trip.loadLines(act).get(0);
         assertFalse("still a sun shot", l.moon);
         assertEquals("at its lined-up moment", sunset, l.timeMs, 60000);

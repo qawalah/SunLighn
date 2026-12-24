@@ -548,7 +548,7 @@ public class AliDriver {
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         // 6.44: a fling moves on as the view is drawn, so one drawing showed 2:37 PM and the words read after it 2:18
-        for (int i = 0; i < 3; i++) { act.getWindow().getDecorView().draw(c); advance(1500); layout(); }
+        for (int i = 0; i < 3; i++) { act.getWindow().getDecorView().draw(c); advance(250); layout(); }   // short: a bar goes after four seconds
         act.getWindow().getDecorView().draw(c);
         targets.clear();
         List<String> words = new ArrayList<>();

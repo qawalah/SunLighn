@@ -341,6 +341,7 @@ final class Places {
             // by itself; the map's London clock is in that answer
             Thread.sleep(1000);                    // one request a second
             own = nominatim(query, null, false, homeIso);
+            if (own != null) own.sort((x, y) -> Boolean.compare(x.road, y.road));   // the clock before a cycleway in the Highlands
         } catch (InterruptedException ignored) {
         }
         return merge(own != null && !own.isEmpty() ? own : got.get(0), got.get(1), got.get(2));

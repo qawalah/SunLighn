@@ -1433,7 +1433,8 @@ final class FrameView extends View {
         if (Math.abs(off) > 120 && behindSaid) return "";
         if (Math.abs(off) > 150) return name + " behind you";
         if (Math.abs(off) <= halfW && q != null) return (q[1] < frame.top ? "\u2191 " : "\u2193 ") + name;
-        String deg = name + " " + Math.round(Math.abs(off)) + "\u00b0";
+        // 6.44 (blind runs: "Moon 45°" beside "22° up": which of the two is the height?): the side in words
+        String deg = name + ", " + Math.round(Math.abs(off)) + "\u00b0 " + (off < 0 ? "left" : "right");
         return off < 0 ? "\u2190 " + deg : deg + " \u2192";
     }
 

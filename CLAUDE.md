@@ -373,7 +373,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | Filled accent button | The one main action of the step | Next; Open the viewfinder (When, Where to stand, The days, Your shot); Stand here (Compose it yourself) |
 | A round key with its name under it (`Ui.namedKey`, 4.0) | Something done to the shot | Your shot: Save, Remind me, Directions, Share |
 | A tab: an icon with its name under it, in the bar at the foot (`TabBar`, 4.1); the shown one has an accent line over its icon | Goes to a top-level screen | Saved, Now, Plan (Home, the middle, 4.8), People, Settings; hidden inside a tool, the viewfinder, search and the guides |
-| A key over the viewfinder | Always an icon with its name under it (those under More choices have no name, 6.44) | Top: Back, ⋯; foot: AR, Save (Take the shot in the Camera layout), Move |
+| A key over the viewfinder | Always an icon with its name under it (the sun / moon / both under More choices too; its play key has none, 6.44) | Top: Back, ⋯; foot: AR, Save (Take the shot in the Camera layout), Move |
 | A guide: swipeable cards, a picture, points with icons, Skip and Next (`Tutorial`); a mode's opens on its Which mode? card, its points rows with a chevron that open what they say more (6.11) | How a part of the app works, said once | How it works and Which mode? (first start); each mode, the map, Your shot and the viewfinder the first time; replayed from Settings, Guides, Home, the three dots, Help |
 | A line with a cloud (4.22) | The forecast at the shot's hour, green good, red bad | Plan cards, a trip's shot cards |
 | A double tap on a guide's cover (6.30) | Like it (a heart bursts where the finger is) | People's posts and an open guide |
@@ -959,6 +959,28 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.44.0 (2026-12-24)
+Owner: "Do the open ones and simplify the viewfinder, and why i cant see scores for 'How hard each screen was'". Claude's calls (not yet
+confirmed); the measurements are in `docs/viewfinder-review-2026-12-24.md`:
+- **The viewfinder is three layers** (see `FrameScreen.java` above): what every shot needs is on the screen, the lens and which body under **More
+  choices**, what is done once under **⋯**. This moves 6.2's five keys at the foot (Turn and Both left it) and 5.14's cycling body key
+  (three keys side by side now). The subject's name is the title; "Subject · 330 m tall" under it is its own name; of the light strip only
+  Golden is named.
+- **Play and the next time stay beside the day.** The first build hid them under More choices, and both testers spent most of their
+  commands looking: measured worse than 6.43.0, so they came back, with no row more: ▶ before the day, one key after it.
+- **Remind me is about the shot** (`checkedMoment`): after a look at the moon at 11:35 PM it had saved "Sunset behind Big Ben" at 11:35 PM. It now
+  goes back to the lined-up moment, sets the reminder there and says so. (Asking which time, as Save does, was built first: both testers who
+  met the question had meant neither.) **A look at the other body leaves the shot's own** unless that body is lined up then (narrows 6.22).
+- **The day arrows keep a lined-up moment lined up**: the next day's own (3:38), not the same clock time (3:37).
+- **The reason beside Android's question** (`why`): said in the bar as Android asks; still one question (6.43).
+- **The lens in the words of a phone's camera first**: "Zoom: 1.3x on a phone, 32 mm on a camera."
+- **Search**: it counts its seconds; when Wikipedia refuses and no answer is in the phone's own country, that country is asked for by itself
+  (`Places.homeIso`): "Big Ben" was five peaks in Australia.
+- **A plan's or trip's card above 6° says its height**, "Sun 9° up" (`Fmt.sideCard`), not "Sun" alone beside "Sunrise" and "Sunset".
+- **Where to stand's foot says "Each dot is another day. Pull up for all."**
+- **The tracker's screen scores** ("How hard each screen was") were not filled in from 6.37.0 on: an omission. Testers now score each screen; a
+  release with none takes the score of the task done on that screen, and says so.
 
 ## Decisions for 6.43.0 (2026-12-24)
 Owner: "Do the open ones and reduce confusion, and full test for difficulty scoring and confusion". Claude's calls (not yet confirmed):

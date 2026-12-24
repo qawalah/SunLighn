@@ -1231,10 +1231,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout a = new LinearLayout(c), b = new LinearLayout(c);
         for (LinearLayout r : new LinearLayout[]{a, b}) {
             r.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 48));
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, r == a ? 62 : 48));
             l.topMargin = Ui.dp(c, 4);
             box.addView(r, l);
-            rows.add(r);
+            if (r == b) rows.add(r);                      // the first has names under its keys: its own height
         }
         boolean cam = layout == Ui.VF_CAMERA;             // its lens is the scale over the slider
         View jumps = lastTime(c);
@@ -1246,6 +1246,19 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         for (int i = 0; i < 3; i++) {
             final int shows = i == 2 ? -1 : i;
             showKeys[i] = playKey(c, a, icons[i], what[i]);
+            a.removeView(showKeys[i]);                    // its name under it (a blind run found the moon "by guessing the crescent")
+            LinearLayout named = new LinearLayout(c);
+            named.setOrientation(LinearLayout.VERTICAL);
+            named.setGravity(Gravity.CENTER_HORIZONTAL);
+            named.addView(showKeys[i], new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 40)));
+            TextView n = Ui.text(c, i == 0 ? "Sun" : i == 1 ? "Moon" : "Both", 11, 400, SOFT);
+            n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            n.setOnClickListener(v -> show(shows));
+            n.setGravity(Gravity.CENTER_HORIZONTAL);
+            named.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 44), -2));
+            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+            kl.setMarginStart(Ui.dp(c, 6));
+            a.addView(named, kl);
             showKeys[i].setOnClickListener(v -> show(shows));
         }
         if (line.free) {                                  // with no subject the play keys and Now are beside the day

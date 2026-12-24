@@ -853,7 +853,7 @@ final class PlannerScreen extends FrameLayout {
         android.widget.ImageView bi = new android.widget.ImageView(c);
         bi.setImageDrawable(Ui.icon(c, i.moon ? Ui.Icon.MOON : Ui.Icon.SUN, bodyColour(i.moon)));
         when.addView(bi, new LinearLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16)));
-        TextView wt = Ui.text(c, Fmt.side(i.moon, sp.rises, sp.alt) + " · " + Fmt.time(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon));
+        TextView wt = Ui.text(c, Fmt.sideCard(i.moon, sp.rises, sp.alt) + " · " + Fmt.time(c, sp.timeMs, tz), 13, 600, bodyColour(i.moon));
         LinearLayout.LayoutParams wtl = new LinearLayout.LayoutParams(-2, -2);
         wtl.setMarginStart(Ui.dp(c, 6));
         when.addView(wt, wtl);

@@ -201,6 +201,11 @@ final class Fmt {
         return moon ? "Moon" : "Sun";      // 6.43 ("Sun going down · 1:43 PM" read as a sunset at lunch): the time says which way
     }
 
+    /** 6.44 (a blind run: a card saying only "Sun", beside "Sunrise" and "Sunset"): above 6° its height is what it says, "Sun 9° up". */
+    static String sideCard(boolean moon, boolean rising, double alt) {
+        return side(moon, rising, alt) + (low(alt) ? "" : " " + up(alt));
+    }
+
     /** 4.30: "2°\u00A0up", or "on the horizon" under half a degree. 6.40 (audit): no "low" or "medium" before the degrees. */
     static String up(double alt) { return alt < 0.5 ? "on the horizon" : Math.round(alt) + "°\u00A0up"; }
 

@@ -1857,7 +1857,7 @@ final class Trip extends FrameLayout {
     }
 
     /** Sunset, Sunrise (or the moon's) when low, else going down or up: the side of the day by the height (3.25, B-11). */
-    private String side(Moment m) { return Fmt.side(m.moon, rising(m), m.hit.alt); }
+    private String side(Moment m) { return Fmt.sideCard(m.moon, rising(m), m.hit.alt); }
 
     /** The same of a saved shot, at its own time. */
     private static String side(Line l) {

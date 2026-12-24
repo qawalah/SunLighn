@@ -437,7 +437,7 @@ final class Tutorial extends FrameLayout {
                         camera ? "The time is over the sky, and how far it is from lined up." : "The band shows the time on screen.",
                         Ui.Icon.SUN, "Lined up goes back to the moment.",
                         Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
-                        Ui.Icon.SETTINGS, "More choices plays the hours."),
+                        Ui.Icon.PLAY, "The play key runs the hours."),
                 new Page("The keys", null, A_SHOT,
                         "Three keys at the foot. The rest is behind the three dots.",
                         Ui.Icon.LIVE, "AR follows your phone.",
