@@ -3407,6 +3407,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     private boolean headSaidHides;
+    private String seasonNote = "";    // 6.43: why a street's soonest is weeks away, said over its times
     /** 6.39: When's Sun height is open (it folds under its row while any height will do). */
     private boolean heightOpen;
 
@@ -3674,12 +3675,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.38 (Ali: "Soonest · Tuesday, Apr 20 … in 119 days", the reason under the fold): when the soonest is weeks away
         // because lower, sooner times are hidden, the head says why, once (the list below no longer repeats it)
         headSaidHides = false;
+        seasonNote = "";
         // 6.42 (blind runs: "in 69 days. Nothing explained why"): first the season: a street far south of where the sun sets
         // today has no sooner time to hide
         String season = chart || first == null || firstMoon || lineSits != 0 || first.timeMs - now <= 14 * 86_400_000L ? ""
                 : Street.outOfReach(you.getLatitude(), you.getLongitude(), lineBearing(), now);
         if (!season.isEmpty()) {
-            sheet.head.addView(note(Ui.Icon.SUN, "Today the sun " + season + (streetPlaced() ? " of the street's end." : " of your line.")), top(6));
+            // 6.43: said over the times, not under the answer: beside "Sunset at its end" four blind runs read a contradiction,
+            // in three wordings of it
+            seasonNote = "Not sooner: today the sun " + season + (streetPlaced() ? " of the street's end." : " of your line.");
         } else if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
@@ -3943,6 +3947,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String cover = coverWords();
         if (!cover.isEmpty()) body.addView(note(Ui.Icon.WARNING, cover).color(p.bad).size(13, 600), top(6));
         if (heightOpen) body.addView(fromRow(), top(10));
+        if (!seasonNote.isEmpty()) body.addView(note(Ui.Icon.INFO, seasonNote), top(14));
         if (flow.moon) addSection("Moon", foundMoon, true);
         else addSection("Sun", foundSun, false);
         if (!zoneSame()) body.addView(note(Ui.Icon.CLOCK, zoneNote()), top(16));

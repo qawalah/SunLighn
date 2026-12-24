@@ -450,9 +450,10 @@ The phone's permission dialogs have no other layers. If a screen is added, add i
 ## Words (one word per idea)
 Added in 6.43.0: **All shots** = Saved's first tab (was Shots); **The moon instead / The sun instead** = the other body, in an answer's three
 dots; **Soonest it lines up** = the line under a street's day and time; **The soonest with a spot on land** (a clear view, a spot outdoors);
-**or any day to Dec 31** = a run's other days (was Works every day to); **A shot sent to you** / **A trip sent to you** = what a link or a file opens; **6° to the right of Eiffel Tower** =
-a body beside its subject (was 6° off the line); **Look west down Oxford Street** = a street's answer; **Until then the sun sets to the left of the street** = why
-it has to wait (was Before then … too far south); **Move steps you past it** = what to do about a building in the viewfinder; **Sun / Moon** = a shot's side of the day when the body is above 6° (was
+**or any day to Dec 31** = a run's other days (was Works every day to); **The soonest with a spot on land** = said alone; **On water / Inside a building / Behind a
+building** = why a day in Where to stand's list was passed over; **Lined up behind you** = the viewfinder's band when the body stands behind you; **A shot sent to you** / **A trip sent to you** = what a link or a file opens; **6° to the right of Eiffel Tower** =
+a body beside its subject (was 6° off the line); **Look west down Oxford Street** = a street's answer; **Not sooner: today the sun sets 49° left of the street's end** = why
+it has to wait, over its times (was Before then … too far south); **Move steps you past it** = what to do about a building in the viewfinder; **Sun / Moon** = a shot's side of the day when the body is above 6° (was
 Sun going down, Moon going up; the choices between the two sides keep Afternoon, going down).
 Added in 6.42.0: **Before then the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
 street's way and its side of the day; **may hide** = a building whose height is a guess; **Use 32 mm (1.3x on a phone)** = the lens to set;
@@ -976,11 +977,16 @@ Owner: "Do the open ones and reduce confusion, and full test for difficulty scor
   - **A moon shot in the viewfinder says only moon words**: how lit it is, not "Golden hour"; "Moon rises", not "Sun rises".
   - **The Saved tab opens on All shots, always** (it kept the last tab: a shot just saved was "not there" under Trips). This replaces 6.40's
     "opens on the tab the last shot was kept in" for the tab itself; Save the trip still opens the trip's book.
-  - **A street's answer says what to do first**: "Look west down Oxford Street"; and why it waits as you see it: "Until then the sun sets to the
-    left of the street." ("too far south of this street" was asked about by every run on 6.42).
+  - **A street's answer says what to do first**: "Look west down Oxford Street"; and why it waits is said over the list of times, not under
+    the answer: "Not sooner: today the sun sets 49° left of the street's end." (three wordings beside "Sunset at its end" read as a contradiction) ("too far south of this street" was asked about by every run on 6.42).
   - **A link's shot says whose it is** ("A shot sent to you"); a body beside its subject is said by degrees left or right of it, not "off the line".
   - **When Claude is refused** the words fit an app user ("Claude is busy.", "Make an account in Settings, or try again tomorrow."), not a key's owner
     ("the account is out of credit").
+  - **From the scoring round**: a spot on land is looked for through the whole year (it stopped after 24 days: a full moon over the Thames ended on
+    water), "Looking for one on land…" is said meanwhile, and each day passed over says why on its row; the viewfinder's **Saved** is a
+    filled bookmark with no disc (three testers took the lit key for one to press); Send to someone says **where to stand** in its words; Wikipedia is
+    asked twice ("Big Ben" was a list of Australian peaks when it did not answer once); the lit Saved tab, pressed, goes to All shots;
+    a person's **Ask to be friends** is in the ⋯ in words, not an icon beside Follow; People's list is titled **Friends and followers**.
   - "A moon shot, from your words." (6.38) went: with the Sun / Moon key gone there is nothing that turned by itself. A building in the
     viewfinder says **Move steps you past it**. A shot's ⋯ in Saved has **Send to someone**. Rows say the shot's name alone (6.41.1's ", moon" was cut).
 

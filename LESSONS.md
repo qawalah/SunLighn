@@ -679,3 +679,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **When a field is added to a record, find every place that copies it.** (2026-12-23, SunWhere 6.42.0) `addShot` copies a shot field by field; the second
   subject and the lens were set by the caller and dropped there (as `tool` and `city` once were). One test that saves a full record
   and reads it back finds all of them. → DevStore
+- **A search that stops at a number says "none" when it means "I stopped".** (2026-12-24, SunWhere 6.43.0) The app tried 24 days for a spot on land, then
+  said "This spot is on water" as the answer; the 27th was fine. Look through all of it (with a time limit, not a count), and while it looks,
+  say so: an answer still being worked out must not look finished. → DevStore
+- **Changed words are not better words until a stranger has read them.** (2026-12-24, SunWhere 6.43.0) The line that says why a street has to wait was
+  rewritten three times in two releases; each version was clear to its writer and stopped the next tester. After the second
+  rewording the words are not the fault, the place is: it stood beside the answer and seemed to deny it. Move it or drop it. → DevStore

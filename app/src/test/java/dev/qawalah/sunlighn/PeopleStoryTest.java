@@ -812,7 +812,7 @@ public class PeopleStoryTest {
         shot("s41-profile-photos");
         scroll(0);
         click(byDescription("3 followers"));
-        waitFor("Friends");
+        waitFor("Friends and followers");
         act.onBackPressed();
         idle();
         waitFor("Guides · 1");

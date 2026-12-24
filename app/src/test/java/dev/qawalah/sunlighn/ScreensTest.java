@@ -3887,10 +3887,25 @@ public class ScreensTest {
         return v;
     }
 
+    /** What a failure needs to say: every description and word shown. */
+    private static StringBuilder onScreen(View v, StringBuilder to) {
+        if (v.getVisibility() != View.VISIBLE) return to;
+        if (v.getContentDescription() != null) to.append('[').append(v.getContentDescription()).append("] ");
+        else if (v instanceof TextView) to.append('"').append(((TextView) v).getText()).append("\" ");
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) onScreen(((ViewGroup) v).getChildAt(i), to);
+        return to;
+    }
+
     /** The topmost view whose description starts with these words. */
     private View describedFrom(String start) {
         View v = describedFrom(root(), start);
-        assertNotNull("no view described from: " + start, v);
+        // a trip's book works its moments out on its own thread: under a busy machine they come a moment after idle()
+        for (int i = 0; i < 200 && v == null; i++) {
+            java.util.concurrent.locks.LockSupport.parkNanos(25_000_000L);
+            idle();
+            v = describedFrom(root(), start);
+        }
+        assertNotNull("no view described from: " + start + "\non screen: " + onScreen(root(), new StringBuilder()), v);
         return v;
     }
 

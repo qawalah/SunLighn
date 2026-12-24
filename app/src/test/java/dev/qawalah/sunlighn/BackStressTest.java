@@ -515,6 +515,10 @@ public class BackStressTest {
         click(tab("Saved"));
         click(tab("Trips"));
         openTrip();
+        for (int i = 0; i < 200 && !inBook(); i++) {     // the book's moments come from their own thread
+            Thread.sleep(25);
+            idle();
+        }
         assertTrue(inBook());
         click(tab("People"));
         back();
