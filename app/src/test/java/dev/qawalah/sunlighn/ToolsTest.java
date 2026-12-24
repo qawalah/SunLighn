@@ -530,6 +530,34 @@ public class ToolsTest {
         waitFor("Open the viewfinder");
     }
 
+    /** 6.48: the small picture on Where to stand draws the subject's own building, as the viewfinder it opens. */
+    @Test public void whereToStandDrawsTheBuildingItself() throws Exception {
+        open(prefs().putString("subject_lat", "" + SUB_LAT).putString("subject_lon", "" + SUB_LON).putString("subject_name", "Big Ben")
+                .putFloat("subject_h", 96).putInt("subject_kind", 4).putString("flow", "4,0,2+"));
+        click(describedFrom("Continue"));
+        waitFor("Open the viewfinder");
+        idle();
+        java.lang.reflect.Method run = MainActivity.class.getDeclaredMethod("pickedRun"), day = MainActivity.class.getDeclaredMethod("nextDay", Spots.Run.class),
+                draw = MainActivity.class.getDeclaredMethod("buildSheet");
+        for (java.lang.reflect.Method m : new java.lang.reflect.Method[]{run, day, draw}) m.setAccessible(true);
+        Spots.Spot s = (Spots.Spot) day.invoke(act, run.invoke(act));
+        assertFalse("no buildings read: the plain shape", ((FrameView) ofType(root(), FrameView.class)).ownForTest());
+        Buildings.Area a = new Buildings.Area(s.lat, s.lon, Astro.bearing(s.lat, s.lon, SUB_LAT, SUB_LON), new java.util.ArrayList<>());
+        double e = a.east(SUB_LON), n = a.north(SUB_LAT);
+        a.list.add(new Buildings.B(new double[]{e - 8, e + 52, e + 52, e - 8}, new double[]{n - 8, n - 8, n + 30, n + 30}, 96, false));
+        Buildings.keep(a);
+        Buildings.enabled = true;
+        try {
+            draw.invoke(act);
+            idle();
+            assertTrue("the building itself", ((FrameView) ofType(root(), FrameView.class)).ownForTest());
+            shot("62-where-to-stand-own-building");
+        } finally {
+            Buildings.enabled = false;
+            Buildings.keep(null);
+        }
+    }
+
     /**
      * 3.24.2 (owner: "break the tutorial into multiple ones, avoid repetition"): the first start shows the short overview,
      * then Which mode?; the first mode started carries the map's card, the next one does not; Your shot's guide comes

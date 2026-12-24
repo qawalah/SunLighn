@@ -298,7 +298,7 @@ final class FrameView extends View {
     private final Path hOutline = new Path();
 
     private void drawBuildings(Canvas c, boolean far) {
-        if (hAz == null || ar || compose) return;
+        if (hAz == null || ar) return;
         double half = Math.toDegrees(Math.atan(getWidth() / 2f / pxPerUnit)) + 4;
         int sky = horizonColor();
         boolean[] own = ownShown();
@@ -745,7 +745,11 @@ final class FrameView extends View {
             names.clear();
             if (!free && !hideSubject) drawSubject(c, yH);
             if (!free) drawExtras(c, yH);         // 6.3: the other subjects named in Describe it
-            drawBuildings(c, false);              // between you and the subject: in front of it
+            // between you and the subject: in front of it. 6.48: while you compose they are glass, all of them one pane
+            // (each see-through by itself, a street of them still hid the subject): you must see what you are placing
+            int pane = compose && hAz != null ? c.saveLayerAlpha(0, 0, w, h, 64) : -1;
+            drawBuildings(c, false);
+            if (pane >= 0) c.restoreToCount(pane);
         } else if (!free) {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
         }
@@ -1142,7 +1146,7 @@ final class FrameView extends View {
      * pin on a wide podium does not turn the podium into a 300 m block) and not wider than 400 m.
      */
     private boolean[] ownToDraw() {
-        if (ownE == null || subjectHeight <= 0 || compose) return null;
+        if (ownE == null || subjectHeight <= 0) return null;
         boolean[] use = new boolean[ownE.length];
         boolean any = false;
         for (int b = 0; b < ownE.length; b++) {
@@ -1158,6 +1162,10 @@ final class FrameView extends View {
         }
         return any ? use : null;
     }
+
+    /** For the tests: the subject is drawn as its own mapped building; how many other buildings are in the scene. */
+    boolean ownForTest() { return ownShown() != null; }
+    int othersForTest() { return hAz == null ? 0 : hAz.length; }
 
     /** The own buildings the subject is drawn by now (as drawSubject decides), or null. */
     private boolean[] ownShown() {

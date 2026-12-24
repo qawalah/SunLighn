@@ -9544,6 +9544,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             v.setBodies(sun[0], sun[1], moon[0], moon[1], Astro.moonLit(s.timeMs), Astro.moonWaxing(s.timeMs));
             double body = findBehind == 1 ? -1 : flow.moon ? moon[1] : sun[1];
             v.setAim(az, FrameMath.aimPitch(FrameMath.fovV(f, FIND_PORTRAIT), Math.max(body, FrameMath.topAngle(heightNow(), s.dist))), false);
+            if (Buildings.on(this)) {                  // 6.48: the building itself here too, as the viewfinder shows it
+                double sla = subject.getLatitude(), slo = subject.getLongitude();
+                Runnable in = () -> v.setBuildings(Buildings.get(this, s.lat, s.lon, az), s.lat, s.lon, sla, slo);
+                in.run();
+                Buildings.fetch(this, s.lat, s.lon, az, in);
+            }
             sb.addView(v, pictureParams(4));
             sb.addView(note(Ui.Icon.VIEWFINDER, lensWords(f, s.dist)), top(8));
         }

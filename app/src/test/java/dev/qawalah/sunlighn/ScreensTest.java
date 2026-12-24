@@ -3275,6 +3275,50 @@ public class ScreensTest {
         assertTrue(Double.isNaN(cs.framePitch()));
     }
 
+    /**
+     * 6.48 (owner: "the viewfinder for the composer doesn't show the 3D building, but the general subject"): the subject in
+     * its own mapped shape with what stands round it, before and after the answer, and after another distance.
+     */
+    @Test public void theComposerShowsTheBuildingItself() throws Exception {
+        java.util.List<Buildings.B> list = new java.util.ArrayList<>();
+        // the subject: an L of two wings, 96 m tall as Big Ben is here; the pin inside its corner
+        list.add(new Buildings.B(new double[]{-8, 52, 52, 8, 8, -8}, new double[]{-8, -8, 8, 8, 60, 60}, 96, false));
+        for (int i = 0; i < 12; i++) list.add(block(i * 30, 150, 0, 24, 40, 20 + (i * 13) % 35));   // a ring of others round it
+        Buildings.keep(new Buildings.Area(SUB_LAT, SUB_LON, 0, list));
+        Buildings.enabled = true;
+        try {
+            ComposeScreen cs = openBuild(null, null);
+            waitFor("Fly here");
+            idle();
+            FrameView v = (FrameView) ofType(cs, FrameView.class);
+            assertTrue("the subject is its own building", v.ownForTest());
+            assertEquals("and the others stand round it", 12, v.othersForTest());
+            shot("62-compose-own-building");
+            cs.distanceForTest(260);
+            idle();
+            assertTrue("still, while the new answer is worked out", v.ownForTest());
+            waitForPrefix("Distance 260 m");
+            shot("62-compose-own-building-near");
+        } finally {
+            Buildings.enabled = false;
+            Buildings.keep(null);
+        }
+    }
+
+    /** 6.48: one list of the buildings of two readings, each once, each where it stands. */
+    @Test public void twoReadingsOfTheBuildingsJoin() {
+        Buildings.Area a = new Buildings.Area(YOU_LAT, YOU_LON, 90, new java.util.ArrayList<>()), b = new Buildings.Area(SUB_LAT, SUB_LON, 0, new java.util.ArrayList<>());
+        double se = a.east(SUB_LON), sn = a.north(SUB_LAT);
+        a.list.add(new Buildings.B(new double[]{se, se + 10, se + 10, se}, new double[]{sn, sn, sn + 10, sn + 10}, 20, false));
+        b.list.add(new Buildings.B(new double[]{0, 10, 10, 0}, new double[]{0, 0, 10, 10}, 20, false));        // the same one
+        b.list.add(new Buildings.B(new double[]{100, 110, 110, 100}, new double[]{0, 0, 10, 10}, 30, false));   // one more
+        Buildings.Area j = Buildings.join(a, b);
+        assertEquals(2, j.list.size());
+        assertEquals(se + 100, j.list.get(1).e[0], 0.5);
+        assertEquals(sn, j.list.get(1).n[0], 0.5);
+        assertTrue(Buildings.join(null, b) == b && Buildings.join(a, null) == a);
+    }
+
     /** Build the shot as it opens on Big Ben for these tests, with this framing remembered from last time. */
     private ComposeScreen openBuild(String pan, String pitch) {
         Application app = RuntimeEnvironment.getApplication();

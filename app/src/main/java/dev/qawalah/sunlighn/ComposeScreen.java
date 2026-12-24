@@ -1027,6 +1027,50 @@ final class ComposeScreen extends FrameLayout {
         return runs.isEmpty() ? 180 : Astro.norm360(runs.get(Math.min(pick, runs.size() - 1)).bodyAz - bodyOff);
     }
 
+    // ---- the buildings (6.48, owner: "the composer doesn't show the 3D building, but the general subject") ----
+
+    private Buildings.Area roundSubject, houses;   // round the subject; and with those of the spot in the picture
+    private boolean askedRound;
+    private Run housesFor;                         // the spot whose buildings are in (or were asked for)
+    private boolean housesIn;
+    private Runnable askHouses;
+
+    /**
+     * The subject in its own mapped shape with what stands round it, as the viewfinder draws them, seen from the spot this
+     * picture asks for. Those round the subject are read once, whichever way you will look; those of the spot come once the
+     * answer has stood still a moment, and the last ones stay meanwhile.
+     */
+    private void houses(double aim) {
+        Context c = getContext();
+        if (!Buildings.on(c)) return;
+        if (!askedRound) {
+            askedRound = true;
+            Buildings.fetchRound(c, subLat, subLon, a -> {
+                roundSubject = a;
+                houses = Buildings.join(houses, a);
+                if (a != null && getParent() != null) draw();
+            });
+        }
+        Run r = runs.isEmpty() ? null : runs.get(Math.min(pick, runs.size() - 1));
+        if (r != null && !solving && (r != housesFor || !housesIn)) {
+            double way = Astro.norm360(r.bearing + 180);
+            Buildings.Area a = Buildings.get(c, r.lat, r.lon, way);
+            if (a != null) {
+                houses = Buildings.join(a, roundSubject);
+                housesIn = true;
+            } else if (r != housesFor) {
+                housesIn = false;
+                if (askHouses != null) removeCallbacks(askHouses);
+                askHouses = () -> Buildings.fetch(c, r.lat, r.lon, way, () -> { if (getParent() != null) draw(); });
+                postDelayed(askHouses, 700);
+            }
+            housesFor = r;
+        }
+        if (houses == null) return;
+        double[] at = Astro.destination(subLat, subLon, Astro.norm360(aim + 180), distance());
+        view.setBuildings(houses, at[0], at[1], subLat, subLon);
+    }
+
     private void draw() {
         // Whatever changed (lens, Turn, pinch, a framing remembered from another time), the shot stays in the picture
         double wasPan = panDeg, wasPitch = framePitch;
@@ -1039,6 +1083,7 @@ final class ComposeScreen extends FrameLayout {
         if (centre != null) centre.setVisibility(panDeg != 0 || !Double.isNaN(framePitch) ? VISIBLE : INVISIBLE);
         view.setSubject(aim, distance(), height, kind, aim + bodyOff, false, rise());
         view.setCompose(moon(), solved);
+        houses(aim);
         long t = solved ? runs.get(Math.min(pick, runs.size() - 1)).first : from;
         double lit = Astro.moonLit(t);
         // The sky takes its colour from the sun: where it really is when the moon is placed, where you put it otherwise.
@@ -1063,6 +1108,16 @@ final class ComposeScreen extends FrameLayout {
     private String building(Run r, String body) {
         Context c = getContext();
         if (drone || !Buildings.on(c)) return "";
+        String sun = hidesBody(r, body);
+        if (!sun.isEmpty() || Buildings.ignored(c, subLat, subLon)) return sun;
+        // 6.48: the glass building in the picture, said (3.18 left it out here): it stands before the subject
+        Buildings.Cover cover = Buildings.cover(Buildings.get(c, r.lat, r.lon, Astro.norm360(r.bearing + 180)), r.lat, r.lon, subLat, subLon, height);
+        String told = Buildings.coverTold(cover);
+        return told.isEmpty() ? "" : told + " Stand closer or farther (Distance, in More choices), or pick another day.";
+    }
+
+    private String hidesBody(Run r, String body) {
+        Context c = getContext();
         double[] pos = moon() ? Astro.moon(r.first, r.lat, r.lon) : Astro.sun(r.first, r.lat, r.lon);
         if (Buildings.get(c, r.lat, r.lon, pos[0]) == null) {
             if (askBuildings != null) removeCallbacks(askBuildings);

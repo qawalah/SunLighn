@@ -707,3 +707,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   result itself (not from the last-used choices), and leaving a step untouched changes nothing. → DevStore
 - **What is posted for the next frame checks what it needs again.** (2026-12-24, SunWhere 6.47.0) Opening a shot posted "fit the map to both points"; opening its Compose step in the same
   tap had already taken one point away, and it crashed. → DevStore
+- **Two screens that show the same scene draw it with the same parts.** (2026-12-24, SunWhere 6.48.0) The viewfinder drew the subject's own building since 5.23; the
+  composer and the small picture on Where to stand, made with the same view, kept the plain shape, because one was switched off by a flag and the other never
+  handed over the buildings. When a drawing gets better, list every place that shows it, in the same change. → DevStore

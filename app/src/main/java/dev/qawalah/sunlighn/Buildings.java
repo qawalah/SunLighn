@@ -825,6 +825,67 @@ final class Buildings {
         }).start();
     }
 
+    /**
+     * 6.48 (owner: "the composer doesn't show the 3D building"): the buildings within {@link #AROUND} m of one place, read
+     * in the background whatever way you will look: a subject's own shape, before where you stand is known. {@code done}
+     * runs on the main thread, with null when they cannot be had.
+     */
+    static void fetchRound(Context c, double lat, double lon, java.util.function.Consumer<Area> done) {
+        if (!on(c)) return;
+        synchronized (MEMORY) {
+            for (Area a : MEMORY.values()) if (Astro.distance(lat, lon, a.lat, a.lon) <= 50) {
+                Area got = UserBuildings.merge(a);
+                new Handler(Looper.getMainLooper()).post(() -> done.accept(got));
+                return;
+            }
+        }
+        final Context app = c.getApplicationContext();
+        new Thread(() -> {
+            Area a = null;
+            try {
+                Set<Long> seen = new LinkedHashSet<>();
+                List<int[]> want = new ArrayList<>();
+                for (int q = 0; q < 360; q += 45) addTile(seen, want, Astro.destination(lat, lon, q, AROUND));
+                List<Raw> raws = new ArrayList<>();
+                boolean all = true;
+                for (int[] t : want) {
+                    List<Raw> r = tile(app, t[0], t[1]);
+                    if (r == null) all = false;
+                    else raws.addAll(r);
+                }
+                if (all) {
+                    Area wide = select(raws, lat, lon, 0);
+                    List<B> near = new ArrayList<>();
+                    for (B b : wide.list) if (inside(b, 0, 0) || distanceTo(b, 0, 0) <= AROUND) near.add(b);
+                    a = UserBuildings.merge(new Area(lat, lon, 0, near));
+                }
+            } catch (Exception ignored) {
+                // the subject keeps its pictogram
+            }
+            final Area got = a;
+            new Handler(Looper.getMainLooper()).post(() -> done.accept(got));
+        }).start();
+    }
+
+    /** 6.48: the buildings of both areas, each once, as {@code a} measures them; either may be null. */
+    static Area join(Area a, Area b) {
+        if (a == null || b == null || a == b) return a == null ? b : a;
+        List<B> l = new ArrayList<>(a.list);
+        double me = a.east(b.lon), mn = a.north(b.lat), wide = (a.east(b.lon + 0.01) - me) / b.east(b.lon + 0.01);
+        for (B x : b.list) {
+            int k = x.e.length;
+            double[] e = new double[k], n = new double[k];
+            for (int i = 0; i < k; i++) { e[i] = me + x.e[i] * wide; n[i] = mn + x.n[i]; }
+            boolean there = false;
+            for (B y : a.list) {
+                if (y.e.length == k && Math.abs(y.e[0] - e[0]) < 1 && Math.abs(y.n[0] - n[0]) < 1
+                        && Math.abs(y.e[k / 2] - e[k / 2]) < 1 && Math.abs(y.n[k / 2] - n[k / 2]) < 1 && y.base == x.base) { there = true; break; }
+            }
+            if (!there) l.add(new B(e, n, x.height, x.guessed, x.id, x.base));
+        }
+        return new Area(a.lat, a.lon, a.bearing, l);
+    }
+
     /** One tile's buildings: from memory, the cache folder (a month), or OpenFreeMap. Null when it cannot be had. */
     private static List<Raw> tile(Context c, int x, int y) {
         String k = x + "_" + y;

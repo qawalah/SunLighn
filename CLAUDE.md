@@ -965,6 +965,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.48.0 (2026-12-24)
+Owner: "When choosing to build the shot, the viewfinder for the composer doesn't show the 3D building but the general subject". Claude's calls (not yet confirmed):
+- **Compose it yourself draws the subject's own building** and what stands round it, as the viewfinder does (`ComposeScreen.houses`; this ends 5.23's and 3.14's "not in
+  Build the shot"; shadows stay out). They are seen from the spot the picture asks for, live while the distance, the sun or the day changes. Those round the
+  subject are read once as it opens (`Buildings.fetchRound`), so its shape is there before the answer; those of the spot 0.7 s after the answer stands still
+  (`Buildings.join`: each once). The plain shape stays where the viewfinder has it: nothing mapped there, a mapped height far from the subject's, no network, or Buildings off.
+- **The buildings between you and the subject are glass** there, all of them one faint pane (each by itself still hid Big Ben and a Khobar tower, tried on the real map): you must see what you are placing. In the viewfinder it is solid, so the composer says it in the
+  red line ("A building 40 m from you hides the lower half of the subject.", the same rules as Where to stand: not on a drone, not when ignored).
+- **Where to stand's small picture** draws them too.
+
 ## Decisions for 6.47.0 (2026-12-24)
 Owner: "When I open a saved shot I want the possibility to go back and edit all options including building the shot". Claude's calls (not yet
 confirmed):
