@@ -372,7 +372,8 @@ public class SweepTest {
         waitForPrefix(" at the far end", " at Big Ben");
         click(seeIt());
         assertNotNull(ofType(root(), FrameScreen.class));
-        click(byDescription("Subject height"));
+        click(byDescription("More: remind me, share, height, turn, help"));
+        click(describedFrom(root(), "Subject's height"));
         assertNotNull("a height dialog", ShadowDialog.getLatestDialog());
         act.onBackPressed();
         idle();
@@ -383,7 +384,7 @@ public class SweepTest {
         idle();
         assertNull(walk(root(), "Joystick: push to walk", false, true));
         assertNotNull(ofType(root(), FrameScreen.class));
-        click(byDescription("More: turn the camera, help"));
+        click(byDescription("More: remind me, share, height, turn, help"));
         click(describedFrom(root(), "Help · "));
         assertNotNull(findOrNull("Skip"));
         act.onBackPressed();
@@ -1298,6 +1299,7 @@ public class SweepTest {
             click(seeIt());
             FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
             assertNotNull(f);
+            click(describedFrom(root(), "More choices: "));
             for (int i = 0; i < 30; i++) { View w = walk(root(), "Wider lens", false, true); if (w != null) w.performClick(); }
             idle();
             assertNotNull("layout " + layout + ": still in the viewfinder after the widest lens", ofType(root(), FrameScreen.class));
@@ -1322,9 +1324,8 @@ public class SweepTest {
             waitForPrefix("You moved");   // the new spot's moment comes back worked out
             act.onBackPressed();      // closes the joystick
             idle();
-            View bell = describedFrom(root(), "Remind me");
-            if (bell == null) bell = describedFrom(root(), "Remind me 30 minutes before");
-            if (bell != null) doubleTap(bell);
+            click(byDescription("More: remind me, share, height, turn, help"));
+            doubleTap(describedFrom(root(), "Remind me"));
             View save = walk(root(), "Save this shot", false, true);
             if (save != null) doubleTap(save);
             shot("viewfinder-keys-" + layout);

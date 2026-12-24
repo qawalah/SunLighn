@@ -329,12 +329,14 @@ final class TimeRuler extends View {
                 c.drawRect(px, top, Math.min(w, px + col), top + height, paint);
             }
             if (kind != run) {
-                if (run != null && names) {
+                if (run == Light.Kind.GOLDEN && names) {     // 6.44: the one people look for; the time's own light is in the band
                     String n = shortName(run);
                     float end = Math.min(w, px);
                     if (end - runStart > text.measureText(n) + 8 * k) {
                         text.setColor(tuneText(run));
-                        c.drawText(n, runStart + 2 * k, nameY, text);
+                        float nx = runStart + 2 * k, nw = text.measureText(n);
+                        if (nx < mid + 4 * k && nx + nw > mid - 4 * k) nx = end - mid > nw + 12 * k ? mid + 6 * k : mid - 6 * k - nw;   // off the needle
+                        c.drawText(n, nx, nameY, text);
                     }
                 }
                 run = kind;

@@ -886,7 +886,7 @@ public class ToolsTest {
         assertNotNull(f);
         assertNull("nothing to remind", findShown("Remind me"));
         assertNull("nothing to walk round", findShown("Move"));
-        assertNotNull(walk(root(), "Now here", true, false));
+        assertNotNull(walk(root(), "Today, where you are", true, false));
         shot("50-now-camera");
         back();
         assertNull(ofType(root(), FrameScreen.class));

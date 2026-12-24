@@ -432,20 +432,20 @@ final class Tutorial extends FrameLayout {
                                 "The picture goes back to how it opened. In AR it ends AR."),
                 new Page("Pinch", null, A_PINCH,
                         "Two fingers zoom in and out.",
-                        Ui.Icon.CHECK, camera ? "Or tap a lens on the scale." : "Or use − and +."),
+                        Ui.Icon.CHECK, camera ? "Or tap a lens on the scale." : "Or use − and + in More choices."),
                 new Page("The time", null, A_TIME,
                         camera ? "The time is over the sky, and how far it is from lined up." : "The band shows the time on screen.",
-                        Ui.Icon.SUN, camera ? "A tap goes to the lined-up moment." : "A tap goes to the lined-up moment.",
+                        Ui.Icon.SUN, "Lined up goes back to the moment.",
                         Ui.Icon.CLOCK, camera ? "Drag the slider through the day." : "Drag the scale through the day.",
-                        Ui.Icon.CHEV_RIGHT, "Play the hours, or fast forward."),
+                        Ui.Icon.SETTINGS, "More choices plays the hours."),
                 new Page("The keys", null, A_SHOT,
-                        "Each key says its name. Sun, Moon, Both: tap to switch.",
+                        "Three keys at the foot. The rest is behind the three dots.",
                         Ui.Icon.LIVE, "AR follows your phone.",
                         Ui.Icon.MOVE, "Move walks you elsewhere.",
                         Ui.Icon.SAVED, camera ? "The shutter saves the shot."
                                 : "Save keeps the shot.")
-                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.HEIGHT, Ui.Icon.SAVED, Ui.Icon.SUN, Ui.Icon.MOVE},
-                                new String[]{"AR", "Height", camera ? "Shutter" : "Save", "Sun", "Move"}),
+                        .keys(new Ui.Icon[]{Ui.Icon.LIVE, Ui.Icon.SAVED, Ui.Icon.MOVE, Ui.Icon.MORE},
+                                new String[]{"AR", camera ? "Shutter" : "Save", "Move", "More"}),
         };
     }
 

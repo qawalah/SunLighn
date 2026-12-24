@@ -782,9 +782,12 @@ public class ScreensTest {
         waitForPrefix("Lined up · ");
         waitForPrefix("35 mm");
         shot("3-frame");
+        assertNull("6.44: the lens is folded", walk(root(), "Longer lens", false, true));
+        click(describedFrom("More choices: 35 mm lens"));
+        shot("3b-frame-more-choices");
         click(byDescription("Longer lens"));
         waitForPrefix("50 mm");
-        click(byDescription("More: turn the camera, help"));     // 6.40: Turn and Help share the three dots
+        click(byDescription("More: remind me, share, height, turn, help"));     // 6.44: what is done once in a while
         click(describedFrom("Turn the camera"));
         click(byDescription("Sun lined up"));
         waitForPrefix("Lined up · ");                     // 6.6: the band says the time on screen, "Lined up" at the moment
@@ -816,7 +819,9 @@ public class ScreensTest {
         click(byDescription("Sun lined up"));
         shot("7-frame-moon");
         // The height dialog: Back closes it and nothing changes.
-        click(byDescription("Subject height"));
+        click(byDescription("More: remind me, share, height, turn, help"));
+        shot("7b-frame-menu");
+        click(describedFrom("Subject's height"));
         assertNotNull(ShadowDialog.getLatestDialog());
         assertTrue(ShadowDialog.getLatestDialog().isShowing());
         act.onBackPressed();
@@ -1547,10 +1552,14 @@ public class ScreensTest {
         idle();
         shot("57-now-both-notes");
         click(find("Look through the camera"));
-        // 5.14 (owner): one key through Sun, Moon and Both, saying what shows
-        click(byDescription("Showing: the sun and the moon. Tap for the sun"));
-        click(byDescription("Showing: the sun. Tap for the moon"));
-        assertNotNull(byDescription("Showing: the moon. Tap for both"));
+        // 6.44: Sun, Moon, Both side by side under More choices, whose row says what shows
+        click(describedFrom("More choices: "));
+        click(byDescription("Show the sun"));
+        click(byDescription("Show the moon"));
+        assertTrue(byDescription("Show the moon").isSelected());
+        shot("58b-now-camera-more");
+        click(byDescription("Fewer choices"));
+        assertTrue(describedFrom("More choices: ").getContentDescription().toString().endsWith("Moon"));
         shot("58-now-camera");
     }
 
@@ -3544,8 +3553,8 @@ public class ScreensTest {
         act.onBackPressed();
         idle();
         assertNull(findOrNull("Skip"));
-        assertNotNull("Back closed the guide, not the viewfinder", byDescription("More: turn the camera, help"));
-        click(byDescription("More: turn the camera, help"));
+        assertNotNull("Back closed the guide, not the viewfinder", byDescription("More: remind me, share, height, turn, help"));
+        click(byDescription("More: remind me, share, height, turn, help"));
         click(describedFrom("Help"));
         idle();
         assertNotNull(find("Skip"));

@@ -752,7 +752,7 @@ final class FrameView extends View {
         if (cross) drawCross(c);
         if (still) return;
         if (!compose || composeSolved) drawCompass(c, w);
-        drawHeights(c, yH);
+        if (heights) drawHeights(c, yH);
         if (compose) drawImpossibleWhy(c, composeMoon ? moon : sun, composeMoon ? moonR : sunR);
     }
 
@@ -941,8 +941,8 @@ final class FrameView extends View {
             return;
         }
         String s = drawsSun() ? awayWords("Sun", sunAz, sunAlt, sun) : null, m = drawsMoon() ? awayWords("Moon", moonAz, moonAlt, moon) : null;
-        if (s != null) chipAt(s, 0, taken[takenN++]);
-        if (m != null) chipAt(m, drawsSun() ? 1 : 0, taken[takenN++]);
+        if (s != null && !s.isEmpty()) chipAt(s, 0, taken[takenN++]);
+        if (m != null && !m.isEmpty()) chipAt(m, drawsSun() ? 1 : 0, taken[takenN++]);
     }
 
     /** The dots and names of the hours on a path: {@code which} -1 all of them, 0 the even ones, 1 the odd. How many were named. */
@@ -1268,7 +1268,7 @@ final class FrameView extends View {
         subjectDot(c, paint, x, y, k * 0.75f);
         // Its name sits under its feet, out of the sky where the sun and moon are.
         String label = labelOverride != null ? labelOverride
-                : subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
+                : name != null ? name : subjectHeight > 0 ? "Subject · " + Fmt.height(subjectHeight) + " tall" : "Subject";
         // 6.39: written after the buildings between you and it, which cut its name
         names.add(new Object[]{label, x, Math.min(getHeight() - bottomInset + 40 * k, y + 24 * k)});
     }
@@ -1379,7 +1379,17 @@ final class FrameView extends View {
         return chip && !still && (drawsSun() && sunAlt > -2 && onLine(sunAz, sunAlt) || drawsMoon() && moonAlt > -2 && onLine(moonAz, moonAlt));
     }
 
-    private boolean chip;
+    private boolean chip, heights = true, behindSaid;
+    private String name;
+
+    /** 6.44: the subject's own name under it (the viewfinder), not "Subject · 330 m tall". */
+    void setName(String n) { name = n == null || n.trim().isEmpty() ? null : n.length() > 26 ? n.substring(0, 25).trim() + "\u2026" : n; }
+
+    /** 6.44: whether the degrees stand down the picture's side. */
+    void setHeights(boolean on) { if (heights != on) { heights = on; invalidate(); } }
+
+    /** 6.44: "Lined up behind you" is said over the picture: no chip says it again. */
+    void setBehindSaid(boolean on) { behindSaid = on; }
 
     /** Whether the picture says "Lined up" itself (the Camera layout: nothing else there does). */
     void setChip(boolean on) { chip = on; }
@@ -1404,6 +1414,7 @@ final class FrameView extends View {
             }
             return;
         }
+        if (s.isEmpty()) return;
         chipAt(s, slot, tmp);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x990B1220);
@@ -1419,6 +1430,7 @@ final class FrameView extends View {
         if (q != null && q[0] > 0 && q[0] < getWidth() && q[1] > topInset && q[1] < getHeight()) return null;
         double off = FrameMath.diff(az, azCenter);
         double halfW = Math.toDegrees(Math.atan(frame.width() / 2 / pxPerUnit));
+        if (Math.abs(off) > 120 && behindSaid) return "";
         if (Math.abs(off) > 150) return name + " behind you";
         if (Math.abs(off) <= halfW && q != null) return (q[1] < frame.top ? "\u2191 " : "\u2193 ") + name;
         String deg = name + " " + Math.round(Math.abs(off)) + "\u00b0";

@@ -188,6 +188,19 @@ final class SearchScreen extends FrameLayout {
 
     private void search() { search(true); }
 
+    private long searchAt;
+
+    /** 6.44 (a blind run: "Searching…" for ten seconds, "no sign it had taken the words"): it counts, as the other waits do. */
+    private void searching(int g) {
+        if (g != generation || getParent() == null) return;
+        long s = (System.currentTimeMillis() - searchAt) / 1000;
+        note(s < 2 ? "Searching…" : "Searching three maps… " + s + " s");
+        postDelayed(() -> { if (!answered(g)) searching(g); }, 1000);
+    }
+
+    private int answeredAt = -1;
+    private boolean answered(int g) { return g != generation || answeredAt == g; }
+
     /** {@code again}: with no answer it asks once more by itself (6.42, a blind run: a dead end that a second press solved). */
     private void search(boolean again) {
         String q = field.getText().toString().trim();
@@ -197,7 +210,8 @@ final class SearchScreen extends FrameLayout {
         }
         hideKeyboard();
         final int g = ++generation;
-        note("Searching…");
+        if (again) searchAt = System.currentTimeMillis();
+        searching(g);
         double[] from = host.searchFrom(asYou);
         Places.shapes = farEnd;                    // 6.39: a street comes with its line, so both its ends are known
         Places.search(q, from != null ? from : host.searchNear(), from != null, places -> {
@@ -206,6 +220,7 @@ final class SearchScreen extends FrameLayout {
                 postDelayed(() -> { if (g == generation && getParent() != null) search(false); }, 1200);
                 return;
             }
+            answeredAt = g;
             if (farEnd && places != null) Places.streetsFirst(places, q);
             show(places);
         });

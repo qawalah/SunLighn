@@ -2418,6 +2418,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         say(message, "Undo", undo, keep == null ? null : "Keep the shots", keep);
     }
 
+    /**
+     * 6.44 (6.42's testers: asked twice; 6.43's: Android's question with "no word from the app first"): the reason is said in
+     * the bar as Android asks, beside its question; still one question.
+     */
+    private void why(String reason) { say(reason); }
+
     private void say(String message, String action, Runnable run) {
         say(message, action, run, null, null);
     }
@@ -4493,8 +4499,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void locate(boolean ask) {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            if (ask) requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+            if (ask) {
+                why("Your location is used here on the phone only, to put you on the map.");
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+            }
             return;
         }
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
@@ -4536,6 +4545,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 return;
             }
             pendingMyLocation = got;
+            why("Your location is used here on the phone only, to measure from where you are.");
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
             return;
@@ -5795,6 +5805,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         pendingNotify = allowed;
+        why("Reminders are notifications: allow them to be told 30 minutes before.");
         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
     }
 
@@ -9355,7 +9366,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double fill = Spots.fill(f, heightNow(), dist, FIND_PORTRAIT);
         // 6.42 (two blind runs: "With 14 to 72 mm: 32 mm (1.3x) makes the subject a third of the picture" meant nothing): what
         // to set on the camera, first; the range asked for is on the row under it
-        String use = "Use " + Math.round(f) + " mm (" + Spots.phoneZoom(f) + " on a phone).";
+        // 6.44 (blind runs: "32 mm (1.3x on a phone)" is jargon): the phone first, in the words its camera app uses
+        String use = "Zoom: " + Spots.phoneZoom(f) + " on a phone, " + Math.round(f) + " mm on a camera.";
         return fill > 0.4 ? use + " The subject fills " + Math.min(100, Math.round(fill * 100)) + "%: a lower sun puts you farther back."
                 : fill < 0.28 ? use + " The subject fills " + Math.max(1, Math.round(fill * 100)) + "%: a longer lens fills more." : use;
     }
@@ -10122,6 +10134,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             pendingLine = line;
             // 6.43 (every blind run: "reminders ask two questions"): Remind me was just pressed, so Android's own question
             // needs none of ours before it (6.16 had one)
+            why("Reminders are notifications: allow them to be told 30 minutes before.");
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
             return;
         }
