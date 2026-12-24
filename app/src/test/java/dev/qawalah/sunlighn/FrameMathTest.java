@@ -8,6 +8,35 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class FrameMathTest {
+    /**
+     * 6.50 (owner, Now in Madinah on Dec 25, 2026: "is this moon path normal?"): the moon passed 88.6 degrees up and swung
+     * from east to west in minutes. Seen from above, a day's path has no jump and no straight cut, whatever the height.
+     */
+    @Test public void aPathThroughOverheadHasNoCut() {
+        long day = 1798146000000L;                       // Dec 25, 2026, 00:00 in Riyadh
+        int n = 145;
+        double[] az = new double[n], alt = new double[n];
+        double most = 0;
+        for (int i = 0; i < n; i++) {
+            double[] m = Astro.moon(day + i * 600_000L, 24.455, 39.63);
+            az[i] = m[0];
+            alt[i] = m[1];
+            if (i == 0 || alt[i] < 0 || alt[i - 1] < 0) continue;
+            double[] p = FrameMath.dome(az[i - 1], alt[i - 1], 0), q = FrameMath.dome(az[i], alt[i], 0);
+            most = Math.max(most, Math.hypot(q[0] - p[0], q[1] - p[1]));
+        }
+        assertTrue("ten minutes is a short step everywhere: " + most, most < 0.06);
+        assertEquals("overhead is the middle", 0, Math.hypot(FrameMath.dome(200, 90, 0)[0], FrameMath.dome(200, 90, 0)[1]), 1e-9);
+        assertEquals("the horizon is the edge, east to the right", 1, FrameMath.dome(90, 0, 0)[0], 1e-9);
+        assertEquals("north is up", -1, FrameMath.dome(0, 0, 0)[1], 1e-9);
+        assertEquals("a map turned east up puts east up", -1, FrameMath.dome(90, 0, 90)[1], 1e-9);
+        // a finger on the path gives that time back, through overhead too
+        for (int i = 2; i < 46; i++) {
+            double[] at = FrameMath.dome(az[i], alt[i], 0);
+            assertEquals("sample " + i, i, 144 * FrameMath.onDome(az, alt, 0, at[0], at[1], (i - 1) / 144.0), 1.0);
+        }
+    }
+
     @Test public void fieldOfView() {
         assertEquals(39.6, FrameMath.fovH(50, false), 0.1);   // a 50 mm lens
         assertEquals(73.7, FrameMath.fovH(24, false), 0.1);

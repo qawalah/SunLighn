@@ -224,6 +224,40 @@ final class FrameMath {
         return height / Math.tan(Math.toRadians(Math.max(0.05, Math.min(89, topAngle))));
     }
 
+    /**
+     * 6.50: a place in the sky seen from straight above, as a point {east, south} in a circle of 1: the horizon is its
+     * edge, overhead its middle. Below the horizon it stays on the edge. {@code turn} is the map's bearing.
+     */
+    static double[] dome(double az, double alt, double turn) {
+        double r = alt <= 0 ? 1 : Math.cos(Math.toRadians(alt)), a = Math.toRadians(az - turn);
+        return new double[]{Math.sin(a) * r, -Math.cos(a) * r};
+    }
+
+    /**
+     * Where on a day's path (samples of azimuth and height, evenly spaced) a finger at {x, y} of that circle is: the
+     * nearest place, as a fraction 0..1 of the day. Of two equally near, the one closer to {@code near} (the fraction
+     * before), and one above the horizon before one below it.
+     */
+    static double onDome(double[] az, double[] alt, double turn, double x, double y, double near) {
+        double best = near, bestScore = Double.MAX_VALUE;
+        int n = az.length - 1;
+        double[] p = dome(az[0], alt[0], turn);
+        for (int i = 0; i < n; i++) {
+            double[] q = dome(az[i + 1], alt[i + 1], turn);
+            double dx = q[0] - p[0], dy = q[1] - p[1], len = dx * dx + dy * dy;
+            double f = len < 1e-12 ? 0 : Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / len));
+            double at = (i + f) / n;
+            double score = Math.hypot(x - p[0] - dx * f, y - p[1] - dy * f) + 0.3 * Math.abs(at - near)
+                    + (alt[i] + (alt[i + 1] - alt[i]) * f < 0 ? 0.1 : 0);
+            if (score < bestScore) {
+                bestScore = score;
+                best = at;
+            }
+            p = q;
+        }
+        return best;
+    }
+
     /** AR (3.5): what to add to the compass: the true bearing to a landmark less what the compass read, -180..180. */
     static double headingOffset(double trueBearing, double measured) {
         return diff(trueBearing, measured);

@@ -1733,6 +1733,38 @@ public class ScreensTest {
         assertEquals("pulled up, the scroll stops above the bar", 300, ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).bottomMargin);
     }
 
+    /** 6.50 (owner, a moon passing overhead: "is this path normal?"): Now's paths are the sky from above, height counted. */
+    @Test public void nowDrawsAMoonThatPassesOverhead() throws Exception {
+        fresh(null, null, null);
+        prefs().edit().putString("here_lat", "24.455").putString("here_lon", "39.63").apply();
+        goHome();
+        click(byDescription("Now, the light where you are"));
+        waitFor("Look through the camera");
+        click(byDescription("Sun, moon or both: Both"));
+        idle();
+        click(walk((View) root(), "Moon", false, true));
+        idle();
+        java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("cursorMs"), tf = MainActivity.class.getDeclaredField("tz");
+        cf.setAccessible(true);
+        tf.setAccessible(true);
+        tf.set(act, java.util.TimeZone.getTimeZone("Asia/Riyadh"));
+        java.lang.reflect.Method build = MainActivity.class.getDeclaredMethod("buildSheet");
+        build.setAccessible(true);
+        long day = 1798146000000L;                       // Dec 25, 2026, 00:00 in Riyadh
+        String[] names = {"71-now-moon-0539", "71-now-moon-0120", "71-now-moon-2100"};
+        long[] at = {day + 339 * 60000L, day + 80 * 60000L, day + 21 * 3600000L};
+        for (int i = 0; i < at.length; i++) {
+            cf.setLong(act, at[i]);
+            build.invoke(act);
+            for (int j = 0; j < 6; j++) idle();
+            shot(names[i]);
+        }
+        java.lang.reflect.Method rise = MainActivity.class.getDeclaredMethod("nextRise", long.class, boolean.class);
+        rise.setAccessible(true);
+        long early = (long) rise.invoke(act, day + 80 * 60000L, false), late = (long) rise.invoke(act, day + 339 * 60000L, false);
+        assertEquals("one sunrise, whenever it is asked", early, late, 60000);
+    }
+
     /** 5.31.1 (owner: "pressing go to my location doesn't drag the pin"): on Now the key moves where it looks from. */
     @Test public void nowLocationKeyMovesThePin() throws Exception {
         fresh(null, null, null);

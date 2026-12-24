@@ -965,6 +965,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.50.0 (2026-12-25)
+Owner, with Now in Madinah and the moon's path cut flat across the map: "Is this moon path normal? It looks weird". Claude's calls (not yet confirmed):
+- **The day's paths on the map are the sky seen from above** (`FrameMath.dome`): a thin ring is the horizon, the pin is straight overhead, and
+  the higher the body the nearer it is to the pin. Until now it was drawn at one distance whatever its height, so a body passing nearly overhead (the
+  moon that night, 89° up; the sun there in summer) went from east to west in minutes and its path was a straight cut. The direction from you to
+  the body is as before. On Now, When (no ring on All times) and Where I'll stand; the sun and the moon share the ring (this ends 4.10's and
+  6.2's "the moon's inside").
+- **Dragging the body follows its path**, by height too (`FrameMath.onDome`), not the bearing alone. High up it stands by the pin: it is drawn
+  over the pin, and the nearer of the two takes the finger.
+- Now's ? says what the ring is. "You" is no longer written over the pin there. "Rises at" is to the minute (it was up to 5 minutes late).
+
 ## Decisions for 6.49.0 (2026-12-24)
 Owner, with the bar "You moved. The shot stays at 06:56…" lying on the subject while walking: "The popup locations is annoying". Claude's calls (not yet confirmed):
 - **What is said takes the title's place** (`MainActivity.placeSnack`, `inTitle`, `titleSlot`), between Back and the keys, the title back when it goes: always in the

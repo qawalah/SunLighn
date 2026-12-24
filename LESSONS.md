@@ -11,6 +11,10 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A direction has no meaning straight overhead: draw height with it.** The day's path was drawn by bearing alone, on a ring. The
+  moon passed 89° up over Madinah, its bearing turned 150° in twenty minutes, and the path became a straight cut across the map. The tests used
+  London and Khobar in winter, where nothing gets that high. Seen from above (height as the distance from the middle) there is no
+  such jump. Test sky drawings with a body passing overhead. (2026-12-25)
 - **Test the way the user did it, not the state they ended in.** A tester let the time play past midnight and "Lined up" went to
   tomorrow. The fix was tested by jumping the time 22 hours, which passed; playing goes through another path (it changes the
   day as it runs), so 6.44.0 went out with the bug still there for the very case reported. (2026-12-24) → DevStore

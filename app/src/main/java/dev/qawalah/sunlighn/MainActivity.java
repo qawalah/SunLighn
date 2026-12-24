@@ -10134,6 +10134,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 5.26 (owner: "it can be hidden in an info bubble"): how to use the chart and the map, behind a ?
         nav.addView(Ui.infoKey(this, p, "the day chart",
                 "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time.\n"
+                        + "On the map, the ring is the horizon and the pin is straight overhead.\n"
                         + "Tilt the map with the 3D key to see the shadows at that time.\n"
                         + "Tap the map to look from somewhere else.\n" + zoneNote()));
         sb.addView(nav, top(4));
@@ -10220,10 +10221,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private long nextRise(long ms, boolean moonBody) {
         if (here == null) return 0;
         for (long t = ms; t < ms + 48 * 3600000L; t += 5 * 60000L) {
-            double[] q = moonBody ? Astro.moon(t, here.getLatitude(), here.getLongitude()) : Astro.sun(t, here.getLatitude(), here.getLongitude());
-            if (q[1] >= -0.5) return t;
+            if (heightHere(t, moonBody) < -0.5) continue;
+            // 6.50: to the minute; one sunrise was "7:05" and "7:09" by when it was asked
+            while (t - 60000L > ms && heightHere(t - 60000L, moonBody) >= -0.5) t -= 60000L;
+            return t;
         }
         return 0;
+    }
+
+    private double heightHere(long t, boolean moonBody) {
+        return (moonBody ? Astro.moon(t, here.getLatitude(), here.getLongitude()) : Astro.sun(t, here.getLatitude(), here.getLongitude()))[1];
     }
 
     private long nowFollow = Long.MIN_VALUE;    // the time Now shows while it follows the clock (3.25, B-07)
@@ -10907,35 +10914,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // ---- the line on the map ----
 
-    /**
-     * The time of the drawn day (3.20) when the body stands at this bearing from you: where its path, sampled every
-     * ten minutes, passes the bearing, read between the samples. Of the times it does, the one nearest {@code near}
-     * wins, a time with the body below the horizon only when none is above it.
-     */
-    private long timeAtAzimuth(double az, long near) {
-        double[] azs = flow.moon ? moonAz : sunAz, alts = flow.moon ? moonAlt : sunAlt;
-        long best = near;
-        double bestScore = Double.MAX_VALUE;
-        for (int i = 0; i + 1 < DAY_N; i++) {
-            double step = norm180(azs[i + 1] - azs[i]);
-            if (Math.abs(step) < 1e-6) continue;
-            double f = norm180(az - azs[i]) / step;
-            if (f < 0 || f > 1) continue;
-            long t0 = dayStart + (dayEnd - dayStart) * i / (DAY_N - 1), t1 = dayStart + (dayEnd - dayStart) * (i + 1) / (DAY_N - 1);
-            long t = t0 + Math.round((t1 - t0) * f);
-            double alt = alts[i] + (alts[i + 1] - alts[i]) * f;
-            double score = Math.abs(t - near) + (alt < 0 ? 24 * 3600000.0 : 0);
-            if (score < bestScore) {
-                bestScore = score;
-                best = t;
-            }
-        }
-        return best;
-    }
-
-    private static double norm180(double x) {
-        double r = ((x % 360) + 540) % 360 - 180;
-        return r;
+    /** The time of the drawn day (3.20) whose place on the body's path is nearest this point of the map (6.50: by height too). */
+    private long timeAtFinger(float x, float y, Point a, long near) {
+        double r = dayRoom()[2], span = dayEnd - dayStart;
+        double f = FrameMath.onDome(flow.moon ? moonAz : sunAz, flow.moon ? moonAlt : sunAlt, map.bearing(),
+                (x - a.x) / r, (y - a.y) / r, Math.max(0, Math.min(1, (near - dayStart) / span)));
+        return Math.min(dayEnd - 60_000L, dayStart + Math.round(span * f));
     }
 
     /** The Day chart, opened at this time (3.20: after dragging the sun on All times). */
@@ -10997,10 +10981,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         Point b = pr.toPixels(subject);
                         db = Math.hypot(e.getX() - b.x, e.getY() - b.y);
                     }
-                    if (Math.min(da, db) > reach) {
+                    // 6.50: high up the body stands near your pin; the nearer of the two is the finger's
+                    double dc = Float.isNaN(dayX) ? Double.MAX_VALUE : Math.hypot(e.getX() - dayX, e.getY() - dayY);
+                    if (Math.min(da, db) > reach || dc < Math.min(da, db)) {
                         // 3.20 (owner: "allow me to move the day by dragging the sun"): the body on its day path
                         // follows the finger round you; the time is the one its path passes there.
-                        if (Float.isNaN(dayX) || Math.hypot(e.getX() - dayX, e.getY() - dayY) > reach) return false;
+                        if (dc > reach) return false;
                         drag = 3;
                         dragMs = tab == 1 ? cursorMs : pathMs;
                         mv.view().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -11021,8 +11007,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     if (drag == 0) return false;
                     if (drag == 3) {
                         Point a = mv.toPixels(centre());
-                        double az = Math.toDegrees(Math.atan2(e.getX() - a.x, -(e.getY() - a.y))) + map.bearing();
-                        long t = timeAtAzimuth(Astro.norm360(az), dragMs);
+                        if (a == null) return true;
+                        long t = timeAtFinger(e.getX(), e.getY(), a, dragMs);
                         if (t / 60000 != dragMs / 60000) {
                             dragMs = t;
                             if (tab == 1) {
@@ -11091,8 +11077,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     float bodyUp = 9 * 2f * Ui.dp(MainActivity.this, 1);
                     double da = a == null ? Double.MAX_VALUE : Math.min(Math.hypot(e.getX() - a.x, e.getY() - a.y),
                             Math.hypot(e.getX() - a.x, e.getY() - (a.y - bodyUp)));
-                    if (da <= reach) { drag = 1; hereBefore = here; }
-                    else if (!Float.isNaN(dayX) && Math.hypot(e.getX() - dayX, e.getY() - dayY) <= reach) {
+                    double dc = Float.isNaN(dayX) ? Double.MAX_VALUE : Math.hypot(e.getX() - dayX, e.getY() - dayY);
+                    if (da <= reach && da <= dc) { drag = 1; hereBefore = here; }      // 6.50: the nearer of the two
+                    else if (dc <= reach) {
                         drag = 3;
                         dragMs = cursorMs;
                     } else return false;
@@ -11104,8 +11091,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     if (drag == 0) return false;
                     if (drag == 3) {
                         Point a = mv.toPixels(here);
-                        double az = Math.toDegrees(Math.atan2(e.getX() - a.x, -(e.getY() - a.y))) + map.bearing();
-                        long t = timeAtAzimuth(Astro.norm360(az), dragMs);
+                        if (a == null) return true;
+                        long t = timeAtFinger(e.getX(), e.getY(), a, dragMs);
                         if (t / 60000 != dragMs / 60000) {
                             dragMs = t;
                             cursorMs = t;
@@ -11150,6 +11137,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             }
             badgeX = Float.NaN;
             dayX = Float.NaN;
+            nearPin.clear();
             if (flow.current() == Flow.HERE) {          // Now (3.24): where you are and the day round it, nothing else
                 if (here == null) return;
                 drawMine(c, pr, k);
@@ -11158,6 +11146,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 if (a == null) return;
                 drawDay(c, a, k, drag == 3 ? dragMs : cursorMs);
                 drawYou(c, a, k, false);
+                overPin(c, a, k);
                 return;
             }
 
@@ -11197,6 +11186,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     label(c, subjectName == null ? "Subject" : subjectName, b.x, b.y - 20 * k, k);
                 }
                 drawYou(c, a, k, false);
+                overPin(c, a, k);
                 return;
             }
             if (flow.current() == Flow.SPOTS && subject != null) drawSpots(c, pr, k);
@@ -11239,6 +11229,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 }
             }
             drawYou(c, a, k, false);
+            overPin(c, a, k);
         }
 
         /** 6.3, 6.4 (owner: "make the map show the two subjects"): Describe it's other subjects, as subjects, on top. */
@@ -11555,26 +11546,32 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         /** Where the day's paths are drawn round: You, or (Now) where you are. */
         private GeoPoint centre() { return flow.current() == Flow.HERE ? here : you; }
 
-        /** The day's paths round you, and the sun and moon where the cursor is on the Day tab. */
+        /**
+         * The day's paths round you, and the sun and moon where the cursor is on the Day tab. 6.50 (owner, of a moon that
+         * passed overhead: "is this path normal?"): the sky seen from above. The ring is the horizon and the middle, where
+         * you are, is straight overhead; at one distance whatever the height, a body passing near overhead crossed from
+         * east to west in minutes and its path was a straight cut.
+         */
         private void drawDay(Canvas c, Point a, float k, long ms) {
             if (sunHits == null || centre() == null) return;
-            float rSun = dayRoom()[2], rMoon = 0.75f * rSun;       // 6.46: as large as the map in sight holds
+            float r = dayRoom()[2];                     // 6.46: as large as the map in sight holds
+            if (tab != 0 || flow.current() == Flow.HERE) horizonRing(c, a, r, k);
             double lat = centre().getLatitude(), lon = centre().getLongitude();
             if (nowBoth && flow.current() == Flow.HERE) {   // 4.10: Now with both, the other one first (inside), under
                 if (flow.moon) {
-                    trailOf(c, a, sunAz, sunAlt, rMoon, p.amber, k);
-                    body(c, a, Astro.sun(ms, lat, lon), rMoon, p.amber, 1f, false, k);
+                    trailOf(c, a, sunAz, sunAlt, r, p.amber, k);
+                    body(c, a, Astro.sun(ms, lat, lon), r, p.amber, 1f, false, k);
                 } else {
-                    trailOf(c, a, moonAz, moonAlt, rMoon, p.violet, k);
-                    body(c, a, Astro.moon(ms, lat, lon), rMoon, p.violet, (float) Astro.moonLit(ms), true, k);
+                    trailOf(c, a, moonAz, moonAlt, r, p.violet, k);
+                    body(c, a, Astro.moon(ms, lat, lon), r, p.violet, (float) Astro.moonLit(ms), true, k);
                 }
             }
             if (flow.moon) {        // only the body the tool is about
-                trailOf(c, a, moonAz, moonAlt, rSun, p.violet, k);
-                body(c, a, Astro.moon(ms, lat, lon), rSun, p.violet, (float) Astro.moonLit(ms), true, k);
+                trailOf(c, a, moonAz, moonAlt, r, p.violet, k);
+                body(c, a, Astro.moon(ms, lat, lon), r, p.violet, (float) Astro.moonLit(ms), true, k);
             } else {
-                trailOf(c, a, sunAz, sunAlt, rSun, p.amber, k);
-                body(c, a, Astro.sun(ms, lat, lon), rSun, p.amber, 1f, false, k);
+                trailOf(c, a, sunAz, sunAlt, r, p.amber, k);
+                body(c, a, Astro.sun(ms, lat, lon), r, p.amber, 1f, false, k);
             }
         }
 
@@ -11582,7 +11579,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         private long standDay = Long.MIN_VALUE;
 
         /**
-         * 6.2, Where I'll stand: the day's paths of the sun (outside) and the moon (inside) round your spot, each body
+         * 6.2, Where I'll stand: the day's paths of the sun and the moon over your spot, each body
          * where it is at the time, so the spot is seen against the light before the viewfinder opens.
          */
         private void drawStandDay(Canvas c, Point a, float k) {
@@ -11595,11 +11592,33 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 standLon = lon;
                 standDay = day;
             }
-            float rSun = dayRoom()[2], rMoon = 0.75f * rSun;
-            trailOf(c, a, moonAz, moonAlt, rMoon, p.violet, k);
-            body(c, a, Astro.moon(ms, lat, lon), rMoon, p.violet, (float) Astro.moonLit(ms), true, k);
-            trailOf(c, a, sunAz, sunAlt, rSun, p.amber, k);
-            body(c, a, Astro.sun(ms, lat, lon), rSun, p.amber, 1f, false, k);
+            float r = dayRoom()[2];
+            horizonRing(c, a, r, k);
+            trailOf(c, a, moonAz, moonAlt, r, p.violet, k);
+            body(c, a, Astro.moon(ms, lat, lon), r, p.violet, (float) Astro.moonLit(ms), true, k);
+            trailOf(c, a, sunAz, sunAlt, r, p.amber, k);
+            body(c, a, Astro.sun(ms, lat, lon), r, p.amber, 1f, false, k);
+        }
+
+        /** 6.50: the horizon, a thin ring the day's paths rise from and set at. */
+        private void horizonRing(Canvas c, Point a, float r, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(3 * k);
+            paint.setColor(Ui.withAlpha(p.bg, 120));
+            c.drawCircle(a.x, a.y, r, paint);
+            paint.setStrokeWidth(1.2f * k);
+            paint.setColor(Ui.withAlpha(p.text, 110));
+            c.drawCircle(a.x, a.y, r, paint);
+        }
+
+        private final java.util.List<double[]> nearPin = new java.util.ArrayList<>();   // {x, y, colour}: bodies the pin would hide
+
+        /** 6.50: a body high up stands by your pin; it is drawn again on top, so it is always in sight. */
+        private void overPin(Canvas c, Point a, float k) {
+            for (double[] b : nearPin) bodyDot(c, (float) b[0], (float) b[1], (int) b[2], k);
+            nearPin.clear();
         }
 
         private void trailOf(Canvas c, Point a, double[] az, double[] alt, float r, int color, float k) {
@@ -11608,8 +11627,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             boolean pen = false;
             for (int i = 0; i < az.length; i++) {
                 if (alt[i] < 0) { pen = false; continue; }
-                float x = a.x + (float) Math.sin(Math.toRadians(az[i] - turn)) * r;
-                float y = a.y - (float) Math.cos(Math.toRadians(az[i] - turn)) * r;
+                double[] at = FrameMath.dome(az[i], alt[i], turn);
+                float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
                 if (!pen) { trail.moveTo(x, y); pen = true; } else trail.lineTo(x, y);
             }
             paint.setStyle(Paint.Style.STROKE);
@@ -11623,8 +11642,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
 
         private void body(Canvas c, Point a, double[] pos, float r, int color, float lit, boolean moon, float k) {
-            float x = a.x + (float) Math.sin(Math.toRadians(pos[0] - map.bearing())) * r;
-            float y = a.y - (float) Math.cos(Math.toRadians(pos[0] - map.bearing())) * r;
+            double[] at = FrameMath.dome(pos[0], pos[1], map.bearing());
+            float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
             boolean up = pos[1] >= 0;
             dayX = x;
             dayY = y;
@@ -11645,6 +11664,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 c.drawCircle(x, y, 9 * k, paint);
                 return;
             }
+            bodyDot(c, x, y, color, k);
+            if (Math.abs(x - a.x) < 38 * k && y > a.y - 74 * k && y < a.y + 22 * k) nearPin.add(new double[]{x, y, color});
+        }
+
+        private void bodyDot(Canvas c, float x, float y, int color, float k) {
+            paint.setShader(null);
+            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(Ui.withAlpha(color, 70));
             c.drawCircle(x, y, 19 * k, paint);
             paint.setColor(0xFFFFFFFF);
@@ -11670,7 +11697,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             Ui.drawPinHalo(c, a.x, a.y, u, youColor(), drag == 1 ? 1.15f : Math.min(1f, dropT * 2f));
             Ui.drawPin(c, a.x, a.y, u, rise, fade);
             // 6.46: on Now's short map the name lay on the day's path; the pin is the only one there
-            if (flow.current() != Flow.HERE || dayRoom()[2] > 90 * k) label(c, "You", a.x, a.y + rise - Ui.PIN_HEIGHT * u - 5 * k, k);
+            if (flow.current() != Flow.HERE) label(c, "You", a.x, a.y + rise - Ui.PIN_HEIGHT * u - 5 * k, k);
         }
 
         /** The subject's mark: blue in Classic, ink (the printed map's pin) in the Braun designs. */
