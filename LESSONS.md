@@ -702,3 +702,8 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Fit what you draw to what can be seen, not to the view.** (2026-12-24, SunWhere 6.46.0) The sun's path was a fixed size round the middle of the map view; the
   bar and the sheet cover its ends, so on a phone the path lay under the sheet. The screen tests' own pictures showed it for weeks and nobody looked for it.
   Take the free rectangle between everything laid over the view, and test that the drawing is inside it. → DevStore
+- **A finished thing needs a way back into every choice that made it.** (2026-12-24, SunWhere 6.47.0) A saved shot could be moved or put on another day, but not composed again:
+  its steps were behind Back, and Back from a saved shot goes to Saved. Whatever a wizard makes, its result offers the wizard's steps again, set from the
+  result itself (not from the last-used choices), and leaving a step untouched changes nothing. → DevStore
+- **What is posted for the next frame checks what it needs again.** (2026-12-24, SunWhere 6.47.0) Opening a shot posted "fit the map to both points"; opening its Compose step in the same
+  tap had already taken one point away, and it crashed. → DevStore

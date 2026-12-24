@@ -875,6 +875,7 @@ public class BackStressTest {
     private void editBigBen() throws Exception {
         click(describedFrom(root(), "More for Big Ben"));
         click(walk(root().findViewWithTag("pick-sheet"), "Edit", false, true));
+        click(describedFrom(root(), "Quick changes"));         // 6.47: every step is offered; this is its page
     }
 
     /** 4.19: Saved's Trip tab is a shelf; open the trip shown (its cover swings open, the page turns in). */

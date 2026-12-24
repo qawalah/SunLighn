@@ -329,11 +329,11 @@ this table and add its row. A "words only" in the last column is a gap.
 | When | **Open the viewfinder** (6.41), **Save** beside it (then Done, 6.40), another time (opens the viewfinder); Move along the street when hidden from here | a street by name: **Looking west / Looking east** (6.40); All times / Day chart (opens on the line-up); **More choices** (one row, 6.40: which end, how high, which day); drag a pin, drag the sun on its day path, hold the map to add a building | the answer card and the line redraw; "Before then, a building hides the sun." when the soonest is weeks away |
 | How you want it (Find the spot) | **tap the picture you want** (6.40: it goes on to Where to stand); Next only with More choices open; Compose it yourself | Light and Days above the pictures (6.40), the subject's height with Change, the four pictures, More choices (each a card with its icon: which side, where it sits, height, lens, distance, moon and sky, how you get there) | the picture a choice makes; the summary once; the ring on the map at the distance |
 | Where to stand (Find the spot; the last step since 6.40) | **Open the viewfinder** (or tap the picture), **Save** (then Done), Remind me, Change; with a building in the way, Ignore this building | pick a run (a row or a dot), or tap anywhere on the map: that spot's own days (4.28) | the dots on the map and the picked one; why the soonest was passed over, on its own row; on water, "Tap the map where you can stand" (6.40) |
-| Edit a shot (4.30) | Save to the trip (or Done), Ask Claude, More choices; Back is where Edit was tapped: the trip's book, or Shots (6.41) | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
+| Edit a shot (4.30; Quick changes in the Edit list since 6.47) | Save to the trip (or Done), Ask Claude, More choices; Back is where Edit was tapped: the trip's book, or Shots (6.41) | the four ready-made choices (5.8: Sun on top, Silhouette, Sunset behind, Lit by low sun), Sunset / Sunrise, the Day, Closer / Farther; under More choices the body, side, where it sits, the sliders, the height | the answer under them (time, distance, height, how many days) |
 | AI planner | Make the plan; on the plan, Save the trip (Save the changes for a trip, 4.20), Ask Claude (change it by asking), City and days (the form; 6.41), Debug the plan (4.20: the working, Ask Claude, Copy all), a shot's Edit (4.21: its own page, Done or Save to the trip) | city, first day, days, Your camera (Add, Edit, Remove), Sun / Moon / Both, On foot / Drone, your words, Already planned (4.5); speak into any field, Read aloud on / off (4.5); the cameras, sun or moon, on foot and your plans under Camera, light and plans (6.39); on the plan Edit and Remove a shot, Remind me 30 minutes before each shot (6.39); a question's answer | the plan's cards in time order under their days (4.11), each with the landmark's photo, its time, spot and lens, "From your plans"; the times kept clear; what Claude is doing, step by step, as a scene and a list (4.5), and spoken with Read aloud; Left out with why |
 | Now | Look through the camera; Now (a key at the day stepper's end, 5.26, 6.30) and its ? (how to use it); no "Pull up" line, the half height holds the whole chart (6.33) | the time (day chart, or drag the body on the map), the day (arrows, date), where you are (tap, drag the pin, my location), Sun / Moon / Both (4.10, Both first) | the body and its path on the map; the read-out; the shadows on the tilted map |
 | Build the shot | Stand here (beside When) | drag the body, Where the sun sits (Horizon / Middle / On top), frame (drag the picture), pinch, lens, height, turn, When, Settings (folded: Light incl. golden hour, Look in, How full, Distance, On foot / Drone; open, they replace the answer, Done folds them; the row is More choices since 6.41); Turn and Help behind ⋯ (6.41) | the picture itself; one line of words; the lit key |
-| Your shot | Open the viewfinder (or tap the picture), **Save**, which becomes **Done** once saved (6.40; no Close); a shot in a trip: Change it by asking; named keys: Remind me, Directions, Share (Send to someone, Share as a picture, Publish online, Send as a file); after its time, **How did it come out?** (6.40: add the photo); Your photos (up to three) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet; the bar after Save: Undo (Remind me is in the sheet, 6.41) |
+| Your shot | Open the viewfinder (or tap the picture), **Save**, which becomes **Done** once saved (6.40; no Close); a shot in a trip: Change it by asking; named keys: **Edit** (6.47: every step again, set as this shot is), Remind me, Directions, Share (Send to someone, Share as a picture, Publish online, Send as a file); after its time, **How did it come out?** (6.40: add the photo); Your photos (up to three) | move a point (a new moment, said in the bar); pull the sheet | the still picture of the shot; the map above the sheet; the bar after Save: Undo (Remind me is in the sheet, 6.41) |
 | Publish the shot, or the trip (6.40, a page: `PublishSheet`) | Publish; the account made in place when there is none; once up: See it, Share, Publish the changes, Take it down | the photo, your words, who sees it (Everyone, Friends, Only with the link) | the page a guide gets; "Published" with where it is; waiting for a network, said |
 | I shot this (6.40, on someone's guide: `ResultSheet`) | Add your photo, Post it | the photo, your words | "Shot by 3 people" on the guide, your photo among them |
 | Guides you saved (6.40, a row in Saved) | open a guide, Plan it as a trip | the bookmark drops one | the guides kept, with their next light |
@@ -411,6 +411,7 @@ other end.
 | A tour running (6.11) | What it does without the tour (the tour takes no key); the tour shows the step that fits where you land |
 | Viewfinder | Back to the step it was opened from (Your shot). Lens, orientation and height are saved as you go |
 | Your shot opened from Saved | Back to Saved (3.2.2) |
+| The step an Edit opened (6.47) | The shot, exactly as it was, with every choice made since dropped; a later step: the step before. Once a change is taken (Your shot again): Keep the changes? (Replace it, New shot, Leave it) when it was opened from Saved |
 | A picture about to be shared (6.41) | Closes it: Your shot, or the trip, as it was |
 | A shot opened from People (a guide, a person's page, 5.12) | Back (and Close) to that page as it was, its tab lit |
 | Build the shot, compose step | One step back (Your subject); the picture's points stay |
@@ -450,6 +451,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.47.0: **Edit** (on Your shot, and in every timed shot's three dots in Saved) = the shot's steps again; **Quick changes** = a trip's shot on its
+own page (its day, closer or farther, Ask Claude; was Edit).
 Added in 6.45.0: **Sun / Moon** (keys at the viewfinder's foot) = shows that body and turns the picture to it; **Go there** = to the time it rises;
 **Sooner spots are on water** = why a later day was picked (was The soonest with a spot on land).
 Added in 6.44.0: **Lined up** (a key) = back to the lined-up moment, in the viewfinder; **Next time / Last time** = the next and the last
@@ -961,6 +964,19 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.47.0 (2026-12-24)
+Owner: "When I open a saved shot I want the possibility to go back and edit all options including building the shot". Claude's calls (not yet
+confirmed):
+- **One Edit** (`MainActivity.editList`): a key on Your shot (before Remind me) and the first line of a timed shot's ⋯ in Saved, in a trip or not. It lists the steps:
+  **Quick changes** (a trip's shot: the page Edit used to open), **How you want it**, **Compose it yourself**, **When**, **Your spot**, **Your subject**; a street has When,
+  Your spot, The street and Compose it yourself; a shot between two subjects When and Your spot.
+- **Each step opens set as the shot is** (`seedFind`, `ComposeScreen.seed`): the choices are read off the shot itself (its day, distance, the body's height and side,
+  the lens and framing), not off what was last used, so a shot from the planner, a link or an old version opens right too. The days are the shot's trip's,
+  else the coming year (Compose: six weeks, or the weeks round a far day). Compose it yourself and Where to stand open on the shot's own day, not the soonest.
+- **Back from the step it opened puts everything back** (`backFromEdit`, `editHeld`: the shot, its choices, the lens). A change taken lands on Your shot, where Save asks
+  **Replace it / New shot** (4.23) and Back asks to keep it (5.27). Edit again goes on from the change. The bar says "Edit" where the count was.
+- A path started from the Shot planner now clears Compose it yourself's choices too (6.40 cleared How you want it's only).
 
 ## Decisions for 6.46.0 (2026-12-24)
 Owner, with Now on the phone (a short map, the moon chosen, only an end of its path in sight): "Remind me for the moon, and do the open one. I can't see the

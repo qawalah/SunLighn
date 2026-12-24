@@ -329,8 +329,8 @@ final class Tutorial extends FrameLayout {
                 .more("The viewfinder shows the photo as your camera will see it, at any time of that day.",
                         "Save puts it in Saved. Remind me sends a notification 30 minutes before, and saves it too.",
                         "Save turns into Done: it goes Home, or back to where the shot came from.")
-                .keys(new Ui.Icon[]{Ui.Icon.BELL, Ui.Icon.DIRECTIONS, Ui.Icon.SHARE},
-                        new String[]{"Remind me", "Directions", "Share"});
+                .keys(new Ui.Icon[]{Ui.Icon.EDIT, Ui.Icon.BELL, Ui.Icon.DIRECTIONS, Ui.Icon.SHARE},
+                        new String[]{"Edit", "Remind me", "Directions", "Share"});
     }
 
     private static Page[] line() {

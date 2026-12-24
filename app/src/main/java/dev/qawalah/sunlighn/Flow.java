@@ -68,9 +68,13 @@ final class Flow {
     /** The step showing, or -1 on Home. */
     int current() { return tool == HOME ? -1 : STEPS[tool][step]; }
 
+    /** 6.47: a finished shot is being changed: its steps have no count, "Edit" stands there. */
+    boolean edit;
+
     void start(int tool) {
         this.tool = tool;
         step = 0;
+        edit = false;
         from.clear();
     }
 
@@ -181,6 +185,7 @@ final class Flow {
     /** What the step bar says: "2 of 3 · Build it"; a tool of one screen (Now) just its name. */
     String bar() {
         if (current() == SHOT) return stepTitle();     // 6.40: the path ends on the step before; Your shot is the shot itself
+        if (edit) return "Edit · " + stepTitle();
         if (count() == 1 && from.isEmpty()) return stepTitle();
         return position() + " of " + total() + " · " + stepTitle();
     }

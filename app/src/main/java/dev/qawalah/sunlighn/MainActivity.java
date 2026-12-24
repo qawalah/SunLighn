@@ -216,6 +216,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             } else continueTool();
             // 3.23 (sweep S8, S9): a restart keeps where Back goes from a shot opened in Saved, and the viewfinder open
             fromSaved = savedInstanceState.getBoolean("from_saved") && flow.current() == Flow.SHOT;
+            if (flow.current() != Flow.SHOT && savedInstanceState.getSerializable("edit_held") instanceof java.util.HashMap) {
+                @SuppressWarnings("unchecked") java.util.HashMap<String, Object> held =
+                        (java.util.HashMap<String, Object>) savedInstanceState.getSerializable("edit_held");
+                editHeld = held;                   // 6.47
+                flow.edit = true;
+                updateStepBar();
+            }
             fromTodo = prefs.getString("from_todo", null);
             fromPeople = prefs.getBoolean("from_people", false) && flow.tool != Flow.HOME;   // 5.12         // 4.27.1: Back still goes to the trip of To plan
             if (savedInstanceState.getBoolean("frame")) {
@@ -815,6 +822,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         out.putBoolean("in_tool", home == null && flow.tool != Flow.HOME && flow.tool != Flow.NOW);
         out.putString("route", flow.encode());
         out.putBoolean("in_hand", inHand != null);
+        if (editHeld != null) out.putSerializable("edit_held", editHeld);   // 6.47: Back still undoes the edit
         out.putBoolean("now", home == null && flow.tool == Flow.NOW);   // 3.24: a restart keeps Now open
         out.putBoolean("from_saved", fromSaved);
         out.putLong("saved_at", System.currentTimeMillis());   // 4.16: a restart after a while says where it is
@@ -3112,7 +3120,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (you == null || subject == null) return;
         int st = flow.current();
         if (st == Flow.WHEN && tab == 1) map.view().post(() -> centreDay(you, Double.NaN));   // the day's path is round you
-        else if (st == Flow.WHEN || st == Flow.SHOT || st == Flow.FOUND) map.view().post(() -> fit(you, subject));
+        else if (st == Flow.WHEN || st == Flow.SHOT || st == Flow.FOUND) map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
     }
 
     /**
@@ -5208,6 +5216,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void closeCompose() {
+        if (backFromEdit()) return;
         if (flow.current() == Flow.COMPOSE) {
             flow.back();
             enterStep();
@@ -5638,6 +5647,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (home != null) super.onBackPressed();
         // 6.33: How you want it opens full, so its Back is the step before, not the half height
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable() && flow.current() != Flow.SUN) sheet.setStop(Sheet.HALF, true);
+        else if (backFromEdit()) { /* 6.47: the shot as it was */ }
         else if (fromPeople && flow.tool != Flow.HOME) backToPeople();
         else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
                 || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
@@ -5701,6 +5711,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void showHome() {
         if (editing) stopEditing();                 // 6.23: Home ends the editing mode
+        editHeld = null;                           // 6.47: Continue goes on with the change; Save still asks Replace or New
         flow.tool = Flow.HOME;
         putBackShot();                             // 6.40: left before its first point: the shot in hand is back
         removeCompose();
@@ -5744,6 +5755,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
 
     @Override public void startTool(int tool) {
+        editHeld = null;
         if (tool == Flow.ONE) {
             // 6.40: the question clears nothing and writes no route: looking at it and going Back loses nothing
             askBranch = -1;                        // 6.16: its answers start clean
@@ -6399,6 +6411,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         cursorMs = ms;
         prefs.edit().putLong("shot_ms", ms).apply();
         sheet.setStop(Sheet.HALF, false);          // Your shot opens with the map in sight (3.9)
+        if (editHeld != null) {                    // 6.47: the change is taken: Back asks Replace, New shot or Leave it
+            fromSaved = Boolean.TRUE.equals(editHeld.get("~saved"));
+            editHeld = null;
+            flow.edit = false;
+            editTaken = shotKey();
+        }
         flow.go(Flow.SHOT);
         enterStep();
     }
@@ -6568,7 +6586,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         LinearLayout share = Ui.namedKey(this, p, Ui.Icon.SHARE, "Share", up);
         share.setContentDescription("Share: a link, a file, a picture, or publish online");
         share.setOnClickListener(v -> shareShot());
-        for (View k : new View[]{remind, go, share}) keys.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
+        // 6.47 (owner: "go back and edit all options, including building the shot"): every step again, set as this shot is
+        LinearLayout edit = Ui.namedKey(this, p, Ui.Icon.EDIT, "Edit", false);
+        edit.setContentDescription("Edit: change how you want it, compose it, the time, the spot or the subject");
+        edit.setOnClickListener(v -> editThis());
+        for (View k : new View[]{edit, remind, go, share}) keys.addView(k, new LinearLayout.LayoutParams(0, -2, 1f));
         // 4.15 (Ali on the phone found Save only through the three dots): the keys come first, right under the head, so
         // they show at half height; the picture follows
         under.addView(keys, top(4));
@@ -7277,7 +7299,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sentShot = false;
         closeTrip();
         openLine(l, l.timeMs > 0);
-        map.view().post(() -> fit(you, subject));
+        map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
         if (l.timeMs > 0) {
             flow.moon = l.moon;
             prefs.edit().putBoolean("moon", l.moon).apply();
@@ -8777,6 +8799,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 findPickAutoLater = false;
                 findPick = soonestRun();
                 findPickAuto = true;
+                // 6.47: Where to stand of a shot being changed opens on that shot's day, not the soonest
+                if (findWant > System.currentTimeMillis()) for (int i = 0; i < out.size(); i++)
+                    for (Spots.Spot s : out.get(i).days) if (Math.abs(s.timeMs - findWant) < Spots.DAY / 2) { findPick = i; findPickAuto = false; }
                 checkFindGround();
                 if (flow.current() == Flow.SPOTS) {
                     buildSheet();
@@ -8980,6 +9005,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** A setting changed: work it out again, keep the sheet where it is. */
     private void findChanged() {
+        findWant = 0;                              // 6.47: other choices: the soonest again
         saveFind();
         findFit = true;
         computeSpots();
@@ -9010,8 +9036,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     /** The first day of a run still to come (a run can start today, earlier than now). */
-    private static Spots.Spot nextDay(Spots.Run r) {
-        long now = System.currentTimeMillis();
+    private Spots.Spot nextDay(Spots.Run r) {
+        long now = System.currentTimeMillis(), want = findWant;
+        if (want > now) for (Spots.Spot s : r.days) if (Math.abs(s.timeMs - want) < Spots.DAY / 2) return s;   // 6.47: the shot's own day
         for (Spots.Spot s : r.days) if (s.timeMs > now) return s;
         return r.last();
     }
@@ -10244,7 +10271,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     @Override public void showOnMap(Trip.Line l) {
         openLine(l);
         closeTrip();
-        map.view().post(() -> fit(you, subject));
+        map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
     }
 
     /** A moment in the Saved list was tapped: its line goes on the map and the Frame opens at that time. */
@@ -10254,7 +10281,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         p.setMoon(moon);
         openLine(l);
         closeTrip();
-        map.view().post(() -> fit(you, subject));
+        map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
         fromSaved = true;                          // Back from it returns to Saved (Ali, 3.3); first, for the step bar
         goShot(ms);
         setOrigin(l.id);
@@ -10265,6 +10292,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** The line on the map; a shot (asShot) reopens in the tool it was made in (3.25, phase 3 B-14). */
     private void openLine(Trip.Line l, boolean asShot) {
+        editHeld = null;                           // 6.47: a shot opened starts from itself, not from an older edit
+        editTaken = "";
+        keptCompose = null;
         you = new GeoPoint(l.youLat, l.youLon);
         subject = new GeoPoint(l.subLat, l.subLon);
         mode = l.mode;
@@ -10425,10 +10455,20 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private void putBackShot() {
         if (inHand == null) return;
+        putBack(inHand, IN_HAND);
+        inHand = null;
+        loadShot();
+        fromTodo = prefs.getString("from_todo", null);
+        findRuns = null;
+        findKey = "";
+        findPick = -1;
+    }
+
+    private void putBack(java.util.Map<String, Object> from, String[] keys) {
         SharedPreferences.Editor e = prefs.edit();
-        for (String k : IN_HAND) {
+        for (String k : keys) {
             if (k.equals("ai_words") && !aiWords.trim().isEmpty()) continue;   // typed since: those stay
-            Object v = inHand.get(k);
+            Object v = from.get(k);
             if (v == null) e.remove(k);
             else if (v instanceof String) e.putString(k, (String) v);
             else if (v instanceof Float) e.putFloat(k, (Float) v);
@@ -10437,12 +10477,197 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             else if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
         }
         e.apply();
-        inHand = null;
-        loadShot();
-        fromTodo = prefs.getString("from_todo", null);
+    }
+
+    // ---- 6.47: a finished shot's steps again (owner: "when I open a saved shot I want the possibility to go back and edit
+    // all options, including building the shot") ----
+
+    /** The picture's own choices beside {@link #IN_HAND}: the lens and Compose it yourself's. */
+    private static final String[] PICTURE = {"focal_mm", "portrait", Window.BUILD, "compose_top", "compose_top_for", "stand_place",
+            "moon_full", "frame_pan", "frame_pitch"};
+
+    /** The shot as it was when Edit was pressed ("~flow", "~saved", "~step": where), until the change is taken; null: none. */
+    private java.util.HashMap<String, Object> editHeld;
+    /** The shot an edit ended in: pressing Edit again goes on with those choices, and does not read them off the shot. */
+    private String editTaken = "";
+    /** The day Where to stand opens on: the shot's own (0: the soonest). */
+    private volatile long findWant;
+
+    private String shotKey() {
+        return you == null || subject == null ? "" : you.getLatitude() + "," + you.getLongitude() + "," + subject.getLatitude() + ","
+                + subject.getLongitude() + "," + shotMs + "," + flow.moon;
+    }
+
+    ComposeScreen composeForTest() { return compose; }
+
+    /** Your shot's Edit. */
+    private void editThis() {
+        Trip.Line s = savedShot();
+        if (s == null) s = originShot();
+        Trip.TripDef in = null;
+        if (s != null && s.trip != null && savedShot() != null) for (Trip.TripDef t : Trip.loadTrips(this)) if (t.id.equals(s.trip)) in = t;
+        final Trip.TripDef trip = in;
+        final Trip.Line l = s;
+        editList(subjectName, street(), shotHide, flow.moon, trip == null ? null : () -> {
+            prefs.edit().putString("plan_edit_shot", l.id).apply();
+            replan(trip, l.city);
+            prefs.edit().putString("plan_from_shot", l.id).apply();
+        }, null);
+    }
+
+    @Override public void editShot(Trip.Line l, Runnable quick) {
+        boolean street = l.tool != Flow.BUILD && l.tool != Flow.FIND && l.height <= 0;
+        editList(l.subjectName != null && !l.subjectName.isEmpty() ? l.subjectName : l.name, street, l.hide, l.moon, quick, () -> openShot(l));
+    }
+
+    /** Every step the shot can go back to, each set as the shot is; {@code first}: opens the shot (from Saved). */
+    private void editList(String name, boolean street, boolean gap, boolean moon, Runnable quick, Runnable first) {
+        List<String> names = new ArrayList<>(), lines = new ArrayList<>();
+        List<Ui.Icon> icons = new ArrayList<>();
+        List<Runnable> runs = new ArrayList<>();
+        String b = moon ? "moon" : "sun";
+        if (quick != null) {
+            names.add("Quick changes"); lines.add("Another day, closer, or ask Claude"); icons.add(Ui.Icon.EDIT); runs.add(quick);
+        }
+        if (!street && !gap) editRow(names, lines, icons, runs, "How you want it", "Light, height, distance, days",
+                moon ? Ui.Icon.MOON : Ui.Icon.SUN, first, Flow.FIND, Flow.SUN);
+        if (!gap) editRow(names, lines, icons, runs, "Compose it yourself", "Drag the " + b + " in the picture",
+                Ui.Icon.VIEWFINDER, first, Flow.BUILD, Flow.COMPOSE);
+        editRow(names, lines, icons, runs, "When", "Other times from the same spot", Ui.Icon.CLOCK, first, Flow.LINE, Flow.WHEN);
+        editRow(names, lines, icons, runs, "Your spot", "Move where you stand", Ui.Icon.LOCATE, first, Flow.LINE, Flow.YOU);
+        if (!gap) editRow(names, lines, icons, runs, street ? "The street" : "Your subject", street ? "Another street" : "Move it, or change its height",
+                street ? Ui.Icon.TOOL_LINE : Ui.Icon.TOOL_FIND, first, street ? Flow.LINE : Flow.FIND, Flow.SUBJECT);
+        PickSheet.open(this, p, "Edit " + (name == null || name.isEmpty() ? "this shot" : name), names.toArray(new String[0]),
+                lines.toArray(new String[0]), null, icons.toArray(new Ui.Icon[0]), null, -1, i -> runs.get(i).run());
+    }
+
+    private void editRow(List<String> names, List<String> lines, List<Ui.Icon> icons, List<Runnable> runs, String name, String line,
+                         Ui.Icon icon, Runnable first, int tool, int step) {
+        names.add(name);
+        lines.add(line);
+        icons.add(icon);
+        runs.add(() -> {
+            if (first != null) first.run();
+            startEdit(tool, step);
+        });
+    }
+
+    /** Back to a step of the shot shown, its choices read off the shot itself; Back from it puts everything back. */
+    private void startEdit(int tool, int step) {
+        if (you == null || subject == null) return;
+        Trip.Line s = savedShot();
+        if (s != null) setOrigin(s.id);            // Save asks: Replace it, or New shot
+        saveState();
+        java.util.HashMap<String, Object> held = new java.util.HashMap<>();
+        java.util.Map<String, ?> all = prefs.getAll();
+        for (String[] ks : new String[][]{IN_HAND, PICTURE}) for (String k : ks) if (all.get(k) != null) held.put(k, all.get(k));
+        held.put("~flow", flow.encode());
+        held.put("~saved", fromSaved);
+        boolean again = editTaken.equals(shotKey());
+        boolean picture = again && keptCompose != null;
+        GeoPoint at = you;
+        String days = editDays();
+        if (tool == Flow.FIND && !(again && flow.tool == Flow.FIND)) seedFind(days);
+        if (tool == Flow.LINE) {                   // any height: nothing of an older street's leaves this one's times out
+            lineSits = 0;
+            tab = 0;
+            searchFrom = 0;
+            prefs.edit().putInt("line_sits", 0).apply();
+        }
+        if (step == Flow.COMPOSE && !picture) {
+            keptCompose = null;
+            Window.set(this, Window.BUILD, days.isEmpty() ? shotMs - System.currentTimeMillis() < 42 * Spots.DAY ? "w6"
+                    : "dates:" + Fmt.midnight(shotMs - 14 * Spots.DAY, tz) + ":42" : days);
+        }
+        flow.start(tool);
+        flow.go(step);
+        flow.edit = true;
+        held.put("~step", flow.step);
+        editHeld = held;
+        hideSnack.run();
+        enterStep();
+        if (step == Flow.COMPOSE && !picture && compose != null) compose.seed(at.getLatitude(), at.getLongitude(), shotMs, shotPan, shotPitch);
+        if (flow.current() == Flow.SUBJECT) map.setCenter(subject, Double.NaN);
+    }
+
+    /** The days an edit looks in: the shot's own trip, while the shot is on it; "" for the tool's usual ones. */
+    private String editDays() {
+        Trip.Line o = originShot();
+        Trip.TripDef t = o == null || o.trip == null ? null : Window.trip(this, o.trip);
+        return t != null && shotMs > t.start - Spots.DAY / 2 && shotMs < t.start + t.days * Spots.DAY + Spots.DAY / 2 && t.start + t.days * Spots.DAY > System.currentTimeMillis() ? "trip:" + t.id : "";
+    }
+
+    /** How you want it as the shot is: the side, where the body sits, its height and the distance, each with a little room. */
+    private void seedFind(String days) {
+        double la = subject.getLatitude(), lo = subject.getLongitude();
+        double dist = Astro.distance(you.getLatitude(), you.getLongitude(), la, lo), h = heightNow();
+        double[] now = flow.moon ? Astro.moon(shotMs, la, lo) : Astro.sun(shotMs, la, lo);
+        double[] later = flow.moon ? Astro.moon(shotMs + 600_000L, la, lo) : Astro.sun(shotMs + 600_000L, la, lo);
+        if (heightNow() <= 0) h = FrameMath.KIND_HEIGHTS[subjectKind];     // a street's far end taken as a subject
+        findBehind = mode == 1 ? 1 : 0;
+        findLight = later[1] > now[1] ? Spots.RISES : Spots.SETS;
+        findLightHand = findChosen = true;
+        findSits = Spots.ON_TOP;
+        double best = 1e9;
+        for (int i = Spots.HORIZON; i <= Spots.ON_TOP && findBehind == 0; i++) {
+            double d = Math.abs(now[1] - FrameMath.targetAlt(i, h, dist, -FrameMath.EYE));
+            if (d < best) { best = d; findSits = i; }
+        }
+        double off = FrameMath.diff(now[0], Astro.bearing(you.getLatitude(), you.getLongitude(), la, lo));
+        findBeside = findBehind == 0 && off > 0.3 && off < 5;
+        findLo = (float) Math.max(0, Math.min(38, now[1] - 1));
+        findHi = (float) Math.min(40, Math.max(findLo + 1, now[1] + 1));
+        findLensLo = 14;
+        findLensHi = 400;
+        findFixed = true;
+        findDMin = Math.max(Spots.NEAREST, dist * 0.8);
+        findDMax = Math.min(Spots.FARTHEST, dist * 1.25);
+        findSky = 0;
+        if (flow.moon) while (findFull > 0 && Astro.moonLit(shotMs) < FIND_FULL_LIT[findFull]) findFull--;
+        findMore = false;
+        Window.set(this, Window.FIND, days);
+        double[] w = findAsk().works();
+        if (w[0] > w[1] + 1e-6) {                  // framed freely, or on a slope: the heights nearest it that work there
+            double[] fit = findAsk().fitHeights();
+            if (fit != null) {
+                findLo = (float) fit[0];
+                findHi = (float) fit[1];
+            } else findFixed = false;
+        }
+        saveFind();
         findRuns = null;
         findKey = "";
         findPick = -1;
+        findFit = true;
+        findWant = shotMs;
+    }
+
+    /** Back from the step an edit began with: the shot, its choices and the picture's as they were. False: not there. */
+    private boolean backFromEdit() {
+        if (editHeld == null || !flow.edit || flow.branched() || flow.current() == Flow.SHOT || flow.tool == Flow.HOME) return false;
+        Object at = editHeld.get("~step");
+        if (at instanceof Integer && flow.step > (Integer) at) return false;
+        java.util.HashMap<String, Object> held = editHeld;
+        editHeld = null;
+        putBack(held, IN_HAND);
+        putBack(held, PICTURE);
+        loadShot();
+        focal = prefs.getFloat("focal_mm", (float) focal);
+        portrait = prefs.getBoolean("portrait", portrait);
+        findRuns = null;
+        findKey = "";
+        findPick = -1;
+        findWant = 0;
+        removeCompose();
+        keptCompose = null;
+        editTaken = "";
+        flow = Flow.decode((String) held.get("~flow"));
+        if (p.moon() != flow.moon) shotBody(flow.moon);
+        fromSaved = Boolean.TRUE.equals(held.get("~saved"));
+        sheet.setStop(Sheet.HALF, false);
+        enterStep();
+        map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
+        return true;
     }
 
     /** The route Continue goes back to: never Now's, never the bare question's, not before a path has a point (6.40). */
@@ -10474,6 +10699,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         findPick = -1;
         findFit = true;
         saveFind();
+        findWant = 0;
+        // 6.47: Compose it yourself's too: a shot changed just before leaves nothing in the next one
+        prefs.edit().remove(Window.BUILD).remove("compose_top").remove("compose_top_for").remove("stand_place").remove("moon_full")
+                .remove("frame_pan").remove("frame_pitch").apply();
         Window.set(this, Window.FIND, "");
         mode = 0;
         lineSits = 0;

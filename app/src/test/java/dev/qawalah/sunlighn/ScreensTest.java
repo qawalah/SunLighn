@@ -1376,7 +1376,7 @@ public class ScreensTest {
         assertNotNull("Back is the trip", byDescription("Share the trip"));
         // 4.21 (owner: "edit each shot … and save in the same trip"): Edit on a shot's card, change it, save it back
         String before = Trip.loadLines(act).get(0).id;
-        fromCard("Edit");
+        quickEdit();
         idle();
         assertNotNull(find("Edit the shot"));
         click(describedFrom("More choices: "));                  // 4.30: the sliders are folded under More choices
@@ -1416,7 +1416,7 @@ public class ScreensTest {
         idle();
         assertNotNull("saved, back in the trip", byDescription("Share the trip"));
         assertEquals("the same shot, kept in the trip", before, Trip.loadLines(act).get(0).id);
-        fromCard("Edit");
+        quickEdit();
         idle();
         act.onBackPressed();                                   // Back from the edit page: the trip, nothing changed
         idle();
@@ -1963,7 +1963,7 @@ public class ScreensTest {
             act.onBackPressed();                                  // Your shot: back to the book
             idle();
             assertNotNull("back in the book", describedFrom("Big Ben, Sunset"));
-            fromCard("Edit");
+            quickEdit();
             idle();
             assertNotNull("the edit page leads with the plain choices", find("Closer"));
             assertNotNull(describedFrom("More choices: "));
@@ -2175,6 +2175,233 @@ public class ScreensTest {
         assertNotNull("the city's banner", describedFrom("Cover of Madinah"));
         shot("51g-city-banner");
         act.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("cover_source", 0).commit();
+    }
+
+    /**
+     * 6.47 (owner: "when I open a saved shot I want the possibility to go back and edit all options, including building the
+     * shot"): Edit on Your shot opens every step set as the shot is; Back undoes it; Save asks Replace it or New shot.
+     */
+    @Test public void aSavedShotGoesBackToEveryStep() throws Exception {
+        fresh(null, null, null);
+        long day = System.currentTimeMillis() + 9 * Spots.DAY;
+        java.util.List<Spots.Spot> one = Spots.find(false, 51.5007, -0.1246, 6, 900, false, false, day, 1, 0);
+        assertFalse(one.isEmpty());
+        Trip.Line l = new Trip.Line("r", "Big Ben", one.get(0).lat, one.get(0).lon, 51.5007, -0.1246, 0);
+        l.timeMs = one.get(0).timeMs;
+        l.tool = Flow.FIND;
+        l.city = "London";
+        l.subjectName = "Big Ben";
+        l.height = 96;
+        l.kind = 4;
+        l.lens = 70;
+        Trip.saveLines(act, java.util.Collections.singletonList(l));
+        prefs().edit().putInt("saved_tab3", 0).putString("days_build", "w2").apply();
+        goHome();
+        click(byDescription("Saved"));
+        waitFor("Big Ben");
+        // from Saved's own menu the list is the same, and closing it changes nothing
+        fromCard("Edit");
+        assertNotNull("the shot in no trip has its steps too", describedFrom("Compose it yourself"));
+        assertNull("no trip, no quick page", describedFromOrNull("Quick changes"));
+        shot("60-edit-list");
+        click(describedFrom("Compose it yourself"));
+        idle();
+        ComposeScreen c = act.composeForTest();
+        assertNotNull("Compose it yourself opens on the saved shot", c);
+        composed();
+        assertEquals("the sun where the shot has it", 6, c.bodyPlace()[1], 0.3);
+        assertEquals("on the line", 0, c.bodyPlace()[0], 0.5);
+        assertEquals("the shot's own day", l.timeMs, c.pickedForTest()[0], 10 * 60_000d);
+        assertEquals("the shot's own distance", 900, c.pickedForTest()[1], 40);
+        shot("61-edit-compose");
+        act.onBackPressed();
+        idle();
+        assertNotNull("Back: the shot, still saved", findOrNull("Done"));
+        assertEquals("Compose it yourself's own days are back", "w2", prefs().getString("days_build", ""));
+        assertEquals("nothing written", l.timeMs, Trip.loadLines(act).get(0).timeMs);
+        shot("62-edit-back");
+        // How you want it, set as the shot is, then Where to stand on its day
+        click(describedFrom("Edit: "));
+        idle();
+        click(describedFrom("How you want it"));
+        waitForPrefix("How do you want the sun");
+        assertNotNull("a sunset", walk(root(), "Sunset", true, false));
+        assertNull("a distance works", walk(root(), "No distance works", true, false));
+        shot("63-edit-how");
+        click(find("Next"));
+        waitFor("Open the viewfinder");
+        assertNotNull("its own day, " + Fmt.whenShort(act, l.timeMs, Zones.of(act, 51.5007, -0.1246)),
+                walk(root(), Fmt.whenShort(act, l.timeMs, Zones.of(act, 51.5007, -0.1246)).split(" · ")[0], true, false));
+        shot("64-edit-where");
+        act.onBackPressed();
+        idle();
+        assertNotNull("a step back is How you want it", walk(root(), "How do you want the sun", true, false));
+        act.onBackPressed();
+        idle();
+        assertNotNull("then the shot as it was", findOrNull("Done"));
+        // When, and Your spot, from the same place
+        click(describedFrom("Edit: "));
+        idle();
+        click(describedFrom("When"));
+        idle();
+        assertEquals("you stay where you stand", l.youLat, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
+        shot("65-edit-when");
+        act.onBackPressed();
+        idle();
+        assertNotNull(findOrNull("Done"));
+        // a change taken: Save asks, and Replace it keeps the same shot
+        click(describedFrom("Edit: "));
+        idle();
+        click(describedFrom("Compose it yourself"));
+        composed();
+        act.composeForTest().distanceForTest(600);
+        composed();
+        click(find("Stand here"));
+        idle();
+        assertNotNull("changed: not saved yet", findOrNull("Save"));
+        shot("66-edit-changed");
+        click(find("Save"));
+        idle();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull("Replace it or New shot", d);
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        java.util.List<Trip.Line> all = Trip.loadLines(act);
+        assertEquals("still one shot", 1, all.size());
+        assertEquals("r", all.get(0).id);
+        assertEquals("standing where it was composed", 600, Astro.distance(all.get(0).youLat, all.get(0).youLon, 51.5007, -0.1246), 40);
+    }
+
+    /** 6.47: the same for a moon composed beside the subject, a sunrise in a trip, the light behind you, and a street. */
+    @Test public void everyKindOfSavedShotGoesBackSetAsItIs() throws Exception {
+        fresh(null, null, null);
+        long now = System.currentTimeMillis();
+        java.util.List<Trip.Line> all = new java.util.ArrayList<>();
+        // the moon composed 3 degrees right of the subject and 12 up, framed off centre
+        long up = 0;
+        for (long t = now + 20 * Spots.DAY; up == 0; t += 300_000L)
+            if (Math.abs(Astro.moon(t, 51.5007, -0.1246)[1] - 12) < 0.4 && Astro.moonLit(t) > 0.3) up = t;
+        double[] m = Astro.moon(up, 51.5007, -0.1246);
+        double[] at = Astro.destination(51.5007, -0.1246, Astro.norm360(m[0] - 3 + 180), 500);
+        Trip.Line moon = new Trip.Line("m", "Moon one", at[0], at[1], 51.5007, -0.1246, 0);
+        moon.timeMs = up; moon.moon = true; moon.tool = Flow.BUILD; moon.height = 96; moon.kind = 4; moon.lens = 50; moon.panDeg = 2; moon.pitch = 8;
+        all.add(moon);
+        Trip.TripDef trip = Trip.addTrip(act, "London", Fmt.midnight(now + 3 * Spots.DAY, java.util.TimeZone.getDefault()), 5);
+        Spots.Spot r = Spots.find(false, 51.5007, -0.1246, 3, 1200, false, true, now + 5 * Spots.DAY, 1, 0).get(0);
+        Trip.Line rise = new Trip.Line("s", "Rise one", r.lat, r.lon, 51.5007, -0.1246, 0);
+        rise.timeMs = r.timeMs; rise.tool = Flow.FIND; rise.height = 96; rise.kind = 4; rise.trip = trip.id;
+        all.add(rise);
+        Trip.Line back = new Trip.Line("b", "Lit one", r.lat, r.lon, 51.5007, -0.1246, 1);
+        back.timeMs = r.timeMs + 8 * 3_600_000L; back.tool = Flow.FIND; back.height = 96; back.kind = 4;
+        all.add(back);
+        Trip.Line street = new Trip.Line("t", "Street one", 51.5154, -0.1410, 51.5133, -0.1589, 0);
+        street.timeMs = now + 30 * Spots.DAY;
+        all.add(street);
+        for (Trip.Line l : all) { l.city = "London"; l.subjectName = l.name; }
+        Trip.saveLines(act, all);
+        prefs().edit().putInt("saved_tab3", 0).apply();
+        java.lang.reflect.Method open = MainActivity.class.getMethod("openShot", Trip.Line.class);
+
+        open.invoke(act, moon);
+        idle();
+        edit("Compose it yourself");
+        composed();
+        ComposeScreen c = act.composeForTest();
+        assertEquals("the moon beside it", 3, c.bodyPlace()[0], 0.4);
+        assertEquals("as high as it was", 12, c.bodyPlace()[1], 0.6);
+        assertEquals("its framing", 2, c.panDeg(), 0.3);
+        assertEquals("its own night", up, c.pickedForTest()[0], 15 * 60_000d);
+        assertEquals("its distance", 500, c.pickedForTest()[1], 40);
+        shot("67-edit-moon-compose");
+        act.onBackPressed();
+        idle();
+        assertNotNull(findOrNull("Done"));
+        edit("How you want it");
+        waitForPrefix("How do you want the moon");
+        assertNull("some distance works", walk(root(), "No distance works", true, false));
+        shot("67b-edit-moon-how");
+        // the screen restarts half way (dark mode at sunset): Back is still the shot as it was
+        ctl.recreate();
+        act = ctl.get();
+        idle();
+        waitForPrefix("How do you want the moon");
+        act.onBackPressed();
+        idle();
+        assertNotNull("Back after a restart", findOrNull("Done"));
+        act.onBackPressed();
+        idle();
+
+        open.invoke(act, rise);
+        idle();
+        edit("How you want it");
+        waitForPrefix("How do you want the sun");
+        assertEquals("a trip's shot looks in its trip", "trip:" + trip.id, prefs().getString("days_find", ""));
+        assertNotNull("a sunrise", walk(root(), "Sunrise", true, false));
+        shot("68-edit-trip-how");
+        click(find("Next"));
+        waitFor("Open the viewfinder");
+        click(find("Save"));
+        idle();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        Trip.Line kept = null;
+        for (Trip.Line l : Trip.loadLines(act)) if (l.id.equals("s")) kept = l;
+        assertEquals("it stays in its trip", trip.id, kept.trip);
+        assertEquals("no second shot", 4, Trip.loadLines(act).size());
+
+        open.invoke(act, back);
+        idle();
+        edit("How you want it");
+        waitForPrefix("How do you want the sun");
+        assertEquals("behind you stays behind you", 1, prefs().getInt("find_behind", 0));
+        act.onBackPressed();
+        idle();
+        edit("Compose it yourself");
+        composed();
+        act.onBackPressed();
+        idle();
+        assertEquals("still behind you", 1, prefs().getInt("mode", 0));
+
+        open.invoke(act, street);
+        idle();
+        click(describedFrom("Edit: "));
+        idle();
+        assertNotNull(describedFrom("The street"));
+        assertNull("a street has no How you want it", describedFromOrNull("How you want it"));
+        shot("69-edit-street-list");
+        click(describedFrom("Your spot"));
+        idle();
+        assertNotNull(findOrNull("Next"));
+        shot("69b-edit-street-spot");
+        act.onBackPressed();
+        idle();
+        assertNotNull("the street's shot again", findOrNull("Done"));
+    }
+
+    private void edit(String step) throws Exception {
+        click(describedFrom("Edit: "));
+        idle();
+        click(describedFrom(step));
+        idle();
+    }
+
+    /** Compose it yourself has its answer: Stand here can be pressed. */
+    private void composed() throws Exception {
+        for (int i = 0; i < 600; i++) {
+            idle();
+            View v = findOrNull("Stand here");
+            if (v != null && v.isEnabled() && act.composeForTest().pickedForTest()[0] > 0) return;
+            Thread.sleep(25);
+        }
+        throw new AssertionError("the picture was never worked out: " + onScreen(root(), new StringBuilder()));
+    }
+
+    private View describedFromOrNull(String s) {
+        for (View v : allViews(act.getWindow().getDecorView())) if (v.isShown() && v.getContentDescription() != null
+                && v.getContentDescription().toString().startsWith(s)) return v;
+        return null;
     }
 
     /** 4.4: Another day on a saved shot offers other days and moves it (the picture kept, where you stand moved). */
@@ -4004,6 +4231,12 @@ public class ScreensTest {
     }
 
     /** 6.40: a trip card's Edit and Remove are behind its ⋯. */
+    /** 6.47: Edit on a trip's shot offers every step; its page on the trip's days is Quick changes. */
+    private void quickEdit() throws Exception {
+        fromCard("Edit");
+        click(describedFrom("Quick changes"));
+    }
+
     private void fromCard(String what) throws Exception {
         click(describedFrom("More for "));
         idle();

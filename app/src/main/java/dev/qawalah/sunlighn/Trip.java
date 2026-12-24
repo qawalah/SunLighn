@@ -125,6 +125,8 @@ final class Trip extends FrameLayout {
         void toggleReminder(Reminders.Item item, Line line, Runnable changed);
         /** Open a shot: its line, and Your shot at its moment (or the times, for a shot with no moment). */
         void openShot(Line shot);
+        /** 6.47: the steps a shot can go back to; {@code quick}: its page in the trip planner, or null (in no trip). */
+        void editShot(Line shot, Runnable quick);
         /** Ask for a place name for a shot still called "Shot 3" (one request, if there is a network). */
         void nameShot(Line shot);
         void closeTrip();
@@ -1310,13 +1312,11 @@ final class Trip extends FrameLayout {
         TripDef own = null;
         if (l.trip != null) for (TripDef t : trips) if (t.id.equals(l.trip)) own = t;
         final TripDef in = own;
-        if (l.timeMs > 0 && in != null) {      // 4.21 (owner: "edit each shot … and save in the same trip")
-            names.add("Edit");
-            acts.add(() -> {
-                prefs.edit().putString("plan_edit_shot", l.id).apply();
-                host.replan(in, l.city);
-            });
-        }
+        // 6.47 (owner: "go back and edit all options, including building the shot"): the same list as Your shot's Edit
+        if (l.timeMs > 0) { names.add("Edit"); acts.add(() -> host.editShot(l, in == null ? null : () -> {
+            prefs.edit().putString("plan_edit_shot", l.id).apply();        // 4.21: its page on the trip's own days
+            host.replan(in, l.city);
+        })); }
         if (l.timeMs > 0) { names.add("Another day"); acts.add(() -> anotherDay(l)); }     // 4.4: the same picture
         if (l.timeMs > 0) { names.add("Send to someone"); acts.add(() -> host.sendTrip(java.util.Collections.singletonList(l), l.name, "")); }   // 6.43
         names.add("Rename"); acts.add(() -> askRename(l));

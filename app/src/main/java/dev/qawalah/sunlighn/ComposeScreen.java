@@ -978,6 +978,50 @@ final class ComposeScreen extends FrameLayout {
                 .putString("frame_pitch", Double.isNaN(framePitch) ? "" : Double.toString(framePitch)).apply();
     }
 
+    /** 6.47: the shot being changed: the day its picture is kept on (0: none), so it is a row of its own and stays picked. */
+    private long keepMs;
+
+    /** The answer shown, {moment, distance}, and a distance set, for the screen tests. */
+    double[] pickedForTest() { return runs.isEmpty() ? new double[]{0, 0} : new double[]{runs.get(Math.min(pick, runs.size() - 1)).first, distance()}; }
+    void distanceForTest(double m) { setDistance(m, true); }
+
+    private static boolean sameDay(long a, long b) { return Math.abs(a - b) < 12 * 3_600_000L; }
+
+    /**
+     * 6.47 (owner: "go back and edit all options, including building the shot"): the picture as the shot has it: the
+     * subject's size from its distance, the body where it stood then, the side of the day, the lens, the framing and the day.
+     */
+    void seed(double youLat, double youLon, long ms, double pan, double pitch) {
+        double az = Astro.bearing(youLat, youLon, subLat, subLon);
+        double[] at = moon() ? Astro.moon(ms, subLat, subLon) : Astro.sun(ms, subLat, subLon);
+        double[] later = moon() ? Astro.moon(ms + 600_000L, subLat, subLon) : Astro.sun(ms + 600_000L, subLat, subLon);
+        light = later[1] > at[1] ? 1 : 0;
+        if (moon()) while (moonFull > 0 && Astro.moonLit(ms) < FULL_LIT[moonFull]) moonFull--;
+        double dist = clampDist(Astro.distance(youLat, youLon, subLat, subLon));
+        double fovV = FrameMath.fovV(focal, portrait);
+        topAngle = Math.max(0.05, Math.min(fovV * 0.9, FrameMath.topAngle(height, dist, Heights.rise(getContext(), youLat, youLon, subLat, subLon))));
+        double off = FrameMath.diff(at[0], Astro.norm360(Astro.bearing(subLat, subLon, youLat, youLon) + 180));
+        if (Math.abs(off) < FrameMath.fovH(focal, portrait) && at[1] > 0) {   // not a shot with the body behind you
+            bodyOff = off;
+            bodyAlt = Math.max(0.3, Math.min(60, at[1]));
+            sits = -1;                             // where you put it: no key pulls it away
+            panDeg = pan;
+            framePitch = pitch;
+            keepMs = ms > System.currentTimeMillis() ? ms : 0;
+        } else {
+            sits = 2;
+            panDeg = 0;
+            framePitch = Double.NaN;
+            snapSits();
+        }
+        prefs.edit().putInt("stand_place", sits).apply();
+        keepFrame();
+        buildKinds();
+        buildSits();
+        changed(true);
+        skyChanged();
+    }
+
     /** Which way the camera looks: at the subject. Known once a day is found; until then, any way will do. */
     private double aim() {
         return runs.isEmpty() ? 180 : Astro.norm360(runs.get(Math.min(pick, runs.size() - 1)).bodyAz - bodyOff);
@@ -1112,6 +1156,7 @@ final class ComposeScreen extends FrameLayout {
                 + Fmt.days(c, runs.get(i).first, runs.get(i).last, tz);
         whenHolder.addView(Ui.oneLine(Ui.dropdown(c, p, "When", names, Math.min(pick, runs.size() - 1), idx -> {
             pick = idx;
+            if (keepMs > 0) keepMs = runs.get(idx).first;
             paths();
             draw();
             words();
@@ -1137,6 +1182,7 @@ final class ComposeScreen extends FrameLayout {
         final boolean both = any();
         final double minLit = FULL_LIT[moonFull];
         final long[] win = look();
+        final long keep = keepMs;
         new Thread(() -> {
             List<Run> out = new ArrayList<>();
             for (int side = 0; side < (both ? 2 : 1); side++) {
@@ -1149,8 +1195,9 @@ final class ComposeScreen extends FrameLayout {
                 if (moon && h.lit < minLit) continue;          // How full (3.6)
                 double az = (moon ? Astro.moon(h.timeMs, subLat, subLon) : Astro.sun(h.timeMs, subLat, subLon))[0];
                 double bearing = Astro.norm360(az - off + 180);
-                if (out.size() == start || Math.abs(FrameMath.diff(bearing, firstBearing)) > 1.0) {
-                    if (out.size() - start == (both ? 3 : 6)) break;
+                // 6.47: the day of the shot being changed starts a run of its own, however many come before it
+                if (out.size() == start || Math.abs(FrameMath.diff(bearing, firstBearing)) > 1.0 || keep > 0 && sameDay(h.timeMs, keep)) {
+                    if (out.size() - start >= (both ? 3 : 6) && h.timeMs > keep + 12 * 3_600_000L) break;
                     Run r = new Run();
                     r.rises = !sets;
                     r.first = r.last = h.timeMs;
@@ -1199,6 +1246,7 @@ final class ComposeScreen extends FrameLayout {
                 runs.clear();
                 runs.addAll(out);
                 pick = Math.min(pick, Math.max(0, runs.size() - 1));
+                if (keep > 0) for (int i = 0; i < runs.size(); i++) if (sameDay(runs.get(i).first, keep)) pick = i;
                 paths();
                 draw();
                 distChanged();
