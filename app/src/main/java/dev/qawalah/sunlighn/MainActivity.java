@@ -11650,13 +11650,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 halo(c, "NESW".substring(i, i + 1), x, y + half, null, k);
             }
             if (r < 60 * k) return;
-            // the word, between two of the letters, where no path starts or ends; tilted, on the near side, as the paths stand
+            // the word, between two of the letters, where no path starts or ends and your line does not run; tilted, on the near side, as the paths stand
             // up before the far one
             boolean both = flow.tool == Flow.STAND || nowBoth && flow.current() == Flow.HERE;
             double best = -1, where = 315;
             for (double at = 315; at > 0; at -= 90) {
                 double far = 180, on = ((at - turn) % 360 + 360) % 360;
                 if (tilt > 8 && (on < 90 || on > 270)) continue;
+                if (flow.current() != Flow.HERE && you != null && subject != null) {
+                    double line = Astro.bearing(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
+                    if (Math.abs(((line - at) % 360 + 540) % 360 - 180) < 25) far = 0;
+                }
                 if (both || !flow.moon) far = Math.min(far, fromEnds(at, sunAz, sunAlt));
                 if (both || flow.moon) far = Math.min(far, fromEnds(at, moonAz, moonAlt));
                 if (far > best + 1) { best = far; where = at; }
