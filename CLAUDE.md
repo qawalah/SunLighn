@@ -392,7 +392,7 @@ Continue keeps everything as it was. (The bar offering **Use the last** went in 
 | A row with a tick box (4.8) | Taken or left out, several at once | AI planner: Your cameras |
 | A small still picture of the shot | What the moment looks like; a tap opens the viewfinder | Your shot |
 | A microphone beside a text field (4.5) | Speak instead of typing (the phone's voice typing) | AI planner: the city, your words, your plans, a question's answer, Change it by asking |
-| The bar above the sheet (`say`) | What just happened, with Undo | Cleared; a pin moved (6.19.3); You off the map; reminders; hints |
+| The bar in the title's place, or above the sheet when long (`say`, 6.49); a tap puts it away | What just happened, with Undo | Cleared; a pin moved (6.19.3); You off the map; reminders; hints |
 | A ? key right after a setting's name (4.9; after the name since 5.1.1) | What it does, in a bubble beside it (`Ui.bubble`); a tap anywhere closes it | Settings; Sun height, Distance, Lens, Where it sits |
 | A note: a small line icon, then one idea in words (`Ui.note`, 3.20); one line since 4.14 (a red warning two), what does not fit ends in "…" and a tap opens it whole in a small bubble | Explains, warns (red, the warning icon) or says what is left out; never a paragraph of several ideas | Under the answers on When and Your shot, the Day chart, Build the shot's Help and Distance, Settings, Calibrate the compass |
 
@@ -964,6 +964,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.49.0 (2026-12-24)
+Owner, with the bar "You moved. The shot stays at 06:56…" lying on the subject while walking: "The popup locations is annoying". Claude's calls (not yet confirmed):
+- **What is said takes the title's place** (`MainActivity.placeSnack`, `inTitle`, `titleSlot`), between Back and the keys, the title back when it goes: always in the
+  viewfinder and Compose it yourself (this ends 6.32's bar at the top of the picture), and on the map's steps and Now when it fits the masthead. A long one, or a
+  question with two keys, stands over the sheet as before; a page's stands over the tabs; on its side the map keeps 6.35's place.
+- **Walking says nothing**: the band says how far from lined up the time is. A tap on the bar puts it away.
+- Compose it yourself's Centre key stands left of Height and leaves no gap while it is not needed; the viewfinder's messages are shorter.
 
 ## Decisions for 6.48.0 (2026-12-24)
 Owner: "When choosing to build the shot, the viewfinder for the composer doesn't show the 3D building but the general subject". Claude's calls (not yet confirmed):

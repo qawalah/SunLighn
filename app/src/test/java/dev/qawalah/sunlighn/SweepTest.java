@@ -1321,7 +1321,7 @@ public class SweepTest {
             assertNotNull("walking", walk(root(), "Joystick: push to walk", false, true));
             f.moveTo(YOU_LAT + 0.0005, YOU_LON + 0.0005);
             idle();
-            waitForPrefix("You moved");   // the new spot's moment comes back worked out
+            settled();   // the new spot's moment comes back worked out
             act.onBackPressed();      // closes the joystick
             idle();
             click(byDescription("More: remind me, share, height, turn, help"));
@@ -1608,6 +1608,15 @@ public class SweepTest {
     }
 
     /** Waits for any of these words to show anywhere. */
+    /** 6.49: the answers for the new spot are worked out (the viewfinder no longer says so in a bar). */
+    private void settled() throws Exception {
+        java.lang.reflect.Field w = MainActivity.class.getDeclaredField("working");
+        w.setAccessible(true);
+        for (int i = 0; i < 600 && w.getBoolean(act); i++) { Thread.sleep(50); idle(); }
+        assertFalse("still working it out", w.getBoolean(act));
+        assertNull("nothing is said over the picture", walk(root(), "You moved", true, false));
+    }
+
     private void waitForPrefix(String... any) throws InterruptedException {
         waitUntil(() -> {
             for (String s : any) if (walk(root(), s, true, false) != null) return true;

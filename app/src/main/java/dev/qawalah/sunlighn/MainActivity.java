@@ -174,7 +174,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     // The bar that says what just happened, with a way back.
     private LinearLayout snack;
-    private final Runnable hideSnack = () -> { if (snack != null) snack.setVisibility(View.GONE); held = null; if (map != null) map.redraw(); };
+    private final Runnable hideSnack = () -> { if (snack != null) snack.setVisibility(View.GONE); uncoverTitle(); held = null; if (map != null) map.redraw(); };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -2251,7 +2251,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.30 (review P1-3: the navy slab was the one colour not in the palette): the ink of the page (paper at night)
         snack.setBackground(Ui.shape(this, snackFill(), 0, p.pocketLike() ? p.keyRadius() : 14, false));
         snack.setVisibility(View.GONE);
-        snack.setClickable(true);
+        snack.setOnClickListener(v -> {              // 6.49: a tap on it puts it away
+            snack.removeCallbacks(hideSnack);
+            hideSnack.run();
+        });
         FrameLayout.LayoutParams sn = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         sn.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         root.addView(snack, sn);
@@ -2352,6 +2355,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         underPage.retainAll(childrenOfRoot());
         updateBackCallback();
+        if (snack != null && snack.getVisibility() == View.VISIBLE) root.post(this::placeSnack);   // 6.49: its place is the screen's shown now
     }
 
     private java.util.Set<View> childrenOfRoot() {
@@ -2438,16 +2442,23 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** A bar above the sheet: what happened, and up to two keys. It goes by itself after a few seconds. */
     private void say(String message, String a1, Runnable r1, String a2, Runnable r2) {
-        int ink = p.pocketLike() ? (p.night ? p.bg : 0xFFF4F3EF) : p.night ? 0xFF0F172A : 0xFFF3F5FA, key = p.accentOnInverse();   // the bar is in the other theme
+        // the bar is in the other theme; on the viewfinder, which is always dark, a shade lighter than its case
+        boolean dark = frame != null;
+        int ink = dark ? 0xFFF4F3EF : p.pocketLike() ? (p.night ? p.bg : 0xFFF4F3EF) : p.night ? 0xFF0F172A : 0xFFF3F5FA,
+                key = dark && p.night ? p.accent : p.accentOnInverse();
+        snack.setBackground(Ui.shape(this, dark ? 0xFF33312D : snackFill(), 0, p.pocketLike() ? p.keyRadius() : 14, false));
         tapAsked = false;
         boolean arriving = snack.getVisibility() != View.VISIBLE;
         snack.removeAllViews();
         // 6.10 (owner, a squeezed tip: "what is this"): a long message, or two actions, takes the bar's whole width and
         // its actions stand on a row under it, at its end (Android's own snackbar); a short one keeps its action beside it
-        boolean stack = a2 != null || (a1 != null && message.length() > 44);
+        boolean stack = a2 != null || (a1 != null && message.length() > 44 && !dark && compose == null);
+        snackStack = stack;
         snack.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         snack.setPadding(Ui.dp(this, 16), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 4 : 6));
         TextView t = Ui.text(this, message, 14, 500, ink);
+        snackText = t;
+        snackSmall = false;
         t.setLineSpacing(0, 1.12f);
         t.setPadding(0, Ui.dp(this, 8), stack ? Ui.dp(this, 8) : 0, stack ? Ui.dp(this, 2) : Ui.dp(this, 8));
         snack.addView(t, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1f));
@@ -2594,22 +2605,88 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     private boolean snackAtTop;                  // 6.32: the bar lies at the top of a picture (the viewfinder, Compose)
 
+    private View sayOver;                        // 6.49: the title the words stand in for, hidden meanwhile
+    private boolean snackSmall;                  // drawn for a title's place
+    private TextView snackText;
+    private boolean snackStack;
+
+    private void uncoverTitle() {
+        if (sayOver != null) sayOver.setAlpha(1f);
+        sayOver = null;
+    }
+
+    /** The bar's own measures (0), or smaller words and no air, to stand in a title's place. */
+    private void dressSnack(float sp) {
+        snackSmall = sp > 0;
+        boolean stack = snackStack;
+        if (snackSmall) {
+            boolean keyed = snack.getChildCount() > 1;       // the key's own 44 dp is the bar's height then
+            snack.setPadding(Ui.dp(this, 10), Ui.dp(this, keyed ? 0 : 3), Ui.dp(this, keyed ? 2 : 10), Ui.dp(this, keyed ? 0 : 3));
+        }
+        else snack.setPadding(Ui.dp(this, 16), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 8 : 6), Ui.dp(this, stack ? 4 : 6));
+        snackText.setTextSize(snackSmall ? sp : 14);
+        snackText.setLineSpacing(0, snackSmall ? 1f : 1.12f);
+        if (snackSmall) snackText.setPadding(0, 0, 0, 0);
+        else snackText.setPadding(0, Ui.dp(this, 8), stack ? Ui.dp(this, 8) : 0, stack ? Ui.dp(this, 2) : Ui.dp(this, 8));
+    }
+
+    /** Puts the bar in a title's place when it fits; with must, there even when it stands a little over it. */
+    private boolean inTitle(int[] s, boolean must) {
+        int w = s[2] - s[0], room = s[3] - s[1];
+        if (snackText == null || w < Ui.dp(this, 80) || (snackStack && !must)) return false;
+        int h = 0;
+        for (float sp : new float[]{14, 13, 12}) {
+            dressSnack(sp);
+            snack.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            h = snack.getMeasuredHeight();
+            if (h <= room) break;
+        }
+        if (h > room && !must) return false;
+        FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
+        int top = h > room ? s[1] : s[1] + (room - h) / 2;
+        if (l.width != w || l.gravity != (Gravity.TOP | Gravity.START) || l.leftMargin != s[0] || l.topMargin != top) {
+            l.width = w;
+            l.gravity = Gravity.TOP | Gravity.START;
+            l.setMargins(s[0], top, 0, 0);
+            l.setMarginStart(s[0]);
+            l.setMarginEnd(0);
+        }
+        snack.setLayoutParams(l);
+        return true;
+    }
+
     private void placeSnack() {
         if (snack == null || snack.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) snack.getLayoutParams();
         boolean overMap = frame == null && trip == null && search == null && compose == null;
-        // 6.32 (owner: "the popup is annoying, preventing me from pressing Done; multiple popups locations are not good,
-        // revise them all"): one rule, the bar never covers a key. Over the map it stands above the sheet; on a page,
-        // above the tabs; on the viewfinder and Compose it yourself, whose keys run along their foot, at the top of the
-        // picture, under the band or the top keys
+        // 6.49 (owner: "the popup locations is annoying", the bar on the subject while walking): what is said takes the place
+        // of the title at the top, between its keys: always on the viewfinder and Compose it yourself, whose picture it never
+        // covers now, and over the map when it fits there. Else, over the map, above the sheet; on a page, above the tabs
         int[] top = null;
-        if (frame != null && frame.getWidth() > 0 && tutorial == null) {
-            int[] a = frame.messageArea();
-            top = new int[]{frame.getLeft() + a[0], frame.getTop() + a[1], frame.getLeft() + a[2]};
-        } else if (compose != null && frame == null && compose.getWidth() > 0 && tutorial == null) {
-            int[] sides = compose.messageSides();
-            top = new int[]{compose.getLeft() + sides[0], compose.getTop() + compose.messageTop(), compose.getLeft() + sides[1]};
+        if (tutorial == null) {
+            int[] s = null;
+            View title = null;
+            View host = frame != null ? frame : compose;
+            if (host != null && host.getWidth() > 0) {
+                s = frame != null ? frame.titleSlot() : compose.titleSlot();
+                for (int i = 0; i < 4; i++) s[i] += i % 2 == 0 ? host.getLeft() : host.getTop();
+                title = frame != null ? frame.titleView() : null;
+            } else if (host == null && overMap && !wide && !editing && home == null && people == null && settings == null && planner == null
+                    && welcome == null && topBar.getVisibility() == View.VISIBLE && stepRow.getHeight() > 0) {
+                int g = Ui.dp(this, 4), x = topBar.getLeft() + stepRow.getLeft(), y = topBar.getTop() + stepRow.getTop();
+                s = new int[]{x + stepText.getLeft() + g, y + g / 2, x + stepText.getRight() - g, y + stepRow.getHeight() - g / 2};
+                title = stepText;
+            }
+            if (s != null && inTitle(s, host != null)) {
+                if (title != sayOver) uncoverTitle();
+                sayOver = title;
+                if (title != null) title.setAlpha(0f);
+                snackAtTop = true;
+                return;
+            }
         }
+        uncoverTitle();
+        if (snackSmall) dressSnack(0);
         if (top == null && wide && !editing && overMap && home == null && people == null && settings == null
                 && planner == null && tutorial == null && sideKeys != null) {
             // 6.35 (audit P2: beside the side panel the bar lay over the map's foot, its credit, scale and the line's
@@ -3400,7 +3477,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     long n = next(flow.moon ? foundMoon : foundSun);
                     String body = flow.moon ? "moon" : "sun";
                     String kept = shotMs > 0 ? "You moved. The shot stays at " + Fmt.time(this, shotMs, tz) : "You moved. Same time";
-                    say(n > 0 ? kept + "; from here the " + body + " lines up " + Fmt.when(this, n, tz) + "."
+                    // 6.49 (owner, this bar on the subject): the viewfinder's band says how far from lined up the time is
+                    if (frame == null) say(n > 0 ? kept + "; from here the " + body + " lines up " + Fmt.when(this, n, tz) + "."
                               : kept + "; from here the " + body + " never lines up.");
                 }
                 if (retimeShot) {          // a point moved on Your shot: the new soonest moment
@@ -4618,7 +4696,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 return;
             }
             pendingMyLocation = got;
-            why("Your location is used here on the phone only, to measure from where you are.");
+            why("Only to measure from where you are. It stays on this phone.");
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
             return;
@@ -4703,7 +4781,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             java.util.function.Consumer<Boolean> answer = pendingCamera;
             pendingCamera = null;
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            if (!ok) say("Without the camera, AR follows the phone over the drawn sky.");
+            if (!ok) say("No camera: AR follows the phone over the drawn sky.");
             if (answer != null) answer.accept(ok);
             return;
         }

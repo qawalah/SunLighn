@@ -109,6 +109,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private final FrameLayout sceneBox;      // the picture (and the camera behind it in AR)
     private final TimeRuler ruler;
     private final LinearLayout panel, topBar;
+    private final TextView title;
     private LinearLayout column, topBlock;   // Answer band: everything top to bottom; Camera: the words over the sky
     private View lensBar;                    // the lens control: a stepper (band) or a scale (camera)
     private TextView lensLabel, hint;
@@ -205,7 +206,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         Ui.IconButton close = key(topBar, Ui.Icon.BACK, "Back", "Back");
         close.setOnClickListener(v -> host.closeFrame());
-        TextView title = Ui.text(c, line.free ? (line.roam ? "From your spot" : "Now") : line.name == null ? "Your shot" : line.name,
+        title = Ui.text(c, line.free ? (line.roam ? "From your spot" : "Now") : line.name == null ? "Your shot" : line.name,
                 16, 600, layout == Ui.VF_BAND ? TEXT : 0xFFF5F2EC);
         title.setGravity(Gravity.CENTER);
         steady(title);
@@ -331,7 +332,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         band.setContentDescription(line.moon ? "Moon lined up" : "Sun lined up");
         // 6.15 (first-use review: a tap on the band did nothing in a view with no subject): it always answers
         band.setOnClickListener(v -> {
-            if (line.free) { host.say("Nothing lines up here: this view has no subject. The scale under the picture changes the time."); return; }
+            if (line.free) { host.say("Nothing lines up here: this view has no subject."); return; }
             long t = homeHit();
             if (t > 0) { unlook(); jump(t); }
             else host.say("The " + (focusMoon() ? "moon" : "sun") + " does not line up here in these days.");
@@ -968,7 +969,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     void sayDown(boolean moon) {
         String name = moon ? "The moon" : "The sun";
         long up = risesAfter(moon, cursorMs);
-        if (up < 0) { host.say(name + " is down, and does not rise in the next two days."); return; }
+        if (up < 0) { host.say(name + " is down for the next two days."); return; }
         double az = (moon ? Astro.moon(up, line.youLat, line.youLon) : Astro.sun(up, line.youLat, line.youLon))[0];
         boolean today = Fmt.midnight(up, line.tz) == Fmt.midnight(cursorMs, line.tz);
         host.say(name + " is down. It rises " + (today ? "" : "the next day ") + "at " + Fmt.time(getContext(), up, line.tz) + " in the "
@@ -1955,7 +1956,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                                 if (calPanel == null) return;
                                 if (g == null) {
                                     calFromHere = false;
-                                    host.say("Without your location, the landmark is seen from the shot's spot.");
+                                    host.say("The landmark is seen from the shot's spot.");
                                     buildCalBody();
                                 } else {
                                     hereIs(g[0], g[1]);
@@ -2563,21 +2564,16 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /**
-     * 6.32 (owner: "the popup is annoying, preventing me from pressing Done"): where the bar that says what happened may
-     * lie on the viewfinder, in this screen's coordinates: {left, top, right}. It is the top of the picture, under the
-     * band (or the words over the sky), so it never covers a key, the walking panel or the scale.
+     * 6.49 (owner, the bar over the subject while walking: "the popup locations is annoying"): what is said here takes the
+     * title's place, between Back and the three dots, never the picture. {left, top, right, bottom}, this screen's.
      */
-    int[] messageArea() {
-        int[] r = rectIn(sceneBox);
-        int top = r[1];
-        View over = layout == Ui.VF_BAND ? band : topBlock;
-        if (over != null && over.getVisibility() == VISIBLE && over.getHeight() > 0) {
-            int[] o = rectIn(over);
-            if (o[0] < r[2] && o[2] > r[0]) top = Math.max(top, o[3]);   // under it when it stands over the picture
-        }
-        if (layout == Ui.VF_BAND && topBar.getHeight() > 0) top = Math.max(top, rectIn(topBar)[3]);
-        return new int[]{r[0], top + Ui.dp(getContext(), 44), r[2]};   // past the compass along the picture's top
+    int[] titleSlot() {
+        int[] r = rectIn(title), bar = rectIn(topBar);
+        int g = Ui.dp(getContext(), 2);
+        return new int[]{r[0] + g, bar[1] + insetTop + g, r[2] - g, bar[3] - g};
     }
+
+    View titleView() { return title; }
 
     private int[] rectIn(View v) {
         int x = 0, y = 0;

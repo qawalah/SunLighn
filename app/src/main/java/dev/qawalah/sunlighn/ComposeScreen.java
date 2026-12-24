@@ -60,6 +60,7 @@ final class ComposeScreen extends FrameLayout {
     private final FrameView view;
     private LinearLayout panelBody;   // 3.10: the settings that unfold when the card is pulled up
     private LinearLayout answer;      // 3.22: the answer (Soonest, Distance, When, Stand here), hidden while the settings are open
+    private final View gap;                 // between Back and the keys: where the bar says what happened
     private final LinearLayout topBar, lensBar, panel, kinds, runsRow, settingsRow, whenHolder, sitsRow, distRow;
     private int sits;                        // where the body sits: 0 horizon, 1 middle, 2 on top; -1 where you put it
     private int moonFull;                    // into FULL
@@ -202,9 +203,10 @@ final class ComposeScreen extends FrameLayout {
         topBar = new LinearLayout(c);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         key(Ui.Icon.BACK, "Back", "Back: one step back").setOnClickListener(v -> host.closeCompose());
-        topBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        key(Ui.Icon.HEIGHT, "Height", "Subject height").setOnClickListener(v -> askHeight());
+        gap = new View(c);
+        topBar.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
         Ui.IconButton c0 = key(Ui.Icon.LOCATE, "Centre", "Centre: put the subject back in the middle");
+        key(Ui.Icon.HEIGHT, "Height", "Subject height").setOnClickListener(v -> askHeight());
         // 6.41: Turn and Help behind the three dots, as in the viewfinder
         key(Ui.Icon.MORE, "More", "More: turn the camera, help").setOnClickListener(v -> PickSheet.open((android.app.Activity) c, p, "More",
                 new String[]{"Turn the camera", "Help"}, null, new Ui.Icon[]{Ui.Icon.ROTATE, Ui.Icon.HELP}, null, -1, i -> {
@@ -698,15 +700,12 @@ final class ComposeScreen extends FrameLayout {
 
     // ---- where the distance slider gives a result (3.19.7) ----
 
-    /** 6.32: the bar that says what happened lies here, under the top keys over the picture (y, this screen's). */
-    int messageTop() {
-        return topBar.getTop() + topBar.getHeight() + Ui.dp(getContext(), 8);
-    }
-
-    /** 6.32: and as wide as the picture (left, right): beside the panel when on its side. */
-    int[] messageSides() {
-        View a = sceneArea != null && sceneArea.getParent() != null ? sceneArea : view;
-        return new int[]{a.getLeft(), a.getLeft() + a.getWidth()};
+    /** 6.49: what is said here stands between Back and the keys, never on the picture. {left, top, right, bottom}. */
+    int[] titleSlot() {
+        int x = 0, y = 0;
+        for (View v = topBar; v != null && v != this; v = (View) v.getParent()) { x += v.getLeft(); y += v.getTop(); }
+        int g = Ui.dp(getContext(), 3);
+        return new int[]{x + gap.getLeft() + g, y + topBar.getPaddingTop(), x + gap.getRight() - g, y + topBar.getHeight()};
     }
 
     private static final double DIST_CHECKED = 3000;   // the ground is read from map pictures: not asked of far spots
@@ -1080,7 +1079,7 @@ final class ComposeScreen extends FrameLayout {
         boolean solved = !runs.isEmpty();
         view.setLens(focal, portrait);
         view.setAim(aim + panDeg, Double.isNaN(framePitch) ? FrameMath.aimPitch(fovV, Math.max(bodyAlt, topAngle)) : framePitch, false);
-        if (centre != null) centre.setVisibility(panDeg != 0 || !Double.isNaN(framePitch) ? VISIBLE : INVISIBLE);
+        if (centre != null) centre.setVisibility(panDeg != 0 || !Double.isNaN(framePitch) ? VISIBLE : GONE);   // 6.49: its room is for what is said
         view.setSubject(aim, distance(), height, kind, aim + bodyOff, false, rise());
         view.setCompose(moon(), solved);
         houses(aim);
@@ -1334,7 +1333,7 @@ final class ComposeScreen extends FrameLayout {
         if (runs.isEmpty() || solving) return;
         Run r = runs.get(Math.min(pick, runs.size() - 1));
         if (!drone && (r.ground == Ground.WATER || r.ground == Ground.BUILDING)) {
-            host.say("That spot is no place to stand. Make the subject bigger or smaller to move it along the line.");
+            host.say("No place to stand there. Change the distance.");
             return;
         }
         keepFrame();

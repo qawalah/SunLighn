@@ -232,6 +232,81 @@ public class ScreensTest {
                 && org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
     }
 
+    /**
+     * 6.49 (owner, the bar on the subject while walking: "the popup locations is annoying"): what is said stands in the title's
+     * place, never on the picture of the viewfinder or Compose it yourself, nor on a key; over the map too when it fits.
+     */
+    @Test public void whatIsSaidNeverCoversThePicture() throws Exception {
+        java.lang.reflect.Method say = MainActivity.class.getDeclaredMethod("say", String.class, String.class, Runnable.class);
+        say.setAccessible(true);
+        java.lang.reflect.Field sf = MainActivity.class.getDeclaredField("snack");
+        sf.setAccessible(true);
+        Runnable no = () -> { };
+        ComposeScreen cs = openBuild(null, null);
+        waitFor("Fly here");
+        say.invoke(act, "No place to stand there. Change the distance.", null, null);
+        idle();
+        shot("70-said-compose");
+        clearOfKeys((View) sf.get(act), cs);
+        click(find("Fly here"));
+        idle();
+        click(find("Open the viewfinder"));
+        idle();
+        FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
+        View picture = ofType(f, FrameView.class);
+        String[][] said = {{"The moon is down. It rises the next day at 10:09 PM in the ENE.", "Go there"},
+                {"Saved as Big Ben.", "Undo"}, {"Saved as a line of sight (no subject height).", null},
+                {"The landmark is seen from the shot's spot.", null}, {"Compass set from the moon: 12\u00b0 to the right.", null}};
+        for (int i = 0; i < said.length; i++) {
+            say.invoke(act, said[i][0], said[i][1], said[i][1] == null ? null : no);
+            idle();
+            View bar = (View) sf.get(act);
+            shot("70-said-viewfinder-" + i);
+            assertTrue(said[i][0] + " lies on the picture: " + (at(bar)[1] + bar.getHeight()) + " over " + at(picture)[1],
+                    at(bar)[1] + bar.getHeight() <= at(picture)[1]);
+            clearOfKeys(bar, f);
+        }
+        ((View) sf.get(act)).performClick();            // a tap puts it away, and the title is back
+        idle();
+        assertEquals(View.GONE, ((View) sf.get(act)).getVisibility());
+        assertEquals(1f, f.titleView().getAlpha(), 0f);
+        act.onBackPressed();
+        idle();
+        say.invoke(act, "Your subject moved.", "Undo", no);
+        idle();
+        shot("70-said-map");
+        View bar = (View) sf.get(act);
+        java.lang.reflect.Field tb = MainActivity.class.getDeclaredField("topBar");
+        tb.setAccessible(true);
+        View top = (View) tb.get(act);
+        assertTrue("in the step bar", at(bar)[1] + bar.getHeight() <= at(top)[1] + top.getHeight());
+        clearOfKeys(bar, top);
+        say.invoke(act, "Your spot is 2 m from the other point, and this is a long line that says a good deal more than a title could ever hold, so it stands over the sheet.", null, null);
+        idle();
+        shot("70-said-map-long");
+        assertTrue("a long one stands above the sheet", at(bar)[1] > at(top)[1] + top.getHeight());
+    }
+
+    private int[] at(View v) {
+        int[] a = new int[2];
+        v.getLocationInWindow(a);
+        return a;
+    }
+
+    private void clearOfKeys(View bar, View in) {
+        android.graphics.Rect b = new android.graphics.Rect(at(bar)[0], at(bar)[1], at(bar)[0] + bar.getWidth(), at(bar)[1] + bar.getHeight());
+        java.util.ArrayDeque<View> all = new java.util.ArrayDeque<>();
+        all.add(in);
+        while (!all.isEmpty()) {
+            View v = all.poll();
+            if (!v.isShown()) continue;
+            if (v instanceof Ui.IconButton)
+                assertFalse("the bar covers " + v.getContentDescription(), android.graphics.Rect.intersects(b,
+                        new android.graphics.Rect(at(v)[0], at(v)[1], at(v)[0] + v.getWidth(), at(v)[1] + v.getHeight())));
+            if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) all.add(((ViewGroup) v).getChildAt(i));
+        }
+    }
+
     /** 5.29 (phone audit of 5.26, 1): a tip in the bar never lies over the search's results. */
     @Test public void searchHidesTheTip() throws Exception {
         fresh(null, null, null);
@@ -2021,7 +2096,7 @@ public class ScreensTest {
             FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
             long t0 = f.time();
             f.moveTo(was.youLat + 0.0008, was.youLon + 0.0005);
-            waitForPrefix("You moved");
+            settled();
             for (int i = 0; i < 20; i++) { idle(); Thread.sleep(50); }
             assertEquals("the viewfinder keeps its time", t0, f.time());
             act.onBackPressed();                      // the viewfinder: Your shot
@@ -3003,7 +3078,7 @@ public class ScreensTest {
         idle();
         assertEquals(YOU_LAT + 0.001, Double.parseDouble(prefs().getString("you_lat", "0")), 1e-9);
         // The answer is worked out again for the new spot; the time stays (owner, 5.20: move around at the same time)
-        waitForPrefix("You moved");
+        settled();
         assertEquals("the viewfinder keeps its time", before, f.time());
         act.onBackPressed();
         idle();
@@ -3768,7 +3843,7 @@ public class ScreensTest {
         double ahead = mpx > 0 ? mini.getHeight() * 0.22 / mpx : 0;
         assertTrue("the map follows you", Math.abs(Astro.distance(mini.getMapCenter().getLatitude(),
                 mini.getMapCenter().getLongitude(), y1, x1) - ahead) < Math.max(3, ahead * 0.05));
-        waitForPrefix("You moved");
+        settled();
         act.onBackPressed();                              // Back closes the joystick first
         idle();
         assertNull(walk(root(), "Joystick: push to walk", false, true));
@@ -4417,6 +4492,15 @@ public class ScreensTest {
             idle();
         }
         assertNotNull("never showed: " + text, findOrNull(text));
+    }
+
+    /** 6.49: the answers for the new spot are worked out (the viewfinder no longer says so in a bar). */
+    private void settled() throws Exception {
+        java.lang.reflect.Field w = MainActivity.class.getDeclaredField("working");
+        w.setAccessible(true);
+        for (int i = 0; i < 600 && w.getBoolean(act); i++) { Thread.sleep(50); idle(); }
+        assertFalse("still working it out", w.getBoolean(act));
+        assertNull("nothing is said over the picture", walk(root(), "You moved", true, false));
     }
 
     private void waitForPrefix(String text) throws InterruptedException {

@@ -710,3 +710,6 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Two screens that show the same scene draw it with the same parts.** (2026-12-24, SunWhere 6.48.0) The viewfinder drew the subject's own building since 5.23; the
   composer and the small picture on Where to stand, made with the same view, kept the plain shape, because one was switched off by a flag and the other never
   handed over the buildings. When a drawing gets better, list every place that shows it, in the same change. → DevStore
+- **A passing message takes the place of something idle, never of what is being looked at.** (2026-12-24, SunWhere 6.49.0) The bar had been moved off the keys to the top of the
+  viewfinder's picture (6.32); that is where the subject is, so it hid it at every step of walking. The screen's title says nothing new while you work: words stand
+  there. And before placing a message better, ask whether the screen already says it (the band did). → DevStore
