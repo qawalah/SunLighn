@@ -1427,7 +1427,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     /** What More choices says, and which of the three bodies' keys is lit. */
     private void sayMore() {
         if (moreRow == null || moreBox == null) return;
-        String said = Math.round(focal) + " mm lens" + (line.free ? "" : " · Now");
+        String said = Math.round(focal) + " mm lens";
         moreTitle.setText(moreOpen ? "Fewer choices" : "More choices");
         moreSaid.setText(moreOpen ? "" : said);
         moreRow.setContentDescription(moreOpen ? "Fewer choices" : "More choices: " + said);

@@ -9307,7 +9307,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 wrongs.add(findSkippedWhy);
                 for (Spots.Run o : findRuns) if (nextDay(o).timeMs < s.timeMs && findBad.get(o) != null) wrongs.add(findBad.get(o));
             }
-            String first = "Sooner spots are " + android.text.TextUtils.join(" or ", wrongs);
+            // several reasons were cut off ("inside a building or on water or beh…"); each day's own is on its row
+            boolean water = false, walls = false;
+            for (String w : wrongs) { if (w.contains("water")) water = true; else walls = true; }
+            String first = "Sooner spots are " + (wrongs.size() == 1 ? wrongs.iterator().next()
+                    : water && walls ? "on water or blocked" : "blocked by buildings");
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1
                     ? (later ? first      // 6.43: one thing said; its other days are on its row
                     // 6.41 (a blind run: "works every day to Tomorrow")
