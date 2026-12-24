@@ -209,6 +209,15 @@ final class Fmt {
         return "Distance " + distance(dist) + " · " + (moon ? "Moon " : "Sun ") + up(alt) + (moon ? " · " + Math.round(lit * 100) + "% lit" : "");
     }
 
+    /**
+     * 6.43 (a blind run: "6° off the line" read as a fault): where the body is when it is not behind the subject: "6° to the
+     * right of Eiffel Tower"; "" under 1.5°, which nobody sees. diff: its bearing less the line's.
+     */
+    static String beside(double diff, String of) {
+        if (Math.abs(diff) < 1.5) return "";
+        return Math.round(Math.abs(diff)) + "° to the " + (diff > 0 ? "right" : "left") + (of == null || of.isEmpty() ? "" : " of " + of);
+    }
+
     /** 6.40: the side of the day under it: "Sunset behind Big Ben", "Moon behind Big Ben" (at: "behind Big Ben", or ""). */
     static String sideLine(boolean moon, boolean rising, double alt, String at) {
         return side(moon, rising, alt) + (at.isEmpty() ? "" : " " + at);

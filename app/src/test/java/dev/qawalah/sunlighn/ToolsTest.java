@@ -243,7 +243,7 @@ public class ToolsTest {
         idle();
         // 6.40: straight to the times, both ways worked out, on the sooner one (a December or January sun: whichever it is)
         assertEquals("Step 2 of 2 · When", describedFrom("Step ").getContentDescription().toString());
-        waitForPrefix("end of Oxford Street");
+        waitForPrefix("Soonest it lines up");
         if (Double.parseDouble(read().getString("you_lon", "0")) < -0.145) click(find("Looking west · sunset"));
         idle();
         assertEquals(-0.1400, Double.parseDouble(read().getString("you_lon", "0")), 1e-6);
@@ -280,7 +280,7 @@ public class ToolsTest {
             st.wiki = true;
             st.type = "major street";
             act.placePicked(st, false);
-            waitForPrefix("end of Oxford Street");
+            waitForPrefix("Soonest it lines up");
             double at = Double.parseDouble(read().getString("you_lon", "0"));
             assertTrue("at one of its ends: " + at, Math.abs(at + 0.1400) < 1e-6 || Math.abs(at + 0.1500) < 1e-6);
         } finally {
@@ -794,7 +794,7 @@ public class ToolsTest {
         st.stretches.add(new double[]{51.5150, -0.1500, 51.5152, -0.1440});
         st.stretches.add(new double[]{51.5152, -0.1440, 51.5154, -0.1400});
         act.placePicked(st, false);
-        waitForPrefix("end of Oxford Street");
+        waitForPrefix("Soonest it lines up");
         press(byDescription("Save the soonest"));
         assertEquals("a street by name", 5, presses);
         assertTrue(read().getString("trip_lines", "").contains("Oxford Street"));

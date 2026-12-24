@@ -215,7 +215,7 @@ final class GuidePage {
         if (m.next) b.append("<p class=\"again\">First planned for ").append(Say.dated(Say.day(m.shot.time, m.zone))).append(".</p>");
         if (m.over) b.append("<p class=\"again\">This moment has passed").append(m.runs != null ? ", and it does not come again in the next year" : "").append(".</p>");
         String again = m.againWords(now);
-        if (!again.isEmpty()) b.append("<p class=\"again\">Same picture again: ").append(again).append(".</p>");
+        if (!again.isEmpty()) b.append("<p class=\"again\">The same picture also works ").append(again).append(".</p>");
         b.append("</div>");
         if (spot) b.append(Plan.one(m));
         b.append("</div>");

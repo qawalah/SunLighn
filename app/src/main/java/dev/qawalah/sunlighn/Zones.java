@@ -71,6 +71,24 @@ final class Zones {
         return askOnce(c, k, lat, lon);
     }
 
+    /**
+     * 6.43 (two blind runs: a plan's times moved by an hour once saved, because the city's zone could not be asked): the zone of
+     * a country that keeps one time, from the phone's own table; null for a country with several, or none given.
+     */
+    static TimeZone ofCountry(String iso) {
+        if (iso == null || iso.length() != 2) return null;
+        java.util.Set<String> ids = android.icu.util.TimeZone.getAvailableIDs(
+                android.icu.util.TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, iso.toUpperCase(Locale.ROOT), null);
+        TimeZone one = null;
+        long now = System.currentTimeMillis();
+        for (String id : ids) {
+            TimeZone z = TimeZone.getTimeZone(id);
+            if (one == null) one = z;
+            else for (long t = now; t < now + 366L * 86_400_000L; t += 15L * 86_400_000L) if (z.getOffset(t) != one.getOffset(t)) return null;
+        }
+        return one;
+    }
+
     private static TimeZone askOnce(Context c, String k, double lat, double lon) {
         try {
             URL u = new URL(String.format(Locale.US,

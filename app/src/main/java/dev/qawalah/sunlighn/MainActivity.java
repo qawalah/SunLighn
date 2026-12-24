@@ -650,12 +650,15 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (shots.size() > 8) names.append("and ").append(shots.size() - 8).append(" more\n");
         String title = g.optString("title");
         new android.app.AlertDialog.Builder(this, dlg())
-                .setTitle(title.isEmpty() ? "A trip of " + shots.size() + " shots" : title)
-                .setMessage(names.toString().trim())
+                .setTitle("A trip sent to you")          // 6.43 (a blind run: a name over a list did not say what it was)
+                .setMessage((title.isEmpty() ? "" : title + " · ") + shots.size() + " shots\n\n" + names.toString().trim())
                 .setPositiveButton("Save the trip", (d, w) -> saveGuide(g))
                 .setNegativeButton("Not now", null)
                 .show();
     }
+
+    /** 6.43 (a blind run: a friend's shot opened as "Your shot"): this one came by a link or a file. */
+    private boolean sentShot;
 
     /** One shot opens as Your shot; several: offer to save them all. */
     private void offerShots(java.util.List<Trip.Line> shots) {
@@ -665,6 +668,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             clearForLink();
             Trip.Line twin = sameSaved(l);
             openShot(twin != null ? twin : l);
+            sentShot = twin == null;
+            updateStepBar();
             return;
         }
         StringBuilder names = new StringBuilder();
@@ -679,7 +684,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 .setPositiveButton("Save all", (d, w) -> {
                     for (Trip.Line l : shots) if (sameSaved(l) == null) Trip.addShot(this, l);
                     if (trip != null) trip.reload();
-                    say(shots.size() + " shots saved. They are in Saved, Shots.");
+                    say(shots.size() + " shots saved. They are in Saved.");
                 })
                 .setNegativeButton("Not now", null)
                 .show();
@@ -2238,7 +2243,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
         // 4.1 (owner: "5 tabs in the main screen"): the tab bar stands on top of the top-level screens. Whatever is
         // added to or taken from the screen, it works out again whether it shows and which tab is lit.
-        tabs = new TabBar(this, p, this::onTab);
+        tabs = new TabBar(this, p, t -> {
+            // 6.43 (blind runs: Saved opened on Trips, the shot was "not there"): pressed, Saved always starts with all of them
+            if (t == TabBar.SAVED && trip == null) prefs.edit().putInt("saved_tab3", 0).apply();
+            onTab(t);
+        });
         tabs.setVisibility(View.GONE);
         root.addView(tabs, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         root.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener() {
@@ -3146,7 +3155,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (askBranch != tool) {
                 holdShot();                        // 6.40: the last shot goes when this path has its first point, not now
                 freshChoices();
-                wordsBody = null;
                 setOrigin(null);                   // 4.23: a path started here makes a new shot
                 setFromPeople(false);
                 setFromTodo(null);
@@ -3520,7 +3528,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String shotWhere(long ms, boolean moon) {
         if (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || onLineAt(ms, moon)) return where();
         double[] pos = moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
-        return Math.round(Math.abs(FrameMath.diff(pos[0], lineBearing()))) + "° off the line";
+        String aside = Fmt.beside(FrameMath.diff(pos[0], lineBearing()), subjectName == null ? street() ? "the far end" : "the subject" : subjectName);
+        return aside.isEmpty() ? where() : aside;
     }
 
     private static String up(Astro.Hit h) {
@@ -3640,7 +3649,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             else {
                 // 6.43 (blind runs: the day that answers was in small grey words over a large clock time, and "lines up" was
                 // never said): the head of Where to stand, word for word: the day and the time, what it is, then the soonest
-                sheet.head.addView(headRow(badge, headline, (firstMoon ? "Moon " : "Sun ") + where() + " · " + up(first)
+                sheet.head.addView(headRow(badge, headline, (looks && mode == 0      // 6.43 (a blind run: "I could not tell which end I stand at"): what to do, first
+                        ? "Look " + looks() + " down " + (subjectName == null ? "the street" : subjectName) + "\n" + (firstMoon ? "Moon " : "Sun ")
+                        : (firstMoon ? "Moon " : "Sun ") + where() + " · ") + up(first)
                         + (firstMoon ? " · " + Math.round(first.lit * 100) + "% lit" : ""), moreKey()));   // the light is on each row
                 String until = Fmt.until(first.timeMs, now);
                 TextView soon = Ui.text(this, "Soonest it lines up" + (until.isEmpty() ? "" : " · " + until), 13, 600, p.accent);
@@ -3660,7 +3671,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String season = chart || first == null || firstMoon || lineSits != 0 || first.timeMs - now <= 14 * 86_400_000L ? ""
                 : Street.outOfReach(you.getLatitude(), you.getLongitude(), lineBearing(), now);
         if (!season.isEmpty()) {
-            sheet.head.addView(note(Ui.Icon.SUN, "Before then the sun " + season + (streetPlaced() ? " of this street." : " of this line.")), top(6));
+            sheet.head.addView(note(Ui.Icon.SUN, "Until then the sun " + season + (streetPlaced() ? " of the street." : " of your line.")), top(6));
         } else if (!chart && first != null && found.hidden && first.timeMs - now > 14 * 86_400_000L) {
             String why = hidesWords(bodyName);
             if (!why.isEmpty() && !nextToBuilding(building())) {
@@ -5253,8 +5264,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         if (flow.tool == Flow.BUILD || flow.tool == Flow.STAND) return null;
         double off = Math.abs(FrameMath.diff(pos[0], lineBearing()));
-        if (off >= 1.5) return "The " + body + " is " + Math.round(off) + "° off the line then: it does not sit "
-                + where() + ".";
+        if (off >= 1.5) return "The " + body + " is " + (mode == 0 ? Fmt.beside(FrameMath.diff(pos[0], lineBearing()),
+                subjectName == null ? street() ? "the far end" : "the subject" : subjectName) + " then." : Math.round(off) + "° from right behind you then.");
         return null;
     }
 
@@ -5552,8 +5563,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return what + " \u00b7 " + last.goOn();
     }
 
-    private String wordsBody;          // 6.38: "A moon shot, from your words." while Describe it's body is shown
-    private boolean wordsMoon;
 
     @Override public void startTool(int tool) {
         if (tool == Flow.ONE) {
@@ -5567,7 +5576,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             guideOnce(guideOf(tool));
             return;
         }
-        wordsBody = null;
         // A tool started from Home starts clean: no old pin where a point is to be picked (owner, 3.4). The bar
         // offering the last points went in 3.8 (owner: "so annoying"); Continue keeps everything as it was.
         if (tool == Flow.NOW) {                    // 3.24: Now touches no tool's points
@@ -5911,8 +5919,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                         + Fmt.days(this, first, last, tz) + "."
                         + (left == 0 ? "" : left == 1 ? " One shot never comes back within a year." : " " + left + " shots never come back within a year.");
                 say(words, "Open", () -> {
+                    onTab(TabBar.PLAN);          // 6.43: its book, as a notification's trip (the Saved tab closed it onto the shelf)
                     prefs.edit().putInt("saved_tab3", 1).putBoolean("trip_reading", true).putString("trip_pick", t.id).apply();
-                    onTab(TabBar.SAVED);
+                    showTrip();
+                    updateTabs();
                 });
                 if (trip != null) trip.reload();
             });
@@ -6083,7 +6093,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.tool == Flow.HOME) return;
         flow.placed = streetPlaced();
         // 4.25 (audit: a shot opened from Saved or a trip said "4 of 4 · Your shot"): the count belongs to a tool's run
-        String bar = flow.bar();                     // 6.40: Your shot has no count, however it was opened
+        if (flow.current() != Flow.SHOT) sentShot = false;
+        String bar = sentShot ? "A shot sent to you" : flow.bar();                     // 6.40: Your shot has no count, however it was opened
         int dot = bar.indexOf(" · ");
         if (mastOn) {      // 6.28: the masthead names the step as Home names the app, the count small before it
             // 6.30 (owner: "2 of 2 Where you…" was cut): the count on its own small line over the name, and the name
@@ -6792,7 +6803,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * the points and choices stay, as Close leaves them.
      */
     private void goHome() {
-        wordsBody = null;
         if (aiBusy) stopDescribe();
         setFromPeople(false);
         setFromTodo(null);
@@ -7083,6 +7093,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void openShot(Trip.Line l) {
+        sentShot = false;
         closeTrip();
         openLine(l, l.timeMs > 0);
         map.view().post(() -> fit(you, subject));
@@ -7551,11 +7562,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         subjectKind = t.kind;
         subjectHeight = t.height;
         heightFrom = "map".equals(t.heightFrom) ? H_MAP : H_KIND;
-        // 6.38 (Ali: the Sun / Moon key "turned to Moon by itself"): the switch is said, with what was read
-        String switched = flow.moon != w.moon ? (w.moon ? "A moon shot, from your words." : "A sun shot, from your words.") : "";
-        // 6.38 (Ali, round 3: he waited, and the bar that said it had gone): kept on Where to stand while it holds
-        wordsBody = switched.isEmpty() ? null : switched;
-        wordsMoon = w.moon;
         shotBody(w.moon);
         findBehind = w.behindYou ? 1 : 0;
         findSits = w.sits == Spots.HEIGHT ? Spots.HORIZON : w.sits;
@@ -9219,11 +9225,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             String first = findSkippedWhy.equals("behind a building") ? "a clear view" : "a spot on land";
             if (findSkippedWhy.equals("inside a building")) first = "a spot outdoors";
             String label = (soonest ? "Soonest · " : "") + (r.days.size() > 1
-                    ? (later ? "The soonest with " + first + " · also every day to " + Fmt.dayShort(this, r.last().timeMs, tz)
+                    ? (later ? "The soonest with " + first + " · or any day to " + Fmt.dayShort(this, r.last().timeMs, tz)
                     // 6.41 (a blind run: "works every day to Tomorrow")
                     : r.days.size() == 2 ? ("Also on " + Fmt.day(this, r.last().timeMs, tz)).replace("on Tomorrow", "tomorrow")
-                    // 6.43 ("Works every day" under one day's time read odd; the day itself stood twice)
-                    : "Also every day to " + Fmt.dayShort(this, r.last().timeMs, tz))
+                    // 6.43 ("Works every day" and "Also every day" under one day's time: "which day do I go?")
+                    : "or any day to " + Fmt.dayShort(this, r.last().timeMs, tz))
                     : (later ? "The soonest with " + first
                     : soonest ? "Only this day" : "Only " + Fmt.day(this, s.timeMs, tz))) + (todoTrip() != null ? " · on your trip" : "");
             // the answer (when, and where to stand) in the head row; the days it holds on the line under it
@@ -9233,8 +9239,6 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             days.setSingleLine(true);
             days.setEllipsize(android.text.TextUtils.TruncateAt.END);
             sheet.head.addView(days, top(4));
-            if (wordsBody != null && flow.moon == wordsMoon && flow.branched())
-                sheet.head.addView(note(flow.moon ? Ui.Icon.MOON : Ui.Icon.SUN, wordsBody), top(4));
             // 6.39 (Ali, twice: "two dates with no explanation"): the head names the one day; the sooner one that falls on
             // water says so on its own row in the list (6.25)
             boolean bad = !drone && (findGround == Ground.WATER || findGround == Ground.BUILDING || findCover != null);

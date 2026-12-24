@@ -215,6 +215,7 @@ public class ScreensTest {
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
         idle();
+        click(tab("Trips"));                       // 6.43: the Saved tab starts on All shots
         click(find("New trip…"));
         idle();
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
@@ -773,6 +774,7 @@ public class ScreensTest {
         assertNull(walk(root(), "Moon at ", true, false));
         shot("2-day");
         click(tab("All times"));
+        waitForPrefix("Open the viewfinder");
 
         // The Frame: full screen, at the moment of the answer, with the lens keys and the jumps.
         useSoonest();
@@ -1950,6 +1952,7 @@ public class ScreensTest {
         goHome();
         click(byDescription("Saved"));
         idle();
+        click(tab("Trips"));                       // 6.43: the Saved tab starts on All shots
         View cover = describedFrom("Open the trip ");
         assertNotNull(cover);
         assertTrue("no taller than 184 dp", cover.getHeight() <= Ui.dp(act, 184) + 1);

@@ -357,10 +357,12 @@ final class Covers {
         // 5.17: the server's own answers when Claude is asked through it
         if (m.contains("are used up") || m.contains("busy for today"))
             return "Today's Claude requests are used up. Try again tomorrow, or add your own key in Settings, Claude.";
+        if (m.contains("without an account is used up"))
+            return "Today's free Claude requests are used up. Make an account in Settings, or try again tomorrow.";
         if (m.contains("not set up on this server"))
             return "Claude is not set up on SunWhere's server yet. Add your own key in Settings, Claude.";
         if (e instanceof com.anthropic.errors.RateLimitException || m.contains("429"))
-            return "The service is busy or the account is out of credit. It is tried again next time Saved opens.";
+            return "Claude is busy. It is tried again next time Saved opens.";
         if (e instanceof IOException || e instanceof com.anthropic.errors.AnthropicIoException || expected(e))
             return "The connection dropped while the cover was drawn. It is tried again next time Saved opens.";
         return "The cover could not be made: " + (m.length() > 120 ? m.substring(0, 120) + "…" : m);

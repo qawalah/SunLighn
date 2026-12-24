@@ -159,6 +159,7 @@ public class TabletTest {
         Trip.addTrip(app, "Lisbon", start + 20 * 86_400_000L, 2);
         app.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putInt("saved_tab3", 1).commit();
         click(byDescription("Saved"));
+        click(byDescription("Trips"));             // 6.43: the Saved tab starts on All shots
         View amman = walk(ofType(root(), Trip.class), "Amman", false), seville = walk(ofType(root(), Trip.class), "Seville", false);
         assertTrue("two covers side by side", at(seville)[0] > at(amman)[0] + root().getWidth() / 4
                 && Math.abs(at(seville)[1] - at(amman)[1]) < Ui.dp(act, 8));

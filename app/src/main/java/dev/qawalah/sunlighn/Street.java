@@ -11,7 +11,7 @@ import java.util.List;
  */
 final class Street {
     /**
-     * 6.42: why the sun is not on this line now: "sets too far south" (or north; or "rises …"), or "" when it does cross it
+     * 6.42: why the sun is not on this line now: "sets to the left" (or right; or "rises …"), or "" when it does cross it
      * today. Worked out from today's sky alone, so it is true whatever stands in the way.
      */
     static String outOfReach(double lat, double lon, double bearing, long now) {
@@ -27,8 +27,8 @@ final class Street {
         if (edge == null) return "";                   // the midnight sun, or a day with none
         double by = FrameMath.diff(edge[0], bearing); // clockwise from the line
         if (Math.abs(by) < 1) return "";
-        boolean south = west ? by < 0 : by > 0;
-        return (west ? "sets" : "rises") + " too far " + (south ? "south" : "north");
+        // 6.43 (four blind runs asked what "too far south of this street" means): as you see it, looking down the street
+        return (west ? "sets" : "rises") + " to the " + (by < 0 ? "left" : "right");
     }
 
     private Street() {}

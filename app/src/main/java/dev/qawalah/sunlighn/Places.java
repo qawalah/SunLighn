@@ -29,6 +29,7 @@ final class Places {
         final double lat, lon;
         int kind = -1;        // what it is, into FrameMath.KINDS, from the map's own type; -1 not known (3.25, B-05)
         double height;        // metres, from the map's height tag; 0 not known
+        String iso = "";      // 6.43: the country's two letters ("fr"), for its time zone when none can be asked
         String city = "", country = "";   // 5.11: the results are grouped by them
         String type = "";     // "mall", "tower": the map's own word, shown on the row
         int order;            // 5.11: its place in the answers (Wikipedia's, then Nominatim's, then Photon's)
@@ -459,6 +460,7 @@ final class Places {
             Place pl = new Place(name, near == null ? "" : near, xy.getDouble(1), xy.getDouble(0));
             pl.city = cleanCity(nz(first(pr, null, "city", "county", "state")));
             pl.country = pr.optString("country", "");
+            pl.iso = pr.optString("countrycode", "");
             pl.type = value;
             pl.road = key.equals("highway");
             if (pl.road) pl.type = "street";
@@ -657,6 +659,7 @@ final class Places {
             if (ad != null) {
                 pl.city = cleanCity(nz(first(ad, null, "city", "town", "village", "municipality", "county", "state")));
                 pl.country = ad.optString("country", "");
+                pl.iso = ad.optString("country_code", "");
             }
             pl.type = o.optString("type", "");
             pl.road = o.optString("category", o.optString("class", "")).equals("highway");

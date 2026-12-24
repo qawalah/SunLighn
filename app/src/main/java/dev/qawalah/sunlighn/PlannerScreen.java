@@ -1316,6 +1316,7 @@ final class PlannerScreen extends FrameLayout {
                                 : "No place called " + r.city + " was found. Try its name in English.");
                     }
                     TimeZone tz = Planner.fake != null ? null : Zones.fetchNow(app, r.lat, r.lon);
+                    if (tz == null && found != null && !found.isEmpty()) tz = Zones.ofCountry(found.get(0).iso);
                     r.tz = tz == null ? TimeZone.getDefault() : tz;
                     // 6.25 (review B13: "Its time zone: Etc/UTC"): the zone said by its place, and a failed look-up said
                     String zw = tz == null ? "Times are in this phone's time zone (the city's could not be looked up)."

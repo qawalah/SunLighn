@@ -448,6 +448,10 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.43.0: **All shots** = Saved's first tab (was Shots); **The moon instead / The sun instead** = the other body, in an answer's three
+dots; **Soonest it lines up** = the line under a street's day and time; **The soonest with a spot on land** (a clear view, a spot outdoors);
+**Also every day to Dec 31** = a run's other days (was Works every day to); **Sun / Moon** = a shot's side of the day when the body is above 6° (was
+Sun going down, Moon going up; the choices between the two sides keep Afternoon, going down).
 Added in 6.42.0: **Before then the sun sets (rises) too far south (north) of this street** = why a street has to wait; **Looking west · sunset** = a
 street's way and its side of the day; **may hide** = a building whose height is a guess; **Use 32 mm (1.3x on a phone)** = the lens to set;
 **Clear the words** also = the search's ✕. Gone: "No reminders" after Save the trip.
@@ -947,6 +951,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.43.0 (2026-12-24)
+Owner: "Do the open ones and reduce confusion, and full test for difficulty scoring and confusion". Claude's calls (not yet confirmed):
+- **A trip's shots show under it in Saved, All shots, until folded** (`trips_folded`): 6.30 folded them; every blind run since looked for a shot
+  it had just saved and saw one row with a chevron.
+- **Remind me asks one question, Android's own** (6.16's dialog before it went), and says no clock time: "Reminder set, 30 minutes before the
+  shot." ("8:47 AM there (7:47 AM your time)" was two times to hold in mind).
+- **The Sun / Moon key left the answers** (When, Where to stand, What to look at): a sun beside the house on a sun was pressed for it by
+  mistake. It stays where the body is a choice (How you want it, Compose it yourself, Now); on an answer it is in the three dots
+  (`Flow.bodyInMore`).
+- **When's head is Where to stand's**: the day and the time large, what it is, then "Soonest it lines up · in 69 days". The day was in small
+  grey words over the clock time (3.8, 3.9), and "lines up" was never said. Readout and Almanac keep their own.
+- **Less said**: Claude's retelling of your words over Where to stand; a building that hides under a third of the subject while its top is
+  clear (`Buildings.coverTold`; a spot's checks still count it); the clouds' percentages ("Low clouds: the sun may be hidden · 9 °C": a bare
+  "9°" beside "4° up" read as a height).
+- **Claude's thinking time was measured, and kept** (`ClaudeLiveTest`, needs `CLAUDE_LIVE`): a trip at low effort took 22 s, not 47, and kept 3
+  shots, not 6; a shot's words 3 s, not 5, but the full moon "over" a bridge came on the horizon, not on top.
 
 ## Decisions for 6.42.0 (2026-12-23)
 Owner: "Do the open ones and reduce confusion" (what the runs on 6.41.0 left open). Each was measured or looked up before it was changed;

@@ -1114,7 +1114,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                     : apart(Math.abs(hit - cursorMs)) + (hit > cursorMs ? " before lined up" : " after lined up");
             bandLabel.setText(rel + " · " + Fmt.dayShort(c, cursorMs, line.tz));
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
-            bandNums.setText(light + litNow + " · " + up(here[1])      // 6.39: the way is on the compass in the picture; it cut the distance
+            // 6.43 (blind runs: "Golden hour" on a moon shot): the light's name is the sun's; the moon says how lit it is
+            bandNums.setText((fm ? litNow.substring(3) : light) + " · " + up(here[1])      // 6.39: the way is on the compass in the picture; it cut the distance
                     + (bandTwo ? " in the " + Astro.compass(here[0]) + "\n" : " · ") + stand);
             sayLens();
         } else {
@@ -1122,7 +1123,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             // 6.6.1 (owner: "do the same for the Camera layout"): no second clock time; how far from lined up only.
             // 6.40 (visual audit 6): at the moment the chip on the picture says it, so this line says the light; the day
             // is in the day row
-            String lightNow = light + (fm ? " · " + Math.round(lit * 100) + "% lit" : "");
+            String lightNow = fm ? Math.round(lit * 100) + "% lit" : light;
             status.setText(at ? lightNow : (hit > 0 ? apart(hit - cursorMs) + (hit > cursorMs ? " before lined up" : " after lined up")
                     : "Not lined up these days") + " · " + lightNow);
             read.setText(up(here[1]) + " in the " + Astro.compass(here[0]) + " · " + stand);
@@ -1410,14 +1411,15 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             marks.add(new TimeRuler.Mark(h.timeMs, "Lined up", body));
             hits.add(h.timeMs);
         }
+        boolean fm = focusMoon();                 // 6.43 (four blind runs: "Sun rises" on a moon shot): the body's own rise and set
         for (int k = 0; k < 2; k++) {
             long t = from;
             for (int guard = 0; guard < 8; guard++) {
-                t = Astro.bodyPasses(false, lat, lon, -0.833, k == 1, t);
+                t = Astro.bodyPasses(fm, lat, lon, -0.833, k == 1, t);
                 if (t < 0 || t > to) break;
                 // 5.29 (phone audit of 5.26, 10): "Sunset 17:32" here and "Sunset · 17:21" on the shot's card read as two
                 // sunsets; the card's word is the side of the day, so the ruler names the sun's own going down
-                marks.add(new TimeRuler.Mark(t, k == 1 ? "Sun sets" : "Sun rises", 0xFFD8D5CE));
+                marks.add(new TimeRuler.Mark(t, (fm ? "Moon " : "Sun ") + (k == 1 ? "sets" : "rises"), 0xFFD8D5CE));
                 t += 3600000L;
             }
         }
@@ -1925,7 +1927,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 line.height > 0 ? line.height : FrameMath.KIND_HEIGHTS[line.kind]));
         // 6.24 (owner: "reduce the amount of information in one screen"): only what needs you is said here (a building
         // hiding the subject, or no buildings to count); the count of buildings is When's to say
-        String say = !cover.isEmpty() ? cover : state == Buildings.FAILED_ ? words : "";
+        // 6.43 (a blind run: "it says what is wrong but not what to do")
+        String say = !cover.isEmpty() ? cover.replace(" Its top is clear.", "") + " Move steps you past it." : state == Buildings.FAILED_ ? words : "";
         if (!say.contentEquals(houseRead.getText())) houseRead.setText(say);
         houseRead.setVisibility(say.isEmpty() ? GONE : VISIBLE);
     }

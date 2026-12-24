@@ -1452,7 +1452,7 @@ public class SweepTest {
         for (int i = 0; i < 2; i++) {
             ctl.newIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
             idle();
-            assertTrue("Your shot opens at once, nothing saved yet: " + stepBar(), stepBar().equals("Step Your shot"));
+            assertTrue("Your shot opens at once, nothing saved yet: " + stepBar(), stepBar().equals("Step A shot sent to you"));
         }
         assertEquals("seen, not saved (6.41)", 0, Trip.loadLines(act).size());
         assertBackLeaves("shared link");

@@ -101,8 +101,8 @@ final class Trip extends FrameLayout {
             // purpose too (Beside it, the planner's sides), so only a street's or a line's moment says it is off
             if (timeMs > 0 && tool != Flow.BUILD && tool != Flow.FIND) {
                 double[] pos = moon ? Astro.moon(timeMs, youLat, youLon) : Astro.sun(timeMs, youLat, youLon);
-                double off = Math.abs(FrameMath.diff(pos[0], bearing()));
-                if (off >= 0.6) return Math.round(off) + "° off the line";
+                String beside = mode == 0 ? Fmt.beside(FrameMath.diff(pos[0], bearing()), "") : "";
+                if (!beside.isEmpty()) return beside;
             }
             return where();
         }
@@ -1307,6 +1307,7 @@ final class Trip extends FrameLayout {
             });
         }
         if (l.timeMs > 0) { names.add("Another day"); acts.add(() -> anotherDay(l)); }     // 4.4: the same picture
+        if (l.timeMs > 0) { names.add("Send to someone"); acts.add(() -> host.sendTrip(java.util.Collections.singletonList(l), l.name, "")); }   // 6.43
         names.add("Rename"); acts.add(() -> askRename(l));
         // 6.40 (a blind run: 24 steps to take a guide down): said where the shot is
         if (Social.published(c, l.id) || Social.waiting(c, l.id)) { names.add("Published online: edit or take down"); acts.add(() -> host.publishShot(l)); }
@@ -1855,7 +1856,7 @@ final class Trip extends FrameLayout {
         return Fmt.side(l.moon, later > now, now);
     }
 
-    /** Nothing when the body is behind the subject, as nearly always; else " · behind you" or " · 5° off the line". */
+    /** Nothing when the body is behind the subject, as nearly always; else " · behind you" or " · 5° to the right". */
     private static String aside(Line l) {
         String w = l.whereAt();
         return w.equals("behind subject") ? "" : " · " + w;
@@ -1979,7 +1980,7 @@ final class Trip extends FrameLayout {
         if (l.timeMs > 0) row.addView(thumb(l), thumbParams());   // 5.22: the moment drawn, as People's guides
         LinearLayout text = new LinearLayout(c);
         text.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.text(c, rowName(l), 16, true, p.text);
+        TextView title = Ui.text(c, l.name, 16, true, p.text);   // 6.43: "Eiffel Tower, m…" was cut to say what the third line says
         title.setSingleLine(true);                 // 5.22: "Kingdom / Centre" was broken over two lines
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title);
