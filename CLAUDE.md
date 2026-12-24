@@ -450,6 +450,8 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.45.0: **Sun / Moon** (keys at the viewfinder's foot) = shows that body and turns the picture to it; **Go there** = to the time it rises;
+**Sooner spots are on water** = why a later day was picked (was The soonest with a spot on land).
 Added in 6.44.0: **Lined up** (a key) = back to the lined-up moment, in the viewfinder; **Next time / Last time** = the next and the last
 time it lines up from there (were Next lined up, Last lined up); **From your spot** = the viewfinder's title from Where I'll
 stand; **Zoom: 1.3x on a phone, 32 mm on a camera** = the lens to set (was Use 32 mm (1.3x on a phone)).
@@ -959,6 +961,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.45.0 (2026-12-24)
+Owner: "Do the open ones and make the moon easier to find, and make scrolling through time possible during moving through the map, minimal
+scrolling bar". Claude's calls (not yet confirmed):
+- **Sun and Moon stand either side of Save** at the foot of the viewfinder (AR, Sun, Save, Moon, Move), the shown one lit. **Pressing one turns
+  the picture to it** when it is out of it (`FrameScreen.look`); the shot's framing is kept (`framed`) and comes back with its own body,
+  the lined-up moment, Save or Remind me. Time passing still never moves the picture (owner, 6.4): only a press does. **Below the horizon**
+  nothing turns: the bar says when and where it rises, with **Go there**. The words at the picture's edge ("Moon, 92° left") are a key too.
+  Both at once is the one choice left under More choices (**Sun and moon**). Now has the two keys as well, both lit.
+- **A tap on the time scale goes to the time under it**, or to the moment whose name or tick is there (`TimeRuler.goTo`): the open item was that
+  nearly every tester dragged it the other way first. A drag is as before, with no snapping (owner, 6.32).
+- **The time while walking**: one slim line over the small map and the stick (`TimeRuler.MINI`: the light, the hours, a tick where it lines up);
+  the band says the time. On a phone on its side the scale under the picture stays, so there is no second one.
+- **A bug of 6.44.0**: "Lined up" still went to tomorrow's moment when the time had been *played* past midnight (only a jump was tested).
+- A tap on the picture stops the play. A look at the other body says "Moon lines up in 9 h", not "9 h before lined up".
+- Where to stand: **Sooner spots are on water** (or inside a building, behind a building) in place of "The soonest with a spot outdoors", which
+  all three testers asked about; its foot says "Dots: spots for other days. Pull up to list them."
 
 ## Decisions for 6.44.0 (2026-12-24)
 Owner: "Do the open ones and simplify the viewfinder, and why i cant see scores for 'How hard each screen was'". Claude's calls (not yet

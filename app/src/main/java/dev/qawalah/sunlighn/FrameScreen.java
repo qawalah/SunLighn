@@ -2496,8 +2496,19 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             wm.bottomMargin = Ui.dp(c, 8);
             row.addView(walkMap, wm);
             row.addView(col, new LinearLayout.LayoutParams(-1, -2));
+            // 6.45 (Done was squeezed to a sliver beside the words): the stick, and the words over Done beside it; the time's
+            // own scale stays under the picture here, so the slim one is not said twice
+            if (footed) walkTime.setVisibility(GONE);
             col.setOrientation(LinearLayout.HORIZONTAL);
             col.setGravity(Gravity.CENTER);
+            LinearLayout by = new LinearLayout(c);
+            by.setOrientation(LinearLayout.VERTICAL);
+            by.setGravity(Gravity.CENTER);
+            col.removeView(walkWords);
+            col.removeView(done);
+            by.addView(walkWords, new LinearLayout.LayoutParams(-1, -2));
+            by.addView(done, dl);
+            col.addView(by, new LinearLayout.LayoutParams(0, -2, 1f));
             lp = new LayoutParams(sideW() - Ui.dp(c, 24), -1, Gravity.END);
             lp.rightMargin = Ui.dp(c, 12);
             lp.topMargin = insetTop + Ui.dp(c, 12);
