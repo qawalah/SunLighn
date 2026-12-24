@@ -372,6 +372,8 @@ final class LibreMap extends GeoMap {
 
     @Override double bearing() { return ml == null ? 0 : ml.getCameraPosition().bearing; }
 
+    @Override double tilt() { return ml == null ? 0 : ml.getCameraPosition().tilt; }
+
     @Override boolean tilts() { return true; }
 
     @Override boolean tilted() { return tilted; }

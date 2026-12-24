@@ -11,6 +11,9 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **Back never throws work away without asking.** Back during a long reading cancelled it silently. (2026-11-14) → DevStore (sent 2026-11-14)
 -->
 
+- **A new mark on a map names itself, and is looked at on the tilted map too.** 6.50.0 drew a thin circle for the horizon and explained it only
+  behind a ?; the owner's first words were "what's the circle?". It was also drawn flat over a map tilted in 3D, which no test
+  picture showed, because the tests only have the flat map. A word on the mark, and a tilt the tests can set. (2026-12-25) → DevStore
 - **A direction has no meaning straight overhead: draw height with it.** The day's path was drawn by bearing alone, on a ring. The
   moon passed 89° up over Madinah, its bearing turned 150° in twenty minutes, and the path became a straight cut across the map. The tests used
   London and Khobar in winter, where nothing gets that high. Seen from above (height as the distance from the middle) there is no

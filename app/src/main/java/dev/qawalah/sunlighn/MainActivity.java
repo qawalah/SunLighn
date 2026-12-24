@@ -1251,7 +1251,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The credit the tiles' licences ask for; with the buildings standing up (3D), theirs too. */
     private void showCredit() {
         if (credit == null) return;
-        credit.setText(styles[style].credit + (map.tilted() ? " · Buildings © OpenMapTiles, OpenFreeMap" : ""));
+        credit.setSingleLine(!map.tilted());
+        // 6.51: a line of its own; behind the map's credit it ran off the screen
+        credit.setText(styles[style].credit + (map.tilted() ? "\nBuildings © OpenMapTiles, OpenFreeMap" : ""));
     }
 
     private MapLookSheet mapLook;
@@ -2205,7 +2207,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 3.15 (owner: "tilt to see the map in 3D, as an option"): the key tilts the map and stands the buildings
             // up; again, it lies flat with north up. Two fingers do the same.
             tiltKey = new Ui.IconButton(this, p, Ui.Icon.CUBE, "3D map").onMap();
-            tiltKey.setOnClickListener(v -> map.setTilted(!map.tilted()));
+            tiltKey.setOnClickListener(v -> {
+                map.setTilted(!map.tilted());
+                // 6.51: the day's paths stand up (or lie down): their room is another one
+                map.view().postDelayed(() -> { if (!isFinishing()) centreDayShown(); }, 700);
+            });
             sideKeys.addView(tiltKey);
             // 3.20 (owner: "add north button"): the needle shows where north is; a tap turns the map north up,
             // the tilt kept. Only where the map turns (the flat map is always north up).
@@ -3226,8 +3232,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             FrameLayout.LayoutParams cr = (FrameLayout.LayoutParams) credit.getLayoutParams();
             foot = Math.min(foot, root.getHeight() - cr.bottomMargin - credit.getHeight() - mv.getTop());
         }
-        float r = Math.max(46 * k, Math.min(104 * k, Math.min((foot - top) / 2 - pad, w / 2 - pad)));
-        float cy = (top + foot) / 2;
+        // 6.51: tilted, the paths stand up over your point: more room above it, less below, where the ground lies flatter
+        float lie = (float) Math.cos(Math.toRadians(map.tilt()));
+        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (1 + lie), w / 2 - pad)));
+        float cy = (top + foot) / 2 + r * (1 - lie) / 2;
         if (sideKeys != null && sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
                 && sideKeys.getBottom() - mv.getTop() > cy - r - pad) right = sideKeys.getLeft() - mv.getLeft();
         float cx = Math.max(r + pad, Math.min(w / 2, right - r - pad));
@@ -3258,6 +3266,13 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double y = mercator(g.getLatitude()) + (mercator(mid.getLatitude()) - mercator(to.getLatitude())) * by;
         double lat = Math.toDegrees(Math.atan(Math.sinh(y)));
         map.animateTo(new GeoPoint(Math.max(-85, Math.min(85, lat)), (lon + 540) % 360 - 180), zoom);
+    }
+
+    /** The day's paths, where they show, put in the middle of the room there is. */
+    private void centreDayShown() {
+        int st = flow.current();
+        if (st == Flow.HERE && here != null) centreDay(here, Double.NaN);
+        else if (st == Flow.WHEN && tab == 1 && you != null) centreDay(you, Double.NaN);
     }
 
     private static double mercator(double lat) {
@@ -10134,8 +10149,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 5.26 (owner: "it can be hidden in an info bubble"): how to use the chart and the map, behind a ?
         nav.addView(Ui.infoKey(this, p, "the day chart",
                 "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time.\n"
-                        + "On the map, the ring is the horizon and the pin is straight overhead.\n"
-                        + "Tilt the map with the 3D key to see the shadows at that time.\n"
+                        + "The thin circle on the map is the horizon, all round you: a path starts on it at rise and ends on it at set. The nearer to your pin, the higher.\n"
+                        + "The 3D key tilts the map: the paths stand up over it, with the shadows at that time.\n"
                         + "Tap the map to look from somewhere else.\n" + zoneNote()));
         sb.addView(nav, top(4));
         DayChart chart = new DayChart(this, p);
@@ -10917,7 +10932,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The time of the drawn day (3.20) whose place on the body's path is nearest this point of the map (6.50: by height too). */
     private long timeAtFinger(float x, float y, Point a, long near) {
         double r = dayRoom()[2], span = dayEnd - dayStart;
-        double f = FrameMath.onDome(flow.moon ? moonAz : sunAz, flow.moon ? moonAlt : sunAlt, map.bearing(),
+        double f = FrameMath.onDome(flow.moon ? moonAz : sunAz, flow.moon ? moonAlt : sunAlt, map.bearing(), map.tilt(),
                 (x - a.x) / r, (y - a.y) / r, Math.max(0, Math.min(1, (near - dayStart) / span)));
         return Math.min(dayEnd - 60_000L, dayStart + Math.round(span * f));
     }
@@ -11600,17 +11615,84 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             body(c, a, Astro.sun(ms, lat, lon), r, p.amber, 1f, false, k);
         }
 
-        /** 6.50: the horizon, a thin ring the day's paths rise from and set at. */
+        private final RectF oval = new RectF();
+
+        /**
+         * 6.50: the horizon, a thin ring the day's paths rise from and set at. 6.51 (owner: "what's the circle?"): it says
+         * so, with north, east, south and west on it; on a tilted map it lies on the ground.
+         */
         private void horizonRing(Canvas c, Point a, float r, float k) {
+            double turn = map.bearing(), tilt = map.tilt();
+            float lie = (float) Math.cos(Math.toRadians(tilt));
+            oval.set(a.x - r, a.y - r * lie, a.x + r, a.y + r * lie);
             paint.setShader(null);
             paint.setPathEffect(null);
+            if (tilt > 1) {                          // the ground the paths stand on
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(p.bg, Math.round(110 * (1 - lie))));
+                c.drawOval(oval, paint);
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(3 * k);
             paint.setColor(Ui.withAlpha(p.bg, 120));
-            c.drawCircle(a.x, a.y, r, paint);
+            c.drawOval(oval, paint);
             paint.setStrokeWidth(1.2f * k);
             paint.setColor(Ui.withAlpha(p.text, 110));
-            c.drawCircle(a.x, a.y, r, paint);
+            c.drawOval(oval, paint);
+
+            ringText.setTextAlign(Paint.Align.CENTER);
+            ringText.setTextSize(Ui.spPx(MainActivity.this, 10));
+            float out = 1 + 10 * k / r, half = -(ringText.ascent() + ringText.descent()) / 2;
+            for (int i = 0; i < 4; i++) {
+                double[] at = FrameMath.dome(i * 90, 0, turn, tilt);
+                float x = a.x + (float) at[0] * r * out, y = a.y + (float) at[1] * r + (float) (at[1] / lie) * 10 * k;
+                ringText.setTypeface(Ui.font(MainActivity.this, i == 0 ? 700 : 500));
+                halo(c, "NESW".substring(i, i + 1), x, y + half, null, k);
+            }
+            if (r < 60 * k) return;
+            // the word, between two of the letters, where no path starts or ends; tilted, on the near side, as the paths stand
+            // up before the far one
+            boolean both = flow.tool == Flow.STAND || nowBoth && flow.current() == Flow.HERE;
+            double best = -1, where = 315;
+            for (double at = 315; at > 0; at -= 90) {
+                double far = 180, on = ((at - turn) % 360 + 360) % 360;
+                if (tilt > 8 && (on < 90 || on > 270)) continue;
+                if (both || !flow.moon) far = Math.min(far, fromEnds(at, sunAz, sunAlt));
+                if (both || flow.moon) far = Math.min(far, fromEnds(at, moonAz, moonAlt));
+                if (far > best + 1) { best = far; where = at; }
+            }
+            float s = (float) (((where - turn) % 360 + 360) % 360);          // on the screen, clockwise from the top
+            boolean over = s < 90 || s > 270;
+            float gap = 4 * k;
+            if (over) oval.inset(-gap, -gap); else oval.inset(-gap - half * 2, -gap - half * 2);
+            ringPath.reset();
+            ringPath.addArc(oval, s - 90 + (over ? -40 : 40), over ? 80 : -80);   // read left to right either way
+            ringText.setTypeface(Ui.font(MainActivity.this, 500));
+            halo(c, "Horizon", 0, 0, ringPath, k);
+        }
+
+        private final Path ringPath = new Path();
+        private final Paint ringText = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        /** Small words on the map with a soft edge of paper, no box: they name a thing, they are no label to press. */
+        private void halo(Canvas c, String s, float x, float y, Path on, float k) {
+            ringText.setStyle(Paint.Style.STROKE);
+            ringText.setStrokeJoin(Paint.Join.ROUND);
+            ringText.setStrokeWidth(3 * k);
+            ringText.setColor(Ui.withAlpha(p.bg, 210));
+            if (on == null) c.drawText(s, x, y, ringText); else c.drawTextOnPath(s, on, 0, 0, ringText);
+            ringText.setStyle(Paint.Style.FILL);
+            ringText.setColor(p.text);
+            if (on == null) c.drawText(s, x, y, ringText); else c.drawTextOnPath(s, on, 0, 0, ringText);
+        }
+
+        /** How far this direction is from where a day's path rises or sets, degrees. */
+        private double fromEnds(double at, double[] az, double[] alt) {
+            double far = 180;
+            for (int i = 1; i < az.length; i++) {
+                if (alt[i - 1] < 0 != alt[i] < 0) far = Math.min(far, Math.abs(((az[i] - at) % 360 + 540) % 360 - 180));
+            }
+            return far;
         }
 
         private final java.util.List<double[]> nearPin = new java.util.ArrayList<>();   // {x, y, colour}: bodies the pin would hide
@@ -11623,13 +11705,46 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
         private void trailOf(Canvas c, Point a, double[] az, double[] alt, float r, int color, float k) {
             trail.reset();
-            double turn = map.bearing();            // the 3D map can be turned: north is not always up
+            curtain.reset();
+            double turn = map.bearing(), tilt = map.tilt();            // the 3D map can be turned: north is not always up
             boolean pen = false;
+            float gx = 0, gy = 0, lx = 0, ly = 0;
             for (int i = 0; i < az.length; i++) {
-                if (alt[i] < 0) { pen = false; continue; }
-                double[] at = FrameMath.dome(az[i], alt[i], turn);
-                float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
-                if (!pen) { trail.moveTo(x, y); pen = true; } else trail.lineTo(x, y);
+                boolean up = alt[i] >= 0;
+                double z = az[i], h = alt[i];
+                if (i > 0 && up != alt[i - 1] >= 0) {     // it starts and ends on the horizon itself
+                    double f = alt[i - 1] / (alt[i - 1] - alt[i]);
+                    z = az[i - 1] + (((az[i] - az[i - 1]) % 360 + 540) % 360 - 180) * f;
+                    h = 0;
+                } else if (!up) { pen = false; continue; }
+                for (int two = 0; two < 2; two++) {
+                    double[] at = FrameMath.dome(z, h, turn, tilt);
+                    float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
+                    float g = y + (float) (Math.sin(Math.toRadians(h)) * Math.sin(Math.toRadians(tilt))) * r;   // the ground under it
+                    if (!pen) trail.moveTo(x, y);
+                    else {
+                        trail.lineTo(x, y);
+                        if (tilt > 1) {
+                            curtain.moveTo(lx, ly);
+                            curtain.lineTo(x, y);
+                            curtain.lineTo(x, g);
+                            curtain.lineTo(gx, gy);
+                            curtain.close();
+                        }
+                    }
+                    pen = true;
+                    lx = x; ly = y; gx = x; gy = g;
+                    if (h != 0 || !up || alt[i] == 0) break;
+                    z = az[i];                            // just risen: the crossing first, then this place
+                    h = alt[i];
+                }
+                if (!up) pen = false;
+            }
+            if (tilt > 1) {                               // 6.51: a faint wall from the path to the ground: it stands up
+                paint.setPathEffect(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Ui.withAlpha(color, (int) Math.round(48 * Math.sin(Math.toRadians(tilt)))));
+                c.drawPath(curtain, paint);
             }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
@@ -11641,8 +11756,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             c.drawPath(trail, paint);
         }
 
+        private final Path curtain = new Path();
+
         private void body(Canvas c, Point a, double[] pos, float r, int color, float lit, boolean moon, float k) {
-            double[] at = FrameMath.dome(pos[0], pos[1], map.bearing());
+            double tilt = map.tilt();
+            double[] at = FrameMath.dome(pos[0], pos[1], map.bearing(), tilt);
             float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
             boolean up = pos[1] >= 0;
             dayX = x;
@@ -11652,7 +11770,16 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             paint.setStrokeWidth(1.5f * k);
             paint.setColor(Ui.withAlpha(color, up ? 150 : 70));
             paint.setPathEffect(new DashPathEffect(new float[]{3 * k, 5 * k}, 0));
-            c.drawLine(a.x, a.y, x, y, paint);
+            if (tilt > 1 && up) {            // 6.51: along the ground, the way it stands; and straight down from it
+                double[] end = FrameMath.dome(pos[0], 0, map.bearing(), tilt);
+                float g = y + (float) (Math.sin(Math.toRadians(pos[1])) * Math.sin(Math.toRadians(tilt))) * r;
+                c.drawLine(a.x, a.y, a.x + (float) end[0] * r, a.y + (float) end[1] * r, paint);
+                paint.setPathEffect(null);
+                c.drawLine(x, y, x, g, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(color);
+                c.drawCircle(x, g, 3 * k, paint);
+            } else c.drawLine(a.x, a.y, x, y, paint);
             paint.setPathEffect(null);
             paint.setStyle(Paint.Style.FILL);
             if (!up) {                       // below the horizon: only a hollow ring, so it is clear it cannot be seen

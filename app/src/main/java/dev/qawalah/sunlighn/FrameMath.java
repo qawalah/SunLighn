@@ -229,8 +229,16 @@ final class FrameMath {
      * edge, overhead its middle. Below the horizon it stays on the edge. {@code turn} is the map's bearing.
      */
     static double[] dome(double az, double alt, double turn) {
-        double r = alt <= 0 ? 1 : Math.cos(Math.toRadians(alt)), a = Math.toRadians(az - turn);
-        return new double[]{Math.sin(a) * r, -Math.cos(a) * r};
+        return dome(az, alt, turn, 0);
+    }
+
+    /**
+     * 6.51: the same half ball of sky on a map tilted by {@code tilt} degrees: the horizon lies on the ground as an
+     * ellipse and what is higher stands up over it. Flat (0) it is the circle seen from above.
+     */
+    static double[] dome(double az, double alt, double turn, double tilt) {
+        double up = Math.toRadians(Math.max(0, alt)), a = Math.toRadians(az - turn), t = Math.toRadians(tilt);
+        return new double[]{Math.sin(a) * Math.cos(up), -Math.cos(a) * Math.cos(up) * Math.cos(t) - Math.sin(up) * Math.sin(t)};
     }
 
     /**
@@ -238,12 +246,12 @@ final class FrameMath {
      * nearest place, as a fraction 0..1 of the day. Of two equally near, the one closer to {@code near} (the fraction
      * before), and one above the horizon before one below it.
      */
-    static double onDome(double[] az, double[] alt, double turn, double x, double y, double near) {
+    static double onDome(double[] az, double[] alt, double turn, double tilt, double x, double y, double near) {
         double best = near, bestScore = Double.MAX_VALUE;
         int n = az.length - 1;
-        double[] p = dome(az[0], alt[0], turn);
+        double[] p = dome(az[0], alt[0], turn, tilt);
         for (int i = 0; i < n; i++) {
-            double[] q = dome(az[i + 1], alt[i + 1], turn);
+            double[] q = dome(az[i + 1], alt[i + 1], turn, tilt);
             double dx = q[0] - p[0], dy = q[1] - p[1], len = dx * dx + dy * dy;
             double f = len < 1e-12 ? 0 : Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / len));
             double at = (i + f) / n;

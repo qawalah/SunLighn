@@ -135,6 +135,11 @@ abstract class GeoMap {
     /** The map's turn, degrees clockwise from north at the top (0 on the flat map). */
     double bearing() { return 0; }
 
+    /** How far it is tilted, degrees (6.51: the day's paths stand up with it); the flat map's is only set by the tests. */
+    double tilt() { return testTilt; }
+
+    double testTilt;
+
     /** Can it tilt (the 3D view)? */
     boolean tilts() { return false; }
 

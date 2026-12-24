@@ -1759,6 +1759,30 @@ public class ScreensTest {
             for (int j = 0; j < 6; j++) idle();
             shot(names[i]);
         }
+        // 6.51 (owner: "in 3D?"): on a tilted map the paths stand up over it
+        java.lang.reflect.Field mf = MainActivity.class.getDeclaredField("map");
+        mf.setAccessible(true);
+        GeoMap gm = (GeoMap) mf.get(act);
+        java.lang.reflect.Method centre = MainActivity.class.getDeclaredMethod("centreDayShown");
+        centre.setAccessible(true);
+        gm.testTilt = 55;
+        for (int i = 0; i < 4; i++) {
+            if (i == 2) {
+                click(byDescription("Sun, moon or both: Moon"));
+                idle();
+                click(walk((View) root(), "Both", false, true));
+                idle();
+            }
+            cf.setLong(act, i == 3 ? day + 15 * 3600000L : at[i == 2 ? 1 : i]);
+            build.invoke(act);
+            for (int j = 0; j < 4; j++) idle();
+            centre.invoke(act);
+            for (int j = 0; j < 6; j++) idle();
+            float[] r = act.dayRoomForTest();
+            assertTrue("the top of the sky is under the masthead", r[4] - r[2] >= r[5]);
+            shot("71-now-tilted-" + i);
+        }
+        gm.testTilt = 0;
         java.lang.reflect.Method rise = MainActivity.class.getDeclaredMethod("nextRise", long.class, boolean.class);
         rise.setAccessible(true);
         long early = (long) rise.invoke(act, day + 80 * 60000L, false), late = (long) rise.invoke(act, day + 339 * 60000L, false);

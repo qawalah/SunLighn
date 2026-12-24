@@ -451,6 +451,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.51.0: **Horizon** (on the map) = the circle the day's paths rise from and set at.
 Added in 6.47.0: **Edit** (on Your shot, and in every timed shot's three dots in Saved) = the shot's steps again; **Quick changes** = a trip's shot on its
 own page (its day, closer or farther, Ask Claude; was Edit).
 Added in 6.45.0: **Sun / Moon** (keys at the viewfinder's foot) = shows that body and turns the picture to it; **Go there** = to the time it rises;
@@ -964,6 +965,17 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.51.0 (2026-12-25)
+Owner, with Now on the tilted map: "What's the circle? Not the moon and sun curve, and if the 3d view is enabled will be clear to display the curve in
+3d?" Claude's calls (not yet confirmed):
+- **The circle says what it is**: "Horizon" written along it, with N, E, S, W on it (small words with a soft edge, no box; the word stands where no path rises
+  or sets, and goes when the circle is under 60 dp). Now's ? says it in full.
+- **On the tilted map the paths stand up** (`FrameMath.dome` with the tilt, `GeoMap.tilt`): the horizon lies on the ground, the sun's and the moon's
+  paths rise over it with a faint wall down to the ground, and the body has a line straight down and a dashed one along the ground, the way it
+  stands. It follows the tilt as two fingers make it; flat, it is the circle of 6.50. Dragging the body works on both (`onDome`).
+- The 3D key puts the paths in the middle of their room again (tilted they need more above the pin, less below). On Now, When's Day chart and Where I'll stand.
+- The tilted map's credit is two lines ("Buildings ©…" ran off the screen).
 
 ## Decisions for 6.50.0 (2026-12-25)
 Owner, with Now in Madinah and the moon's path cut flat across the map: "Is this moon path normal? It looks weird". Claude's calls (not yet confirmed):
