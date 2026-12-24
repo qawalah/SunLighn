@@ -151,6 +151,7 @@ public class ToolsTest {
         assertNotNull("a day row", byDescription("Pick a day of the year"));
         assertNotNull("Move", byDescription("Move: walk where you stand"));
         assertNotNull("Save", byDescription("Save this shot"));
+        assertNotNull("play beside the day, never folded away", byDescription("Play the hours"));
         String day = ((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·");
         click(byDescription("The day after"));
         assertTrue("the day moved", !day.equals(((TextView) byDescription("Pick a day of the year")).getText().toString().replace("\u00a0·", " ·")));

@@ -1040,7 +1040,14 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         long now = System.currentTimeMillis(), hit = nearestHit();
         boolean at = hit > 0 && Math.abs(hit - cursorMs) < 60000;
         linedUp = at;
-        if (homeKey != null) homeKey.setVisibility((line.free ? Math.abs(now - cursorMs) > 90000 : hit > 0 && !at) ? VISIBLE : INVISIBLE);
+        if (homeKey != null) {
+            if (line.free) homeKey.setVisibility(Math.abs(now - cursorMs) > 90000 ? VISIBLE : INVISIBLE);
+            else {
+                homeNext = at || hit <= 0;
+                homeKey.setText(homeNext ? "Next time ›" : "Lined up");
+                homeKey.setContentDescription(homeNext ? "The next time it lines up from here" : "Back to the lined-up moment");
+            }
+        }
         if (moreRow != null) sayMore();
         view.setBehindSaid(false);
         String light = Light.name(Light.of(s[1]));
@@ -1087,7 +1094,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             bandTime.setText(small(Fmt.time(c, cursorMs, line.tz)));
             // 6.43 (blind runs: "Golden hour" on a moon shot): the light's name is the sun's; the moon says how lit it is
             bandNums.setText((fm ? litNow.substring(3) : light) + " · " + up(here[1])      // 6.39: the way is on the compass in the picture; it cut the distance
-                    + (bandTwo ? " in the " + Astro.compass(here[0]) + "\n" : " · ") + stand);
+                    + (fm != line.moon ? " in the " + Astro.compass(here[0])       // 6.44: a look at the other body: which way it is, not the shot's distance
+                    : (bandTwo ? " in the " + Astro.compass(here[0]) + "\n" : " · ") + stand));
             sayLens();
         } else {
             headline.setText(small(Fmt.time(c, cursorMs, line.tz)));
@@ -1205,7 +1213,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.setOnClickListener(v -> {
             moreOpen = !moreOpen;
             c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("vf_more", moreOpen).apply();
-            if (!moreOpen && !line.free) play(0);
+            if (!moreOpen && !line.free && playing == 2) play(0);
             sayMore();
             if (moreOpen && Reveal.motion(c)) {
                 moreBox.setAlpha(0f);
@@ -1229,7 +1237,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             rows.add(r);
         }
         boolean cam = layout == Ui.VF_CAMERA;             // its lens is the scale over the slider
-        View jumps = linedStepper(c);
+        View jumps = lastTime(c);
         if (!cam) a.addView(lensBar);
         else if (!line.free) a.addView(jumps);
         a.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
@@ -1238,12 +1246,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         for (int i = 0; i < 3; i++) {
             final int shows = i == 2 ? -1 : i;
             showKeys[i] = playKey(c, a, icons[i], what[i]);
-            showKeys[i].setOnClickListener(v -> {
-                showing = shows;
-                view.setShowing(showing);
-                paintBody();                              // 6.22: the words, the band and Save follow the body shown
-                sayMore();
-            });
+            showKeys[i].setOnClickListener(v -> show(shows));
         }
         if (line.free) {                                  // with no subject the play keys and Now are beside the day
             rows.remove(b);
@@ -1251,7 +1254,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         } else {
             if (!cam) b.addView(jumps);
             b.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-            playKeys(c, b);
+            fastKey(c, b);
             TextView now = jumpKey(c, "Now", "Now: show the sky as it is now");
             now.setOnClickListener(v -> { play(0); jump(System.currentTimeMillis()); });
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
@@ -1261,9 +1264,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         return box;
     }
 
-    private void playKeys(Context c, LinearLayout row) {
-        playHours = playKey(c, row, Ui.Icon.PLAY, "Play the hours");
-        playHours.setOnClickListener(v -> play(playing == 1 ? 0 : 1));
+    /** The shot's body shown again (6.44: Save or Remind me went back to its moment). */
+    void showBody(boolean moon) { show(moon ? 1 : 0); }
+
+    private void show(int what) {
+        showing = what;
+        view.setShowing(showing);
+        paintBody();                              // 6.22: the words, the band and Save follow the body shown
+        sayMore();
+    }
+
+    private void fastKey(Context c, LinearLayout row) {
         playDays = playKey(c, row, Ui.Icon.PLAY_DAYS, "Fast forward");
         playDays.setOnClickListener(v -> play(playing == 2 ? 0 : 2));
     }
@@ -1288,25 +1299,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         view.setHeights(moreOpen);                       // the degrees down the side are for setting, not for looking
     }
 
-    /** 6.22: to the last and the next lined-up moment: "‹ Lined up ›" (6.44: one stepper, was two wide keys). */
-    private View linedStepper(Context c) {
-        LinearLayout k = new LinearLayout(c);
-        k.setGravity(Gravity.CENTER_VERTICAL);
-        k.setBackground(jumpShape(c));
-        for (int i = 0; i < 3; i++) {
-            TextView t = Ui.text(c, i == 0 ? "\u2039" : i == 1 ? "Lined up" : "\u203a", i == 1 ? 13 : 22, 600, TEXT);
-            t.setGravity(Gravity.CENTER);
-            k.addView(t, new LinearLayout.LayoutParams(i == 1 ? -2 : Ui.dp(c, 44), -1));
-            if (i == 1) continue;
-            final boolean forward = i == 2;
-            t.setClickable(true);
-            t.setFocusable(true);
-            Ui.asButton(t);
-            t.setContentDescription(forward ? "Go to the next lined-up moment" : "Go to the last lined-up moment");
-            t.setOnClickListener(v -> { play(0); seekLined(forward); });
-        }
-        k.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(c, 40)));
-        return k;
+    /** 6.22: to the last lined-up moment (6.44: the next one is the key by the day). */
+    private View lastTime(Context c) {
+        TextView t = jumpKey(c, "\u2039 Last time", "The last time it lined up from here");
+        t.setOnClickListener(v -> { play(0); seekLined(false); });
+        t.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(c, 40)));
+        return t;
     }
 
     private TextView jumpKey(Context c, String words, String says) {
@@ -2053,6 +2051,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     private TextView dayText, homeKey;
+    private boolean homeNext;
 
     /**
      * 6.1, Where I'll stand (owner: "a specific location in mind, and wants to see it through the year"): the day, a day
@@ -2061,10 +2060,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private View dayRow(Context c) {
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        // the day stays in the middle; with no subject the play keys stand before it: watching the light move is what those
-        // two views are for (owner, 6.2), so they are not folded away there
+        // the day stays in the middle, play before it (a tester with it under More choices looked for it 17 commands long);
+        // with no subject fast forward too: watching the light move is what those two views are for (owner, 6.2)
         LinearLayout before = new LinearLayout(c);
-        if (line.free) playKeys(c, before);
+        playHours = playKey(c, before, Ui.Icon.PLAY, "Play the hours");
+        playHours.setOnClickListener(v -> play(playing == 1 ? 0 : 1));
+        if (line.free) fastKey(c, before);
         row.addView(before, new LinearLayout.LayoutParams(Ui.dp(c, 84), -1));
         TextView back = Ui.text(c, "\u2039", 22, 600, TEXT);
         back.setGravity(Gravity.CENTER);
@@ -2085,12 +2086,14 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         on.setContentDescription("The day after");
         on.setOnClickListener(v -> { play(0); shiftDays(1); });
         row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 44), -1));
-        // 6.44: the way back, only while the time is elsewhere: to the lined-up moment, or (no subject) to now
+        // 6.44: one key, two sides of one question: elsewhere it goes back to the lined-up moment, at it on to the next one
+        // (hidden under More choices, a tester stepped through the days instead); with no subject, back to now
         homeKey = line.free ? jumpKey(c, "Now", "Now: show the sky as it is now") : jumpKey(c, "Lined up", "Back to the lined-up moment");
         homeKey.setSingleLine(true);
         homeKey.setPadding(0, 0, 0, 0);
         homeKey.setOnClickListener(v -> {
             play(0);
+            if (homeNext) { seekLined(true); return; }
             long t = line.free ? System.currentTimeMillis() : nearestHit();
             if (t > 0) jump(t);
         });
@@ -2131,7 +2134,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     void play(int how) {
         removeCallbacks(tick);
         playing = how;
-        if (playHours != null) {
+        if (playHours != null && playDays != null) {
             playHours.setIcon(how == 1 ? Ui.Icon.PAUSE : Ui.Icon.PLAY);
             playHours.setContentDescription(how == 1 ? "Stop the hours" : "Play the hours");
             playHours.tint(how == 1 ? (line.moon ? 0xFFAE9FFF : 0xFFF7A33A) : TEXT);
@@ -2148,7 +2151,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         java.util.Calendar cal = java.util.Calendar.getInstance(line.tz);
         cal.setTimeInMillis(cursorMs);
         cal.add(java.util.Calendar.DAY_OF_MONTH, n);
+        // 6.44 (blind runs: "3:37 on the band, 3:38 on the scale"): from a lined-up moment, that day's own
+        boolean was = linedUp;
         setDay(cal.getTimeInMillis());
+        long hit = was ? nearestHit() : -1;
+        if (hit > 0 && Math.abs(hit - cursorMs) < 20 * 60000L) jump(hit);
     }
 
     private void pickDay() {

@@ -4735,6 +4735,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
         if (iso == null || iso.isEmpty()) iso = Locale.getDefault().getCountry();
         String n = Places.countryName(iso);
+        if (n != null) Places.homeIso = iso.toLowerCase(Locale.ROOT);
         return n == null ? "" : n;
     }
 
@@ -5203,12 +5204,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The bell in the viewfinder: the same as Remind me on Your shot. */
     @Override public void planShoot(long ms, Runnable changed) {
         if (you == null || subject == null) return;
-        if (ms != shotMs) {
-            shotMs = ms;
-            prefs.edit().putLong("shot_ms", ms).apply();
-            setSavedShot(null);
-        }
-        remind(ms, changed);
+        checkedMoment(ms, "Remind", at -> {
+            if (at != shotMs) {
+                shotMs = at;
+                prefs.edit().putLong("shot_ms", at).apply();
+                setSavedShot(null);
+            }
+            remind(at, changed);
+        });
     }
 
     /** You moved in the viewfinder: the same You everywhere; the answers are worked out again. */
@@ -5238,38 +5241,56 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             saveState();
         }
         if (you == null || subject == null) return;
+        checkedMoment(ms, "Save", this::saveShotAt);
+    }
+
+    /**
+     * Save and Remind me in the viewfinder go through here: {@code go} with a moment that is right for the shot, or with the
+     * one picked when it is not. 6.44 (a blind run looked at the moon at 11:35 PM, pressed Remind me, and got "Sunset behind
+     * Big Ben" at 11:35 PM): Remind me asked nothing.
+     */
+    private void checkedMoment(long ms, String verb, java.util.function.LongConsumer go) {
         // 6.22 (owner, the moon shown lined up and Save saying "the sun is below the horizon"): the viewfinder showing the
-        // other body alone saves a shot of that body
+        // other body alone saves a shot of that body; 6.44: when it is lined up then. A look at the moon leaves a sun shot one
         if (frame != null && frame.focusMoon() != flow.moon) {
-            boolean m = frame.focusMoon();
+            boolean m = frame.focusMoon(), was = flow.moon;
             flow.moon = m;
-            prefs.edit().putBoolean("moon", m).apply();
-            p.setMoon(m);
-            keepRoute();
+            if (momentProblem(ms) != null) flow.moon = was;
+            else {
+                prefs.edit().putBoolean("moon", m).apply();
+                p.setMoon(m);
+                keepRoute();
+            }
         }
         // 4.28.4 (audit: at 18:12 the viewfinder said "Sun is below the horizon" and Replace saved it all the same): a moment
         // with the body down, or off the line (not Build the shot, which frames off it on purpose), is asked about first
-        if (ms != shotMs) {
-            String wrong = momentProblem(ms);
-            if (wrong != null) {
-                long near = frame != null ? frame.nearestLinedUp() : -1;   // 6.22: the body shown's own lined-up moment
-                long lined = near > 0 && momentProblem(near) == null ? near
-                        : shotMs > 0 && momentProblem(shotMs) == null ? shotMs : 0;
-                // 6.39: a sheet rebuilt under this question (an answer coming in) drops Where I'll stand's view, and saving
-                // then stopped the app: the points asked about are the points saved
-                final GeoPoint youThen = you, subjectThen = subject;
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, p.night
-                        ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-                        .setTitle("Save " + Fmt.time(this, ms, tz) + "?")
-                        .setMessage(wrong)
-                        .setNegativeButton("Cancel", null)
-                        .setNeutralButton("Save it anyway", (d, i) -> saveAsked(youThen, subjectThen, ms));
-                if (lined > 0) b.setPositiveButton("Save " + Fmt.time(this, lined, tz) + " instead", (d, i) -> saveAsked(youThen, subjectThen, lined));
-                b.show();
-                return;
-            }
+        String wrong = ms != shotMs ? momentProblem(ms) : null;
+        if (wrong == null) {
+            go.accept(ms);
+            return;
         }
-        saveShotAt(ms);
+        long near = frame != null && frame.focusMoon() == flow.moon ? frame.nearestLinedUp() : -1;   // 6.22: the body shown's own lined-up moment
+        long lined = near > 0 && momentProblem(near) == null ? near
+                : shotMs > 0 && momentProblem(shotMs) == null ? shotMs : 0;
+        // 6.39: a sheet rebuilt under this question (an answer coming in) drops Where I'll stand's view, and saving
+        // then stopped the app: the points asked about are the points saved
+        final GeoPoint youThen = you, subjectThen = subject;
+        boolean save = verb.equals("Save");
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, p.night
+                ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK : android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle((save ? "Save " : "Remind you of ") + Fmt.time(this, ms, tz) + "?")
+                .setMessage(wrong)
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton(save ? "Save it anyway" : "Yes, " + Fmt.time(this, ms, tz), (d, i) -> askedAbout(youThen, subjectThen, ms, go));
+        if (lined > 0) b.setPositiveButton(save ? "Save " + Fmt.time(this, lined, tz) + " instead" : "Lined up, " + Fmt.time(this, lined, tz),
+                (d, i) -> {
+                    if (frame != null) {                   // the picture goes to what is kept
+                        if (frame.focusMoon() != flow.moon) frame.showBody(flow.moon);
+                        frame.jumpTo(lined);
+                    }
+                    askedAbout(youThen, subjectThen, lined, go);
+                });
+        b.show();
     }
 
     /** 4.28.4: what is wrong with a moment for this shot, in words, or null: the body below the horizon, or off the line. */
@@ -5294,10 +5315,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     void buildSheetForTest() { buildSheet(); }
 
-    private void saveAsked(GeoPoint youThen, GeoPoint subjectThen, long ms) {
+    private void askedAbout(GeoPoint youThen, GeoPoint subjectThen, long ms, java.util.function.LongConsumer go) {
         if (you == null) you = youThen;
         if (subject == null) subject = subjectThen;
-        saveShotAt(ms);
+        go.accept(ms);
     }
 
     private void saveShotAt(long ms) {
@@ -9221,7 +9242,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void renderSpots() {
         sheet.setPullable(true);
         sheet.setHalfShare(0.5f);
-        sheet.setMoreWords("Pull up for every spot and day");
+        // 6.44 (a blind run: "a violet shape with no key"): what the map's dots are, where the eyes go next
+        sheet.setMoreWords(findRuns != null && findRuns.size() > 1 ? "Each dot is another day. Pull up for all." : "Pull up for every spot and day");
         sheet.head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
         computeSpots();
         String bn = bodyWord();

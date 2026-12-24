@@ -831,6 +831,41 @@ public class ScreensTest {
         assertEquals(96f, prefs().getFloat("subject_h", 0), 0.01);
     }
 
+    /** 6.44 (a blind run): a look at the moon at night, then Remind me, never makes "Sunset" of an hour with no sun. */
+    @Test public void remindMeAsksAboutAWrongMoment() throws Exception {
+        prefs().edit().putFloat("subject_h", 96).putInt("subject_kind", 4).putBoolean("vf_more", true).apply();
+        open();
+        waitForPrefix("Sun behind subject");
+        useSoonest();
+        long sunset = prefs().getLong("shot_ms", 0);
+        click(byDescription("Viewfinder: see the shot as the camera will"));
+        waitForPrefix("Lined up · ");
+        FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
+        f.jumpTo(sunset + 6 * 3600000L);
+        click(byDescription("Show the moon"));
+        click(byDescription("More: remind me, share, height, turn, help"));
+        click(describedFrom("Remind me"));
+        android.app.AlertDialog d = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(d.isShowing());
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        Trip.Line l = Trip.loadLines(act).get(0);
+        assertFalse("still a sun shot", l.moon);
+        assertEquals("at its lined-up moment", sunset, l.timeMs, 60000);
+        assertTrue(byDescription("Show the sun").isSelected());
+        shot("7c-frame-reminded");
+        // at the moment the key by the day goes on to the next one; away from it, back
+        assertNull(walk(root(), "Back to the lined-up moment", false, true));
+        click(byDescription("The next time it lines up from here"));
+        waitForPrefix("Lined up · Tomorrow");
+        click(byDescription("Play the hours"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        click(byDescription("Stop the hours"));
+        shot("7d-frame-played");
+        click(byDescription("Back to the lined-up moment"));
+        waitForPrefix("Lined up · Tomorrow");
+    }
+
     /**
      * 3.16 (owner: both layouts, switchable in Settings): the Camera layout. The time over the sky, the lens as a scale,
      * the one orange Lined up key; the key goes to the moment, a tap on the scale changes the lens.

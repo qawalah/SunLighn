@@ -335,7 +335,21 @@ final class Places {
             c.join(12000);
         } catch (InterruptedException ignored) {
         }
-        return merge(got.get(0), got.get(1), got.get(2));
+        List<Place> own = null;
+        if (got.get(0) == null && got.get(1) != null && near == null && atHome(got.get(1)) == 0 && homeIso != null) try {
+            // 6.44 (five blind runs with Wikipedia refusing: "Big Ben" was peaks in Australia): the phone's own country asked for
+            // by itself; the map's London clock is in that answer
+            Thread.sleep(1000);                    // one request a second
+            own = nominatim(query, null, false, homeIso);
+        } catch (InterruptedException ignored) {
+        }
+        return merge(own != null && !own.isEmpty() ? own : got.get(0), got.get(1), got.get(2));
+    }
+
+    private static int atHome(List<Place> places) {
+        int n = 0;
+        for (Place pl : places) if (home != null && home.equalsIgnoreCase(pl.country)) n++;
+        return n;
     }
 
     private static final Pattern STREETS = Pattern.compile("(?i).*\\b(street|road|avenue|boulevard|thoroughfare|promenade|lane)\\b.*");
@@ -374,7 +388,9 @@ final class Places {
     /** 6.39: the search is for a street (A street's far end, Describe it's street), so the map's lines are asked for too. */
     static volatile boolean shapes;
 
-    private static List<Place> nominatim(String query, double[] near, boolean local) {
+    private static List<Place> nominatim(String query, double[] near, boolean local) { return nominatim(query, near, local, null); }
+
+    private static List<Place> nominatim(String query, double[] near, boolean local, String iso) {
         try {
             double d = local ? 1.0 : 0.5;
             String box = near == null ? "" : String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f",
@@ -382,6 +398,7 @@ final class Places {
                     + (local ? "&bounded=1" : "");   // a bias, not a limit; round a placed point, a limit
             URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&addressdetails=1"
                     + "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8") + box + "&extratags=1"
+                    + (iso == null ? "" : "&countrycodes=" + iso)
                     + (shapes ? "&polygon_geojson=1&polygon_threshold=0.00005" : ""));   // 6.39: a street's line with it
             return parse(get(u));
         } catch (Exception e) {
@@ -551,6 +568,8 @@ final class Places {
      */
     /** 6.38: the phone's own country, in English ("United Kingdom"), leaned to when nothing nearer is known; null: none. */
     static volatile String home;
+    /** The same as its code ("gb"), for a search kept to it. */
+    static volatile String homeIso;
 
     /** The country's English name from an ISO code ("gb" → "United Kingdom"); null when unknown. */
     static String countryName(String iso) {

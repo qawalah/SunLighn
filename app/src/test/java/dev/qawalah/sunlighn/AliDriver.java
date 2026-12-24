@@ -116,6 +116,8 @@ public class AliDriver {
         GeoMap.libreAllowed = false;   // MapLibre cannot run on a computer: the flat map
         Application app = RuntimeEnvironment.getApplication();
         LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        // 6.44: a phone in London is on a British network (search leans to it)
+        shadowOf((android.telephony.TelephonyManager) app.getSystemService(Context.TELEPHONY_SERVICE)).setNetworkCountryIso("gb");
         shadowOf(lm).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true);
         shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true);
         Location here = new Location(LocationManager.NETWORK_PROVIDER);
@@ -545,6 +547,8 @@ public class AliDriver {
         layout();
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
+        // 6.44: a fling moves on as the view is drawn, so one drawing showed 2:37 PM and the words read after it 2:18
+        for (int i = 0; i < 3; i++) { act.getWindow().getDecorView().draw(c); advance(1500); layout(); }
         act.getWindow().getDecorView().draw(c);
         targets.clear();
         List<String> words = new ArrayList<>();
