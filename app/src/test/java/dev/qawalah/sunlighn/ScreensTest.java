@@ -3436,6 +3436,48 @@ public class ScreensTest {
         }
     }
 
+    /**
+     * 6.52 (owner: "the option to rotate the building manually, with the limitations for the time period set"): the slider
+     * turns the building at once, the day follows, the ends are the days' own, and the whole year turns it far more.
+     */
+    @Test public void theComposerTurnsTheBuilding() throws Exception {
+        java.util.List<Buildings.B> list = new java.util.ArrayList<>();
+        list.add(new Buildings.B(new double[]{-8, 52, 52, 8, 8, -8}, new double[]{-8, -8, 8, 8, 60, 60}, 96, false));
+        for (int i = 0; i < 12; i++) list.add(block(i * 30, 150, 0, 24, 40, 20 + (i * 13) % 35));
+        Buildings.keep(new Buildings.Area(SUB_LAT, SUB_LON, 0, list));
+        Buildings.enabled = true;
+        try {
+            ComposeScreen cs = openBuild(null, null);
+            waitFor("Fly here");
+            double soonest = cs.pickedForTest()[0], aim = cs.aimForTest(), dist = cs.pickedForTest()[1];
+            shot("72-turn-soonest");
+            assertTrue(cs.turnStopsForTest() > 5);
+            cs.turnForTest(1, false);
+            idle();
+            double farAim = cs.aimForTest(), farDay = cs.pickedForTest()[0];
+            assertTrue("the building turns under the finger: " + aim + " to " + farAim, Math.abs(FrameMath.diff(farAim, aim)) > 4);
+            assertTrue("its day follows, within six weeks", farDay > soonest && farDay < soonest + 43 * 86_400_000L);
+            assertFalse("not taken while it turns", find("Fly here").isEnabled());
+            cs.turnForTest(1, true);
+            assertNotNull("it says why it stops there", walk(root(), "As far as it turns in the next 6 weeks", true, false));
+            for (int i = 0; i < 200 && !find("Fly here").isEnabled(); i++) { Thread.sleep(25); idle(); }
+            assertEquals("let go: that day stays the answer", farDay, cs.pickedForTest()[0], 60_000);
+            assertEquals(farAim, cs.aimForTest(), 0.2);
+            assertEquals("the same distance", dist, cs.pickedForTest()[1], dist * 0.05);
+            shot("72-turn-end");
+            click(find("Whole year"));
+            for (int i = 0; i < 400 && cs.turnStopsForTest() < 60; i++) { Thread.sleep(25); idle(); }
+            assertEquals("the same side after more days", farAim, cs.aimForTest(), 0.5);
+            cs.turnForTest(1, true);
+            for (int i = 0; i < 200 && !find("Fly here").isEnabled(); i++) { Thread.sleep(25); idle(); }
+            assertTrue("a year turns it far more: " + farAim + " to " + cs.aimForTest(), Math.abs(FrameMath.diff(cs.aimForTest(), farAim)) > 40);
+            shot("72-turn-year");
+        } finally {
+            Buildings.enabled = false;
+            Buildings.keep(null);
+        }
+    }
+
     /** 6.48: one list of the buildings of two readings, each once, each where it stands. */
     @Test public void twoReadingsOfTheBuildingsJoin() {
         Buildings.Area a = new Buildings.Area(YOU_LAT, YOU_LON, 90, new java.util.ArrayList<>()), b = new Buildings.Area(SUB_LAT, SUB_LON, 0, new java.util.ArrayList<>());

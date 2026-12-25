@@ -105,6 +105,20 @@ final class ComposeScreen extends FrameLayout {
 
     private final List<Run> runs = new ArrayList<>();
     private int pick;
+
+    /** The answer shown: the day picked, or while the building is turned the day under the finger. */
+    private Run picked() { return turning != null ? turning : runs.get(Math.min(pick, runs.size() - 1)); }
+
+    // 6.52: the building turned by hand
+    private Turns turns = new Turns();
+    private Run turning;                     // while a finger turns it: that day, its spot not looked at yet
+    private LinearLayout turnRow;
+    private TextView turnValue;
+    private TurnSeek turnBar;
+    private LinearLayout turnMore;           // under the slider: why it stops here, and more days
+    private TextView turnWhy, turnKey;
+    private boolean turnEnd;                 // turned by hand to an end of the days
+    private int turnGeneration;
     private boolean solving;
     private int generation;
     private int insetTop, insetBottom;
@@ -369,6 +383,8 @@ final class ComposeScreen extends FrameLayout {
         answer.addView(headline, pad(4));
         answer.addView(distLine, pad(2));
         answer.addView(sub, pad(2));
+        buildTurn();
+        answer.addView(turnRow, pad(8));
         answer.addView(runsRow, rl);
         answer.addView(reason, pad(8));
         panel.addView(answer, new LinearLayout.LayoutParams(-1, -2));
@@ -642,6 +658,178 @@ final class ComposeScreen extends FrameLayout {
         if (settingsRow != null) showSettings();
     }
 
+    // ---- the building turned by hand (6.52) ----
+
+    /**
+     * Rotate: one slider under the answer. Each place on it is a day in the days chosen, in the order of the side it shows,
+     * so the building turns under the finger and the day, the time and the spot follow; its ends are the days' ends.
+     */
+    private void buildTurn() {
+        Context c = getContext();
+        turnRow = new LinearLayout(c);
+        turnRow.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout line = new LinearLayout(c);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(Ui.text(c, "Rotate", 13, 500, p.muted));
+        turnBar = new TurnSeek(c);
+        turnBar.setMax(1000);
+        turnBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0));
+        turnBar.setThumbTintList(android.content.res.ColorStateList.valueOf(p.accent));
+        turnBar.setMinimumHeight(Ui.dp(c, 44));
+        turnBar.setKeyProgressIncrement(20);
+        turnBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            private boolean held;
+            @Override public void onProgressChanged(android.widget.SeekBar sb, int v, boolean fromUser) {
+                if (!fromUser) return;
+                turnTo(turns.near(v / 1000.0));
+                if (!held) turned();                  // TalkBack and keys: each press is a whole turn
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar sb) { held = true; }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar sb) {
+                held = false;
+                turned();
+            }
+        });
+        line.addView(turnBar, new LinearLayout.LayoutParams(0, -2, 1f));
+        turnValue = Ui.text(c, "", 14, 700, p.text);
+        turnValue.setMinWidth(Ui.dp(c, 58));
+        turnValue.setGravity(Gravity.END);
+        turnValue.setSingleLine(true);
+        line.addView(turnValue);
+        turnRow.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        turnMore = new LinearLayout(c);
+        turnMore.setGravity(Gravity.CENTER_VERTICAL);
+        turnWhy = Ui.text(c, "", 13, 400, p.muted);
+        turnWhy.setMaxLines(2);
+        turnMore.addView(turnWhy, new LinearLayout.LayoutParams(0, -2, 1f));
+        turnKey = Ui.text(c, "Whole year", 14, 600, p.accent);
+        turnKey.setGravity(Gravity.CENTER);
+        turnKey.setMinHeight(Ui.dp(c, 44));
+        turnKey.setPadding(Ui.dp(c, 12), 0, 0, 0);
+        turnKey.setContentDescription("Whole year: look in the coming year, so it turns more");
+        turnKey.setClickable(true);
+        Ui.pressable(turnKey);
+        Ui.asButton(turnKey);
+        turnKey.setOnClickListener(v -> turnYear());
+        turnMore.addView(turnKey);
+        turnRow.addView(turnMore, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** The building stands as on this day, at once; the spot is looked at when the finger lets go. */
+    private void turnTo(Turns.Stop s) {
+        if (s == null || runs.isEmpty() || turning != null && turning.first == s.ms) return;
+        turnEnd = false;
+        Run was = picked(), r = new Run();
+        r.first = r.last = s.ms;
+        r.rises = s.rises;
+        r.bodyAz = s.bodyAz;
+        r.bearing = Astro.norm360(s.aim + 180);
+        r.rise = was.rise;
+        r.dist = distance();
+        double[] at = Astro.destination(subLat, subLon, r.bearing, r.dist);
+        r.lat = at[0];
+        r.lon = at[1];
+        r.ground = s.ground;
+        turning = r;
+        paths();
+        draw();
+    }
+
+    /** Let go: that day is the answer, and at an end of the days it says why it goes no further. */
+    private void turned() {
+        if (turning == null) return;
+        keepMs = turning.first;
+        int n = turns.stops.size();
+        boolean end = n > 1 && (turning.first == turns.stops.get(0).ms || turning.first == turns.stops.get(n - 1).ms);
+        turnEnd = end;
+        solve();
+        showTurn();
+    }
+
+    /** The whole year for these days: the same side stays, with more to turn. */
+    private void turnYear() {
+        Window.set(getContext(), Window.BUILD, "");
+        turnEnd = false;
+        buildKinds();
+        changed(true);
+        skyChanged();
+    }
+
+    private void showTurn() {
+        if (turnRow == null) return;
+        boolean some = !runs.isEmpty() && !turns.stops.isEmpty();
+        turnRow.setVisibility(some ? VISIBLE : GONE);
+        if (!some) return;
+        Run r = picked();
+        String side = Astro.compass(r.bearing) + " side";
+        turnValue.setText(side);
+        boolean turnsAtAll = turns.stops.size() > 1;
+        turnBar.setEnabled(turnsAtAll);
+        turnBar.setAlpha(turnsAtAll ? 1f : 0.4f);
+        if (!turnBar.isPressed()) {
+            Turns.Stop s = turns.facing(Astro.norm360(r.bearing + 180));
+            turnBar.setProgress((int) Math.round(s.at * 1000));
+        }
+        turnBar.setContentDescription("Rotate: you see its " + Fmt.compassWord(r.bearing) + " side, " + Fmt.when(getContext(), r.first, tz));
+        String days = Window.get(getContext(), Window.BUILD);
+        String in = days.isEmpty() ? "a year" : days.startsWith("w") ? "the " + Window.label(getContext(), days, tz).toLowerCase(java.util.Locale.ROOT) : "these days";
+        turnMore.setVisibility(turnEnd || !turnsAtAll ? VISIBLE : GONE);
+        turnWhy.setText((turnsAtAll ? "As far as it turns in " : "The same side in ") + in + "."
+                + (days.isEmpty() && !any() ? " Light: Any turns it more." : ""));
+        turnKey.setVisibility(days.isEmpty() ? GONE : VISIBLE);
+        turnBar.invalidate();
+    }
+
+    /** The slider with its days drawn on it: tinted where a day shows that side, red where its spot is on water or in a building. */
+    private final class TurnSeek extends Ui.ThumbSeek {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        TurnSeek(Context c) { super(c); }
+
+        @Override protected synchronized void onDraw(android.graphics.Canvas c) {
+            float l = getPaddingLeft(), r = getWidth() - getPaddingRight(), cy = getHeight() / 2f, h = Ui.dp(getContext(), 7);
+            List<Turns.Stop> all = turns.stops;
+            for (int i = 0; i < all.size(); i++) {
+                Turns.Stop s = all.get(i);
+                double a = i == 0 ? s.at : (all.get(i - 1).at + s.at) / 2, b = i == all.size() - 1 ? s.at : (all.get(i + 1).at + s.at) / 2;
+                paint.setColor(Turns.bad(s.ground) ? Ui.withAlpha(p.bad, 0xB0) : Ui.withAlpha(p.accent, 0x55));
+                c.drawRect(l + (float) a * (r - l), cy - h, l + (float) b * (r - l), cy + h, paint);
+            }
+            super.onDraw(c);
+        }
+    }
+
+    /** On foot: which sides are seen from water or from inside a building (red on the slider), read once the answer stands. */
+    private void workOutTurns() {
+        final Turns t = turns;
+        final int g = ++turnGeneration;
+        final double d = distance();
+        if (drone || d > DIST_CHECKED || t.stops.size() < 2) return;
+        new Thread(() -> {
+            int step = Math.max(1, (int) Math.ceil(t.stops.size() / 50.0));
+            int[] seen = new int[t.stops.size()];
+            for (int i = 0; i < seen.length; i += step) {
+                if (g != turnGeneration) return;
+                double[] at = Astro.destination(subLat, subLon, Astro.norm360(t.stops.get(i).aim + 180), d);
+                int k = host.ground(at[0], at[1]);
+                for (int j = i; j < Math.min(seen.length, i + step); j++) seen[j] = k;
+            }
+            post(() -> {
+                if (g != turnGeneration || getParent() == null) return;
+                for (int i = 0; i < seen.length; i++) t.stops.get(i).ground = seen[i];
+                turnBar.invalidate();
+            });
+        }).start();
+    }
+
+    /** For the screen tests: turn to this place on the slider, 0 to 1, and let go; the way it looks at the subject. */
+    void turnForTest(double at, boolean letGo) {
+        turnTo(turns.near(at));
+        if (letGo) turned();
+    }
+    double aimForTest() { return aim(); }
+    int turnStopsForTest() { return turns.stops.size(); }
+
     // ---- where the sun sits, and how far (3.6: Where to stand's choices, folded in) ----
 
     private void buildSits() {
@@ -727,7 +915,7 @@ final class ComposeScreen extends FrameLayout {
             return;
         }
         final int g = ++distGeneration;
-        final Run r = runs.get(Math.min(pick, runs.size() - 1));
+        final Run r = picked();
         final boolean fly = drone, gold = golden(), moon = moon();
         final double tall = height, rs = rise();
         final int sit = sits, days = (int) look()[1];
@@ -937,7 +1125,7 @@ final class ComposeScreen extends FrameLayout {
     }
 
     private double rise() {
-        return runs.isEmpty() ? -FrameMath.EYE : runs.get(Math.min(pick, runs.size() - 1)).rise;
+        return runs.isEmpty() ? -FrameMath.EYE : picked().rise;
     }
 
     // ---- the framing (3.3): where the camera points, apart from where the subject and the sun are ----
@@ -981,7 +1169,7 @@ final class ComposeScreen extends FrameLayout {
     private long keepMs;
 
     /** The answer shown, {moment, distance}, and a distance set, for the screen tests. */
-    double[] pickedForTest() { return runs.isEmpty() ? new double[]{0, 0} : new double[]{runs.get(Math.min(pick, runs.size() - 1)).first, distance()}; }
+    double[] pickedForTest() { return runs.isEmpty() ? new double[]{0, 0} : new double[]{picked().first, distance()}; }
     void distanceForTest(double m) { setDistance(m, true); }
 
     private static boolean sameDay(long a, long b) { return Math.abs(a - b) < 12 * 3_600_000L; }
@@ -1023,7 +1211,7 @@ final class ComposeScreen extends FrameLayout {
 
     /** Which way the camera looks: at the subject. Known once a day is found; until then, any way will do. */
     private double aim() {
-        return runs.isEmpty() ? 180 : Astro.norm360(runs.get(Math.min(pick, runs.size() - 1)).bodyAz - bodyOff);
+        return runs.isEmpty() ? 180 : Astro.norm360(picked().bodyAz - bodyOff);
     }
 
     // ---- the buildings (6.48, owner: "the composer doesn't show the 3D building, but the general subject") ----
@@ -1050,8 +1238,8 @@ final class ComposeScreen extends FrameLayout {
                 if (a != null && getParent() != null) draw();
             });
         }
-        Run r = runs.isEmpty() ? null : runs.get(Math.min(pick, runs.size() - 1));
-        if (r != null && !solving && (r != housesFor || !housesIn)) {
+        Run r = runs.isEmpty() ? null : picked();
+        if (r != null && !solving && turning == null && (r != housesFor || !housesIn)) {
             double way = Astro.norm360(r.bearing + 180);
             Buildings.Area a = Buildings.get(c, r.lat, r.lon, way);
             if (a != null) {
@@ -1083,7 +1271,7 @@ final class ComposeScreen extends FrameLayout {
         view.setSubject(aim, distance(), height, kind, aim + bodyOff, false, rise());
         view.setCompose(moon(), solved);
         houses(aim);
-        long t = solved ? runs.get(Math.min(pick, runs.size() - 1)).first : from;
+        long t = solved ? picked().first : from;
         double lit = Astro.moonLit(t);
         // The sky takes its colour from the sun: where it really is when the moon is placed, where you put it otherwise.
         double sunAlt = moon() ? Astro.sun(t, subLat, subLon)[1] : bodyAlt;
@@ -1095,6 +1283,7 @@ final class ComposeScreen extends FrameLayout {
             if (!distBar.isPressed()) distBar.setProgress(distToProgress(distance()));
         }
         words();
+        showTurn();
     }
 
     private Runnable askBuildings;
@@ -1162,10 +1351,12 @@ final class ComposeScreen extends FrameLayout {
             stand.setEnabled(false);
             stand.setAlpha(0.5f);
             whenHolder.removeAllViews();
+            reason.setVisibility(GONE);
+            showTurn();
             showSettings();
             return;
         }
-        Run r = runs.get(Math.min(pick, runs.size() - 1));
+        Run r = picked();
         double bearing = Astro.bearing(subLat, subLon, r.lat, r.lon);
         // 3.19.7 (owner): the soonest first, then its distance named as Distance (not "Stand 459 m", which read as an order)
         long soonestAt = Long.MAX_VALUE;
@@ -1193,14 +1384,16 @@ final class ComposeScreen extends FrameLayout {
         // A spot no one can stand on: the main key is greyed and the reason is said under it
         boolean usable = ground.isEmpty();
         // 3.23 (sweep S1): while the new answer is worked out the old one is greyed and cannot be taken
-        stand.setEnabled(usable && !solving);
-        stand.setAlpha(usable && !solving ? 1f : 0.5f);
-        for (View v : new View[]{headline, distLine, sub}) v.setAlpha(solving ? 0.5f : 1f);
+        boolean ready = usable && !solving && turning == null;
+        stand.setEnabled(ready);
+        stand.setAlpha(ready ? 1f : 0.5f);
+        for (View v : new View[]{headline, distLine, sub}) v.setAlpha(solving && turning == null ? 0.5f : 1f);
         // Ali (2026-11-20): "Soonest · Tomorrow 16:05" over a greyed Stand here read as an answer. With no spot to stand
         // on, the headline says so; the time stays in the line under it.
         if (!usable) headline.setText(r.ground == Ground.WATER ? "No spot on land for this picture" : "No spot outside a building for this picture");
         // 3.22 (owner): a warning only when something is wrong with this answer. Why the sky is shaded is said on the
         // shading itself, and when the sun is dragged into it; not under every answer.
+        if (turning != null) return;                  // 6.52: the building turns under a finger: its spot is looked at after
         String red = !usable ? ground : building(r, body);
         reason.setText(red);
         reason.setVisibility(red.isEmpty() ? GONE : VISIBLE);
@@ -1239,19 +1432,23 @@ final class ComposeScreen extends FrameLayout {
         final long keep = keepMs;
         new Thread(() -> {
             List<Run> out = new ArrayList<>();
+            List<Turns.Stop> all = new ArrayList<>();
             for (int side = 0; side < (both ? 2 : 1); side++) {
             boolean sets = both ? side == 0 : setting;
             List<Astro.Hit> hits = win[1] <= 0 ? new ArrayList<>()
                     : Astro.upcomingPasses(moon, subLat, subLon, alt, sets, win[0], (int) win[1]);
             double firstBearing = 0;
             int start = out.size();
+            boolean past = false;                              // as many runs as are listed: only the day kept joins them
             for (Astro.Hit h : hits) {
                 if (moon && h.lit < minLit) continue;          // How full (3.6)
                 double az = (moon ? Astro.moon(h.timeMs, subLat, subLon) : Astro.sun(h.timeMs, subLat, subLon))[0];
                 double bearing = Astro.norm360(az - off + 180);
+                all.add(new Turns.Stop(h.timeMs, az, Astro.norm360(az - off), !sets));
                 // 6.47: the day of the shot being changed starts a run of its own, however many come before it
                 if (out.size() == start || Math.abs(FrameMath.diff(bearing, firstBearing)) > 1.0 || keep > 0 && sameDay(h.timeMs, keep)) {
-                    if (out.size() - start >= (both ? 3 : 6) && h.timeMs > keep + 12 * 3_600_000L) break;
+                    past |= out.size() - start >= (both ? 3 : 6);
+                    if (past && !(keep > 0 && sameDay(h.timeMs, keep))) continue;   // 6.52: every day counts for Rotate
                     Run r = new Run();
                     r.rises = !sets;
                     r.first = r.last = h.timeMs;
@@ -1263,7 +1460,7 @@ final class ComposeScreen extends FrameLayout {
                     r.dist = dist;
                     out.add(r);
                     firstBearing = bearing;
-                } else {
+                } else if (!past || out.get(out.size() - 1).last > h.timeMs - 40 * 3_600_000L) {
                     out.get(out.size() - 1).last = h.timeMs;
                 }
             }
@@ -1297,13 +1494,20 @@ final class ComposeScreen extends FrameLayout {
             post(() -> {
                 if (g != generation || getParent() == null) return;
                 solving = false;
+                if (!turnBar.isPressed()) turning = null;      // a finger is turning it again already
                 runs.clear();
                 runs.addAll(out);
+                turns = Turns.of(all);
                 pick = Math.min(pick, Math.max(0, runs.size() - 1));
-                if (keep > 0) for (int i = 0; i < runs.size(); i++) if (sameDay(runs.get(i).first, keep)) pick = i;
+                int near = -1;                    // both a sunrise and a sunset can be within twelve hours: the nearer
+                if (keep > 0) for (int i = 0; i < runs.size(); i++) if (sameDay(runs.get(i).first, keep)
+                        && (near < 0 || Math.abs(runs.get(i).first - keep) < Math.abs(runs.get(near).first - keep))) near = i;
+                if (near >= 0) pick = near;
+                else if (keep > 0) pick = 0;      // its day is not among these any more: the soonest
                 paths();
                 draw();
                 distChanged();
+                workOutTurns();
             });
         }).start();
     }
@@ -1314,7 +1518,7 @@ final class ComposeScreen extends FrameLayout {
             view.setPaths(null, null, null, null, null);
             return;
         }
-        long t0 = runs.get(Math.min(pick, runs.size() - 1)).first / 600000L * 600000L;
+        long t0 = picked().first / 600000L * 600000L;
         java.text.SimpleDateFormat hf = Fmt.timeFormat(getContext(), tz);
         java.util.Calendar cal = java.util.Calendar.getInstance(tz);
         for (int i = 0; i < N; i++) {
@@ -1331,7 +1535,7 @@ final class ComposeScreen extends FrameLayout {
 
     private void go() {
         if (runs.isEmpty() || solving) return;
-        Run r = runs.get(Math.min(pick, runs.size() - 1));
+        Run r = picked();
         if (!drone && (r.ground == Ground.WATER || r.ground == Ground.BUILDING)) {
             host.say("No place to stand there. Change the distance.");
             return;
