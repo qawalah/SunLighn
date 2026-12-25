@@ -845,6 +845,30 @@ final class Places {
         }
     }
 
+    /** 6.52: what stands at a point ("Big Ben"), from Nominatim at building zoom; null when it has no name of its own. */
+    static String thingName(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String kind = o.optString("category", o.optString("class", ""));
+            if (kind.equals("highway") || kind.equals("place") || kind.equals("boundary") || kind.equals("shop") || kind.equals("office")) return null;
+            String n = o.optString("name", "");
+            return n.isEmpty() || o.isNull("name") ? null : n;
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    /** One request, now (never on the main thread); null on any failure. */
+    static String thingNow(double lat, double lon) {
+        try {
+            String json = get(new URL(String.format(java.util.Locale.US,
+                    "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=en&lat=%.6f&lon=%.6f", lat, lon)));
+            return json == null ? null : thingName(json);
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
     interface Road { void road(String nameOrNull); }
 
     /** One request; answered on the main thread, null on any failure. */

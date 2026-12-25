@@ -2048,7 +2048,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /** You on a small map that turns or has no pin to place: a round blue mark on a halo. */
-    private static void youDot(Canvas c, Paint paint, float x, float y, float k) {
+    static void youDot(Canvas c, Paint paint, float x, float y, float k) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x401F5FD1);
         c.drawCircle(x, y, 16 * k, paint);              // the halo

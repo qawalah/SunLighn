@@ -52,9 +52,15 @@ final class Reschedule {
         if (spotMoves(l)) {
             double alt = pos(l.moon, l.timeMs, l.youLat, l.youLon)[1];
             double dist = Astro.distance(l.subLat, l.subLon, l.youLat, l.youLon);
-            for (Spots.Spot s : Spots.find(l.moon, l.subLat, l.subLon, Math.max(alt, FrameMath.LOWEST), dist, l.mode == 1,
+            // 6.52: a body beside the subject stays as far beside it (a photo read back, a shot composed off the line); one
+            // well under the horizon (a photo in the blue hour) stays there
+            double off = FrameMath.diff(pos(l.moon, l.timeMs, l.youLat, l.youLon)[0], Astro.bearing(l.youLat, l.youLon, l.subLat, l.subLon));
+            double on = l.mode == 1 ? 180 : 0;
+            boolean beside = Math.abs(FrameMath.diff(off, on)) >= 0.5;
+            for (Spots.Spot s : Spots.find(l.moon, l.subLat, l.subLon, alt < -1 ? alt : Math.max(alt, FrameMath.LOWEST), dist, l.mode == 1,
                     rising(l), from, days, 0)) {
-                out.add(new Option(s.timeMs, s.lat, s.lon, s.alt, s.lit));
+                double[] at = beside ? Astro.destination(l.subLat, l.subLon, Astro.norm360(s.bodyAz - off + 180), dist) : new double[]{s.lat, s.lon};
+                out.add(new Option(s.timeMs, at[0], at[1], s.alt, s.lit));
             }
         } else {
             for (Astro.Hit h : Astro.searchAll(l.moon, l.youLat, l.youLon, l.bearing(), from, to)) {
@@ -69,6 +75,24 @@ final class Reschedule {
         }
         kept.sort((a, b) -> Long.compare(a.timeMs, b.timeMs));
         return kept;
+    }
+
+    /** How near the body must come to where it was for the picture to be the same from the same spot, degrees. */
+    private static final double SAME_PLACE = 1.2;
+
+    /**
+     * 6.52: the days the very same picture comes back from the very same spot: the body at the same height on the same side
+     * of the day, within about two of its own widths of where it was. The shot's own day is left out.
+     */
+    static List<Option> sameSpot(Trip.Line l, long from, int days) {
+        List<Option> out = new ArrayList<>();
+        if (l.timeMs <= 0) return out;
+        double[] was = pos(l.moon, l.timeMs, l.youLat, l.youLon);
+        for (Spots.Spot s : Spots.find(l.moon, l.youLat, l.youLon, was[1], 1, false, rising(l), from, days, 0)) {
+            if (Math.abs(FrameMath.diff(s.bodyAz, was[0])) * Math.cos(Math.toRadians(was[1])) > SAME_PLACE || Math.abs(s.timeMs - l.timeMs) < 12 * 3600000L) continue;
+            out.add(new Option(s.timeMs, l.youLat, l.youLon, s.alt, s.lit));
+        }
+        return out;
     }
 
     /** The shot at another day: the same id, subject, kind, framing and city; the new moment and where you stand. */
