@@ -5296,10 +5296,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.moon) l.moonNext = ms; else l.sunNext = ms;
             // 6.12: a shot with the body beside the subject (Find the spot's Beside it) is lined up where the body is
             // then, a little to the side, not right behind it: the ruler's Lined up pin and the band follow it
-            if ((flow.tool == Flow.FIND || flow.tool == Flow.AI) && mode == 0) {
+            // 6.52: so is a composed shot's (or a photo's), however far to the side the picture has it
+            if (flow.tool != Flow.LINE && mode == 0) {
                 double[] b = flow.moon ? Astro.moon(ms, l.youLat, l.youLon) : Astro.sun(ms, l.youLat, l.youLon);
                 double off = FrameMath.diff(b[0], lineBearing());
-                if (Math.abs(off) > 0.3 && Math.abs(off) < 5) l.offsetDeg = off;
+                if (Math.abs(off) > 0.3 && Math.abs(off) < (flow.tool == Flow.BUILD ? 120 : 5)) l.offsetDeg = off;
             }
         }
         cursorMs = ms;

@@ -77,7 +77,8 @@ final class PhotoPage extends OverPage {
     private final MapView map;
     private final android.widget.EditText search;
     private int generation;
-    private volatile boolean zoneAsked;
+    private boolean zoneAsked, zonePending;      // the place's time zone: asked for once a spot; still on its way
+    private boolean openThen, gone;              // Open the shot was tapped before it came; the page is closed
 
     static void show(Activity a, Ui.Palette p, State st, Host host) { new PhotoPage(a, p, st, host).show(); }
 
@@ -197,10 +198,11 @@ final class PhotoPage extends OverPage {
         open = Ui.button(a, p, "Open the shot", true);
         open.setOnClickListener(v -> {
             String missing = s.missing();
-            if (missing == null) {
-                host.openPhotoShot(st);
-                close();
-            } else android.widget.Toast.makeText(a, missing, android.widget.Toast.LENGTH_SHORT).show();
+            if (missing == null && zonePending) {               // an hour off is another picture: the answer is waited for
+                openThen = true;
+                open.setText("Checking the time there…");
+            } else if (missing == null) openShot();
+            else android.widget.Toast.makeText(a, missing, android.widget.Toast.LENGTH_SHORT).show();
         });
         foot.addView(open, under(a, 10));
 
@@ -220,7 +222,13 @@ final class PhotoPage extends OverPage {
         post(() -> ((android.widget.ScrollView) body.getParent()).smoothScrollTo(0, Math.max(0, mapHead.getTop() - Ui.dp(a, 44))));
     }
 
+    private void openShot() {
+        host.openPhotoShot(st);
+        close();
+    }
+
     @Override void closed() {
+        gone = true;
         generation++;
         try {
             map.onDetach();
@@ -234,6 +242,7 @@ final class PhotoPage extends OverPage {
 
     /** Everything that says how it stands now. */
     private void paint() {
+        s.zone(tz());                                  // nothing when the photo names its own
         paintMarks();
         paintMap();
         paintFacts();
@@ -409,6 +418,7 @@ final class PhotoPage extends OverPage {
             s.youLat = lat;
             s.youLon = lon;
             st.spot = false;
+            zoneAsked = zonePending = false;
             if (!st.bodyChosen) s.chooseBody();
         } else {
             s.subLat = lat;
@@ -533,7 +543,8 @@ final class PhotoPage extends OverPage {
         facts.removeAllViews();
         boolean time = s.timeMs > 0;
         fact(Ui.Icon.CLOCK, "Taken", time ? Fmt.date(a, s.timeMs, tz()) + " · " + Fmt.time(a, s.timeMs, tz()) : "Not in the photo: set it",
-                time && s.zoneGuessed ? "The photo names no time zone: the place's is used." : null, this::askTime);
+                time && s.zoneGuessed ? !s.hasYou() || Zones.known(a, s.youLat, s.youLon) ? "The clock of the place." : zonePending ? "Checking the time zone there…"
+                        : "By this phone's time zone: the place's is not known." : null, this::askTime);
         fact(Ui.Icon.CAMERA, "Lens", Math.round(s.lensUsed()) + " mm · " + Spots.phoneZoom(s.lensUsed()),
                 s.lens > 0 ? null : "Not in the photo: a phone's main camera.", this::askLens);
         double[] c = s.camera();
@@ -572,19 +583,16 @@ final class PhotoPage extends OverPage {
         Calendar k = Calendar.getInstance(tz);
         if (s.timeMs > 0) k.setTimeInMillis(s.timeMs);
         DatePickerDialog d = new DatePickerDialog(a, Ui.dialogTheme(p), (v, y, mo, dd) -> new TimePickerDialog(a, Ui.dialogTheme(p), (t, h, mi) -> {
-            Calendar n = Calendar.getInstance(tz);
-            n.clear();
-            n.set(y, mo, dd, h, mi, 0);
-            took(n.getTimeInMillis());
+            s.typed(y, mo, dd, h, mi);
+            took();
         }, k.get(Calendar.HOUR_OF_DAY), k.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(a)).show(),
                 k.get(Calendar.YEAR), k.get(Calendar.MONTH), k.get(Calendar.DAY_OF_MONTH));
         d.getDatePicker().setMaxDate(System.currentTimeMillis());
         d.show();
     }
 
-    private void took(long ms) {
-        s.timeMs = ms;
-        s.zoneGuessed = false;
+    private void took() {
+        s.zone(tz());
         if (!st.bodyChosen) s.chooseBody();
         paint();
         look();
@@ -616,15 +624,23 @@ final class PhotoPage extends OverPage {
         // The zone is waited for only when the photo names none: its moment, so where the sun stood, hangs on it
         final boolean zone = !Zones.known(a, s.youLat, s.youLon), first = zone && s.zoneGuessed && !zoneAsked;
         final double[] top = s.top();
-        final boolean picked = s.subPicked, named = s.subName != null, online = host.online();
+        final boolean online0 = host.online();
+        if (online0 && first) zoneAsked = zonePending = true;
+        final boolean picked = s.subPicked, named = s.subName != null, online = online0;
         final double la = s.youLat, lo = s.youLon, pla = s.subLat, plo = s.subLon, slack = s.slack(), byPhoto = s.heightByPhoto();
         new Thread(() -> {
             if (online && first) {
-                zoneAsked = true;
                 Zones.fetchNow(a, la, lo);
                 a.runOnUiThread(() -> {
-                    if (g != generation) return;
+                    if (gone || la != s.youLat || lo != s.youLon) return;
+                    zonePending = false;
                     s.zone(tz());
+                    if (openThen && s.missing() == null) {
+                        openShot();
+                        return;
+                    }
+                    openThen = false;
+                    open.setText("Open the shot");
                     paint();
                     look();                                    // with the right moment
                 });
@@ -680,6 +696,9 @@ final class PhotoPage extends OverPage {
 
     void tapPhotoForTest(double x, double y) { marked(x, y); }
     void tapMapForTest(double lat, double lon) { tapped(lat, lon, null, 0); }
-    void setTimeForTest(long ms) { took(ms); }
+    void setTimeForTest(int y, int mo, int d, int h, int mi) {
+        s.typed(y, mo, d, h, mi);
+        took();
+    }
     PhotoShot shotForTest() { return s; }
 }

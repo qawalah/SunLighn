@@ -102,6 +102,15 @@ final class PhotoShot {
         timeMs = clock;
     }
 
+    /** A time put in by hand: the place's own clock, whichever place that turns out to be. */
+    void typed(int year, int month, int day, int hour, int minute) {
+        java.util.Calendar k = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        k.clear();
+        k.set(year, month, day, hour, minute, 0);
+        clock = timeMs = k.getTimeInMillis();
+        zoneGuessed = true;
+    }
+
     /** The photo named no zone: its clock is the place's (or, until that is known, the phone's). */
     void zone(TimeZone tz) {
         if (!zoneGuessed || tz == null) return;

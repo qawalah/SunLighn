@@ -260,9 +260,9 @@ final class Tutorial extends FrameLayout {
         return new Page[]{
                 new Page("Shot planner", Ui.Icon.TOOL_FIND, A_HERO,
                         "For one shot.")
-                        .trade("On Home", "You give", " what you have in mind: your words, a subject, a street or a spot.",
+                        .trade("On Home", "You give", " your words, a subject, a street, a spot, or a photo you took.",
                                 "You get", " where to stand and when, and the photo it makes."),
-                new Page("Four ways in", Ui.Icon.TOOL_FIND, A_ASK,
+                new Page("Ways in", Ui.Icon.TOOL_FIND, A_ASK,
                         "Pick the one that fits what you know.",
                         Ui.Icon.TOOL_PLAN, "Describe it: in your words.",
                         Ui.Icon.TOOL_FIND, "A subject: where and when.",

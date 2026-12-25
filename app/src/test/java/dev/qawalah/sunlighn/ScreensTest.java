@@ -3635,13 +3635,17 @@ public class ScreensTest {
         assertNotNull("nothing opens without it", photoPage());
         page.tapMapForTest(YOU_LAT, YOU_LON);
         assertNotNull(walk(act.getWindow().getDecorView(), "Tap your subject on the map", true, false));
+        page.setTimeForTest(2026, 5, 18, 19, 40);
+        assertNotNull("a time put in by hand is the place's own", walk(act.getWindow().getDecorView(), "7:40", true, false));
+        page.setTimeForTest(2026, 5, 18, 20, 12);
         page.tapMapForTest(SUB_LAT, SUB_LON);
         assertEquals(Astro.bearing(YOU_LAT, YOU_LON, SUB_LAT, SUB_LON), page.shotForTest().camera()[0], 1e-6);
         assertNotNull(walk(act.getWindow().getDecorView(), "You stood ", true, false));
         click(find("Open the shot"));
-        idle();
+        for (int i = 0; i < 1200 && photoPage() != null; i++) { Thread.sleep(25); idle(); }     // the time zone is waited for
         assertNull(photoPage());
         assertNotNull(find("Save"));
+        assertNotNull("the clock on the photo, whatever the phone's zone", walk(root(), "8:12", true, false));
         act.onBackPressed();
         idle();
         act.onBackPressed();

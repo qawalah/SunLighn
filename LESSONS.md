@@ -720,3 +720,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
 - **A passing message takes the place of something idle, never of what is being looked at.** (2026-12-24, SunWhere 6.49.0) The bar had been moved off the keys to the top of the
   viewfinder's picture (6.32); that is where the subject is, so it hid it at every step of walking. The screen's title says nothing new while you work: words stand
   there. And before placing a message better, ask whether the screen already says it (the band did). → DevStore
+- **Ask for what can be known exactly before trusting a sensor.** (2026-12-25, SunWhere 6.52.0) A photo's compass direction is missing on many phones and up to 10° off on the
+  rest; the sun in the same photo gives it to a tenth of a degree for one tap. Look for something in the data whose true place is known. → DevStore
+- **A limit says itself beside the control.** (2026-12-25, SunWhere 6.52.0) The Rotate slider ends where the days end: the reason and the way past it (Whole year) stand under
+  the slider, not in a passing message. → DevStore
