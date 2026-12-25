@@ -54,7 +54,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         HomeScreen.Host, PeopleScreen.Host, Welcome.Host {
     private static final int REQ_LOCATION = 1;
     private static final int REQ_NOTIFY = 2;
-    static final int REQ_PHOTO_PLACE = 9;       // 6.52: a photo's own place, before the picker
+    static final int REQ_PHOTO_PLACE = 9;       // 6.53: a photo's own place, before the picker
     static final int REQ_CAMERA = 3;            // AR (3.5): the camera behind the viewfinder
     private java.util.function.Consumer<Boolean> pendingCamera;
     private java.util.function.Consumer<double[]> pendingMyLocation;   // the viewfinder's calibration asked where you are
@@ -534,7 +534,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
-    // ---- 6.52, From a photo (owner: "recalculate the shot based on the photo I have taken") ----
+    // ---- 6.53, From a photo (owner: "recalculate the shot based on the photo I have taken") ----
 
     /** The page as it was when its shot was opened: Back from the shot comes back to it. */
     private PhotoPage.State photoRead;
@@ -5296,7 +5296,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.moon) l.moonNext = ms; else l.sunNext = ms;
             // 6.12: a shot with the body beside the subject (Find the spot's Beside it) is lined up where the body is
             // then, a little to the side, not right behind it: the ruler's Lined up pin and the band follow it
-            // 6.52: so is a composed shot's (or a photo's), however far to the side the picture has it
+            // 6.53: so is a composed shot's (or a photo's), however far to the side the picture has it
             if (flow.tool != Flow.LINE && mode == 0) {
                 double[] b = flow.moon ? Astro.moon(ms, l.youLat, l.youLon) : Astro.sun(ms, l.youLat, l.youLon);
                 double off = FrameMath.diff(b[0], lineBearing());
@@ -6696,7 +6696,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.40: a shot that is over asks how it came out: its photo is what is wanted now (the picture opens the viewfinder)
         Trip.Line saved = savedShot();
         boolean asks = AfterShoot.asks(this, saved, System.currentTimeMillis());
-        // 6.52: a shot that is over (a photo read back, an old one) is wanted again: its next days; the picture opens the viewfinder
+        // 6.53: a shot that is over (a photo read back, an old one) is wanted again: its next days; the picture opens the viewfinder
         boolean again = !asks && over(ms);
         TextView open = Ui.button(this, p, asks ? "Add your photo" : again ? "Another day" : "Open the viewfinder", true);
         open.setContentDescription(asks ? "Add the photo you took" : again ? "Another day: when this picture can be taken again"
@@ -6791,7 +6791,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private static boolean over(long ms) { return ms < System.currentTimeMillis() - 12 * 3_600_000L; }
 
     /**
-     * 6.52: the shot again: the days the very same picture comes back from the same spot, or any day with the picture kept
+     * 6.53: the shot again: the days the very same picture comes back from the same spot, or any day with the picture kept
      * and where you stand turned round the subject ({@link Reschedule}).
      */
     private void anotherDay() {
@@ -7400,7 +7400,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         mapLineIs(l);
         setSavedShot(l.id);
         nameShot(l);
-        if (fromPhoto && photoRead != null && l.timeMs == photoRead.shot.timeMs) addPhoto(l.id, photoRead.uri);   // 6.52: its own photo with it
+        if (fromPhoto && photoRead != null && l.timeMs == photoRead.shot.timeMs) addPhoto(l.id, photoRead.uri);   // 6.53: its own photo with it
         if (trip != null) trip.reload();
         Runnable undo = () -> {
             Trip.removeShot(this, l.id);
@@ -8288,7 +8288,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
             sheet.head.addView(row);
         }
-        // 6.52 (owner: "recalculate the shot based on the photo I have taken"): a way in that starts from a picture
+        // 6.53 (owner: "recalculate the shot based on the photo I have taken"): a way in that starts from a picture
         View line = new View(this);
         line.setBackgroundColor(p.line);
         sheet.head.addView(line, top(8));

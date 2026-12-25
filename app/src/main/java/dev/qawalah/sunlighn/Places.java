@@ -845,7 +845,7 @@ final class Places {
         }
     }
 
-    /** 6.52: what stands at a point ("Big Ben"), from Nominatim at building zoom; null when it has no name of its own. */
+    /** 6.53: what stands at a point ("Big Ben"), from Nominatim at building zoom; null when it has no name of its own. */
     static String thingName(String json) {
         try {
             JSONObject o = new JSONObject(json);

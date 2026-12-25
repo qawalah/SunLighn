@@ -8,7 +8,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 6.52: the building turned by hand walks along the days, in the order of the side they show. */
+/** 6.53: the building turned by hand walks along the days, in the order of the side they show. */
 public class TurnsTest {
     private static final long DAY = 86_400_000L;
 

@@ -111,7 +111,7 @@ final class Trip extends FrameLayout {
     }
 
     /**
-     * 6.52 (a photo read back can have the sun well to one side): "76° to the right of Big Ben" when the body is neither
+     * 6.53 (a photo read back can have the sun well to one side): "76° to the right of Big Ben" when the body is neither
      * behind the subject nor behind you; "" for what a composed picture holds (25° either side).
      */
     static String aside(boolean moon, long ms, double youLat, double youLon, double subLat, double subLon, String of) {

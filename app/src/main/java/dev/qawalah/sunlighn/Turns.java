@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 6.52 (owner: "can I have the option to rotate the building manually, with the limitations for the time period set"): the
+ * 6.53 (owner: "can I have the option to rotate the building manually, with the limitations for the time period set"): the
  * ways the subject can be seen in Compose it yourself. You stand opposite the sun (or moon), so the side you see is the day's:
  * each day in the days chosen the body passes the height asked at one bearing. Turning the building walks along these
  * days in the order of their bearing, and stops where the days end. Plain Java, tested.

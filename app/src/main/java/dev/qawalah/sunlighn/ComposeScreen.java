@@ -109,7 +109,7 @@ final class ComposeScreen extends FrameLayout {
     /** The answer shown: the day picked, or while the building is turned the day under the finger. */
     private Run picked() { return turning != null ? turning : runs.get(Math.min(pick, runs.size() - 1)); }
 
-    // 6.52: the building turned by hand
+    // 6.53: the building turned by hand
     private Turns turns = new Turns();
     private Run turning;                     // while a finger turns it: that day, its spot not looked at yet
     private LinearLayout turnRow;
@@ -658,7 +658,7 @@ final class ComposeScreen extends FrameLayout {
         if (settingsRow != null) showSettings();
     }
 
-    // ---- the building turned by hand (6.52) ----
+    // ---- the building turned by hand (6.53) ----
 
     /**
      * Rotate: one slider under the answer. Each place on it is a day in the days chosen, in the order of the side it shows,
@@ -1393,7 +1393,7 @@ final class ComposeScreen extends FrameLayout {
         if (!usable) headline.setText(r.ground == Ground.WATER ? "No spot on land for this picture" : "No spot outside a building for this picture");
         // 3.22 (owner): a warning only when something is wrong with this answer. Why the sky is shaded is said on the
         // shading itself, and when the sun is dragged into it; not under every answer.
-        if (turning != null) return;                  // 6.52: the building turns under a finger: its spot is looked at after
+        if (turning != null) return;                  // 6.53: the building turns under a finger: its spot is looked at after
         String red = !usable ? ground : building(r, body);
         reason.setText(red);
         reason.setVisibility(red.isEmpty() ? GONE : VISIBLE);
@@ -1448,7 +1448,7 @@ final class ComposeScreen extends FrameLayout {
                 // 6.47: the day of the shot being changed starts a run of its own, however many come before it
                 if (out.size() == start || Math.abs(FrameMath.diff(bearing, firstBearing)) > 1.0 || keep > 0 && sameDay(h.timeMs, keep)) {
                     past |= out.size() - start >= (both ? 3 : 6);
-                    if (past && !(keep > 0 && sameDay(h.timeMs, keep))) continue;   // 6.52: every day counts for Rotate
+                    if (past && !(keep > 0 && sameDay(h.timeMs, keep))) continue;   // 6.53: every day counts for Rotate
                     Run r = new Run();
                     r.rises = !sets;
                     r.first = r.last = h.timeMs;

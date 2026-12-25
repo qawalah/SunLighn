@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.TimeZone;
 
 /**
- * 6.52, From a photo: a photo you took, read back into the shot it is ({@link PhotoShot}). The picture on top, where a tap
+ * 6.53, From a photo: a photo you took, read back into the shot it is ({@link PhotoShot}). The picture on top, where a tap
  * marks the sun (or the moon) and the subject's top; the map under it, where you stood and what you photographed; then what
  * the photo said (when, the lens), each to be put right. What is missing is asked for one thing at a time, in the line over
  * the main key. The photo itself never leaves the phone.

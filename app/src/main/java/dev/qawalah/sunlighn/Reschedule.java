@@ -52,7 +52,7 @@ final class Reschedule {
         if (spotMoves(l)) {
             double alt = pos(l.moon, l.timeMs, l.youLat, l.youLon)[1];
             double dist = Astro.distance(l.subLat, l.subLon, l.youLat, l.youLon);
-            // 6.52: a body beside the subject stays as far beside it (a photo read back, a shot composed off the line); one
+            // 6.53: a body beside the subject stays as far beside it (a photo read back, a shot composed off the line); one
             // well under the horizon (a photo in the blue hour) stays there
             double off = FrameMath.diff(pos(l.moon, l.timeMs, l.youLat, l.youLon)[0], Astro.bearing(l.youLat, l.youLon, l.subLat, l.subLon));
             double on = l.mode == 1 ? 180 : 0;
@@ -81,7 +81,7 @@ final class Reschedule {
     private static final double SAME_PLACE = 1.2;
 
     /**
-     * 6.52: the days the very same picture comes back from the very same spot: the body at the same height on the same side
+     * 6.53: the days the very same picture comes back from the very same spot: the body at the same height on the same side
      * of the day, within about two of its own widths of where it was. The shot's own day is left out.
      */
     static List<Option> sameSpot(Trip.Line l, long from, int days) {

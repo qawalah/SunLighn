@@ -1868,13 +1868,16 @@ public class ScreensTest {
         idle();
         shot("57-now-both-notes");
         click(find("Look through the camera"));
-        // 6.45: Sun and Moon at the foot, both lit on Now; one press shows it alone, both again under More choices
+        // 6.52: Sun and Moon at the foot are the only body keys, each on or off; both lit on Now
         assertTrue(byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
+        click(byDescription("Show the sun"));
+        assertTrue("the sun taken out", byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
         click(byDescription("Show the moon"));
-        assertTrue(byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
+        assertTrue("the last one lit stays", byDescription("Show the moon").isSelected());
+        click(byDescription("Show the sun"));
+        assertTrue("the sun put back with the moon", byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
         click(describedFrom("More choices: "));
-        click(byDescription("Show the sun and the moon"));
-        assertTrue(byDescription("Show the sun").isSelected());
+        assertNull("no third key", walk(root(), "Show the sun and the moon", false, true));
         shot("58b-now-camera-more");
         click(byDescription("Fewer choices"));
         shot("58-now-camera");
@@ -3437,7 +3440,7 @@ public class ScreensTest {
     }
 
     /**
-     * 6.52 (owner: "the option to rotate the building manually, with the limitations for the time period set"): the slider
+     * 6.53 (owner: "the option to rotate the building manually, with the limitations for the time period set"): the slider
      * turns the building at once, the day follows, the ends are the days' own, and the whole year turns it far more.
      */
     @Test public void theComposerTurnsTheBuilding() throws Exception {
@@ -3530,7 +3533,7 @@ public class ScreensTest {
     }
 
     /**
-     * 6.52 (owner: "recalculate the shot based on the photo I have taken"): the photo's place, time and lens are read, the
+     * 6.53 (owner: "recalculate the shot based on the photo I have taken"): the photo's place, time and lens are read, the
      * sun marked in it says which way it looked, the tower that way is its subject; then the shot, and another day for it.
      */
     @Test public void aPhotoIsReadBackIntoItsShot() throws Exception {

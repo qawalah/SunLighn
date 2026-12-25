@@ -236,7 +236,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // 6.45 (owner: "make the moon easier to find"; it was the hardest thing in three rounds of blind runs, folded under More
         // choices): the sun and the moon stand either side of Save, and pressing one turns the picture to it
         showKeys[0] = key(keys, Ui.Icon.SUN, "Sun", "Show the sun");
-        showKeys[0].setOnClickListener(v -> look(false));
+        showKeys[0].setOnClickListener(v -> toggle(false));
         // 6.2 (owner): Save is the main key, in the middle of the row at the foot, filled in the body's colour.
         // The Camera layout keeps its shutter ("Take the shot", 3.19.6) for it.
         if (layout != Ui.VF_CAMERA) {
@@ -253,7 +253,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }
         if (layout == Ui.VF_CAMERA) keys.addView(linedKey(c), new LinearLayout.LayoutParams(Ui.dp(c, 92), -2));
         showKeys[1] = key(keys, Ui.Icon.MOON, "Moon", "Show the moon");
-        showKeys[1].setOnClickListener(v -> look(true));
+        showKeys[1].setOnClickListener(v -> toggle(true));
         Ui.IconButton move = key(keys, Ui.Icon.MOVE, "Move", "Move: walk where you stand");
         move.setOnClickListener(v -> { if (walkPanel == null) openWalk(); else closeWalk(); });
 
@@ -951,10 +951,23 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
      * lined-up moment and Save bring it back. Below the horizon there is nothing to turn to: the bar says when it rises, with
      * a key that goes there.
      */
+    /** 6.52 (owner, the Sun, Moon and "Sun and moon" keys circled: "what?"): the two keys at the foot are the only ones;
+     *  each puts its body in the picture or takes it out, so both lit is both shown. The last one lit stays, and a press on
+     *  it turns the picture to it. Putting one in turns the picture to it, as 6.45. */
+    private void toggle(boolean moon) {
+        int me = moon ? 1 : 0, other = moon ? 0 : 1;
+        if (showing == -1) {                          // both shown: this one goes
+            show(other);
+            if (framed != null) unlook();
+        } else if (showing == other) {                // the other alone: this one joins it
+            show(-1);
+            look(moon);
+        } else look(moon);                            // this one alone: turn to it
+    }
+
     private void look(boolean moon) {
         boolean own = !line.free && moon == line.moon;
-        boolean only = showing == (moon ? 1 : 0);
-        if (!only) show(moon ? 1 : 0);
+        if (showing != -1 && showing != (moon ? 1 : 0)) show(moon ? 1 : 0);   // with both shown, both stay
         if (own && framed != null) { unlook(); return; }
         if (live) return;                                    // the phone is the camera: the picture's chip says which way
         double[] at = moon ? Astro.moon(cursorMs, line.youLat, line.youLon) : Astro.sun(cursorMs, line.youLat, line.youLon);
@@ -1386,23 +1399,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         if (!cam) a.addView(lensBar);
         else if (!line.free) a.addView(jumps);
         a.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        // 6.45: the sun and the moon have keys of their own at the foot; both at once is the choice left here
-        View.OnClickListener both = v -> {
-            unlook();
-            show(showing != -1 ? -1 : line.moon ? 1 : 0);
-        };
-        showKeys[2] = playKey(c, a, Ui.Icon.BOTH, "Show the sun and the moon");
-        a.removeView(showKeys[2]);
-        LinearLayout named = new LinearLayout(c);
-        named.setOrientation(LinearLayout.VERTICAL);
-        named.setGravity(Gravity.CENTER_HORIZONTAL);
-        named.addView(showKeys[2], new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 40)));
-        TextView n = Ui.text(c, "Sun and moon", 11, 400, SOFT);
-        n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        n.setOnClickListener(both);
-        named.addView(n, new LinearLayout.LayoutParams(-2, -2));
-        a.addView(named, new LinearLayout.LayoutParams(-2, -2));
-        showKeys[2].setOnClickListener(both);
+        // 6.52: both at once is the two keys at the foot lit (toggle); no third key here
         if (line.free) {                                  // with no subject the play keys and Now are beside the day
             rows.remove(b);
             box.removeView(b);
@@ -1443,12 +1440,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         moreRow.setContentDescription(moreOpen ? "Fewer choices" : "More choices: " + said);
         moreChev.setRotation(moreOpen ? 180 : 0);
         moreBox.setVisibility(moreOpen ? VISIBLE : GONE);
-        int[] ink = {0xFFF7A33A, 0xFFAE9FFF, TEXT};
-        for (int i = 0; i < 3; i++) {
-            boolean on = i == 2 ? showing == -1 : showing == i || showing == -1;
+        int[] ink = {0xFFF7A33A, 0xFFAE9FFF};
+        for (int i = 0; i < 2; i++) {
+            boolean on = showing == i || showing == -1;
             showKeys[i].tint(on ? ink[i] : SOFT);
             showKeys[i].setBackground(on ? Ui.shape(getContext(), 0x26FFFFFF, 0, 10, false) : null);
-            if (i < 2) ((TextView) ((LinearLayout) showKeys[i].getParent()).getChildAt(1)).setTextColor(on ? ink[i] : SOFT);
+            ((TextView) ((LinearLayout) showKeys[i].getParent()).getChildAt(1)).setTextColor(on ? ink[i] : SOFT);
             showKeys[i].setSelected(on);
         }
         view.setHeights(moreOpen);                       // the degrees down the side are for setting, not for looking

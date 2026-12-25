@@ -5,7 +5,7 @@ import java.util.TimeZone;
 import java.util.function.UnaryOperator;
 
 /**
- * 6.52 (owner: "recalculate the shot based on the photo I have taken, so it fetches location, time, orientation, etc. to
+ * 6.53 (owner: "recalculate the shot based on the photo I have taken, so it fetches location, time, orientation, etc. to
  * re-engineer the shot"): what a photo says about itself (its EXIF), and the sums that turn it into a shot: which way the
  * camera looked, from the phone's compass or, better, from the sun or the moon seen in the picture; and which building
  * stands where the subject is. What the photo does not say is asked for. Plain Java, tested.

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 
-/** 6.52: a photo read back into the shot it is. */
+/** 6.53: a photo read back into the shot it is. */
 public class PhotoShotTest {
     static final double YOU_LAT = 51.5055, YOU_LON = -0.1190, SUB_LAT = 51.5007, SUB_LON = -0.1246;
 
