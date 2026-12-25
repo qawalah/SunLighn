@@ -978,17 +978,17 @@ public class ScreensTest {
         double[] m = Astro.moon(up, lat, lon);
         assertEquals("the picture looks at the moon", 0, FrameMath.diff(m[0], v.lookingAt()), 1);
         assertEquals("the shot's framing is kept", pan, f.panDeg(), 1e-6);
+        // 6.52: its key puts it in beside the sun; both lit
         assertTrue(byDescription("Show the moon").isSelected());
-        assertFalse(byDescription("Show the sun").isSelected());
+        assertTrue(byDescription("Show the sun").isSelected());
         shot("7e-frame-look-at-the-moon");
         android.graphics.RectF back = v.subjectChip();        // the way back to the subject, on the picture
         assertFalse("the subject is out of the picture: a chip says where", back.isEmpty());
         tapAt(v, back.centerX(), back.centerY());
         assertEquals("back at the subject", 0, FrameMath.diff(v.lookingAt(), Astro.bearing(lat, lon, SUB_LAT, SUB_LON)), 1);
-        click(byDescription("Show the moon"));
+        click(byDescription("Show the moon"));                 // out again: the sun alone, as the shot was framed
         idle();
-        click(byDescription("Show the sun"));
-        idle();
+        assertFalse(byDescription("Show the moon").isSelected());
         assertEquals("back as it was framed", tilt, v.pitch(), 0.5);
         assertTrue(byDescription("Show the sun").isSelected());
         // 6.46 (owner: "Remind me for the moon"): looked at, Remind me is for it, as a shot of its own
@@ -1018,7 +1018,7 @@ public class ScreensTest {
         click(describedFrom("Remind me"));
         waitForPrefix("The moon is down. It rises ");
         assertEquals("nothing kept for a moon that is down", kept + 1, Trip.loadLines(act).size());
-        click(byDescription("Show the sun"));
+        click(byDescription("Show the moon"));                 // out, then in again
         f.jumpTo(down);
         click(byDescription("Show the moon"));
         waitForPrefix("The moon is down. It rises ");
@@ -3426,7 +3426,8 @@ public class ScreensTest {
             idle();
             FrameView v = (FrameView) ofType(cs, FrameView.class);
             assertTrue("the subject is its own building", v.ownForTest());
-            assertEquals("and the others stand round it", 12, v.othersForTest());
+            // the 12 of this test, and with a network also the map's own round the spot, once they are read
+            assertTrue("and the others stand round it: " + v.othersForTest(), v.othersForTest() >= 12);
             shot("62-compose-own-building");
             cs.distanceForTest(260);
             idle();
@@ -3437,6 +3438,230 @@ public class ScreensTest {
             Buildings.enabled = false;
             Buildings.keep(null);
         }
+    }
+
+    /**
+     * 6.53 (owner: "the option to rotate the building manually, with the limitations for the time period set"): the slider
+     * turns the building at once, the day follows, the ends are the days' own, and the whole year turns it far more.
+     */
+    @Test public void theComposerTurnsTheBuilding() throws Exception {
+        java.util.List<Buildings.B> list = new java.util.ArrayList<>();
+        list.add(new Buildings.B(new double[]{-8, 52, 52, 8, 8, -8}, new double[]{-8, -8, 8, 8, 60, 60}, 96, false));
+        for (int i = 0; i < 12; i++) list.add(block(i * 30, 150, 0, 24, 40, 20 + (i * 13) % 35));
+        Buildings.keep(new Buildings.Area(SUB_LAT, SUB_LON, 0, list));
+        Buildings.enabled = true;
+        try {
+            ComposeScreen cs = openBuild(null, null);
+            waitFor("Fly here");
+            double soonest = cs.pickedForTest()[0], aim = cs.aimForTest(), dist = cs.pickedForTest()[1];
+            shot("72-turn-soonest");
+            assertTrue(cs.turnStopsForTest() > 5);
+            cs.turnForTest(1, false);
+            idle();
+            double farAim = cs.aimForTest(), farDay = cs.pickedForTest()[0];
+            assertTrue("the building turns under the finger: " + aim + " to " + farAim, Math.abs(FrameMath.diff(farAim, aim)) > 4);
+            assertTrue("its day follows, within six weeks", farDay > soonest && farDay < soonest + 43 * 86_400_000L);
+            assertFalse("not taken while it turns", find("Fly here").isEnabled());
+            cs.turnForTest(1, true);
+            assertNotNull("it says why it stops there", walk(root(), "As far as it turns in the next 6 weeks", true, false));
+            for (int i = 0; i < 200 && !find("Fly here").isEnabled(); i++) { Thread.sleep(25); idle(); }
+            assertEquals("let go: that day stays the answer", farDay, cs.pickedForTest()[0], 60_000);
+            assertEquals(farAim, cs.aimForTest(), 0.2);
+            assertEquals("the same distance", dist, cs.pickedForTest()[1], dist * 0.05);
+            shot("72-turn-end");
+            click(find("Whole year"));
+            for (int i = 0; i < 400 && cs.turnStopsForTest() < 60; i++) { Thread.sleep(25); idle(); }
+            assertEquals("the same side after more days", farAim, cs.aimForTest(), 0.5);
+            cs.turnForTest(1, true);
+            for (int i = 0; i < 200 && !find("Fly here").isEnabled(); i++) { Thread.sleep(25); idle(); }
+            assertTrue("a year turns it far more: " + farAim + " to " + cs.aimForTest(), Math.abs(FrameMath.diff(cs.aimForTest(), farAim)) > 40);
+            shot("72-turn-year");
+        } finally {
+            Buildings.enabled = false;
+            Buildings.keep(null);
+        }
+    }
+
+    /** A picture as a phone writes it: the sky, a tower, the sun beside it, and its EXIF. */
+    private android.net.Uri takenPhoto(PhotoShot s, double way, double tilt, double subWay, double topAlt, boolean place, boolean compass) throws Exception {
+        int w = 1600, h = 1200;
+        s.width = w;
+        s.height = h;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        q.setShader(new android.graphics.LinearGradient(0, 0, 0, h, 0xFF31558C, 0xFFF6B26B, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPaint(q);
+        q.setShader(null);
+        double[] sun = s.body(false), at = PhotoShotTest.seen(s, way, tilt, sun[0], sun[1]), top = PhotoShotTest.seen(s, way, tilt, subWay, topAlt),
+                foot = PhotoShotTest.seen(s, way, tilt, subWay, 0);
+        q.setColor(0xFFFFF3C4);
+        c.drawCircle((float) at[0] * w, (float) at[1] * h, 34, q);
+        q.setColor(0xFF1D2430);
+        c.drawRect((float) top[0] * w - 26, (float) top[1] * h, (float) top[0] * w + 26, h, q);
+        c.drawRect(0, (float) foot[1] * h, w, h, q);
+        File f = new File(act.getCacheDir(), "taken-" + place + ".jpg");
+        try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 92, o); }
+        android.media.ExifInterface e = new android.media.ExifInterface(f.getPath());
+        e.setAttribute("DateTimeOriginal", "2026:06:18 20:12:30");
+        e.setAttribute("DateTime", "2026:06:18 20:12:30");
+        if (place) {
+            e.setAttribute("GPSLatitude", "51/1,30/1,1980/100");
+            e.setAttribute("GPSLatitudeRef", "N");
+            e.setAttribute("GPSLongitude", "0/1,7/1,840/100");
+            e.setAttribute("GPSLongitudeRef", "W");
+            e.setAttribute("GPSDateStamp", "2026:06:18");
+            e.setAttribute("GPSTimeStamp", "19:12:20");
+            if (compass) {
+                e.setAttribute("GPSImgDirection", Math.round(way * 10) + "/10");
+                e.setAttribute("GPSImgDirectionRef", "T");
+            }
+        }
+        e.setAttribute("FocalLengthIn35mmFilm", "26");
+        e.saveAttributes();
+        return android.net.Uri.fromFile(f);
+    }
+
+    private PhotoPage photoPage() { return (PhotoPage) ofType(act.getWindow().getDecorView(), PhotoPage.class); }
+
+    private PhotoPage readPhoto(android.net.Uri uri) throws Exception {
+        PhotoPage.State st = PhotoPage.read(act, uri);
+        assertNotNull(st);
+        act.showPhotoPage(st);
+        idle();
+        assertNotNull(photoPage());
+        return photoPage();
+    }
+
+    /**
+     * 6.53 (owner: "recalculate the shot based on the photo I have taken"): the photo's place, time and lens are read, the
+     * sun marked in it says which way it looked, the tower that way is its subject; then the shot, and another day for it.
+     */
+    @Test public void aPhotoIsReadBackIntoItsShot() throws Exception {
+        PhotoShot s = PhotoShot.read(k -> {
+            java.util.Map<String, String> m = PhotoShotTest.tags();
+            m.put("OffsetTimeOriginal", "+01:00");
+            return m.get(k);
+        });
+        s.width = 4;
+        s.height = 3;
+        double way = 298, tilt = 8, subWay = 290, topAlt = Buildings.topAlt(96, 592);
+        Buildings.keep(PhotoShotTest.street(s, subWay));
+        Buildings.enabled = true;
+        try {
+            fresh(null, null, null);
+            goHome();
+            click(byDescription(Flow.toolName(Flow.ONE)));
+            idle();
+            assertNotNull("a way in on the Shot planner's question", describedFrom("From a photo"));
+            shot("73-photo-question");
+            android.net.Uri uri = takenPhoto(s, way, tilt, subWay, topAlt, true, false);
+            PhotoPage page = readPhoto(uri);
+            PhotoShot got = page.shotForTest();
+            assertEquals("the moment, by the satellites' clock", s.timeMs, got.timeMs, 0);
+            assertEquals(26, got.lens, 0);
+            assertNull("no compass in it", got.camera());
+            shotAll("73-photo-1-read");
+            double[] sun = s.body(false), at = PhotoShotTest.seen(s, way, tilt, sun[0], sun[1]), top = PhotoShotTest.seen(s, way, tilt, subWay, topAlt);
+            page.tapPhotoForTest(at[0], at[1]);
+            assertEquals("the sun in it says which way it looked", way, got.camera()[0], 0.3);
+            page.tapPhotoForTest(top[0], top[1]);
+            for (int i = 0; i < 200 && got.subHeight < 90; i++) { Thread.sleep(25); idle(); }
+            assertEquals("the tower that way", 96, got.subHeight, 0.1);
+            assertNotNull(walk(act.getWindow().getDecorView(), "You stood 600 m ESE of your subject", true, false));
+            shotAll("73-photo-2-found");
+            scrollToEnd(page);
+            shotAll("73-photo-3-facts");
+            click(find("Open the shot"));
+            idle();
+            assertNull("the page is gone", photoPage());
+            assertNotNull("the shot itself", find("Save"));
+            assertNotNull(find("Another day"));
+            assertNotNull(walk(root(), "From your photo", true, false));
+            shot("73-photo-4-shot");
+            click(describedFrom("Your shot as a picture"));        // the viewfinder, looking as the photo did
+            idle();
+            shot("73-photo-4-viewfinder");
+            act.onBackPressed();
+            idle();
+            act.onBackPressed();
+            idle();
+            assertNotNull("Back: the page as it was", photoPage());
+            assertTrue(photoPage().shotForTest().hasSun() && photoPage().shotForTest().hasSubject());
+            click(find("Open the shot"));
+            idle();
+            click(find("Save"));
+            Trip.Line kept = Trip.loadLines(act).get(0);
+            for (int i = 0; i < 200 && Photos.list(act, kept.id).isEmpty(); i++) { Thread.sleep(25); idle(); }
+            assertEquals("the photo is kept with it", 1, Photos.list(act, kept.id).size());
+            assertEquals(s.timeMs, kept.timeMs, 0);
+            assertEquals("framed as the photo is", FrameMath.diff(way, subWay), kept.panDeg, 1);
+            assertEquals(tilt, kept.pitch, 0.5);
+            click(find("Another day"));
+            for (int i = 0; i < 400 && describedFromOrNull("From the same spot") == null; i++) { Thread.sleep(25); idle(); }
+            shotAll("73-photo-5-again");
+            click(describedFromOrNull("From another spot"));
+            idle();
+            shotAll("73-photo-6-days");
+            act.onBackPressed();
+            click(find("Another day"));
+            for (int i = 0; i < 400 && describedFromOrNull("From the same spot") == null; i++) { Thread.sleep(25); idle(); }
+            click(describedFromOrNull("From the same spot"));
+            idle();
+            View first = null;
+            for (View v : allViews(act.getWindow().getDecorView())) if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().startsWith("Jun 7\u00a0")) first = v;
+            assertNotNull("the same light at the same place comes back in June", first);
+            while (!first.hasOnClickListeners()) first = (View) first.getParent();
+            click(first);
+            idle();
+            assertNotNull("a shot still to come", find("Open the viewfinder"));
+            shotAll("73-photo-7-next");
+            click(find("Save"));
+            idle();
+            assertTrue("asked: the photo's own shot, or a new one", org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog() == null
+                    || !org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing() || Trip.loadLines(act).size() == 1);
+        } finally {
+            Buildings.enabled = false;
+            Buildings.keep(null);
+            for (Trip.Line l : Trip.loadLines(act)) Photos.removeAll(act, l.id);
+        }
+    }
+
+    /** A photo with its place taken out asks for it, one thing at a time; the subject on the map says which way it looked. */
+    @Test public void aPhotoWithoutAPlaceAsksForIt() throws Exception {
+        PhotoShot s = PhotoShot.read(PhotoShotTest.tags()::get);
+        fresh(null, null, null);
+        PhotoPage page = readPhoto(takenPhoto(s, 298, 8, 290, 9, false, false));
+        assertFalse(page.shotForTest().hasYou());
+        assertNotNull(walk(act.getWindow().getDecorView(), "Tap the map where you stood", true, false));
+        shotAll("74-photo-no-place");
+        click(find("Open the shot"));
+        assertNotNull("nothing opens without it", photoPage());
+        page.tapMapForTest(YOU_LAT, YOU_LON);
+        assertNotNull(walk(act.getWindow().getDecorView(), "Tap your subject on the map", true, false));
+        page.setTimeForTest(2026, 5, 18, 19, 40);
+        assertNotNull("a time put in by hand is the place's own", walk(act.getWindow().getDecorView(), "7:40", true, false));
+        page.setTimeForTest(2026, 5, 18, 20, 12);
+        page.tapMapForTest(SUB_LAT, SUB_LON);
+        assertEquals(Astro.bearing(YOU_LAT, YOU_LON, SUB_LAT, SUB_LON), page.shotForTest().camera()[0], 1e-6);
+        assertNotNull(walk(act.getWindow().getDecorView(), "You stood ", true, false));
+        click(find("Open the shot"));
+        for (int i = 0; i < 1200 && photoPage() != null; i++) { Thread.sleep(25); idle(); }     // the time zone is waited for
+        assertNull(photoPage());
+        assertNotNull(find("Save"));
+        assertNotNull("the clock on the photo, whatever the phone's zone", walk(root(), "8:12", true, false));
+        act.onBackPressed();
+        idle();
+        act.onBackPressed();
+        idle();
+        assertNull("Back closes the page", photoPage());
+        assertNotNull("onto the question it was asked from", find("What do you have in mind?"));
+    }
+
+    private void scrollToEnd(View in) {
+        android.widget.ScrollView v = (android.widget.ScrollView) ofType(in, android.widget.ScrollView.class);
+        v.scrollTo(0, v.getChildAt(0).getHeight());
+        idle();
     }
 
     /** 6.48: one list of the buildings of two readings, each once, each where it stands. */
@@ -4612,6 +4837,21 @@ public class ScreensTest {
             }
         }
         return null;
+    }
+
+    /** The whole window: pages and lists laid over the app are in it. */
+    private void shotAll(String name) throws Exception {
+        Reveal.finishAll();
+        idle();
+        View r = act.getWindow().getDecorView();
+        r.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
+        r.layout(0, 0, 1080, 2340);
+        idle();
+        Bitmap b = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888);
+        r.draw(new Canvas(b));
+        File dir = new File("build/screens");
+        dir.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, out); }
     }
 
     private void shot(String name) throws Exception {

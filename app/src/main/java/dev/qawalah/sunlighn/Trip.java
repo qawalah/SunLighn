@@ -104,8 +104,20 @@ final class Trip extends FrameLayout {
                 String beside = mode == 0 ? Fmt.beside(FrameMath.diff(pos[0], bearing()), "") : "";
                 if (!beside.isEmpty()) return beside;
             }
+            String aside = timeMs > 0 && mode == 0 ? aside(moon, timeMs, youLat, youLon, subLat, subLon, "") : "";
+            if (!aside.isEmpty()) return aside;
             return where();
         }
+    }
+
+    /**
+     * 6.53 (a photo read back can have the sun well to one side): "76° to the right of Big Ben" when the body is neither
+     * behind the subject nor behind you; "" for what a composed picture holds (25° either side).
+     */
+    static String aside(boolean moon, long ms, double youLat, double youLon, double subLat, double subLon, String of) {
+        double az = (moon ? Astro.moon(ms, youLat, youLon) : Astro.sun(ms, youLat, youLon))[0];
+        double off = FrameMath.diff(az, Astro.bearing(youLat, youLon, subLat, subLon));
+        return Math.abs(off) > 25 && Math.abs(off) <= 120 ? Fmt.beside(off, of) : "";
     }
 
     /** What the trip needs from the map screen. */

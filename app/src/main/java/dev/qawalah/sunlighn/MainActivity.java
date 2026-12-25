@@ -54,6 +54,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         HomeScreen.Host, PeopleScreen.Host, Welcome.Host {
     private static final int REQ_LOCATION = 1;
     private static final int REQ_NOTIFY = 2;
+    static final int REQ_PHOTO_PLACE = 9;       // 6.53: a photo's own place, before the picker
     static final int REQ_CAMERA = 3;            // AR (3.5): the camera behind the viewfinder
     private java.util.function.Consumer<Boolean> pendingCamera;
     private java.util.function.Consumer<double[]> pendingMyLocation;   // the viewfinder's calibration asked where you are
@@ -533,6 +534,72 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }
     }
 
+    // ---- 6.53, From a photo (owner: "recalculate the shot based on the photo I have taken") ----
+
+    /** The page as it was when its shot was opened: Back from the shot comes back to it. */
+    private PhotoPage.State photoRead;
+    private boolean fromPhoto;
+
+    /** The Shot planner's A photo: Android is asked for the photos' own places first (it takes them out otherwise). */
+    private void readPhoto() {
+        java.util.List<String> want = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && !prefs.getBoolean("photo_place_asked", false)) {
+            want.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
+            want.add(Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE);
+            if (Build.VERSION.SDK_INT >= 34) want.add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED);
+        }
+        if (want.isEmpty()) {
+            pickPhotoToRead();
+            return;
+        }
+        prefs.edit().putBoolean("photo_place_asked", true).apply();
+        why("Android hides a photo's place unless you allow photos. SunWhere reads only the one you choose.");
+        requestPermissions(want.toArray(new String[0]), REQ_PHOTO_PLACE);
+    }
+
+    private void pickPhotoToRead() { pickPicture("read:", this::photoToRead); }
+
+    private void photoToRead(android.net.Uri uri) {
+        say("Reading your photo…");
+        new Thread(() -> {
+            PhotoPage.State st = PhotoPage.read(this, uri);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                hideSnack.run();
+                if (st == null) say("This photo could not be opened. Choose another.");
+                else showPhotoPage(st);
+            });
+        }, "photo-read").start();
+    }
+
+    void showPhotoPage(PhotoPage.State st) {
+        PhotoPage.show(this, p, st, new PhotoPage.Host() {
+            @Override public void styleMap(MapView m) { MainActivity.this.styleMap(m); }
+            @Override public double[] mapNow() {
+                GeoPoint c = map.center();
+                return new double[]{c.getLatitude(), c.getLongitude(), map.zoom()};
+            }
+            @Override public boolean online() { return MainActivity.this.online(); }
+            @Override public void openPhotoShot(PhotoPage.State s) {
+                photoRead = s;
+                portrait = s.shot.portrait();
+                openShot(s.shot.line());
+                fromSaved = false;
+                fromPhoto = true;
+                updateStepBar();
+            }
+        });
+    }
+
+    /** Back from a photo's shot: the page it was read on, over the question it was asked from. */
+    private void backToPhoto() {
+        fromPhoto = false;
+        PhotoPage.State st = photoRead;
+        startTool(Flow.ONE);
+        if (st != null) showPhotoPage(st);
+    }
+
     // ---- voice typing for the AI planner (4.5) ----
 
     static final int REQ_SPEECH = 47;
@@ -587,7 +654,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (what.startsWith("shot:")) {
             publishAfterPhoto = true;
             addPhoto(id, uri);
-        } else if (what.startsWith("guide:")) publishHost.addToGuide(id, uri);
+        } else if (what.startsWith("read:")) photoToRead(uri);
+        else if (what.startsWith("guide:")) publishHost.addToGuide(id, uri);
         else {
             onTab(TabBar.PEOPLE);
             if (people != null) people.putAvatar(uri);
@@ -3707,7 +3775,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     /** Your shot's words for where the body is: on the line, or (a time saved off it, 3.23 B-03) how far off. */
     private String shotWhere(long ms, boolean moon) {
-        if (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || onLineAt(ms, moon)) return where();
+        if (flow.tool == Flow.BUILD || flow.tool == Flow.FIND || onLineAt(ms, moon)) {
+            String far = flow.current() != Flow.SHOT || mode != 0 ? "" : Trip.aside(moon, ms, you.getLatitude(), you.getLongitude(),
+                    subject.getLatitude(), subject.getLongitude(), subjectName == null ? "the subject" : subjectName);
+            return far.isEmpty() ? where() : far;
+        }
         double[] pos = moon ? Astro.moon(ms, you.getLatitude(), you.getLongitude()) : Astro.sun(ms, you.getLatitude(), you.getLongitude());
         String aside = Fmt.beside(FrameMath.diff(pos[0], lineBearing()), subjectName == null ? street() ? "the far end" : "the subject" : subjectName);
         return aside.isEmpty() ? where() : aside;
@@ -4792,6 +4864,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_PHOTO_PLACE) {               // allowed or not: what cannot be read is asked for on the page
+            root.post(this::pickPhotoToRead);
+            return;
+        }
         if (code == REQ_CAMERA) {
             java.util.function.Consumer<Boolean> answer = pendingCamera;
             pendingCamera = null;
@@ -5220,10 +5296,11 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             if (flow.moon) l.moonNext = ms; else l.sunNext = ms;
             // 6.12: a shot with the body beside the subject (Find the spot's Beside it) is lined up where the body is
             // then, a little to the side, not right behind it: the ruler's Lined up pin and the band follow it
-            if ((flow.tool == Flow.FIND || flow.tool == Flow.AI) && mode == 0) {
+            // 6.53: so is a composed shot's (or a photo's), however far to the side the picture has it
+            if (flow.tool != Flow.LINE && mode == 0) {
                 double[] b = flow.moon ? Astro.moon(ms, l.youLat, l.youLon) : Astro.sun(ms, l.youLat, l.youLon);
                 double off = FrameMath.diff(b[0], lineBearing());
-                if (Math.abs(off) > 0.3 && Math.abs(off) < 5) l.offsetDeg = off;
+                if (Math.abs(off) > 0.3 && Math.abs(off) < (flow.tool == Flow.BUILD ? 120 : 5)) l.offsetDeg = off;
             }
         }
         cursorMs = ms;
@@ -5742,6 +5819,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else if (sheet.stop() == Sheet.FULL && sheet.isPullable() && flow.current() != Flow.SUN) sheet.setStop(Sheet.HALF, true);
         else if (backFromEdit()) { /* 6.47: the shot as it was */ }
         else if (fromPeople && flow.tool != Flow.HOME) backToPeople();
+        else if (fromPhoto && flow.current() == Flow.SHOT && photoRead != null) backToPhoto();
         else if (fromTodo != null && (flow.current() == Flow.SUN || flow.current() == Flow.SUBJECT
                 || fromSaved && flow.current() == Flow.SHOT)) backToTodoTrip();
         else if (fromSaved && flow.current() == Flow.SHOT) {
@@ -6378,8 +6456,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (flow.tool == Flow.HOME) return;
         flow.placed = streetPlaced();
         // 4.25 (audit: a shot opened from Saved or a trip said "4 of 4 · Your shot"): the count belongs to a tool's run
-        if (flow.current() != Flow.SHOT) sentShot = false;
-        String bar = sentShot ? "A shot sent to you" : flow.bar();                     // 6.40: Your shot has no count, however it was opened
+        if (flow.current() != Flow.SHOT) sentShot = fromPhoto = false;
+        String bar = sentShot ? "A shot sent to you" : fromPhoto ? "From your photo" : flow.bar();                     // 6.40: Your shot has no count, however it was opened
         int dot = bar.indexOf(" · ");
         if (mastOn) {      // 6.28: the masthead names the step as Home names the app, the count small before it
             // 6.30 (owner: "2 of 2 Where you…" was cut): the count on its own small line over the name, and the name
@@ -6618,10 +6696,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.40: a shot that is over asks how it came out: its photo is what is wanted now (the picture opens the viewfinder)
         Trip.Line saved = savedShot();
         boolean asks = AfterShoot.asks(this, saved, System.currentTimeMillis());
-        TextView open = Ui.button(this, p, asks ? "Add your photo" : "Open the viewfinder", true);
-        open.setContentDescription(asks ? "Add the photo you took" : "Viewfinder: see the shot as the camera will");
+        // 6.53: a shot that is over (a photo read back, an old one) is wanted again: its next days; the picture opens the viewfinder
+        boolean again = !asks && over(ms);
+        TextView open = Ui.button(this, p, asks ? "Add your photo" : again ? "Another day" : "Open the viewfinder", true);
+        open.setContentDescription(asks ? "Add the photo you took" : again ? "Another day: when this picture can be taken again"
+                : "Viewfinder: see the shot as the camera will");
         open.setOnClickListener(v -> {
-            if (asks) {
+            if (again) anotherDay();
+            else if (asks) {
                 publishAfterPhoto = true;
                 pickPhoto();
             } else showFrame(ms);
@@ -6703,6 +6785,68 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         if (state != null) under.addView(note(Ui.Icon.GLOBE, state).size(13, 400), top(10));
         addAskClaude(under, saved);
         addPhotoStrip(under);
+    }
+
+    /** The shot's day is over. */
+    private static boolean over(long ms) { return ms < System.currentTimeMillis() - 12 * 3_600_000L; }
+
+    /**
+     * 6.53: the shot again: the days the very same picture comes back from the same spot, or any day with the picture kept
+     * and where you stand turned round the subject ({@link Reschedule}).
+     */
+    private void anotherDay() {
+        Trip.Line l = mapLine();
+        if (l == null || shotMs <= 0) return;
+        l.timeMs = shotMs;
+        l.moon = flow.moon;
+        l.tool = flow.tool == Flow.BUILD || flow.tool == Flow.FIND ? flow.tool : Flow.LINE;
+        String key = shotKey();
+        final long from = Fmt.midnight(System.currentTimeMillis(), tz);
+        say("Looking for other days…");
+        new Thread(() -> {
+            long now = System.currentTimeMillis();
+            java.util.List<Reschedule.Option> same = Reschedule.spotMoves(l) ? Reschedule.sameSpot(l, from, 366) : new java.util.ArrayList<>();
+            java.util.List<Reschedule.Option> any = Reschedule.options(l, from, 60, 0, 0);
+            same.removeIf(o -> o.timeMs < now);
+            any.removeIf(o -> o.timeMs < now);
+            runOnUiThread(() -> {
+                if (isFinishing() || flow.current() != Flow.SHOT || !key.equals(shotKey())) return;
+                hideSnack.run();
+                if (same.isEmpty() && any.isEmpty()) {
+                    say("No other day in the coming weeks gives this picture.");
+                    return;
+                }
+                if (!Reschedule.spotMoves(l) || same.isEmpty()) {
+                    pickDay(any, Reschedule.spotMoves(l) ? "Another day, from another spot" : "Another day");
+                    return;
+                }
+                if (any.isEmpty()) {
+                    pickDay(same, "From the same spot");
+                    return;
+                }
+                PickSheet.open(this, p, "Another day", new String[]{"From the same spot", "From another spot"},
+                        new String[]{Fmt.whenShort(this, same.get(0).timeMs, tz) + (same.size() > 1 ? ", and " + (same.size() - 1) + " more in the year" : ""),
+                                Fmt.whenShort(this, any.get(0).timeMs, tz) + ", and most days after. You see another side"},
+                        null, new Ui.Icon[]{Ui.Icon.LOCATE, Ui.Icon.TOOL_FIND}, null, -1, i -> pickDay(i == 0 ? same : any,
+                                i == 0 ? "From the same spot" : "Another day, from another spot"));
+            });
+        }, "another-day").start();
+    }
+
+    private void pickDay(java.util.List<Reschedule.Option> days, String title) {
+        String[] names = new String[days.size()];
+        for (int i = 0; i < names.length; i++) names[i] = Fmt.whenShort(this, days.get(i).timeMs, tz)
+                + (flow.moon ? " · " + Math.round(days.get(i).lit * 100) + "% lit" : "")
+                + (you != null && Astro.distance(you.getLatitude(), you.getLongitude(), days.get(i).lat, days.get(i).lon) > 10
+                ? " · from the " + Astro.compass(Astro.bearing(subject.getLatitude(), subject.getLongitude(), days.get(i).lat, days.get(i).lon)) : "");
+        PickSheet.open(this, p, title, names, null, -1, i -> {
+            Reschedule.Option o = days.get(i);
+            you = new GeoPoint(o.lat, o.lon);
+            mapLineId = MAP_LINE;
+            saveState();
+            goShot(o.timeMs, true);
+            fit(you, subject);
+        });
     }
 
     /**
@@ -7256,6 +7400,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         mapLineIs(l);
         setSavedShot(l.id);
         nameShot(l);
+        if (fromPhoto && photoRead != null && l.timeMs == photoRead.shot.timeMs) addPhoto(l.id, photoRead.uri);   // 6.53: its own photo with it
         if (trip != null) trip.reload();
         Runnable undo = () -> {
             Trip.removeShot(this, l.id);
@@ -7389,7 +7534,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     }
 
     @Override public void openShot(Trip.Line l) {
-        sentShot = false;
+        sentShot = fromPhoto = false;
         closeTrip();
         openLine(l, l.timeMs > 0);
         map.view().post(() -> { if (you != null && subject != null) fit(you, subject); });
@@ -8143,6 +8288,29 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             rule.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
             sheet.head.addView(row);
         }
+        // 6.53 (owner: "recalculate the shot based on the photo I have taken"): a way in that starts from a picture
+        View line = new View(this);
+        line.setBackgroundColor(p.line);
+        sheet.head.addView(line, top(8));
+        line.getLayoutParams().height = Math.max(1, Ui.dp(this, 1));
+        LinearLayout photo = new LinearLayout(this);
+        photo.setGravity(Gravity.CENTER_VERTICAL);
+        photo.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        photo.setClickable(true);
+        Ui.pressable(photo);
+        photo.setContentDescription("From a photo");
+        android.widget.ImageView pi = new android.widget.ImageView(this);
+        pi.setImageDrawable(Ui.icon(this, Ui.Icon.PHOTO, p.accent));
+        photo.addView(pi, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+        LinearLayout pw = new LinearLayout(this);
+        pw.setOrientation(LinearLayout.VERTICAL);
+        pw.addView(Ui.text(this, "From a photo", 17, 600, p.text));
+        pw.addView(Ui.text(this, "Take a photo you have again, another day.", 13.5f, 400, p.muted));
+        LinearLayout.LayoutParams pwl = new LinearLayout.LayoutParams(0, -2, 1f);
+        pwl.setMarginStart(Ui.dp(this, 14));
+        photo.addView(pw, pwl);
+        photo.setOnClickListener(v -> readPhoto());
+        sheet.head.addView(photo);
         // 6.11 (owner: "a step by step tour for the user to make his first shots"): one quiet row under the four.
         // 6.28 (critique P3-11): only until Home's Take the tour has been pressed or a tour ended; then it is Home's
         if (prefs.getBoolean("tour_seen", false) || prefs.getBoolean("tour_done", false)) return;
