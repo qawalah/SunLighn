@@ -966,6 +966,12 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.52.0 (2026-12-25)
+Owner, with the viewfinder's Sun, Moon and "Sun and moon" keys circled: "what?". Claude's calls (not yet confirmed):
+- **Two keys, not three** (`FrameScreen.toggle`): Sun and Moon at the foot are the only body keys. Each puts its body in the picture
+  or takes it out, so both lit is both shown; the last one lit stays lit. Putting one in, or pressing the one shown alone, turns the
+  picture to it (6.45). "Sun and moon" under More choices went (6.45 had left it there).
+
 ## Decisions for 6.51.0 (2026-12-25)
 Owner, with Now on the tilted map: "What's the circle? Not the moon and sun curve, and if the 3d view is enabled will be clear to display the curve in
 3d?" Claude's calls (not yet confirmed):

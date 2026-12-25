@@ -1868,13 +1868,16 @@ public class ScreensTest {
         idle();
         shot("57-now-both-notes");
         click(find("Look through the camera"));
-        // 6.45: Sun and Moon at the foot, both lit on Now; one press shows it alone, both again under More choices
+        // 6.52: Sun and Moon at the foot are the only body keys, each on or off; both lit on Now
         assertTrue(byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
+        click(byDescription("Show the sun"));
+        assertTrue("the sun taken out", byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
         click(byDescription("Show the moon"));
-        assertTrue(byDescription("Show the moon").isSelected() && !byDescription("Show the sun").isSelected());
+        assertTrue("the last one lit stays", byDescription("Show the moon").isSelected());
+        click(byDescription("Show the sun"));
+        assertTrue("the sun put back with the moon", byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
         click(describedFrom("More choices: "));
-        click(byDescription("Show the sun and the moon"));
-        assertTrue(byDescription("Show the sun").isSelected());
+        assertNull("no third key", walk(root(), "Show the sun and the moon", false, true));
         shot("58b-now-camera-more");
         click(byDescription("Fewer choices"));
         shot("58-now-camera");
