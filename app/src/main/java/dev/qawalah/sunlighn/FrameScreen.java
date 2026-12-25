@@ -1386,32 +1386,24 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private View moreBox(Context c) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout a = new LinearLayout(c), b = new LinearLayout(c);
-        for (LinearLayout r : new LinearLayout[]{a, b}) {
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, r == a ? 62 : 48));
-            l.topMargin = Ui.dp(c, 4);
-            box.addView(r, l);
-            if (r == b) rows.add(r);                      // the first has names under its keys: its own height
-        }
+        // 6.52.1 (owner, the scattered time keys circled: "so messy"): one row, the lens on the left, the two jumps
+        // together on the right; play and fast forward are beside the day
+        LinearLayout a = new LinearLayout(c);
+        a.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 62));
+        l.topMargin = Ui.dp(c, 4);
+        box.addView(a, l);
         boolean cam = layout == Ui.VF_CAMERA;             // its lens is the scale over the slider
-        View jumps = lastTime(c);
         if (!cam) a.addView(lensBar);
-        else if (!line.free) a.addView(jumps);
         a.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        // 6.52: both at once is the two keys at the foot lit (toggle); no third key here
-        if (line.free) {                                  // with no subject the play keys and Now are beside the day
-            rows.remove(b);
-            box.removeView(b);
-        } else {
-            if (!cam) b.addView(jumps);
-            b.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-            fastKey(c, b);
+        if (!line.free) {
+            LinearLayout.LayoutParams jl = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
+            a.addView(lastTime(c), jl);
             TextView now = jumpKey(c, "Now", "Now: show the sky as it is now");
             now.setOnClickListener(v -> { play(0); jump(System.currentTimeMillis()); });
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
-            nl.setMarginStart(Ui.dp(c, 6));
-            b.addView(now, nl);
+            nl.setMarginStart(Ui.dp(c, 8));
+            a.addView(now, nl);
         }
         return box;
     }
@@ -2219,7 +2211,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         LinearLayout before = new LinearLayout(c);
         playHours = playKey(c, before, Ui.Icon.PLAY, "Play the hours");
         playHours.setOnClickListener(v -> play(playing == 1 ? 0 : 1));
-        if (line.free) fastKey(c, before);
+        fastKey(c, before);           // 6.52.1 (owner: "messy"): the play keys together, every viewfinder
         row.addView(before, new LinearLayout.LayoutParams(Ui.dp(c, 84), -1));
         TextView back = Ui.text(c, "\u2039", 22, 600, TEXT);
         back.setGravity(Gravity.CENTER);
@@ -2269,7 +2261,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         Ui.IconButton b = new Ui.IconButton(c, p, icon, what).size(44);
         b.bare();
         b.tint(TEXT);
-        row.addView(b, new LinearLayout.LayoutParams(Ui.dp(c, line.free ? 42 : 44), -1));
+        row.addView(b, new LinearLayout.LayoutParams(Ui.dp(c, 42), -1));
         return b;
     }
 

@@ -966,6 +966,12 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.52.1 (2026-12-25)
+Owner, with ▶, Next time, ‹ Last time and ▶▶ circled in four corners: "so messy". Claude's calls (not yet confirmed):
+- **The time keys in two groups**: ▶ and ▶▶ together before the day in every viewfinder (▶▶ was under More choices for a shot), Next time
+  (or Lined up) after it; **More choices is one row**: the lens on the left, ‹ Last time and Now together on the right (it was two rows, the
+  right of the first left empty by 6.52.0).
+
 ## Decisions for 6.52.0 (2026-12-25)
 Owner, with the viewfinder's Sun, Moon and "Sun and moon" keys circled: "what?". Claude's calls (not yet confirmed):
 - **Two keys, not three** (`FrameScreen.toggle`): Sun and Moon at the foot are the only body keys. Each puts its body in the picture
