@@ -978,17 +978,17 @@ public class ScreensTest {
         double[] m = Astro.moon(up, lat, lon);
         assertEquals("the picture looks at the moon", 0, FrameMath.diff(m[0], v.lookingAt()), 1);
         assertEquals("the shot's framing is kept", pan, f.panDeg(), 1e-6);
+        // 6.52: its key puts it in beside the sun; both lit
         assertTrue(byDescription("Show the moon").isSelected());
-        assertFalse(byDescription("Show the sun").isSelected());
+        assertTrue(byDescription("Show the sun").isSelected());
         shot("7e-frame-look-at-the-moon");
         android.graphics.RectF back = v.subjectChip();        // the way back to the subject, on the picture
         assertFalse("the subject is out of the picture: a chip says where", back.isEmpty());
         tapAt(v, back.centerX(), back.centerY());
         assertEquals("back at the subject", 0, FrameMath.diff(v.lookingAt(), Astro.bearing(lat, lon, SUB_LAT, SUB_LON)), 1);
-        click(byDescription("Show the moon"));
+        click(byDescription("Show the moon"));                 // out again: the sun alone, as the shot was framed
         idle();
-        click(byDescription("Show the sun"));
-        idle();
+        assertFalse(byDescription("Show the moon").isSelected());
         assertEquals("back as it was framed", tilt, v.pitch(), 0.5);
         assertTrue(byDescription("Show the sun").isSelected());
         // 6.46 (owner: "Remind me for the moon"): looked at, Remind me is for it, as a shot of its own
@@ -1018,7 +1018,7 @@ public class ScreensTest {
         click(describedFrom("Remind me"));
         waitForPrefix("The moon is down. It rises ");
         assertEquals("nothing kept for a moon that is down", kept + 1, Trip.loadLines(act).size());
-        click(byDescription("Show the sun"));
+        click(byDescription("Show the moon"));                 // out, then in again
         f.jumpTo(down);
         click(byDescription("Show the moon"));
         waitForPrefix("The moon is down. It rises ");
@@ -3426,7 +3426,8 @@ public class ScreensTest {
             idle();
             FrameView v = (FrameView) ofType(cs, FrameView.class);
             assertTrue("the subject is its own building", v.ownForTest());
-            assertEquals("and the others stand round it", 12, v.othersForTest());
+            // the 12 of this test, and with a network also the map's own round the spot, once they are read
+            assertTrue("and the others stand round it: " + v.othersForTest(), v.othersForTest() >= 12);
             shot("62-compose-own-building");
             cs.distanceForTest(260);
             idle();

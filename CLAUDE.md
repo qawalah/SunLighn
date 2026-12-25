@@ -992,6 +992,8 @@ the photo I have taken, so it fetche location, time, orientation, etc to re engi
 - **Another day** is the main key of any shot more than 12 hours past (the picture still opens the viewfinder): the days the same picture comes back
   from the same spot in the coming year (`Reschedule.sameSpot`), or any of the next 60 days from another spot.
 - **A composed shot's Lined up is where the body was put**, also well beside the subject (the time scale marked the moment right behind it).
+- **Remind me for the moon again** (6.52's two keys had undone 6.46): with both bodies lit, the words, Save and Remind me are about the one last put in the
+  picture by its key (`FrameScreen.aimed`).
 - Not checked: a real phone's photo with its place, HEIC photos, the permission question.
 
 ## Decisions for 6.52.0 (2026-12-25)

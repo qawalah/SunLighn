@@ -909,6 +909,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** The shot's own framing {turn, tilt by hand}, kept while the picture is turned to a body out of it; else null. */
     private double[] framed;
+    /** 6.53: with both bodies shown, the one last put in the picture by its key: the words and Remind me are about it. */
+    private Boolean aimed;
     private android.animation.ValueAnimator turning;
 
     private void stopTurn() {
@@ -968,6 +970,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     private void look(boolean moon) {
         boolean own = !line.free && moon == line.moon;
         if (showing != -1 && showing != (moon ? 1 : 0)) show(moon ? 1 : 0);   // with both shown, both stay
+        if (showing == -1 && !line.free && focusMoon() != moon) {
+            aimed = moon;                                    // both shown: Remind me and the words are the moon's while it is looked at (6.46)
+            paintBody();
+        }
         if (own && framed != null) { unlook(); return; }
         if (live) return;                                    // the phone is the camera: the picture's chip says which way
         double[] at = moon ? Astro.moon(cursorMs, line.youLat, line.youLon) : Astro.sun(cursorMs, line.youLat, line.youLon);
@@ -1032,7 +1038,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
     }
 
     /** 6.22: the body the words, the band, the lined-up moments and Save are about: the one shown alone, else the shot's. */
-    boolean focusMoon() { return showing == -1 ? line.moon : showing == 1; }
+    boolean focusMoon() { return showing == -1 ? aimed != null ? aimed : line.moon : showing == 1; }
 
     /** 6.22: the band, Save and the marks take the colour of the body shown, and its lined-up moments. */
     private void paintBody() {
@@ -1421,6 +1427,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     private void show(int what) {
         showing = what;
+        if (what != -1) aimed = null;
         view.setShowing(showing);
         paintBody();                              // 6.22: the words, the band and Save follow the body shown
         sayMore();
