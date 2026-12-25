@@ -857,10 +857,11 @@ public class ScreensTest {
         waitForPrefix("Lined up · ");
         waitForPrefix("35 mm");
         shot("3-frame");
-        assertNull("6.44: the lens is folded", walk(root(), "Longer lens", false, true));
-        click(describedFrom("More choices: 35 mm lens"));
-        shot("3b-frame-more-choices");
-        click(byDescription("Longer lens"));
+        // 6.54: the lens is a small key between Last time and Next time; a tap lists the lengths
+        assertNotNull(byDescription("The last time it lined up from here"));
+        click(describedFrom("Lens: 35 mm"));
+        shot("3b-frame-lens-list");
+        click(describedFrom(root(), "50 mm · "));
         waitForPrefix("50 mm");
         click(byDescription("More: remind me, share, height, turn, help"));     // 6.44: what is done once in a while
         click(describedFrom("Turn the camera"));
@@ -1876,10 +1877,8 @@ public class ScreensTest {
         assertTrue("the last one lit stays", byDescription("Show the moon").isSelected());
         click(byDescription("Show the sun"));
         assertTrue("the sun put back with the moon", byDescription("Show the sun").isSelected() && byDescription("Show the moon").isSelected());
-        click(describedFrom("More choices: "));
         assertNull("no third key", walk(root(), "Show the sun and the moon", false, true));
-        shot("58b-now-camera-more");
-        click(byDescription("Fewer choices"));
+        assertNull("6.54: More choices went", describedFrom(root(), "More choices: "));
         shot("58-now-camera");
     }
 

@@ -975,6 +975,14 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.54.0 (2026-12-25)
+Owner, with the empty strip under the viewfinder's picture circled: "Next line up and previous should be within the same line, put the focal
+length as a small button there". Claude's calls (not yet confirmed):
+- **One row right under the picture** (`FrameScreen.timesRow`): ‹ Last time · the lens · Next time › (Lined up when the time is elsewhere). The lens is a
+  small key ("35 mm · 1.5x"); a tap lists 14, 24, 35, 50, 72, 85, 120, 200 and 400 mm, each with its phone zoom, the one in use ticked (`pickLens`).
+  A pinch still zooms. With no subject (Now, Look freely) the row holds the lens alone; the Camera layout keeps its lens scale and has no lens key.
+- **The day row** is ▶ ▶▶ ‹ day › Now. **More choices went from the viewfinder** (nothing was left in it); the − + lens keys went with it.
+
 ## Decisions for 6.53.1 (2026-12-25)
 Owner, with ▶, Next time, ‹ Last time and ▶▶ circled in four corners: "so messy". Claude's calls (not yet confirmed):
 - **The time keys in two groups**: ▶ and ▶▶ together before the day in every viewfinder (▶▶ was under More choices for a shot), Next time

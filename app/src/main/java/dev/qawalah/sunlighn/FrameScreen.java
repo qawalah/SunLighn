@@ -271,17 +271,17 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         View days = dayRow(c);
         rows.add(days);
         panel.addView(days, Math.max(0, panel.indexOfChild(layout == Ui.VF_BAND ? rulerCard : ruler)), dl);
-        moreOpen = c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).getBoolean("vf_more", false);
-        moreRow = moreRow(c);
-        moreBox = moreBox(c);
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, Ui.dp(c, 48));
-        ml.leftMargin = ml.rightMargin = Ui.dp(c, 12);
-        ml.topMargin = Ui.dp(c, 6);
-        rows.add(moreRow);
-        panel.addView(moreRow, panel.indexOfChild(calibrate), ml);
-        LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(-1, -2);
-        mb.leftMargin = mb.rightMargin = Ui.dp(c, 12);
-        panel.addView(moreBox, panel.indexOfChild(calibrate), mb);
+        // 6.54 (owner, the empty strip under the picture circled: "Next and previous within the same line, the focal length a
+        // small button there"): ‹ Last time · the lens · Next time ›, right under the picture; More choices went (nothing was
+        // left in it)
+        View times = timesRow(c);
+        if (times != null) {
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 44));
+            tl.leftMargin = tl.rightMargin = Ui.dp(c, 12);
+            tl.bottomMargin = Ui.dp(c, 4);
+            rows.add(times);
+            panel.addView(times, panel.indexOfChild(days), tl);
+        }
         sayMore();
 
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> place());
@@ -392,24 +392,12 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         // 6.31 put it as a pill over the picture's lower left corner; 6.32 (owner: "the focal length location is not
         // good": it covered the frame's corner and the subject's label): a slim row of its own, centred, right under the
         // picture, on the case and not on the scene
-        LinearLayout lens = new LinearLayout(c);
-        lens.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.IconButton wider = new Ui.IconButton(c, p, Ui.Icon.MINUS, "Wider lens").size(48);
-        Ui.IconButton longer = new Ui.IconButton(c, p, Ui.Icon.PLUS, "Longer lens").size(48);
-        for (Ui.IconButton b : new Ui.IconButton[]{wider, longer}) {
-            b.bare();
-            b.tint(0xFFF5F2EC);
-        }
-        wider.setOnClickListener(v -> stepLens(-1));
-        longer.setOnClickListener(v -> stepLens(1));
-        // 6.40 (visual audit 6): one short line, "35 mm · 1.5x"; "normal" and "phone" said little
-        lensLabel = Ui.text(c, "", 14, 600, 0xFFF5F2EC);
-        lensLabel.setGravity(Gravity.CENTER);
-        lensLabel.setMaxLines(2);
-        lens.addView(wider);
-        lens.addView(lensLabel, new LinearLayout.LayoutParams(Ui.dp(c, 76), -2));
-        lens.addView(longer);
-        lensBar = lens;
+        // 6.54 (owner): a small key in the row of the lined-up times; a tap lists the lengths, a pinch still zooms
+        lensLabel = jumpKey(c, "", "Lens");
+        lensLabel.setSingleLine(true);
+        lensLabel.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 10), 0);
+        lensLabel.setOnClickListener(v -> pickLens());
+        lensBar = lensLabel;
         panel.addView(calibrate, pad(8));
         panel.addView(hint, pad(6));
         panel.addView(keys, pad(4));
@@ -595,7 +583,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         for (View v : back) {
             if (v == null || v.getParent() == panel) continue;
             detach(v);
-            int at = panel.indexOfChild(moreRow);
+            int at = panel.indexOfChild(calibrate);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             if (v == rulerCard) lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 12);
             else if (v == ruler) lp.topMargin = Ui.dp(getContext(), 6);
@@ -1208,7 +1196,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
                 homeKey.setContentDescription(homeNext ? "The next time it lines up from here" : "Back to the lined-up moment");
             }
         }
-        if (moreRow != null) sayMore();
+        sayMore();
         view.setBehindSaid(false);
         String light = Light.name(Light.of(s[1]));
         boolean fm = focusMoon();                 // 6.22: the words are about the body shown (the moon shown alone: the moon)
@@ -1288,12 +1276,11 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** The lens in one short line: its length, and the phone zoom like it. */
     private void sayLens() {
-        android.text.SpannableString s = new android.text.SpannableString(Math.round(focal) + " mm\n" + Spots.phoneZoom(focal) + " on a phone");
-        int nl = s.toString().indexOf('\n');
-        s.setSpan(new android.text.style.RelativeSizeSpan(0.72f), nl, s.length(), 0);
-        s.setSpan(new android.text.style.ForegroundColorSpan(SOFT), nl, s.length(), 0);
+        android.text.SpannableString s = new android.text.SpannableString(Math.round(focal) + " mm · " + Spots.phoneZoom(focal));
+        int dot = s.toString().indexOf(" · ");
+        s.setSpan(new android.text.style.ForegroundColorSpan(SOFT), dot, s.length(), 0);
         lensLabel.setText(s);
-        lensLabel.setContentDescription(Math.round(focal) + " millimetre lens, " + (portrait ? "portrait" : "landscape"));
+        lensLabel.setContentDescription("Lens: " + Math.round(focal) + " mm, " + Spots.phoneZoom(focal) + " on a phone. Tap to change it");
     }
 
     /** What the \u22ef key holds (6.40: Turn and Help; 6.44: Remind me, Share and the subject's height too). */
@@ -1341,77 +1328,36 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     // ---- 6.44: More choices ----
 
-    private View moreRow, moreBox;
-    private TextView moreTitle, moreSaid;
-    private View moreChev;
-    private boolean moreOpen;
-    private final Ui.IconButton[] showKeys = new Ui.IconButton[3];
+    private final Ui.IconButton[] showKeys = new Ui.IconButton[2];
 
-    /** One row that says what is folded under it, as everywhere else in the app (6.41). */
-    private View moreRow(Context c) {
+    /** ‹ Last time · the lens · Next time › (the lens only in the Answer band; with no subject, the lens alone). */
+    private View timesRow(Context c) {
+        boolean lens = layout == Ui.VF_BAND;
+        if (line.free && !lens) return null;
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 12), 0);
-        if (layout == Ui.VF_BAND) row.setBackground(Ui.shape(c, CARD, 0, 10, false));
-        else row.setBackground(Ui.shape(c, 0x33FFFFFF, 0, 10, false));
-        android.widget.ImageView ic = new android.widget.ImageView(c);
-        ic.setImageDrawable(Ui.icon(c, Ui.Icon.SETTINGS, TEXT));
-        row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
-        moreTitle = Ui.text(c, "", 14, 600, TEXT);
-        steady(moreTitle);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-        tl.setMarginStart(Ui.dp(c, 10));
-        row.addView(moreTitle, tl);
-        moreSaid = Ui.text(c, "", 13, 400, SOFT);
-        steady(moreSaid);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1f);
-        sl.setMarginStart(Ui.dp(c, 10));
-        sl.setMarginEnd(Ui.dp(c, 6));
-        row.addView(moreSaid, sl);
-        android.widget.ImageView chev = new android.widget.ImageView(c);
-        chev.setImageDrawable(Ui.icon(c, Ui.Icon.CHEV_DOWN, TEXT));
-        row.addView(chev, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
-        moreChev = chev;
-        row.setClickable(true);
-        Ui.asButton(row);
-        row.setOnClickListener(v -> {
-            moreOpen = !moreOpen;
-            c.getSharedPreferences("sunlighn", Context.MODE_PRIVATE).edit().putBoolean("vf_more", moreOpen).apply();
-            if (!moreOpen && !line.free && playing == 2) play(0);
-            sayMore();
-            if (moreOpen && Reveal.motion(c)) {
-                moreBox.setAlpha(0f);
-                moreBox.animate().alpha(1f).setDuration(220).setInterpolator(Ui.EASE_OUT).start();
-            }
-            if (fitBox) sceneBox.post(this::fitPicture);
-        });
+        if (!line.free) row.addView(lastTime(c), new LinearLayout.LayoutParams(0, Ui.dp(c, 40), 1f));
+        else row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        if (lens) {
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
+            ll.leftMargin = ll.rightMargin = Ui.dp(c, 8);
+            row.addView(lensLabel, ll);
+        }
+        if (!line.free) row.addView(homeKey, new LinearLayout.LayoutParams(0, Ui.dp(c, 40), 1f));
+        else row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         return row;
     }
 
-    /** The lens and the bodies shown; the lined-up moments, the play keys and Now. */
-    private View moreBox(Context c) {
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
-        // 6.52.1 (owner, the scattered time keys circled: "so messy"): one row, the lens on the left, the two jumps
-        // together on the right; play and fast forward are beside the day
-        LinearLayout a = new LinearLayout(c);
-        a.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, Ui.dp(c, 62));
-        l.topMargin = Ui.dp(c, 4);
-        box.addView(a, l);
-        boolean cam = layout == Ui.VF_CAMERA;             // its lens is the scale over the slider
-        if (!cam) a.addView(lensBar);
-        a.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        if (!line.free) {
-            LinearLayout.LayoutParams jl = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
-            a.addView(lastTime(c), jl);
-            TextView now = jumpKey(c, "Now", "Now: show the sky as it is now");
-            now.setOnClickListener(v -> { play(0); jump(System.currentTimeMillis()); });
-            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, Ui.dp(c, 40));
-            nl.setMarginStart(Ui.dp(c, 8));
-            a.addView(now, nl);
+    /** The lengths to pick from, each with the phone's zoom like it. */
+    private void pickLens() {
+        int[] f = {14, 24, 35, 50, 72, 85, 120, 200, 400};   // with a phone's 2x, 3x and 5x
+        String[] names = new String[f.length];
+        int sel = -1;
+        for (int i = 0; i < f.length; i++) {
+            names[i] = f[i] + " mm · " + Spots.phoneZoom(f[i]) + " on a phone";
+            if (Math.abs(f[i] - focal) < 0.5) sel = i;
         }
-        return box;
+        PickSheet.open((android.app.Activity) getContext(), p, "Lens", names, null, sel, i -> setFocal(f[i]));
     }
 
     /** The shot's body shown again (6.44: Save or Remind me went back to its moment). */
@@ -1432,13 +1378,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** What More choices says, and which of the three bodies' keys is lit. */
     private void sayMore() {
-        if (moreRow == null || moreBox == null) return;
-        String said = Math.round(focal) + " mm lens";
-        moreTitle.setText(moreOpen ? "Fewer choices" : "More choices");
-        moreSaid.setText(moreOpen ? "" : said);
-        moreRow.setContentDescription(moreOpen ? "Fewer choices" : "More choices: " + said);
-        moreChev.setRotation(moreOpen ? 180 : 0);
-        moreBox.setVisibility(moreOpen ? VISIBLE : GONE);
+        if (showKeys[0] == null) return;
         int[] ink = {0xFFF7A33A, 0xFFAE9FFF};
         for (int i = 0; i < 2; i++) {
             boolean on = showing == i || showing == -1;
@@ -1447,7 +1387,6 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             ((TextView) ((LinearLayout) showKeys[i].getParent()).getChildAt(1)).setTextColor(on ? ink[i] : SOFT);
             showKeys[i].setSelected(on);
         }
-        view.setHeights(moreOpen);                       // the degrees down the side are for setting, not for looking
     }
 
     /** 6.22: to the last lined-up moment (6.44: the next one is the key by the day). */
@@ -2241,6 +2180,13 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         row.addView(on, new LinearLayout.LayoutParams(Ui.dp(c, 44), -1));
         // 6.44: one key, two sides of one question: elsewhere it goes back to the lined-up moment, at it on to the next one
         // (hidden under More choices, a tester stepped through the days instead); with no subject, back to now
+        if (!line.free) {
+            TextView now = jumpKey(c, "Now", "Now: show the sky as it is now");
+            now.setSingleLine(true);
+            now.setPadding(0, 0, 0, 0);
+            now.setOnClickListener(v -> { play(0); jump(System.currentTimeMillis()); });
+            row.addView(now, new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 36)));
+        }
         homeKey = line.free ? jumpKey(c, "Now", "Now: show the sky as it is now") : jumpKey(c, "Lined up", "Back to the lined-up moment");
         homeKey.setSingleLine(true);
         homeKey.setPadding(0, 0, 0, 0);
@@ -2250,7 +2196,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             long t = line.free ? System.currentTimeMillis() : homeHit();
             if (t > 0) { unlook(); jump(t); }
         });
-        row.addView(homeKey, new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 36)));
+        if (line.free) row.addView(homeKey, new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 36)));
         return row;
     }
 

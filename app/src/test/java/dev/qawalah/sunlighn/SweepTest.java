@@ -1299,11 +1299,11 @@ public class SweepTest {
             click(seeIt());
             FrameScreen f = (FrameScreen) ofType(root(), FrameScreen.class);
             assertNotNull(f);
-            click(describedFrom(root(), "More choices: "));
-            for (int i = 0; i < 30; i++) { View w = walk(root(), "Wider lens", false, true); if (w != null) w.performClick(); }
+            View lens = layout == Ui.VF_BAND ? describedFrom(root(), "Lens: ") : null;          // 6.54: a small key that lists the lengths (the Answer band)
+            if (lens != null) { click(lens); idle(); pickLens("14 mm"); }
             idle();
             assertNotNull("layout " + layout + ": still in the viewfinder after the widest lens", ofType(root(), FrameScreen.class));
-            for (int i = 0; i < 40; i++) { View w = walk(root(), "Longer lens", false, true); if (w != null) w.performClick(); }
+            if (lens != null) { click(lens); idle(); pickLens("400 mm"); }
             idle();
             assertNotNull("layout " + layout + ": still in the viewfinder after the longest lens", ofType(root(), FrameScreen.class));
             for (String key : new String[]{"Now: show the sky as it is now", "Sun lined up"}) {
@@ -1675,6 +1675,15 @@ public class SweepTest {
         click(cover);
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         idle();
+    }
+
+    /** 6.54: a length from the lens list (its rows are cards laid over the viewfinder). */
+    private void pickLens(String start) {
+        for (View v : allViews(root())) {
+            CharSequence d = v.getContentDescription();
+            if (d != null && d.toString().startsWith(start)) { click(v); return; }
+        }
+fail("no lens row " + start);
     }
 
     private void click(View v) {
