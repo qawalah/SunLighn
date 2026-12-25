@@ -3301,9 +3301,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             foot = Math.min(foot, root.getHeight() - cr.bottomMargin - credit.getHeight() - mv.getTop());
         }
         // 6.51: tilted, the paths stand up over your point: more room above it, less below, where the ground lies flatter
-        float lie = (float) Math.cos(Math.toRadians(map.tilt()));
-        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (1 + lie), w / 2 - pad)));
-        float cy = (top + foot) / 2 + r * (1 - lie) / 2;
+        float lie = (float) Math.cos(Math.toRadians(map.tilt())), above = (float) FrameMath.domeTop(map.tilt());
+        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (above + lie), w / 2 - pad)));
+        float cy = (top + foot) / 2 + r * (above - lie) / 2;
         if (sideKeys != null && sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
                 && sideKeys.getBottom() - mv.getTop() > cy - r - pad) right = sideKeys.getLeft() - mv.getLeft();
         float cx = Math.max(r + pad, Math.min(w / 2, right - r - pad));
@@ -11892,7 +11892,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 for (int two = 0; two < 2; two++) {
                     double[] at = FrameMath.dome(z, h, turn, tilt);
                     float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
-                    float g = y + (float) (Math.sin(Math.toRadians(h)) * Math.sin(Math.toRadians(tilt))) * r;   // the ground under it
+                    float g = y + (float) FrameMath.standUp(h, tilt) * r;   // the ground under it
                     if (!pen) trail.moveTo(x, y);
                     else {
                         trail.lineTo(x, y);
@@ -11944,7 +11944,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             paint.setPathEffect(new DashPathEffect(new float[]{3 * k, 5 * k}, 0));
             if (tilt > 1 && up) {            // 6.51: along the ground, the way it stands; and straight down from it
                 double[] end = FrameMath.dome(pos[0], 0, map.bearing(), tilt);
-                float g = y + (float) (Math.sin(Math.toRadians(pos[1])) * Math.sin(Math.toRadians(tilt))) * r;
+                float g = y + (float) FrameMath.standUp(pos[1], tilt) * r;
                 c.drawLine(a.x, a.y, a.x + (float) end[0] * r, a.y + (float) end[1] * r, paint);
                 paint.setPathEffect(null);
                 c.drawLine(x, y, x, g, paint);

@@ -975,6 +975,13 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.55.0 (2026-12-25)
+Owner, with Now on the tilted map (the arcs circled, drawn much taller): "I want the 3d arcs to be higher". Claude's calls (not yet confirmed):
+- **The tilted sky stands 1.7 times as high as a true half ball** (`FrameMath.LIFT`, `standUp`): the sun 34° up stood under half the
+  horizon's radius over its ground, read as flat. The horizon on the ground, the bearings and the flat map are as before; the line down to
+  the ground and the walls follow. The map gives the taller paths their room (`domeTop`: more above the pin), so on a short map they are a
+  little narrower. Not seen on a phone (the screen tests run the flat map).
+
 ## Decisions for 6.54.0 (2026-12-25)
 Owner, with the empty strip under the viewfinder's picture circled: "Next line up and previous should be within the same line, put the focal
 length as a small button there". Claude's calls (not yet confirmed):

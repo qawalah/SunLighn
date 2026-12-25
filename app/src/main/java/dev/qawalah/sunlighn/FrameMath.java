@@ -238,7 +238,21 @@ final class FrameMath {
      */
     static double[] dome(double az, double alt, double turn, double tilt) {
         double up = Math.toRadians(Math.max(0, alt)), a = Math.toRadians(az - turn), t = Math.toRadians(tilt);
-        return new double[]{Math.sin(a) * Math.cos(up), -Math.cos(a) * Math.cos(up) * Math.cos(t) - Math.sin(up) * Math.sin(t)};
+        return new double[]{Math.sin(a) * Math.cos(up), -Math.cos(a) * Math.cos(up) * Math.cos(t) - standUp(alt, tilt)};
+    }
+
+    /** 6.55 (owner: "the 3D arcs higher"): how much higher than a true half ball the tilted sky stands. */
+    static final double LIFT = 1.7;
+
+    /** How far above its ground (in the circle's radius) a place in the sky stands on a map tilted by tilt degrees. */
+    static double standUp(double alt, double tilt) {
+        return LIFT * Math.sin(Math.toRadians(Math.max(0, alt))) * Math.sin(Math.toRadians(tilt));
+    }
+
+    /** The tilted sky's top above the pin, in radii (1 flat, a true half ball's 1 too; higher with LIFT). */
+    static double domeTop(double tilt) {
+        double t = Math.toRadians(tilt);
+        return Math.max(1, Math.hypot(Math.cos(t), LIFT * Math.sin(t)));
     }
 
     /**
