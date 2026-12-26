@@ -2322,7 +2322,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         sheet = new Sheet(this, p);
         sheet.setListener(new Sheet.Listener() {
             @Override public void onSheetMoved() { placeSnack(); }
-            @Override public void onSheetSettled() { refitMap(); }
+            @Override public void onSheetSettled() {
+                refitMap();
+                // 6.57: Now's slim time scale only while the sheet is down (the chart shows the time once it is up)
+                View box = nowSeek == null ? null : (View) nowSeek.getParent();
+                if (box != null && box.getParent() == sheet.head && flow.current() == Flow.HERE && !wide) {
+                    boolean down = sheet.stop() == Sheet.PEEK;
+                    if ((box.getVisibility() == View.VISIBLE) != down) {
+                        nowSeek.setTime(cursorMs);
+                        box.setVisibility(down ? View.VISIBLE : View.GONE);
+                        if (down) sheet.post(() -> { if (sheet.stop() == Sheet.PEEK) sheet.setStop(Sheet.PEEK, false); });
+                    }
+                }
+            }
         });
         // The map is squeezed into the room above the sheet (owner, 3.8): what the sheet changes stays in sight.
         // 6.14 (Ali on Now: the sheet grew to hold the day after the bar was placed, and the bar lay over its answer)
@@ -3447,8 +3459,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             foot = Math.min(foot, root.getHeight() - cr.bottomMargin - credit.getHeight() - mv.getTop());
         }
         // 6.51: tilted, the paths stand up over your point: more room above it, less below, where the ground lies flatter
-        float lie = (float) Math.cos(Math.toRadians(map.tilt())), above = (float) FrameMath.domeTop(map.tilt());
-        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (above + lie), w / 2 - pad)));
+        double tilt = map.tilt();
+        float lie = (float) Math.cos(Math.toRadians(tilt)), room = foot - top - 2 * pad;
+        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, w / 2 - pad));
+        // 6.57 (owner: "even higher, specially when minimised"): the paths stand as high as the room over the pin allows,
+        // so with the sheet down they reach up the tall map; with little room the circle shrinks before they go below 1.7
+        if (tilt > 1) FrameMath.lift = FrameMath.liftFor(room / r - lie, tilt);
+        float above = (float) FrameMath.domeTop(tilt);
+        r = Math.max(46 * k, Math.min(r, room / (above + lie)));
         float cy = (top + foot) / 2 + r * (above - lie) / 2;
         if (sideKeys != null && sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
                 && sideKeys.getBottom() - mv.getTop() > cy - r - pad) right = sideKeys.getLeft() - mv.getLeft();
@@ -10300,6 +10318,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** 5.26: Now opens at a street's zoom, and is never left further out than a city's when its sheet settles. */
     static final double NOW_ZOOM = 15.0, NOW_LEAST_ZOOM = 11.0;
     private TextView nowRead;                    // the time on the chart, in words
+    private TimeRuler nowSeek;                   // 6.57: the slim time scale on Now's sheet while it is down
     private Ui.GlyphView nowGlyph;
     private View nowBack;
 
@@ -10471,6 +10490,27 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         // 6.34 (landscape audit: on a phone on its side the day chart, Now's own control, was under the fold): in a short
         // side panel the day and its chart come first, the camera under them
         boolean camLast = wide && Ui.windowDp(this)[1] < 480;
+        // 6.57 (owner: "show minimal timeseeker when map expanded and menu collapsed"): with the sheet down, the day chart
+        // is out of sight, so a slim scale of the day's light and hours stands in the head; pulled up, the chart is it
+        TimeRuler seek = new TimeRuler(this, p);
+        seek.setStyle(TimeRuler.MINI);
+        seek.setPlace(here.getLatitude(), here.getLongitude(), tz);
+        seek.setMarks(new java.util.ArrayList<>());
+        seek.setTime(cursorMs);
+        seek.setListener(ms -> {
+            cursorMs = ms;
+            if (dayChart != null) dayChart.setCursor(ms);
+            updateNowRead();
+            updateShadows();
+            map.redraw();
+        });
+        nowSeek = seek;
+        FrameLayout seekBox = new FrameLayout(this);       // the scale is drawn for the dark viewfinder: its own dark strip
+        seekBox.setBackground(Ui.shape(this, 0xFF1C1C1A, 0, 12, false));
+        seekBox.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), 0);
+        seekBox.addView(seek, new FrameLayout.LayoutParams(-1, -2));
+        seekBox.setVisibility(sheet.stop() == Sheet.PEEK && !wide ? View.VISIBLE : View.GONE);
+        sheet.head.addView(seekBox, top(8));
         if (!camLast) sheet.head.addView(cam, top(12));
         updateNowRead();
         nowFollow = isNow ? cursorMs : Long.MIN_VALUE;
@@ -10511,6 +10551,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         chart.setCursor(cursorMs);
         chart.setListener(ms -> {
             cursorMs = ms;
+            if (nowSeek != null) nowSeek.setTime(ms);
             updateNowRead();
             updateShadows();
             map.redraw();
@@ -10618,6 +10659,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 nowFollow = now;
                 updateNowRead();
                 if (dayChart != null) dayChart.setCursor(now);
+                if (nowSeek != null) nowSeek.setTime(now);
                 updateShadows();
                 map.redraw();
             }
@@ -12166,7 +12208,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
 
         /** You: the CrossPaths pin, tip on your point, a green halo, lifted a little while you hold it. */
         private void drawYou(Canvas c, Point a, float k, boolean ghost) {
-            float u = 2f * k;
+            // 6.57 (owner, on Now: "my pin smaller"): the paths round it are the point there
+            float u = (flow.current() == Flow.HERE ? 1.3f : 2f) * k;
             if (ghost) {                               // a spot to stand, not yet chosen
                 Ui.drawPinHalo(c, a.x, a.y, u, youColor(), 1f);
                 Ui.drawPin(c, a.x, a.y, u, 0f, 0.85f);

@@ -1879,7 +1879,16 @@ public class ScreensTest {
         DayChart dc = (DayChart) ofType(root(), DayChart.class);
         assertNotNull(dc);
         assertTrue("4.11: Now's chart draws the moon too", dc.showsBoth());
+        // 6.57 (owner: "show minimal timeseeker when map expanded and menu collapsed")
+        sheetTo(Sheet.PEEK);
+        for (int i = 0; i < 4; i++) idle();
+        View seek = ofType(root(), TimeRuler.class);
+        assertNotNull(seek);
+        assertTrue("the slim time scale while the sheet is down", seek.isShown());
+        shot("26c-now-down-time-scale");
         sheetTo(Sheet.HALF);
+        for (int i = 0; i < 4; i++) idle();
+        assertFalse("pulled up, the chart is the time", seek.isShown());
         View sheet = ofType(root(), Sheet.class);
         int[] sat = new int[2], cat = new int[2];
         sheet.getLocationInWindow(sat);

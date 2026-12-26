@@ -977,6 +977,16 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
 
+## Decisions for 6.57.0 (2026-12-26)
+Owner, with Now on the tilted map, the sheet down: "make them even higher specially when minimised and my pin smaller, show minimal
+timeseeker when map expanded and menu collapsed". Claude's calls (not yet confirmed):
+- **The tilted paths stand as high as the map lets them** (`FrameMath.lift`, `liftFor`, set by `MainActivity.dayRoom` each frame): from 1.7
+  times a true half ball when the map is short to 3.2 times with the sheet down; the circle shrinks only when even 1.7 does not fit.
+- **Now's pin is about two thirds of its size** (the paths round it are the point there); every other step's pin is as before.
+- **A slim time scale on Now's sheet while it is down** (`nowSeek`, `TimeRuler.MINI` on its own dark strip, as the viewfinder's walking
+  one): drag it for the time, as the day chart; pulled up to half, the chart is the time and the scale goes. Not on a wide window.
+- Not seen on a phone's 3D map (the screen tests run the flat map).
+
 ## Decisions for 6.56.0 (2026-12-26)
 Owner: "I want terrain shadows". Claude's calls (not yet confirmed):
 - **Hills and mountains shade the map** (`Terrain.java`, `GeoMap.setTerrain`, `MainActivity.updateTerrain`) at the time the map shows, on the flat map

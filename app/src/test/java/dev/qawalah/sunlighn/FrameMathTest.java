@@ -36,7 +36,7 @@ public class FrameMathTest {
             assertEquals("sample " + i, i, 144 * FrameMath.onDome(az, alt, 0, 0, at[0], at[1], (i - 1) / 144.0), 1.0);
         }
         // 6.51: tilted, the horizon lies flatter and what is high stands up over it; the finger still finds its time
-        assertEquals("overhead stands over the pin", -FrameMath.LIFT * Math.sin(Math.toRadians(55)), FrameMath.dome(10, 90, 30, 55)[1], 1e-9);
+        assertEquals("overhead stands over the pin", -FrameMath.lift * Math.sin(Math.toRadians(55)), FrameMath.dome(10, 90, 30, 55)[1], 1e-9);
         assertEquals("north lies nearer", -Math.cos(Math.toRadians(55)), FrameMath.dome(0, 0, 0, 55)[1], 1e-9);
         assertEquals("east as wide as ever", 1, FrameMath.dome(90, 0, 0, 55)[0], 1e-9);
         for (int i = 2; i < 46; i++) {

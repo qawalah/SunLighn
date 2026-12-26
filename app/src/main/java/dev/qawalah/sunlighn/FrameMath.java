@@ -241,18 +241,32 @@ final class FrameMath {
         return new double[]{Math.sin(a) * Math.cos(up), -Math.cos(a) * Math.cos(up) * Math.cos(t) - standUp(alt, tilt)};
     }
 
-    /** 6.55 (owner: "the 3D arcs higher"): how much higher than a true half ball the tilted sky stands. */
+    /** 6.55 (owner: "the 3D arcs higher"): how much higher than a true half ball the tilted sky stands, at least. */
     static final double LIFT = 1.7;
+    /** 6.57 (owner: "even higher, specially when minimised"): the most, when the map has the room. */
+    static final double LIFT_MAX = 3.2;
+    /** The lift in use: the map sets it from the room it has (MainActivity.dayRoom), LIFT to LIFT_MAX. */
+    static volatile double lift = 2.2;
 
     /** How far above its ground (in the circle's radius) a place in the sky stands on a map tilted by tilt degrees. */
     static double standUp(double alt, double tilt) {
-        return LIFT * Math.sin(Math.toRadians(Math.max(0, alt))) * Math.sin(Math.toRadians(tilt));
+        return lift * Math.sin(Math.toRadians(Math.max(0, alt))) * Math.sin(Math.toRadians(tilt));
+    }
+
+    /** The lift that puts the sky's top {@code above} radii over the pin, kept to LIFT..LIFT_MAX. */
+    static double liftFor(double above, double tilt) {
+        double t = Math.toRadians(tilt), s = Math.sin(t), c = Math.cos(t);
+        if (s < 1e-3) return LIFT;
+        double l = Math.sqrt(Math.max(0, above * above - c * c)) / s;
+        return Math.max(LIFT, Math.min(LIFT_MAX, l));
     }
 
     /** The tilted sky's top above the pin, in radii (1 flat, a true half ball's 1 too; higher with LIFT). */
-    static double domeTop(double tilt) {
+    static double domeTop(double tilt) { return domeTop(tilt, lift); }
+
+    static double domeTop(double tilt, double l) {
         double t = Math.toRadians(tilt);
-        return Math.max(1, Math.hypot(Math.cos(t), LIFT * Math.sin(t)));
+        return Math.max(1, Math.hypot(Math.cos(t), l * Math.sin(t)));
     }
 
     /**
