@@ -45,6 +45,7 @@ public class ToolsTest {
     private MainActivity act;
 
     @Before public void setUp() {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
         Weather.enabled = false;    // 4.22: no forecast (no network here)

@@ -148,7 +148,10 @@ final class LibreMap extends GeoMap {
                 return true;
             });
             m.addOnCameraMoveListener(this::moved);
-            m.addOnCameraIdleListener(this::moved);
+            m.addOnCameraIdleListener(() -> {
+                moved();
+                listener.onRested();
+            });
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(wantCenter.getLatitude(), wantCenter.getLongitude()),
                     wantZoom - ZOOM_SHIFT));
             if (look != null) applyLook();
@@ -177,7 +180,8 @@ final class LibreMap extends GeoMap {
         org.maplibre.android.style.layers.Layer sh = s.getLayer("shadows");
         if (sh != null) {
             sh.setProperties(PropertyFactory.visibility(tilted ? Property.VISIBLE : Property.NONE),
-                    PropertyFactory.fillOpacity((float) shadowAlpha));
+                    PropertyFactory.fillOpacity((float) shadowAlpha),
+                    PropertyFactory.fillColor(look != null && look.inverted ? 0xFFFFFFFF : 0xFF000000));   // 6.55
         }
         org.maplibre.android.style.sources.GeoJsonSource src = s.getSourceAs("shadows");
         if (src != null) src.setGeoJson(shadowJson);
@@ -216,6 +220,44 @@ final class LibreMap extends GeoMap {
         shadowJson = geoJson == null ? EMPTY : geoJson;
         shadowAlpha = alpha;
         showBuildings();
+    }
+
+    private android.graphics.Bitmap terrain;        // the shade over terrainBox, null: none
+    private Terrain.Box terrainBox;
+    private double terrainAlpha;
+
+    @Override void setTerrain(byte[] shade, int w, int h, Terrain.Box box, double alpha) {
+        terrain = shade == null ? null : shadePicture(shade, w, h, look != null && look.inverted ? 0xFFFFFF : 0);
+        terrainBox = box;
+        terrainAlpha = alpha;
+        showTerrain();
+    }
+
+    /** The terrain's shade as a picture laid on the ground, just over the map itself. */
+    private void showTerrain() {
+        Style s = ml == null ? null : ml.getStyle();
+        if (s == null || !s.isFullyLoaded()) return;
+        org.maplibre.android.style.layers.Layer l = s.getLayer("terrain");
+        if (terrain == null) {
+            if (l != null) l.setProperties(PropertyFactory.visibility(Property.NONE));
+            return;
+        }
+        double n = Terrain.lat(terrainBox.y0), b = Terrain.lat(terrainBox.y1), w = Terrain.lon(terrainBox.x0), e = Terrain.lon(terrainBox.x1);
+        org.maplibre.android.geometry.LatLngQuad q = new org.maplibre.android.geometry.LatLngQuad(
+                new LatLng(n, w), new LatLng(n, e), new LatLng(b, e), new LatLng(b, w));
+        org.maplibre.android.style.sources.ImageSource src = s.getSourceAs("terrain");
+        if (src == null) {
+            s.addSource(new org.maplibre.android.style.sources.ImageSource("terrain", q, terrain));
+        } else {
+            src.setCoordinates(q);
+            src.setImage(terrain);
+        }
+        if (l == null) {
+            l = new org.maplibre.android.style.layers.RasterLayer("terrain", "terrain");
+            s.addLayerAbove(l, "base");
+        }
+        l.setProperties(PropertyFactory.visibility(Property.VISIBLE), PropertyFactory.rasterOpacity((float) terrainAlpha),
+                PropertyFactory.rasterFadeDuration(0f));
     }
 
     @Override View view() { return frame; }
@@ -288,6 +330,7 @@ final class LibreMap extends GeoMap {
         ml.setStyle(new Style.Builder().fromJson(styleJson(look)), s -> {
             GeoMap.started(a);
             showBuildings();
+            showTerrain();
         });
         // The same grading as the flat map: the colour matrix on the whole picture (the map and its buildings).
         TextureView tv = find(mv);

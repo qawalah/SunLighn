@@ -35,11 +35,40 @@ final class OsmMap extends GeoMap {
                 return true;
             }
         }));
+        // 6.55: the terrain's shadows, right over the tiles
+        map.getOverlays().add(0, new Overlay() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+            private final android.graphics.RectF at = new android.graphics.RectF();
+            @Override public void draw(Canvas c, MapView mv, boolean shadow) {
+                if (shadow || terrain == null) return;
+                Point a = toPixels(new GeoPoint(Terrain.lat(terrainBox.y0), Terrain.lon(terrainBox.x0)));
+                Point b = toPixels(new GeoPoint(Terrain.lat(terrainBox.y1), Terrain.lon(terrainBox.x1)));
+                at.set(a.x, a.y, b.x, b.y);
+                paint.setAlpha((int) Math.round(255 * terrainAlpha));
+                c.drawBitmap(terrain, null, at, paint);
+            }
+        });
+        map.addMapListener(new org.osmdroid.events.DelayedMapListener(new org.osmdroid.events.MapListener() {
+            @Override public boolean onScroll(org.osmdroid.events.ScrollEvent e) { l.onRested(); return false; }
+            @Override public boolean onZoom(org.osmdroid.events.ZoomEvent e) { l.onRested(); return false; }
+        }, 200));
         final GeoMap self = this;
         map.getOverlays().add(new Overlay() {
             @Override public boolean onTouchEvent(MotionEvent e, MapView mv) { return layer.onTouch(e, self); }
             @Override public void draw(Canvas c, MapView mv, boolean shadow) { if (!shadow) layer.draw(c, self); }
         });
+    }
+
+    private android.graphics.Bitmap terrain;
+    private Terrain.Box terrainBox;
+    private double terrainAlpha;
+
+    /** Drawn over the tiles once they are graded, so it is black on every look. */
+    @Override void setTerrain(byte[] shade, int w, int h, Terrain.Box box, double alpha) {
+        terrain = shade == null ? null : shadePicture(shade, w, h, 0);
+        terrainBox = box;
+        terrainAlpha = alpha;
+        map.invalidate();
     }
 
     @Override View view() { return map; }

@@ -247,8 +247,9 @@ final class SettingsSheet extends FrameLayout {
                         if (c instanceof android.app.Activity) ((android.app.Activity) c).recreate();
                     }));
         }
-        named("Shadows", "On: your subject and the buildings cast shadows on the ground, in the viewfinder and on "
-                + "the tilted 3D map. Buildings cast them only while Count buildings is on.", Ui.segmented(c, p,
+        named("Shadows", "On: hills and mountains shade the map at the time shown. Your subject and the buildings cast shadows "
+                + "in the viewfinder and on the tilted 3D map (buildings only while Count buildings is on). "
+                + "Terrain data: " + Terrain.CREDIT, Ui.segmented(c, p,
                 new String[]{"On", "Off"}, Shadows.on(c) ? 0 : 1, i -> {
                     Shadows.set(c, i == 0);
                     build();

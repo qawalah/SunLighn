@@ -49,6 +49,7 @@ public class LandscapeTest {
     private MainActivity act;
 
     @Before public void setUp() {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Landmarks.enabled = false;
         Weather.enabled = false;

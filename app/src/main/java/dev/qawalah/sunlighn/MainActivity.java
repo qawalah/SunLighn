@@ -1309,9 +1309,19 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         return new ColorMatrixColorFilter(cm);
     }
 
+    /** Does the look chosen turn light to dark? (Never a photo; the Terrain look only for the colours that invert it.) */
+    private boolean invertedMap() {
+        int colours = mapColours();
+        if (style == SATELLITE) return false;
+        if (colours == 4) return true;
+        return p.night && (style != 1 || colours == 2 || colours == 3);
+    }
+
     private void applyStyle() {
         MapStyle st = styles[style];
-        map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg));
+        map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg, invertedMap()));
+        terrainKey = "";                         // 6.55: drawn again in the colour this look asks
+        updateTerrain(false);
         showCredit();
         map.redraw();
     }
@@ -1319,9 +1329,12 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The credit the tiles' licences ask for; with the buildings standing up (3D), theirs too. */
     private void showCredit() {
         if (credit == null) return;
-        credit.setSingleLine(!map.tilted());
-        // 6.51: a line of its own; behind the map's credit it ran off the screen
-        credit.setText(styles[style].credit + (map.tilted() ? "\nBuildings © OpenMapTiles, OpenFreeMap" : ""));
+        // 6.51: a line of its own; behind the map's credit it ran off the screen. 6.55: the terrain's too, while it shades
+        String more = (map.tilted() ? "\nBuildings © OpenMapTiles, OpenFreeMap" : "") + (terrainShown ? "\nTerrain: Mapzen" : "");
+        String all = styles[style].credit + more;
+        if (all.contentEquals(credit.getText())) return;
+        credit.setSingleLine(more.isEmpty());
+        credit.setText(all);
     }
 
     private MapLookSheet mapLook;
@@ -1442,6 +1455,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             @Override public void onTurned(double bearing) {
                 if (northKey != null) northKey.setIconRotation((float) -bearing);
             }
+            @Override public void onRested() { updateTerrain(false); }
         });
         map.view().setBackgroundColor(p.bg);
         applyStyle();
@@ -2922,6 +2936,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
      * From the buildings read here and the subject; only while tilted.
      */
     private void updateShadows() {
+        updateTerrain(true);
         try {
             updateShadowsNow();
         } catch (Throwable t) {             // shadows are a nicety: they must never end the app
@@ -2985,12 +3000,143 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         map.setShadows(sb.toString(), alpha);
     }
 
+    // ---- terrain shadows (6.55, owner: "I want terrain shadows") ----
+
+    private double terrainPart;                  // how much of the box is shaded (the tests)
+    double terrainForTest() { return terrainShown ? terrainPart : 0; }
+    void nowAtForTest(long ms) {
+        cursorMs = ms;
+        updateNowRead();
+        if (dayChart != null) dayChart.setCursor(ms);
+        updateShadows();
+        map.redraw();
+    }
+
+    private String terrainKey = "";
+    private boolean terrainShown;
+    private Terrain.Box terrainBox;              // what the shade was last worked out over
+    private long terrainAsked;
+
+    /** Whose shadows Now draws with both bodies on the map: the sun's while it is up, else the moon's. */
+    private boolean shadowMoon(long ms, GeoPoint at) {
+        if (!nowBoth || flow.current() != Flow.HERE) return flow.moon;
+        return Astro.sun(ms, at.getLatitude(), at.getLongitude())[1] < -0.3;
+    }
+
+    /** The time the map shows on this step; 0 when it shows none. */
+    private long shadedTime() {
+        int step = flow.current();
+        if (step == Flow.HERE) return here == null ? 0 : cursorMs;
+        if (step == Flow.SHOT && shotMs > 0) return shotMs;
+        if (flow.tool == Flow.STAND) return you == null ? 0 : cursorMs > 0 ? cursorMs : System.currentTimeMillis();
+        if (step == Flow.SPOTS) {
+            Spots.Run r = findRuns == null || findRuns.isEmpty() ? null : pickedRun();
+            return r == null || r.days.isEmpty() ? 0 : r.days.get(0).timeMs;
+        }
+        if (you == null || subject == null) return 0;
+        if (tab == 1 && sunHits != null) return cursorMs;
+        Astro.Found f = flow.moon ? foundMoon : foundSun;
+        return f == null || f.next == null ? 0 : f.next.timeMs;
+    }
+
+    /**
+     * What the hills leave in the shade at the time the map shows, over the part of the map in sight and a little round
+     * it, flat or tilted. {@code quick}: the time may be on the move (a drag), so a coarse picture first and the full one
+     * once it rests.
+     */
+    private void updateTerrain(boolean quick) {
+        try {
+            root.removeCallbacks(terrainFine);
+            updateTerrainNow(quick);
+        } catch (Throwable t) {
+            CrashLog.caught(this, "updateTerrain", t);
+        }
+    }
+
+    private final Runnable terrainFine = () -> updateTerrain(false);
+
+    private void updateTerrainNow(boolean quick) {
+        if (map == null || !map.ready() || !Terrain.enabled) return;
+        long ms = home != null || !Shadows.on(this) || map.zoom() < Terrain.LEAST_ZOOM ? 0 : shadedTime();
+        GeoPoint c = map.center();
+        boolean moonBody = ms != 0 && shadowMoon(ms, c);
+        double[] pos = ms == 0 ? null : moonBody ? Astro.moon(ms, c.getLatitude(), c.getLongitude())
+                : Astro.sun(ms, c.getLatitude(), c.getLongitude());
+        double alpha = pos == null ? 0 : 0.42 * Terrain.strength(pos[1], moonBody);
+        Terrain.Box sight = alpha <= 0.01 ? null : inSight();
+        if (sight == null) {
+            Terrain.drop();
+            if (!terrainKey.isEmpty() || terrainShown) {
+                terrainKey = "";
+                map.setTerrain(null, 0, 0, null, 0);
+                terrainShown = false;
+                showCredit();
+            }
+            return;
+        }
+        // The land is worked out a little wider than the map, so a small move keeps it
+        double most = Math.max(sight.wide(), sight.tall());
+        if (terrainBox == null || !terrainBox.holds(sight) || Math.max(terrainBox.wide(), terrainBox.tall()) > most * 2.2) {
+            terrainBox = sight.grown(most * 0.2);
+        }
+        String key = terrainBox.key() + "|" + Math.round(pos[0] * 5) + "|" + Math.round(pos[1] * 10) + "|" + moonBody;
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean coarse = quick && now - terrainAsked < 500;
+        if (key.equals(terrainKey)) return;
+        terrainAsked = now;
+        if (coarse) root.postDelayed(terrainFine, 260);
+        else terrainKey = key;
+        int side = coarse ? Terrain.QUICK : Terrain.GRID;
+        double big = Math.max(terrainBox.wide(), terrainBox.tall());
+        int w = Math.max(8, (int) Math.round(side * terrainBox.wide() / big)), h = Math.max(8, (int) Math.round(side * terrainBox.tall() / big));
+        Terrain.ask(this, new Terrain.Ask(terrainBox, w, h, pos[0], pos[1], (shade, a) -> {
+            if (isFinishing() || map == null || a.box != terrainBox) return;
+            int dark = 0;
+            if (shade != null) for (byte b : shade) if ((b & 255) > 30) dark++;
+            boolean any = dark > 0;
+            terrainPart = shade == null ? 0 : dark / (double) shade.length;
+            map.setTerrain(any ? shade : null, a.w, a.h, a.box, alpha);
+            if (shade == null) terrainKey = "";          // no heights (no network): asked again with the next change
+            if (any != terrainShown) {
+                terrainShown = any;
+                showCredit();
+            }
+        }));
+    }
+
+    /** The part of the world on the map view, no more than two and a half screens of it when it is tilted; null if unknown. */
+    private Terrain.Box inSight() {
+        int w = map.view().getWidth(), h = map.view().getHeight();
+        if (w < 40 || h < 40) return null;
+        GeoPoint c = map.center(), l = map.fromPixels(w / 2f - 50, h / 2f), r = map.fromPixels(w / 2f + 50, h / 2f);
+        if (c == null || l == null || r == null) return null;
+        double cx = Terrain.wx(c.getLongitude()), cy = Terrain.wy(c.getLatitude());
+        double px = Math.hypot(Terrain.wx(r.getLongitude()) - Terrain.wx(l.getLongitude()),
+                Terrain.wy(r.getLatitude()) - Terrain.wy(l.getLatitude())) / 100;
+        if (!(px > 0) || px > 1e-2) return null;
+        double most = 1.25 * px * Math.max(w, h), x0 = cx, x1 = cx, y0 = cy, y1 = cy;
+        for (int i = 0; i < 4; i++) {
+            GeoPoint g = map.fromPixels(i % 2 == 0 ? 0 : w, i < 2 ? 0 : h);
+            if (g == null) return null;
+            double x = Terrain.wx(g.getLongitude()), y = Terrain.wy(g.getLatitude());
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+        }
+        return new Terrain.Box(Math.max(x0, cx - most), Math.max(0, Math.max(y0, cy - most)), Math.min(x1, cx + most),
+                Math.min(1, Math.min(y1, cy + most)));
+    }
+
     /** Now (3.24): the shadows of the buildings round where you are, at the time on the chart. */
     private void hereShadows() {
         if (here == null) return;
-        double[] pos = nowBody();
+        // 6.55: with both on the map, the sun's shadows while it is up, else the moon's
+        boolean moonBody = shadowMoon(cursorMs, here);
+        double[] pos = moonBody ? Astro.moon(cursorMs, here.getLatitude(), here.getLongitude())
+                : Astro.sun(cursorMs, here.getLatitude(), here.getLongitude());
         Buildings.Area a = Buildings.on(this) ? Buildings.around(here.getLatitude(), here.getLongitude(), 60) : null;
-        double alpha = !Shadows.on(this) ? 0 : 0.45 * Shadows.strength(pos[1], flow.moon);
+        double alpha = !Shadows.on(this) ? 0 : 0.45 * Shadows.strength(pos[1], moonBody);
         String key = alpha <= 0 || a == null ? "" : "here|" + cursorMs / 30000 + "|" + Math.round(pos[0] * 10) + "|"
                 + System.identityHashCode(a) + "|" + Math.round(alpha * 100);
         if (key.equals(shadowKey)) return;
@@ -10214,12 +10360,47 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The buildings round where Now looks from, for the shadows on the 3D map and in the camera's view. */
     private void fetchHere() {
         if (here == null) return;
+        final GeoPoint at = here;
+        if (Shadows.on(this) && !hillsHere(at)) {     // 6.55: the hills round it, for the words
+            Terrain.skyline(this, at.getLatitude(), at.getLongitude(), s -> {
+                if (isFinishing() || here != at) return;
+                hills = s;
+                if (flow.current() == Flow.HERE) updateNowRead();
+            });
+        }
         Buildings.fetch(this, here.getLatitude(), here.getLongitude(), nowBody()[0], () -> {
             if (!isFinishing() && flow.current() == Flow.HERE) {
                 shadowKey = "";
                 updateShadows();
             }
         });
+    }
+
+    private Terrain.Skyline hills;               // 6.55: how high the hills stand round where Now looks from
+
+    private boolean hillsHere(GeoPoint at) {
+        return hills != null && at != null && Math.abs(hills.lat - at.getLatitude()) < 1e-7 && Math.abs(hills.lon - at.getLongitude()) < 1e-7;
+    }
+
+    /**
+     * 6.55: what the hills do to a body that is up: "behind the hills until 8:52 AM", or, within an hour and a half
+     * of it, "behind the hills from 4:12 PM"; null when they do nothing worth saying (under ten minutes before it sets).
+     */
+    private String hillWords(boolean moonBody, double[] pos) {
+        if (!hillsHere(here) || !Shadows.on(this) || pos[1] < 0.5) return null;
+        boolean hidden = hills.hides(pos[0], pos[1]);
+        long step = 60000L;
+        for (long t = cursorMs + step; t < cursorMs + (hidden ? 14 * 3600000L : 5400000L); t += step) {
+            double[] q = moonBody ? Astro.moon(t, here.getLatitude(), here.getLongitude()) : Astro.sun(t, here.getLatitude(), here.getLongitude());
+            if (q[1] < 0) return hidden ? "behind the hills until it sets" : null;
+            if (hills.hides(q[0], q[1]) == hidden) continue;
+            if (hidden) return "behind the hills until " + Fmt.time(this, t, tz);
+            // setting anyway within ten minutes: the hills change nothing
+            long later = t + 600000L;
+            double[] e = moonBody ? Astro.moon(later, here.getLatitude(), here.getLongitude()) : Astro.sun(later, here.getLatitude(), here.getLongitude());
+            return e[1] < 0 ? null : "behind the hills from " + Fmt.time(this, t, tz);
+        }
+        return hidden ? "behind the hills" : null;
     }
 
     private double[] nowBody() {
@@ -10318,7 +10499,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         nav.addView(Ui.infoKey(this, p, "the day chart",
                 "Drag along the chart, or the " + (nowBoth ? "sun" : bn) + " on the map, for another time.\n"
                         + "The thin circle on the map is the horizon, all round you: a path starts on it at rise and ends on it at set. The nearer to your pin, the higher.\n"
-                        + "The 3D key tilts the map: the paths stand up over it, with the shadows at that time.\n"
+                        + "The hills' shadows at that time are on the map. The 3D key tilts it: the paths stand up over it, with the buildings and their shadows.\n"
                         + "Tap the map to look from somewhere else.\n" + zoneNote()));
         sb.addView(nav, top(4));
         DayChart chart = new DayChart(this, p);
@@ -10395,6 +10576,10 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.46: without the day: the next rise is what is meant, and the wrapped line took its height from the map
             if (rise > 0) where += " · rises at " + Fmt.time(this, rise, tz);
         }
+        // 6.55: said in place of the rest, on one line: a second one would move the chart under the finger that drags it
+        String behind = hillWords(moonBody, pos);
+        if (behind != null) return (moonBody ? "Moon " : "Sun ") + (behind.contains(" from ")
+                ? Math.round(pos[1]) + "°\u00A0up · " + behind : behind + " · " + Math.round(pos[1]) + "°\u00A0up");
         return (moonBody ? "Moon " : "Sun ") + where + " · " + light + shadow;
     }
 

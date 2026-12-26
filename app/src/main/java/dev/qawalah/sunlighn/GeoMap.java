@@ -26,6 +26,8 @@ abstract class GeoMap {
         void onTilted(boolean tilted);
         /** The map turned (3.20): degrees clockwise from north up. */
         default void onTurned(double bearing) {}
+        /** The map came to rest somewhere else, or closer, or tilted another way (6.55: the terrain's shadows follow). */
+        default void onRested() {}
     }
 
     /** What the app draws over the map, and the touches it takes first (dragging a pin). */
@@ -41,8 +43,13 @@ abstract class GeoMap {
         final int maxZoom;
         final ColorMatrixColorFilter filter;
         final int bg;
+        /** 6.55: the grading turns light to dark (the night map), so a shadow under it has to be drawn white. */
+        final boolean inverted;
         Look(org.osmdroid.tileprovider.tilesource.ITileSource osm, String[] urls, int maxZoom,
-             ColorMatrixColorFilter filter, int bg) {
+             ColorMatrixColorFilter filter, int bg) { this(osm, urls, maxZoom, filter, bg, false); }
+        Look(org.osmdroid.tileprovider.tilesource.ITileSource osm, String[] urls, int maxZoom,
+             ColorMatrixColorFilter filter, int bg, boolean inverted) {
+            this.inverted = inverted;
             this.osm = osm;
             this.urls = urls;
             this.maxZoom = maxZoom;
@@ -156,6 +163,20 @@ abstract class GeoMap {
      * {@code alpha} (0 to 1) while the map is tilted, under the buildings. An empty collection clears them.
      */
     void setShadows(String geoJson, double alpha) {}
+
+    /**
+     * The terrain's shadows (6.55): how much of each spot of a box is in the shade ({@link Terrain#shade}, w x h, the box in
+     * parts of the world's square), drawn dark over the map at {@code alpha}, flat or tilted, under everything that stands
+     * on it; null clears them.
+     */
+    void setTerrain(byte[] shade, int w, int h, Terrain.Box box, double alpha) {}
+
+    /** The shade as a picture: {@code rgb} (0 or 0xFFFFFF) as see-through as the light that gets there. */
+    static android.graphics.Bitmap shadePicture(byte[] shade, int w, int h, int rgb) {
+        int[] px = new int[w * h];
+        for (int i = 0; i < px.length; i++) px[i] = (shade[i] & 255) << 24 | rgb;
+        return android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888);
+    }
 
     /**
      * The owner's buildings (6.23): a GeoJSON FeatureCollection of polygons with a height "h", stood up while tilted; the

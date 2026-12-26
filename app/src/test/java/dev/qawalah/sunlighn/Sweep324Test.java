@@ -74,6 +74,7 @@ public class Sweep324Test {
     }
 
     @Before public void setUp() {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
         Weather.enabled = false;    // 4.22: no forecast (no network here)
@@ -86,6 +87,7 @@ public class Sweep324Test {
     }
 
     @After public void tearDown() throws Exception {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Ground.enabled = false;                  // 4.8: the real map's water would refuse the tests' spots
         Buildings.enabled = false;

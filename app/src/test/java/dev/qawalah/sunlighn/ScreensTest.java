@@ -53,6 +53,7 @@ public class ScreensTest {
     private MainActivity act;
 
     @Before public void setUp() {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Landmarks.enabled = false;  // 4.11: no landmark photos, no map thumbnails (no network here)
         Weather.enabled = false;    // 4.22: no forecast (no network here)
@@ -1816,6 +1817,47 @@ public class ScreensTest {
      * 4.10 (owner): Now shows the sun and the moon together by default; its notes show only when the sheet is pulled all the
      * way up; the camera's view opens with both; the viewfinder's Both key turns the other body on and off.
      */
+    /** 6.55 (owner: "I want terrain shadows"): the hills shade the map as the time moves, and Now says when they hide the sun. */
+    @Test public void theHillsShadeTheMap() throws Exception {
+        Terrain.enabled = true;
+        Terrain.testSource = TerrainTest.ridge(500, 900);             // a north-south ridge at 8 E
+        try {
+            fresh(null, null, null);
+            double lon = TerrainTest.LON - 2600 / Terrain.metres(TerrainTest.LAT) * 360;    // 2.6 km west of it: no early sun
+            prefs().edit().putString("here_lat", "" + TerrainTest.LAT).putString("here_lon", "" + lon).putBoolean("now_both", true).apply();
+            goHome();
+            click(byDescription("Now, the light where you are"));
+            waitFor("Look through the camera");
+            java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+            c.set(java.util.Calendar.HOUR_OF_DAY, 8);
+            c.set(java.util.Calendar.MINUTE, 30);
+            act.nowAtForTest(c.getTimeInMillis());
+            for (int i = 0; i < 60 && (act.terrainForTest() == 0 || walk(root(), "behind the hills until", true, false) == null); i++) {
+                Thread.sleep(50);
+                idle();
+            }
+            shot("90-terrain-morning");
+            assertTrue("the map is shaded", act.terrainForTest() > 0.02);
+            assertNotNull("and Now says so", walk(root(), "behind the hills until", true, false));
+            assertNotNull("with its credit", walk(root(), "Terrain: Mapzen", true, false));
+            // the time moves to noon: the sun is over the ridge, and the words go
+            c.set(java.util.Calendar.HOUR_OF_DAY, 11);
+            act.nowAtForTest(c.getTimeInMillis());
+            for (int i = 0; i < 20; i++) { Thread.sleep(40); idle(); }
+            shot("91-terrain-noon");
+            assertNull(walk(root(), "behind the hills until", true, false));
+            // off in Settings: nothing is shaded
+            Shadows.set(act, false);
+            act.nowAtForTest(c.getTimeInMillis() - 9000000L);
+            for (int i = 0; i < 10; i++) { Thread.sleep(30); idle(); }
+            assertEquals(0, act.terrainForTest(), 0);
+            Shadows.set(act, true);
+        } finally {
+            Terrain.enabled = false;
+            Terrain.testSource = null;
+        }
+    }
+
     @Test public void nowShowsBothAndHidesItsNotes() throws Exception {
         fresh(null, null, null);
         prefs().edit().putString("here_lat", "51.5033").putString("here_lon", "-0.1196").apply();
@@ -2012,7 +2054,9 @@ public class ScreensTest {
             View row = null;
             for (View v : allViews(root().findViewWithTag("pick-sheet")))
                 if (row == null && v.isClickable() && v.getContentDescription() != null
-                        && v.getContentDescription().toString().contains(want[0])) row = v;
+                        && v.getContentDescription().toString().contains(want[0])
+                        // on a Saturday or Sunday the list has "Next weekend" over "Next week"
+                        && (want[0].equals("weekend") || !v.getContentDescription().toString().contains("weekend"))) row = v;
             if (row == null) shot("41e-planner-first-day");
             assertNotNull(want[0], row);
             if (want[1].equals("3")) shot("41e-planner-first-day");

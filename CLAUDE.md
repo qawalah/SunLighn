@@ -235,6 +235,7 @@ are never in one list. Saved and Settings are on Home.
   3.31): Claude designs the skyline as shapes (Anthropic Java SDK, a JSON schema written by hand, `claude-opus-5-5`,
   server-side fallback) and the app draws it as a pocket map's booklet cover (paper, an orange quarter disc, grey
   skyline on a ruled line); made once per city, kept in `files/covers` (tested; `ScreensTest.savedCityCovers`).
+- `Terrain.java` (6.55) the hills' shadows over the map and the skyline round a spot, from free height tiles (tested: `TerrainTest`).
 - `Shadows.java` (3.17) the ground shadow of a standing thing from the sun's or moon's height and bearing (tested); drawn
   by the viewfinder and by the 3D map's `shadows` layer; Settings, Shadows.
 - `Fmt.java` words for times, days, distances. `Zones.java` the place's time zone (Open-Meteo, free, no key,
@@ -457,6 +458,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.55.0: **behind the hills** = the land hides the sun or moon from where you are (Now).
 Added in 6.53.0: **Rotate** (Compose it yourself) = turns the subject, and with it the day and where you stand; **Whole year** = its key that
 looks at every day, for more sides; **From a photo** = the Shot planner's way in from a photo you took; **From your photo** = its shot's title; **Another day**
 also = the main key of a shot whose day is over: **From the same spot** or **From another spot**.
@@ -974,6 +976,23 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.55.0 (2026-12-25)
+Owner: "I want terrain shadows". Claude's calls (not yet confirmed):
+- **Hills and mountains shade the map** (`Terrain.java`, `GeoMap.setTerrain`, `MainActivity.updateTerrain`) at the time the map shows, on the flat map
+  and the tilted one, from zoom 9: Now and the Day chart (they move with the time), When, Where to stand (the picked run's soonest day), Where I'll stand,
+  Your shot. The sun's while it is up, else the moon's, fainter. The same **Shadows** switch in Settings.
+- **The heights are the Terrain Tiles on AWS** (Mapzen: free, no key, about 20 to 30 m fine), kept in the cache folder (60 MB at most); about 12 small
+  pictures, roughly 1 MB, for a new place. Sent: the part of the map in sight. The credit line adds "Terrain: Mapzen" while it shades; the full credits
+  are in Settings, Shadows' ?.
+- **The shade is worked out on the phone**: every spot of a 256 grid follows the ground towards the body as far as 60 km, the earth's curve
+  taken off. While the time is dragged a coarse one is drawn, the full one when it rests. Rises under 12 m and patches under 60,000 m² are roofs in the
+  data and left out; the sea is level.
+- **Now says when the hills hide the sun**: "Sun behind the hills until 8:54 AM", or, in the hour and a half before, "Sun 12° up · behind the hills from
+  4:12 PM", in place of the light on that line (one line, so the chart does not move under the finger).
+- With both bodies on Now, the buildings' shadows too are the sun's while it is up (they followed the body chosen last).
+- Not done: the viewfinder's ground stays flat (no hills drawn, so none of their shadows); When still reads its hills from Open-Meteo. The 3D
+  map's layer has not been seen on a phone (`TerrainLiveTest`, needs `TERRAIN_LIVE`, draws the flat map over Zermatt).
 
 ## Decisions for 6.54.0 (2026-12-25)
 Owner, with the empty strip under the viewfinder's picture circled: "Next line up and previous should be within the same line, put the focal

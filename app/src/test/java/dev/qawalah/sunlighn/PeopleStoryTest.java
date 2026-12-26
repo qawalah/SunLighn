@@ -47,6 +47,7 @@ public class PeopleStoryTest {
     private StubServer srv;
 
     @Before public void setUp() throws Exception {
+        Terrain.enabled = false;
         Heights.enabled = false;
         Landmarks.enabled = false;
         Weather.enabled = false;
