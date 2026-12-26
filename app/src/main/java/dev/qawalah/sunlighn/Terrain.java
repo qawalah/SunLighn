@@ -25,7 +25,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Terrain shadows (6.55): what the hills and mountains leave in the shade, from the ground's heights and where the sun
+ * Terrain shadows (6.56): what the hills and mountains leave in the shade, from the ground's heights and where the sun
  * (or the moon) is. The heights are the open Terrain Tiles on AWS (Mapzen, Tilezen Joerd: free, no key), pictures whose
  * colour is a height. For every spot of a grid over the map, the ground is followed towards the body, the earth's curve
  * taken off, until something stands higher than the body does. The same sums say when the hills hide the body from one

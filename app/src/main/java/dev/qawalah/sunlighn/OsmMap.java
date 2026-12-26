@@ -35,7 +35,7 @@ final class OsmMap extends GeoMap {
                 return true;
             }
         }));
-        // 6.55: the terrain's shadows, right over the tiles
+        // 6.56: the terrain's shadows, right over the tiles
         map.getOverlays().add(0, new Overlay() {
             private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
             private final android.graphics.RectF at = new android.graphics.RectF();

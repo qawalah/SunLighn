@@ -181,7 +181,7 @@ final class LibreMap extends GeoMap {
         if (sh != null) {
             sh.setProperties(PropertyFactory.visibility(tilted ? Property.VISIBLE : Property.NONE),
                     PropertyFactory.fillOpacity((float) shadowAlpha),
-                    PropertyFactory.fillColor(look != null && look.inverted ? 0xFFFFFFFF : 0xFF000000));   // 6.55
+                    PropertyFactory.fillColor(look != null && look.inverted ? 0xFFFFFFFF : 0xFF000000));   // 6.56
         }
         org.maplibre.android.style.sources.GeoJsonSource src = s.getSourceAs("shadows");
         if (src != null) src.setGeoJson(shadowJson);
@@ -235,6 +235,14 @@ final class LibreMap extends GeoMap {
 
     /** The terrain's shade as a picture laid on the ground, just over the map itself. */
     private void showTerrain() {
+        try {
+            showTerrainNow();
+        } catch (RuntimeException e) {               // a nicety: never the reason the map ends
+            CrashLog.caught(a, "showTerrain", e);
+        }
+    }
+
+    private void showTerrainNow() {
         Style s = ml == null ? null : ml.getStyle();
         if (s == null || !s.isFullyLoaded()) return;
         org.maplibre.android.style.layers.Layer l = s.getLayer("terrain");

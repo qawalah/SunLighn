@@ -1817,7 +1817,7 @@ public class ScreensTest {
      * 4.10 (owner): Now shows the sun and the moon together by default; its notes show only when the sheet is pulled all the
      * way up; the camera's view opens with both; the viewfinder's Both key turns the other body on and off.
      */
-    /** 6.55 (owner: "I want terrain shadows"): the hills shade the map as the time moves, and Now says when they hide the sun. */
+    /** 6.56 (owner: "I want terrain shadows"): the hills shade the map as the time moves, and Now says when they hide the sun. */
     @Test public void theHillsShadeTheMap() throws Exception {
         Terrain.enabled = true;
         Terrain.testSource = TerrainTest.ridge(500, 900);             // a north-south ridge at 8 E

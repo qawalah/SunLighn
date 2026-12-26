@@ -26,7 +26,7 @@ abstract class GeoMap {
         void onTilted(boolean tilted);
         /** The map turned (3.20): degrees clockwise from north up. */
         default void onTurned(double bearing) {}
-        /** The map came to rest somewhere else, or closer, or tilted another way (6.55: the terrain's shadows follow). */
+        /** The map came to rest somewhere else, or closer, or tilted another way (6.56: the terrain's shadows follow). */
         default void onRested() {}
     }
 
@@ -43,7 +43,7 @@ abstract class GeoMap {
         final int maxZoom;
         final ColorMatrixColorFilter filter;
         final int bg;
-        /** 6.55: the grading turns light to dark (the night map), so a shadow under it has to be drawn white. */
+        /** 6.56: the grading turns light to dark (the night map), so a shadow under it has to be drawn white. */
         final boolean inverted;
         Look(org.osmdroid.tileprovider.tilesource.ITileSource osm, String[] urls, int maxZoom,
              ColorMatrixColorFilter filter, int bg) { this(osm, urls, maxZoom, filter, bg, false); }
@@ -165,7 +165,7 @@ abstract class GeoMap {
     void setShadows(String geoJson, double alpha) {}
 
     /**
-     * The terrain's shadows (6.55): how much of each spot of a box is in the shade ({@link Terrain#shade}, w x h, the box in
+     * The terrain's shadows (6.56): how much of each spot of a box is in the shade ({@link Terrain#shade}, w x h, the box in
      * parts of the world's square), drawn dark over the map at {@code alpha}, flat or tilted, under everything that stands
      * on it; null clears them.
      */

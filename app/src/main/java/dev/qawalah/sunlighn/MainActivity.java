@@ -1320,7 +1320,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void applyStyle() {
         MapStyle st = styles[style];
         map.setLook(new GeoMap.Look(st.source, st.urls, st.maxZoom, mapFilter(style), p.bg, invertedMap()));
-        terrainKey = "";                         // 6.55: drawn again in the colour this look asks
+        terrainKey = "";                         // 6.56: drawn again in the colour this look asks
         updateTerrain(false);
         showCredit();
         map.redraw();
@@ -1329,7 +1329,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The credit the tiles' licences ask for; with the buildings standing up (3D), theirs too. */
     private void showCredit() {
         if (credit == null) return;
-        // 6.51: a line of its own; behind the map's credit it ran off the screen. 6.55: the terrain's too, while it shades
+        // 6.51: a line of its own; behind the map's credit it ran off the screen. 6.56: the terrain's too, while it shades
         String more = (map.tilted() ? "\nBuildings © OpenMapTiles, OpenFreeMap" : "") + (terrainShown ? "\nTerrain: Mapzen" : "");
         String all = styles[style].credit + more;
         if (all.contentEquals(credit.getText())) return;
@@ -3000,7 +3000,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         map.setShadows(sb.toString(), alpha);
     }
 
-    // ---- terrain shadows (6.55, owner: "I want terrain shadows") ----
+    // ---- terrain shadows (6.56, owner: "I want terrain shadows") ----
 
     private double terrainPart;                  // how much of the box is shaded (the tests)
     double terrainForTest() { return terrainShown ? terrainPart : 0; }
@@ -3131,7 +3131,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** Now (3.24): the shadows of the buildings round where you are, at the time on the chart. */
     private void hereShadows() {
         if (here == null) return;
-        // 6.55: with both on the map, the sun's shadows while it is up, else the moon's
+        // 6.56: with both on the map, the sun's shadows while it is up, else the moon's
         boolean moonBody = shadowMoon(cursorMs, here);
         double[] pos = moonBody ? Astro.moon(cursorMs, here.getLatitude(), here.getLongitude())
                 : Astro.sun(cursorMs, here.getLatitude(), here.getLongitude());
@@ -3447,9 +3447,9 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             foot = Math.min(foot, root.getHeight() - cr.bottomMargin - credit.getHeight() - mv.getTop());
         }
         // 6.51: tilted, the paths stand up over your point: more room above it, less below, where the ground lies flatter
-        float lie = (float) Math.cos(Math.toRadians(map.tilt()));
-        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (1 + lie), w / 2 - pad)));
-        float cy = (top + foot) / 2 + r * (1 - lie) / 2;
+        float lie = (float) Math.cos(Math.toRadians(map.tilt())), above = (float) FrameMath.domeTop(map.tilt());
+        float r = Math.max(46 * k, Math.min((104 + 24 * (1 - lie)) * k, Math.min((foot - top - 2 * pad) / (above + lie), w / 2 - pad)));
+        float cy = (top + foot) / 2 + r * (above - lie) / 2;
         if (sideKeys != null && sideKeys.getVisibility() == View.VISIBLE && sideKeys.getWidth() > 0
                 && sideKeys.getBottom() - mv.getTop() > cy - r - pad) right = sideKeys.getLeft() - mv.getLeft();
         float cx = Math.max(r + pad, Math.min(w / 2, right - r - pad));
@@ -10361,7 +10361,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private void fetchHere() {
         if (here == null) return;
         final GeoPoint at = here;
-        if (Shadows.on(this) && !hillsHere(at)) {     // 6.55: the hills round it, for the words
+        if (Shadows.on(this) && !hillsHere(at)) {     // 6.56: the hills round it, for the words
             Terrain.skyline(this, at.getLatitude(), at.getLongitude(), s -> {
                 if (isFinishing() || here != at) return;
                 hills = s;
@@ -10376,14 +10376,14 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         });
     }
 
-    private Terrain.Skyline hills;               // 6.55: how high the hills stand round where Now looks from
+    private Terrain.Skyline hills;               // 6.56: how high the hills stand round where Now looks from
 
     private boolean hillsHere(GeoPoint at) {
         return hills != null && at != null && Math.abs(hills.lat - at.getLatitude()) < 1e-7 && Math.abs(hills.lon - at.getLongitude()) < 1e-7;
     }
 
     /**
-     * 6.55: what the hills do to a body that is up: "behind the hills until 8:52 AM", or, within an hour and a half
+     * 6.56: what the hills do to a body that is up: "behind the hills until 8:52 AM", or, within an hour and a half
      * of it, "behind the hills from 4:12 PM"; null when they do nothing worth saying (under ten minutes before it sets).
      */
     private String hillWords(boolean moonBody, double[] pos) {
@@ -10576,7 +10576,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // 6.46: without the day: the next rise is what is meant, and the wrapped line took its height from the map
             if (rise > 0) where += " · rises at " + Fmt.time(this, rise, tz);
         }
-        // 6.55: said in place of the rest, on one line: a second one would move the chart under the finger that drags it
+        // 6.56: said in place of the rest, on one line: a second one would move the chart under the finger that drags it
         String behind = hillWords(moonBody, pos);
         if (behind != null) return (moonBody ? "Moon " : "Sun ") + (behind.contains(" from ")
                 ? Math.round(pos[1]) + "°\u00A0up · " + behind : behind + " · " + Math.round(pos[1]) + "°\u00A0up");
@@ -12077,7 +12077,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 for (int two = 0; two < 2; two++) {
                     double[] at = FrameMath.dome(z, h, turn, tilt);
                     float x = a.x + (float) at[0] * r, y = a.y + (float) at[1] * r;
-                    float g = y + (float) (Math.sin(Math.toRadians(h)) * Math.sin(Math.toRadians(tilt))) * r;   // the ground under it
+                    float g = y + (float) FrameMath.standUp(h, tilt) * r;   // the ground under it
                     if (!pen) trail.moveTo(x, y);
                     else {
                         trail.lineTo(x, y);
@@ -12129,7 +12129,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             paint.setPathEffect(new DashPathEffect(new float[]{3 * k, 5 * k}, 0));
             if (tilt > 1 && up) {            // 6.51: along the ground, the way it stands; and straight down from it
                 double[] end = FrameMath.dome(pos[0], 0, map.bearing(), tilt);
-                float g = y + (float) (Math.sin(Math.toRadians(pos[1])) * Math.sin(Math.toRadians(tilt))) * r;
+                float g = y + (float) FrameMath.standUp(pos[1], tilt) * r;
                 c.drawLine(a.x, a.y, a.x + (float) end[0] * r, a.y + (float) end[1] * r, paint);
                 paint.setPathEffect(null);
                 c.drawLine(x, y, x, g, paint);

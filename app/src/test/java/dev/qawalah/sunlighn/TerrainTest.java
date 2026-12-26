@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Terrain shadows (6.55): a ridge's shadow falls away from the sun, as long as its height asks. */
+/** Terrain shadows (6.56): a ridge's shadow falls away from the sun, as long as its height asks. */
 public class TerrainTest {
     static final double LAT = 46, LON = 8;
 
