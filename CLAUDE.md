@@ -458,6 +458,7 @@ and back on Home the old one returns. Build it is kept as it was left while Your
 The phone's permission dialogs have no other layers. If a screen is added, add its row.
 
 ## Words (one word per idea)
+Added in 6.58.0: **What it is** / **How tall** = the subject's two rows (were one What is it? row); a peak's height is said **over the land round it**.
 Added in 6.56.0: **behind the hills** = the land hides the sun or moon from where you are (Now).
 Added in 6.53.0: **Rotate** (Compose it yourself) = turns the subject, and with it the day and where you stand; **Whole year** = its key that
 looks at every day, for more sides; **From a photo** = the Shot planner's way in from a photo you took; **From your photo** = its shot's title; **Another day**
@@ -976,6 +977,25 @@ Owner: "Is it possible to have 5 tabs in the main screen", then, of Settings or 
   the map look and the guides, so the map, the sheet and Back work as before. Saved, People and Settings open over Home
   (from Now, Home first), so Back from them is Home. The screens and Now's sheet leave room for the bar
   (`MainActivity.navBottom`), and the bar over what happened (`say`) sits above it.
+
+## Decisions for 6.58.0 (2026-12-30)
+Owner: "When selecting a mountain it assumed it was a tower, and when I changed it to peak, it assumed a different height, then it looked like
+shit cuz it was above sea level from point of standing; fix that and make it possible to change type and change height separately and make it
+assumed the right thing". Claude's calls (not yet confirmed):
+- **Why a tower**: Wikipedia's "Mountain in …" had no class the kind was read from, and the pick fell to the building under the pin (a mast on the
+  summit is a tower) or kept the last subject's kind. Now a type that says mountain, hill, peak, volcano or ridge, or a name like "Mount …", "Jabal …",
+  "Monte …", is a **Peak** (`Places.kindOf`, `peakName`); a peak is never read from a building on its top. A tap on the map where nothing is built
+  becomes a Peak when the land there stands 60 m or more over the land round it.
+- **A peak's height is how far it stands over the land round it** (`Heights.prominence`: its top less the lower half of the ground 1.5 and 3 km out,
+  one terrain request; the map's `ele` for the top when it gives one), said "How tall: 640 m over the land round it". The usual 300 m only when
+  nothing can be read.
+- **A peak's top stands on its summit** (`Heights.peakRise`): the terrain model at a peak's point is its top, so its height now hangs down from
+  there to its foot. Before, the height was stood on top of the summit's ground, a mountain floating hundreds of metres up. Everywhere the
+  subject is drawn or worked out: Your shot's picture, the viewfinder, Compose it yourself, When's hidden heights.
+- **What it is and how tall are two controls**: on Your subject the What is it? dropdown with a **How tall** row under it; on How you want it two
+  rows, **What it is** and **How tall**, each with its Change. The height key asks the height alone (a peak's: over the land round it, not above the
+  sea). Changing what it is keeps a height you set or the map gave; only a usual height follows the kind. The height dialog keeps a typed height
+  when the kind in it changes.
 
 ## Decisions for 6.57.0 (2026-12-26)
 Owner, with Now on the tilted map, the sheet down: "make them even higher specially when minimised and my pin smaller, show minimal

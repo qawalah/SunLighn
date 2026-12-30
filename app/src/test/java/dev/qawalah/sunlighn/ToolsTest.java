@@ -800,7 +800,8 @@ public class ToolsTest {
         idle();
         assertEquals("Step 3 of 4 · The sun", describedFrom("Step ").getContentDescription().toString());
         assertNotNull(find("How do you want the sun at Big Ben?"));
-        assertNotNull("its height is said", describedFrom("What is it?: Tower · 96 m"));
+        assertNotNull("what it is", describedFrom("What is it?: What it is: Tower"));
+        assertNotNull("6.58: its height said apart", describedFrom("How tall?: How tall: 96 m"));
         assertNull("no Next before a picture is picked", findOrNull("Next"));
         shot("62-picture-is-the-answer");
         press(describedFrom("Silhouette"));

@@ -1186,7 +1186,7 @@ final class ComposeScreen extends FrameLayout {
         if (moon()) while (moonFull > 0 && Astro.moonLit(ms) < FULL_LIT[moonFull]) moonFull--;
         double dist = clampDist(Astro.distance(youLat, youLon, subLat, subLon));
         double fovV = FrameMath.fovV(focal, portrait);
-        topAngle = Math.max(0.05, Math.min(fovV * 0.9, FrameMath.topAngle(height, dist, Heights.rise(getContext(), youLat, youLon, subLat, subLon))));
+        topAngle = Math.max(0.05, Math.min(fovV * 0.9, FrameMath.topAngle(height, dist, Heights.rise(getContext(), youLat, youLon, subLat, subLon, kind == 5 ? height : 0))));
         double off = FrameMath.diff(at[0], Astro.norm360(Astro.bearing(subLat, subLon, youLat, youLon) + 180));
         if (Math.abs(off) < FrameMath.fovH(focal, portrait) && at[1] > 0) {   // not a shot with the body behind you
             bodyOff = off;
@@ -1480,7 +1480,7 @@ final class ComposeScreen extends FrameLayout {
                 if (!Heights.known(app, subLat, subLon)) break;
                 for (Run r : out) {
                     if (!Heights.known(app, r.lat, r.lon)) continue;
-                    r.rise = Heights.rise(app, r.lat, r.lon, subLat, subLon);
+                    r.rise = Heights.rise(app, r.lat, r.lon, subLat, subLon, kind == 5 ? tall : 0);
                     r.dist = clampDist(FrameMath.distanceFor(tall, top, r.rise));
                     double[] at = Astro.destination(subLat, subLon, r.bearing, r.dist);
                     r.lat = at[0];

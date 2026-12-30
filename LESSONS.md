@@ -724,3 +724,7 @@ mark to `→ DevStore (sent <date>)`. See DevStore `docs/lessons/README.md`.
   rest; the sun in the same photo gives it to a tenth of a degree for one tap. Look for something in the data whose true place is known. → DevStore
 - **A limit says itself beside the control.** (2026-12-25, SunWhere 6.53.0) The Rotate slider ends where the days end: the reason and the way past it (Whole year) stand under
   the slider, not in a passing message. → DevStore
+
+- **A height from a terrain model already holds the thing on the ground.** A mountain's ground at its summit is its top: a height added on top of
+  it doubles it. Know which heights a model includes before adding another to them. (2026-12-30: a peak drawn floating its own height over its
+  summit.) → DevStore

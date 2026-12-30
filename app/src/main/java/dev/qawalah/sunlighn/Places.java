@@ -29,6 +29,7 @@ final class Places {
         final double lat, lon;
         int kind = -1;        // what it is, into FrameMath.KINDS, from the map's own type; -1 not known (3.25, B-05)
         double height;        // metres, from the map's height tag; 0 not known
+        double ele = Double.NaN;  // 6.58: a peak's mapped top above the sea (its ele tag)
         String iso = "";      // 6.43: the country's two letters ("fr"), for its time zone when none can be asked
         String city = "", country = "";   // 5.11: the results are grouped by them
         String type = "";     // "mall", "tower": the map's own word, shown on the row
@@ -454,6 +455,7 @@ final class Places {
                 } else pl.country = m.group(2).trim();
             }
             pl.kind = kindOf("", pl.type, null, 0);
+            if (pl.kind < 0 && peakName(pl.name)) pl.kind = 5;
             pl.wiki = true;
             out.add(pl);
         }
@@ -492,6 +494,7 @@ final class Places {
             pl.road = key.equals("highway");
             if (pl.road) pl.type = "street";
             pl.kind = kindOf(key, value, null, 0);
+            if (pl.kind < 0 && peakName(pl.name)) pl.kind = 5;
             out.add(pl);
         }
         return out;
@@ -704,6 +707,10 @@ final class Places {
             pl.height = x == null ? 0 : metres(x.optString("height", ""));
             if (bridge(pl.type) && pl.height < 15) pl.height = 0;
             pl.kind = kindOf(o.optString("category", o.optString("class", "")), o.optString("type", ""), x, pl.height);
+            if (pl.kind == 5) {                     // 6.58: a peak's height tag is rarely its height over the land
+                pl.ele = x == null ? Double.NaN : elevation(x.optString("ele", ""));
+                if (pl.height > 0 && !Double.isNaN(pl.ele) && pl.height >= pl.ele - 1) pl.height = 0;   // ele given as height
+            }
             out.add(pl);
         }
         return out;
@@ -712,6 +719,21 @@ final class Places {
     /** 6.40 (blind run: Tower Bridge was "House, 9 m"): a bridge; a low height on one is its deck's or its clearance. */
     static boolean bridge(String type) {
         return type != null && type.toLowerCase(java.util.Locale.ROOT).matches(".*\\bbridge\\b.*");
+    }
+
+    /** 6.58: a name that says it is a mountain ("Mount Fuji", "Jabal Tuwaiq", "Monte Rosa", "Pico Duarte"…). */
+    static boolean peakName(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        return n.matches("^(mount|mt\\.?|jabal|jebel|djebel|jbel|gebel|monte|mont|pico|pic|cerro|gunung|puncak|pizzo|piz|ben|sierra)\\s.*")
+                || n.matches(".*\\s(mountain|peak|hill|berg|dagi|dağı|tepe|volcano)$")
+                || n.matches("^(جبل|قمة|تل)\\s.*");
+    }
+
+    /** "2350", "2350 m", "2350.5": a top above the sea; NaN when it is not plain metres. */
+    static double elevation(String v) {
+        Matcher m = Pattern.compile("^\\s*(-?\\d{1,4}(?:\\.\\d+)?)\\s*(m)?\\s*$").matcher(v == null ? "" : v);
+        return m.matches() ? Double.parseDouble(m.group(1)) : Double.NaN;
     }
 
     /** "330", "330 m", "324.5": metres; 0 when it is not a plain height (feet, ranges, words). */
@@ -731,7 +753,9 @@ final class Places {
         String t = type + "|" + manMade;
         if (bridge(t)) return 3;                        // the usual height of a building, with Change beside it
         if (t.matches(".*\\b(tower|mast|communications_tower|lighthouse|chimney|spire|minaret|obelisk|bell_tower|clock_tower)\\b.*")) return 4;
-        if (cls.equals("natural") && type.matches("peak|volcano|hill|mountain_range|ridge|cliff|rock")) return 5;
+        // 6.58 (owner: "when selecting a mountain it assumed it was a tower"): Wikipedia says "mountain", "hill"… with no class
+        if (cls.equals("natural") && type.matches("peak|volcano|hill|mountain_range|ridge|cliff|rock|saddle|massif")) return 5;
+        if (type.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(mountain|mountains|mount|peak|summit|hill|hills|volcano|massif|ridge|mesa|butte|inselberg|monadnock)\\b.*")) return 5;
         if (cls.equals("natural") && type.equals("tree")) return 1;
         if (type.matches("house|detached|bungalow|hut|cabin")) return 2;
         if (type.matches(".*\\b(skyscraper|building|mosque|church|cathedral|palace|museum|hotel|stadium|castle|fort)\\b.*")) return 3;

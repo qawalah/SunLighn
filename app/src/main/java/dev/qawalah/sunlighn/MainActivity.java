@@ -110,7 +110,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     private String subjectName;                 // from the search, until the subject is moved
     private double subjectHeight;               // metres; 0 = not known
     // 5.11 (owner: "tell me the guessed height based on the info available"): where the subject's height came from
-    static final String H_KIND = "kind", H_MAP = "map", H_OUTLINE = "outline", H_YOU = "you", H_LOOKING = "looking", H_NONE = "none";
+    static final String H_KIND = "kind", H_TERRAIN = "terrain", H_MAP = "map", H_OUTLINE = "outline", H_YOU = "you", H_LOOKING = "looking", H_NONE = "none";
     private String heightFrom = H_KIND;
     private int subjectKind = 3;                // into FrameMath.KINDS
     private GeoPoint backupYou, backupSubject;  // for Undo
@@ -2074,6 +2074,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         switch (heightFrom) {
             case H_LOOKING: return "looking it up\u2026";
             case H_MAP: return Fmt.height(h) + ", on the map";
+            case H_TERRAIN: return Fmt.height(h) + " over the land round it";
             case H_OUTLINE: return "about " + Fmt.height(h) + ", a guess (no height mapped)";
             case H_YOU: return Fmt.height(h) + ", as you set it";
             case H_NONE: return "none: a line of sight only";
@@ -2105,12 +2106,58 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                     subjectHeight = 9;                  // three floors: what the app guesses for any unmapped building
                     subjectKind = 2;
                     heightFrom = H_OUTLINE;
-                } else heightFrom = H_KIND;
+                } else {
+                    heightFrom = H_KIND;
+                    lookUpPeak(pt, Double.NaN, false);   // 6.58: no building there: a hill or a mountain says so itself
+                    return;
+                }
                 saveState();
                 if (flow.current() == Flow.SUBJECT || flow.current() == Flow.SUN) buildSheet();
                 if (subjectHeight > 0 && you != null) map.redraw();
             });
         }, "subject-height").start();
+    }
+
+    /** A rise this tall over the land round it is a hill or a mountain, not a thing standing there. */
+    static final double PEAK_RISE = 60;
+
+    /**
+     * 6.58 (owner: "when selecting a mountain it assumed it was a tower, and when I changed it to peak it assumed a
+     * different height"): a peak's height is how far it stands over the land round it, read from the terrain model (its
+     * mapped top, {@code ele}, when the map gives one). {@code sure}: the place is known to be a peak (the search said so,
+     * or it was picked as one); else it becomes one only when it rises PEAK_RISE or more.
+     */
+    private void lookUpPeak(GeoPoint pt, double ele, boolean sure) {
+        if (pt == null || flow.tool == Flow.LINE) return;
+        final int ask = ++heightAsk;
+        if (sure) {
+            subjectKind = 5;
+            heightFrom = H_LOOKING;
+        }
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            if (!Double.isNaN(ele)) Heights.remember(app, pt.getLatitude(), pt.getLongitude(), ele);
+            double h = Heights.enabled ? Heights.prominence(app, pt.getLatitude(), pt.getLongitude()) : Double.NaN;
+            runOnUiThread(() -> {
+                if (ask != heightAsk || subject == null || Math.abs(subject.getLatitude() - pt.getLatitude()) > 1e-6 || Math.abs(subject.getLongitude() - pt.getLongitude()) > 1e-6) return;
+                if (!Double.isNaN(h) && (h >= PEAK_RISE || sure && h >= 10)) {
+                    subjectKind = 5;
+                    subjectHeight = Math.round(h);
+                    heightFrom = H_TERRAIN;
+                } else if (sure) {
+                    subjectKind = 5;
+                    subjectHeight = FrameMath.KIND_HEIGHTS[5];
+                    heightFrom = H_KIND;
+                } else if (H_LOOKING.equals(heightFrom)) heightFrom = H_KIND;
+                saveState();
+                keepHeightOnSaved();
+                if (flow.current() == Flow.SUBJECT || flow.current() == Flow.SUN) {
+                    if (flow.current() == Flow.SUN && (findChosen || findMore)) findChanged();
+                    else buildSheet();
+                }
+                if (you != null) map.redraw();
+            });
+        }, "peak-height").start();
     }
 
     /** 6.19.3 (owner: "if I moved my pin, I need to be able to undo"): the two points as they were before a move. */
@@ -3747,11 +3794,17 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         }).start();
     }
 
+    /** The subject's foot from your eye at a spot: a peak's lies its height below its top (6.58). */
+    private double subjectRise(double yLat, double yLon) {
+        boolean peak = subjectKind == 5 && flow.tool != Flow.LINE && !H_NONE.equals(heightFrom);
+        return Heights.rise(this, yLat, yLon, subject.getLatitude(), subject.getLongitude(), peak ? heightNow() : 0);
+    }
+
     /** How high the ground under the subject stands from your eye, degrees (below the horizon: nothing hidden). */
     private double hiddenBelow() {
         double yLat = you.getLatitude(), yLon = you.getLongitude(), sLat = subject.getLatitude(), sLon = subject.getLongitude();
         if (!Heights.known(this, yLat, yLon) || !Heights.known(this, sLat, sLon)) return -90;
-        return FrameMath.baseAngle(Heights.rise(this, yLat, yLon, sLat, sLon), Astro.distance(yLat, yLon, sLat, sLon));
+        return FrameMath.baseAngle(subjectRise(yLat, yLon), Astro.distance(yLat, yLon, sLat, sLon));
     }
 
     /** The points the land's horizon is read at: along the way the body must be, from you, out to 25 km (3.12). */
@@ -3880,7 +3933,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
     /** The heights, low and high (degrees up), a choice of Where the sun sits stands for, from here. */
     private double[] sitsWindow(int which) {
         double d = Astro.distance(you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
-        double rise = Heights.rise(this, you.getLatitude(), you.getLongitude(), subject.getLatitude(), subject.getLongitude());
+        double rise = subjectRise(you.getLatitude(), you.getLongitude());
         double foot = FrameMath.baseAngle(rise, d), top = FrameMath.topAngle(heightNow(), d, rise);
         switch (which) {
             case 1: {                                   // on the horizon: just clear of what hides it
@@ -5231,7 +5284,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
                 subjectHeight = place.height > 0 ? place.height : FrameMath.KIND_HEIGHTS[subjectKind];
                 heightFrom = place.height > 0 ? H_MAP : H_KIND;
                 // the building there may say more than its kind; never a bridge's: what is mapped under its middle is not it
-                if (place.height <= 0 && !Places.bridge(place.type)) lookUpHeight(g);
+                if (place.kind == 5 && place.height <= 0) lookUpPeak(g, place.ele, true);
+                else if (place.height <= 0 && !Places.bridge(place.type)) lookUpHeight(g);
             } else if (flow.tool == Flow.LINE && place.height > 0) subjectHeight = place.height;
             // 6.38 (Ali, 6.37 round 2: "Oxford Street" picked, then "you are on Great Marlborough Street, not Regent
             // Street"): a street picked from the search is that street, whatever the map names at its point (a junction)
@@ -6776,7 +6830,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         double yLat = you.getLatitude(), yLon = you.getLongitude(), sLat = subject.getLatitude(), sLon = subject.getLongitude();
         double[] s = Astro.sun(ms, yLat, yLon), m = Astro.moon(ms, yLat, yLon);
         double az = Astro.bearing(yLat, yLon, sLat, sLon), dist = Astro.distance(yLat, yLon, sLat, sLon);
-        double rise = Heights.rise(this, yLat, yLon, sLat, sLon), height = shotHeight();   // 6.26.1: a line of sight draws none
+        double rise = subjectRise(yLat, yLon), height = shotHeight();   // 6.26.1: a line of sight draws none
         v.setLens(focal, portrait);
         v.setSubject(az, dist, height, subjectKind, lineBearing(), mode == 1, rise);
         v.setBodies(s[0], s[1], m[0], m[1], Astro.moonLit(ms), Astro.moonWaxing(ms));
@@ -8829,6 +8883,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             // the app uses and where it came from (the map's, a guess for a building, as you set it); the others, a
             // kind's usual; the last row sets a height of your own.
             sheet.head.addView(Ui.dropdown(this, p, "What is it?", kindNames(), kindNow(), this::pickKind), top(12));
+            sheet.head.addView(tallRow(), top(4));    // 6.58: how tall, on its own
         }
         TextView next = Ui.button(this, p, "Next", true);
         next.setOnClickListener(v -> nextStep());
@@ -8841,7 +8896,7 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         String[] names = new String[n + 2];
         for (int i = 0; i < n; i++) names[i] = FrameMath.KINDS[i] + " · about " + Fmt.height(FrameMath.KIND_HEIGHTS[i]);
         names[subjectKind] = FrameMath.KINDS[subjectKind] + " · " + kindHeightWords();
-        names[n] = "Set the height\u2026";
+        names[n] = "Set the height\u2026 (keeps what it is)";
         names[n + 1] = "Line of sight only (no height)";      // 6.26 (owner): a clear choice
         return names;
     }
@@ -8859,10 +8914,18 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
             return;
         }
         if (i == n + 1) subjectHeight(0, subjectKind);
-        else {
+        else if (i == 5 && flow.tool != Flow.LINE && !H_YOU.equals(heightFrom)) {
+            // 6.58: a peak's height is read from the land round it, not a usual 300 m on top of its summit
+            lookUpPeak(subject, Double.NaN, true);
+        } else {
+            boolean keep = H_YOU.equals(heightFrom) || H_MAP.equals(heightFrom) && subjectKind != 5;
+            // 6.58 (owner: "make it possible to change type and change height separately"): a height you set, or the map's,
+            // stays when only what it is changes; a usual height follows the kind
             subjectKind = i;
-            subjectHeight = FrameMath.KIND_HEIGHTS[i];
-            heightFrom = H_KIND;
+            if (!keep) {
+                subjectHeight = FrameMath.KIND_HEIGHTS[i];
+                heightFrom = H_KIND;
+            }
             saveState();
             keepHeightOnSaved();
         }
@@ -8875,16 +8938,35 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         else buildSheet();
     }
 
-    /** 6.40: on How you want it, what the subject is and how tall, on one quiet row; a tap changes it. */
+    /** 6.40: on How you want it, what the subject is and how tall. 6.58 (owner: "change type and change height
+     *  separately"): two quiet rows, each with its own Change. */
     private View heightRow() {
+        LinearLayout both = new LinearLayout(this);
+        both.setOrientation(LinearLayout.VERTICAL);
+        boolean none = kindNow() > FrameMath.KINDS.length;
+        both.addView(quietRow(Ui.Icon.INFO, none ? "Line of sight only" : "What it is: " + FrameMath.KINDS[subjectKind], "What is it?",
+                v -> PickSheet.open(this, p, "What is it?", kindNames(), null, kindNow(), this::pickKind)));
+        if (!none) both.addView(tallRow());
+        return both;
+    }
+
+    /** How tall the subject is and where that came from, with Change: the height alone, what it is kept (6.58). */
+    private View tallRow() {
+        String said = H_NONE.equals(heightFrom) ? "none: a line of sight only" : kindHeightWords().replace(" (no height mapped)", "");
+        return quietRow(Ui.Icon.HEIGHT, "How tall: " + said, "How tall?", v ->
+                HeightDialog.show(this, p, H_NONE.equals(heightFrom) ? 0 : heightNow(), subjectKind, false, (h, k) -> {
+                    subjectHeight(h, subjectKind);
+                    kindPicked();
+                }, false));
+    }
+
+    private View quietRow(Ui.Icon icon, String said, String what, View.OnClickListener tap) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(Ui.dp(this, 48));
         android.widget.ImageView ic = new android.widget.ImageView(this);
-        ic.setImageDrawable(Ui.icon(this, Ui.Icon.HEIGHT, p.muted));
+        ic.setImageDrawable(Ui.icon(this, icon, p.muted));
         row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        String said = kindNow() > FrameMath.KINDS.length ? "Line of sight only" : FrameMath.KINDS[subjectKind] + " · "
-                + kindHeightWords().replace(" (no height mapped)", "");
         TextView t = Ui.text(this, said, 14, 500, p.text);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -8894,8 +8976,8 @@ public class MainActivity extends Activity implements Trip.Host, PlannerScreen.H
         row.addView(Ui.text(this, "Change", 14, 600, p.accent));
         row.setClickable(true);
         Ui.pressable(row);
-        row.setContentDescription("What is it?: " + said);
-        row.setOnClickListener(v -> PickSheet.open(this, p, "What is it?", kindNames(), null, kindNow(), this::pickKind));
+        row.setContentDescription(what + ": " + said);
+        row.setOnClickListener(tap);
         return row;
     }
 

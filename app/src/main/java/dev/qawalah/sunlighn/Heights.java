@@ -59,6 +59,73 @@ final class Heights {
         return FrameMath.rise(sub, you);
     }
 
+    /**
+     * 6.58 (owner: "when I changed it to peak … it looked like shit cuz it was above sea level from point of standing"):
+     * the terrain model at a peak's point is its top, so a peak's height is how far its foot lies below that, never added
+     * on top of it. {@code peakHeight} > 0: the subject is a peak of that height; its top stands on the summit's ground.
+     */
+    static double rise(Context c, double youLat, double youLon, double subLat, double subLon, double peakHeight) {
+        if (!(peakHeight > 0)) return rise(c, youLat, youLon, subLat, subLon);
+        double you = of(c, youLat, youLon), sub = of(c, subLat, subLon);
+        if (Double.isNaN(you) || Double.isNaN(sub)) return -FrameMath.EYE;       // the foot on your level until known
+        return peakRise(sub, you, peakHeight);
+    }
+
+    /** A peak's foot from your eye: its top on the summit's ground, its foot its height below. */
+    static double peakRise(double summit, double you, double peakHeight) {
+        return summit - you - FrameMath.EYE - peakHeight;
+    }
+
+    /** Remembers a ground height known from elsewhere (a peak's mapped elevation, sharper than the 90 m model). */
+    static void remember(Context c, double lat, double lon, double metres) {
+        if (metres > -500 && metres < 9000) prefs(c).edit().putFloat(key(lat, lon), (float) metres).apply();
+    }
+
+    /** The points round a summit its height is read against: 12 ways, 1.5 km and 3 km out. */
+    static double[][] ring(double lat, double lon) {
+        double[] la = new double[25], lo = new double[25];
+        la[0] = lat;
+        lo[0] = lon;
+        int n = 1;
+        for (double d : new double[]{1500, 3000})
+            for (int b = 0; b < 360; b += 30) {
+                double[] q = Astro.destination(lat, lon, b, d);
+                la[n] = q[0];
+                lo[n++] = q[1];
+            }
+        return new double[][]{la, lo};
+    }
+
+    /**
+     * How tall a peak stands over the land round it (6.58): its top less the lower half of the ground 1.5 and 3 km out
+     * (the valleys it rises from, not the one lowest gully); NaN when the heights are not known.
+     */
+    static double prominence(double summit, double[] round) {
+        if (Double.isNaN(summit) || round.length == 0) return Double.NaN;
+        double[] r = round.clone();
+        java.util.Arrays.sort(r);
+        int half = Math.max(1, r.length / 2);
+        double sum = 0;
+        for (int i = 0; i < half; i++) sum += r[i];
+        return summit - sum / half;
+    }
+
+    /** The same, read from the terrain model (asked if needed; waits: call it off the main thread). */
+    static double prominence(Context c, double lat, double lon) {
+        double[][] q = ring(lat, lon);
+        fetchNow(c, q[0], q[1]);
+        double summit = of(c, lat, lon);
+        List<Double> round = new ArrayList<>();
+        for (int i = 1; i < q[0].length; i++) {
+            double h = of(c, q[0][i], q[1][i]);
+            if (!Double.isNaN(h)) round.add(h);
+        }
+        if (round.size() < 6) return Double.NaN;
+        double[] r = new double[round.size()];
+        for (int i = 0; i < r.length; i++) r[i] = round.get(i);
+        return prominence(summit, r);
+    }
+
     /** The two grounds' difference (subject minus you), or NaN when not known (or too close to tell). */
     static double difference(Context c, double youLat, double youLon, double subLat, double subLon) {
         if (near(youLat, youLon, subLat, subLon)) return Double.NaN;

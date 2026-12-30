@@ -16,6 +16,11 @@ final class HeightDialog {
 
     /** {@code required}: the caller cannot do without a height, so there is no "No height" key. */
     static AlertDialog show(Context c0, Ui.Palette p, double height, int startKind, boolean required, Done done) {
+        return show(c0, p, height, startKind, required, done, true);
+    }
+
+    /** {@code withKind} false (6.58, owner: "change type and change height separately"): the height alone, the kind kept. */
+    static AlertDialog show(Context c0, Ui.Palette p, double height, int startKind, boolean required, Done done, boolean withKind) {
         // 6.28 (audit P2-6): paper by day, dark by night and over the viewfinder (its palette is the night one)
         Context c = Ui.dialogContext(c0, p);
         LinearLayout box = new LinearLayout(c);
@@ -41,8 +46,11 @@ final class HeightDialog {
         hs.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View v, int idx, long id) {
                 if (idx == kind[0]) return;
+                // 6.58: a height typed in stays; only the last kind's usual one (or none) becomes the new kind's
+                String now = metres.getText().toString().trim();
+                boolean usual = now.isEmpty() || now.equals(trim(FrameMath.KIND_HEIGHTS[kind[0]]));
                 kind[0] = idx;
-                metres.setText(trim(FrameMath.KIND_HEIGHTS[idx]));   // a usual height, to correct if you know better
+                if (usual) metres.setText(trim(FrameMath.KIND_HEIGHTS[idx]));   // a usual height, to correct if you know better
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
@@ -55,14 +63,16 @@ final class HeightDialog {
         Runnable sync = () -> { hs.setEnabled(!sight.isChecked()); metres.setEnabled(!sight.isChecked()); hs.setAlpha(sight.isChecked() ? 0.4f : 1f); metres.setAlpha(sight.isChecked() ? 0.4f : 1f); };
         sight.setOnCheckedChangeListener((b, on) -> sync.run());
         if (!required) box.addView(sight);
-        box.addView(hs);
+        if (withKind) box.addView(hs);
         sync.run();
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2);
         ml.topMargin = Ui.dp(c, 12);
         box.addView(metres, ml);
         AlertDialog.Builder b = new AlertDialog.Builder(c0, Ui.dialogTheme(p))
                 .setTitle("Subject height")
-                .setMessage("Pick what it is for a usual height, or type the real one. Tick Line of sight only when you aim at a place, not a thing.")
+                .setMessage(!withKind ? (startKind == 5 ? "How far the top stands over the land round it, in metres (not above the sea)."
+                        : "How tall it is, in metres.")
+                        : "Pick what it is for a usual height, or type the real one. Tick Line of sight only when you aim at a place, not a thing.")
                 .setView(box)
                 .setPositiveButton("Set", (d, w) -> {
                     if (!required && sight.isChecked()) { done.set(0, kind[0]); return; }

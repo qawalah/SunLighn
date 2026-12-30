@@ -2092,7 +2092,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** How much higher the subject's foot is than your eye (the grounds, when known; else level). */
     private double rise() {
-        return Heights.rise(getContext(), line.youLat, line.youLon, line.subLat, line.subLon);
+        return Heights.rise(getContext(), line.youLat, line.youLon, line.subLat, line.subLon, line.kind == 5 ? line.height : 0);
     }
 
     /**
