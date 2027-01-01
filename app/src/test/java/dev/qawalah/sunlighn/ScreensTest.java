@@ -4026,6 +4026,21 @@ public class ScreensTest {
         assertNotNull(walk(root(), "Sun lined up", false, true));
     }
 
+    /** 6.59 (owner): Year draws every time it lines up in the coming year and the paths through the year, at once. */
+    @Test public void theYearShowsEveryLineUp() throws Exception {
+        waitForPrefix(" at the far end");
+        useSoonest();
+        click(byDescription("Viewfinder: see the shot as the camera will"));
+        FrameView view = (FrameView) ofType(ofType(root(), FrameScreen.class), FrameView.class);
+        assertFalse(view.yearShown());
+        click(byDescription("Year: every time it lines up this year, and the paths through the year"));
+        assertTrue(view.yearShown());
+        waitForPrefix("The sun lines up ");
+        shot("26d-viewfinder-year");
+        click(byDescription("Year: on. Tap to hide it"));
+        assertFalse(view.yearShown());
+    }
+
     /** A rotation sensor for the viewfinder's Compass (Robolectric has none). */
     private void addCompass() {
         android.hardware.SensorManager sm = (android.hardware.SensorManager) act.getSystemService(Context.SENSOR_SERVICE);

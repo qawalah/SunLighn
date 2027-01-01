@@ -46,6 +46,8 @@ final class FrameView extends View {
         default void onFrame(double dAzDeg, double dPitchDeg, boolean settled) {}
         /** 6.1, Where I'll stand: a sideways drag turns the view by this many degrees (the time is on the scale). */
         default void onTurn(double dAzDeg) {}
+        /** 6.59: one of the year's lined-up moments was tapped: go to it. */
+        default void onYearHit(long timeMs) {}
     }
 
     /** 6.1: a sideways drag turns (Where I'll stand), instead of moving the time. */
@@ -118,7 +120,9 @@ final class FrameView extends View {
             }
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 if (listener == null || still || compose) return false;
-                if (near(chipMoon, e)) listener.onLook(true);
+                long hit = yearHitAt(e.getX(), e.getY());
+                if (hit > 0) listener.onYearHit(hit);
+                else if (near(chipMoon, e)) listener.onLook(true);
                 else if (near(chipSun, e)) listener.onLook(false);
                 else if (near(chipSubject, e)) listener.onLookBack();
                 else listener.onTap();
@@ -731,6 +735,7 @@ final class FrameView extends View {
         float sunR = Math.max(least, (float) (Math.tan(Math.toRadians(0.265)) * pxPerUnit));
         float moonR = Math.max(least, (float) (Math.tan(Math.toRadians(0.26)) * pxPerUnit));
         findWords(composeMoon ? moon : sun, composeMoon ? moonR : sunR, sun, moon);
+        if (yearOn) drawYearPaths(c);
         if (drawsMoon()) { int fl = faded(c, moonFade); drawPath(c, pMoonAz, pMoonAlt, MOON_INK, !showsSun(), moonAz, moonAlt); unfade(c, fl); }
         if (drawsSun()) { int fl = faded(c, sunFade); drawPath(c, pSunAz, pSunAlt, SUN_INK, true, sunAz, sunAlt); unfade(c, fl); }
         if (!compose && !still && !free) drawLine(c, yH);
@@ -754,6 +759,7 @@ final class FrameView extends View {
             drawSubjectMarker(c);                 // the camera shows the real subject: only where it is
         }
 
+        if (yearOn && !compose && !still) drawYearHits(c);
         if (drawsSun() && sun != null && onLine(sunAz, sunAlt)) { int fl = faded(c, sunFade); ring(c, sun[0], sun[1], sunR, SUN_INK); unfade(c, fl); }
         if (drawsMoon() && moon != null && onLine(moonAz, moonAlt)) { int fl = faded(c, moonFade); ring(c, moon[0], moon[1], moonR, MOON_INK); unfade(c, fl); }
         if (still) {
@@ -932,6 +938,96 @@ final class FrameView extends View {
             paint.setColor(Color.argb((int) (230 * dark * starMag[i] * low), 255, 255, 255));
             c.drawCircle(q[0], q[1], (0.6f + starMag[i]) * k, paint);
         }
+    }
+
+    // ---- 6.59 (owner: "a button to show all alignment as multiple instances, and all paths of moon and sun through the year
+    // as a way to see if it ever come on that path"): the year at once ----
+
+    /** One day's path: azimuths and heights every 15 minutes. */
+    static final class DayPath { final double[] az, alt; DayPath(double[] az, double[] alt) { this.az = az; this.alt = alt; } }
+    /** One lined-up moment of the year: when, where, which body, and its label ("Mar 3"). */
+    static final class YearHit { final long timeMs; final double az, alt; final boolean moon; final String label;
+        YearHit(long t, double az, double alt, boolean moon, String label) { timeMs = t; this.az = az; this.alt = alt; this.moon = moon; this.label = label; } }
+
+    private boolean yearOn;
+    private java.util.List<DayPath> yearSun, yearMoon;
+    private java.util.List<YearHit> yearHits;
+    private final java.util.List<float[]> hitSpots = new java.util.ArrayList<>();   // x, y, index: where each was drawn
+
+    void setYear(boolean on, java.util.List<DayPath> sun, java.util.List<DayPath> moon, java.util.List<YearHit> hits) {
+        yearOn = on;
+        yearSun = sun;
+        yearMoon = moon;
+        yearHits = hits;
+        invalidate();
+    }
+
+    boolean yearShown() { return yearOn; }
+
+    private void drawYearPaths(Canvas c) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setPathEffect(null);
+        paint.setStrokeWidth(1.2f * k);
+        if (drawsMoon() && yearMoon != null) { paint.setColor(Ui.withAlpha(MOON_INK, (int) (70 * moonFade))); for (DayPath d : yearMoon) yearPath(c, d); }
+        if (drawsSun() && yearSun != null) { paint.setColor(Ui.withAlpha(SUN_INK, (int) (90 * sunFade))); for (DayPath d : yearSun) yearPath(c, d); }
+    }
+
+    private void yearPath(Canvas c, DayPath d) {
+        path.reset();
+        boolean pen = false;
+        for (int i = 0; i < d.az.length; i++) {
+            if (d.alt[i] < -1 || Math.abs(FrameMath.diff(d.az[i], azCenter)) > 85 || !atInto(d.az[i], d.alt[i])) { pen = false; continue; }
+            if (!pen) { path.moveTo(pt[0], pt[1]); pen = true; } else path.lineTo(pt[0], pt[1]);
+        }
+        c.drawPath(path, paint);
+    }
+
+    /** The lined-up moments as small discs, each with its day where there is room; drawn over the subject. */
+    private void drawYearHits(Canvas c) {
+        hitSpots.clear();
+        if (yearHits == null) return;
+        java.util.List<RectF> used = new java.util.ArrayList<>();
+        text.setTextSize(sp(10f));
+        text.setTextAlign(Paint.Align.LEFT);
+        for (int i = 0; i < yearHits.size(); i++) {
+            YearHit h = yearHits.get(i);
+            if (h.moon ? !drawsMoon() : !drawsSun()) continue;
+            if (Math.abs(FrameMath.diff(h.az, azCenter)) > 85) continue;
+            float[] q = at(h.az, h.alt);
+            if (q == null || q[0] < 0 || q[0] > getWidth() || q[1] < 0 || q[1] > getHeight()) continue;
+            int ink = h.moon ? MOON_INK : SUN_INK;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.withAlpha(ink, 200));
+            c.drawCircle(q[0], q[1], 4.2f * k, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * k);
+            paint.setColor(0xCCFFFFFF);
+            c.drawCircle(q[0], q[1], 4.2f * k, paint);
+            hitSpots.add(new float[]{q[0], q[1], i});
+            float tw = text.measureText(h.label);
+            RectF r = new RectF(q[0] + 7 * k, q[1] - 7 * k, q[0] + 9 * k + tw, q[1] + 6 * k);
+            boolean free = true;
+            for (RectF u : used) if (RectF.intersects(u, r)) { free = false; break; }
+            if (!free) continue;
+            used.add(r);
+            text.setColor(0xFFF5F2EC);
+            text.setShadowLayer(3 * k, 0, k, 0xCC000000);
+            c.drawText(h.label, r.left, q[1] + 4 * k, text);
+            text.setShadowLayer(0, 0, 0, 0);
+        }
+    }
+
+    /** The lined-up moment drawn under a tap, or -1. */
+    private long yearHitAt(float x, float y) {
+        if (!yearOn || yearHits == null) return -1;
+        float best = 24 * k;
+        long t = -1;
+        for (float[] s0 : hitSpots) {
+            float d = (float) Math.hypot(s0[0] - x, s0[1] - y);
+            if (d < best) { best = d; t = yearHits.get((int) s0[2]).timeMs; }
+        }
+        return t;
     }
 
     /** Where a body travels: a fine dashed curve with a dot and the time on every full hour. */

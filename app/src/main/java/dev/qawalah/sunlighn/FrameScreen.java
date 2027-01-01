@@ -166,7 +166,8 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
             @Override public void onScrubPx(float dx) { ruler.dragBy(dx); }
             @Override public void onLook(boolean moon) { look(moon); }
             @Override public void onLookBack() { if (framed != null) unlook(); else turnTo(0, Double.NaN); }
-            @Override public void onTap() { if (playing != 0) play(0); }   // 6.45: a tap anywhere on the picture stops the play
+            @Override public void onTap() { if (playing != 0) play(0); }
+            @Override public void onYearHit(long t) { if (playing != 0) play(0); unlook(); jump(t); }   // 6.45: a tap anywhere on the picture stops the play
             @Override public void onTilt(double pitch) {
                 stopTurn();
                 manualPitch = Math.max(-30, Math.min(89, pitch));
@@ -212,6 +213,10 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         steady(title);
         if (layout == Ui.VF_CAMERA) title.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), 0x80000000);
         topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        // 6.59 (owner: "a button to show all alignment as multiple instances, and all paths of moon and sun through the year")
+        yearKey = key(topBar, Ui.Icon.YEAR, "Year", line.free ? "Year: the sun's and moon's paths through the year"
+                : "Year: every time it lines up this year, and the paths through the year");
+        yearKey.setOnClickListener(v -> toggleYear());
         key(topBar, Ui.Icon.MORE, "More", line.free ? "More: turn the camera, help"
                 : "More: remind me, share, height, turn, help").setOnClickListener(v -> moreMenu());
 
@@ -1108,6 +1113,109 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
         }, "seek-lined").start();
     }
 
+    // ---- 6.59: the year at once ----
+
+    private Ui.IconButton yearKey;
+    private boolean yearOn, yearWorking;
+    private double yearLat = Double.NaN, yearLon = Double.NaN, yearAz = Double.NaN;
+
+    private void toggleYear() {
+        yearOn = !yearOn;
+        paintYearKey();
+        if (!yearOn) { view.setYear(false, null, null, null); return; }
+        yearLat = Double.NaN;
+        view.setYear(true, null, null, null);
+        refreshYear();
+    }
+
+    private void paintYearKey() {
+        if (yearKey == null) return;
+        int ink = layout == Ui.VF_BAND ? TEXT : 0xFFF5F2EC;
+        yearKey.tint(yearOn ? p.accent : ink);
+        yearKey.setBackground(yearOn ? Ui.shape(getContext(), 0x26FFFFFF, 0, 10, false) : null);
+        ((TextView) ((LinearLayout) yearKey.getParent()).getChildAt(1)).setTextColor(yearOn ? p.accent : layout == Ui.VF_BAND ? SOFT : 0xFFE4E7EC);
+        yearKey.setContentDescription(yearOn ? "Year: on. Tap to hide it" : "Year: every time it lines up this year, and the paths through the year");
+    }
+
+    /** Works the year out again when you (or the line) moved since: the paths and the lined-up moments, off the main thread. */
+    private void refreshYear() {
+        if (!yearOn || yearWorking) return;
+        final double lat = line.youLat, lon = line.youLon, az = line.free ? Double.NaN : lineAz();
+        if (lat == yearLat && lon == yearLon && (line.free || Math.abs(FrameMath.diff(az, yearAz)) < 0.05)) return;
+        yearWorking = true;
+        if (Double.isNaN(yearLat)) host.say(line.free ? "Drawing the year's paths…" : "Finding every time it lines up this year…");
+        final TimeZone tz = line.tz;
+        final long from = Fmt.midnight(System.currentTimeMillis(), tz == null ? TimeZone.getDefault() : tz);
+        final Context c = getContext();
+        new Thread(() -> {
+            List<FrameView.DayPath> sun = yearPaths(false, lat, lon, from, 7), moon = yearPaths(true, lat, lon, from, 2);
+            List<FrameView.YearHit> hits = new ArrayList<>();
+            int nSun = 0, nMoon = 0;
+            double[] lo = {99, 99}, hi = {-99, -99};
+            if (!line.free) {
+                long end = from + 366 * 86400000L;
+                for (int m = 0; m < 2; m++) {
+                    boolean moonB = m == 1;
+                    for (Astro.Hit h : Astro.searchAll(moonB, lat, lon, az, from, end)) {
+                        if (moonB && h.lit < 0.02) continue;              // a moon nobody can see
+                        double[] q = moonB ? Astro.moon(h.timeMs, lat, lon) : Astro.sun(h.timeMs, lat, lon);
+                        hits.add(new FrameView.YearHit(h.timeMs, q[0], q[1], moonB, Fmt.shortDate(c, h.timeMs, tz)));
+                        if (moonB) nMoon++; else nSun++;
+                        lo[m] = Math.min(lo[m], q[1]); hi[m] = Math.max(hi[m], q[1]);
+                    }
+                }
+            }
+            final int ns = nSun, nm = nMoon;
+            post(() -> {
+                yearWorking = false;
+                if (!yearOn) return;
+                boolean first = Double.isNaN(yearLat);
+                yearLat = lat; yearLon = lon; yearAz = az;
+                view.setYear(true, sun, moon, hits);
+                if (first) host.say(yearWords(ns, nm, lo, hi));
+                refreshYear();                                          // you walked meanwhile
+            });
+        }, "year").start();
+    }
+
+    private String yearWords(int sun, int moon, double[] lo, double[] hi) {
+        if (line.free) return "Faint lines: the sun's path every week of the year, the moon's every other day.";
+        boolean s = showing != 1, m = showing != 0;
+        String says = s && m ? "The sun lines up " + times(sun) + " this year, the moon " + times(moon) + "."
+                : m ? "The moon lines up " + times(moon) + span(moon, lo[1], hi[1]) + " this year."
+                : "The sun lines up " + times(sun) + span(sun, lo[0], hi[0]) + " this year.";
+        if ((s ? sun : 0) + (m ? moon : 0) == 0) says = (s && m ? "Neither the sun nor the moon lines up" : m ? "The moon never lines up" : "The sun never lines up")
+                + " here this year: the faint paths show how near they come.";
+        else says += " Tap a dot to go there.";
+        return says;
+    }
+
+    private static String span(int n, double lo, double hi) {
+        if (n == 0) return "";
+        long a = Math.round(Math.max(0, lo)), b = Math.round(Math.max(0, hi));
+        return a == b ? ", " + a + "°\u00A0up" : ", " + a + "° to " + b + "°\u00A0up";
+    }
+
+    private static String times(int n) { return n == 0 ? "never" : n == 1 ? "once" : n + " times"; }
+
+    /** The body's path on every {@code every}-th day of the coming year, every 15 minutes. */
+    private static List<FrameView.DayPath> yearPaths(boolean moon, double lat, double lon, long from, int every) {
+        List<FrameView.DayPath> out = new ArrayList<>();
+        int n = 97;
+        for (int d = 0; d < 366; d += every) {
+            double[] az = new double[n], alt = new double[n];
+            boolean up = false;
+            for (int i = 0; i < n; i++) {
+                long t = from + d * 86400000L + i * 900000L;
+                double[] q = moon ? Astro.moon(t, lat, lon) : Astro.sun(t, lat, lon);
+                az[i] = q[0]; alt[i] = q[1];
+                if (q[1] > -1) up = true;
+            }
+            if (up) out.add(new FrameView.DayPath(az, alt));
+        }
+        return out;
+    }
+
     /** 6.22: the nearest lined-up moment of the body shown, or -1 (Save offers it instead of a wrong moment). */
     long nearestLinedUp() { return homeHit(); }
 
@@ -1136,6 +1244,7 @@ final class FrameScreen extends FrameLayout implements SensorEventListener {
 
     /** Works out the scene for the chosen time and puts the words over and under it. */
     private void update() {
+        if (yearOn) refreshYear();
         Context c = getContext();
         double lat = line.youLat, lon = line.youLon;
         double[] s = Astro.sun(cursorMs, lat, lon), m = Astro.moon(cursorMs, lat, lon);
